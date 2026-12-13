@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# One-time setup of the Monkey Island server on a fresh Ubuntu/Debian machine. Run as root.
+# deploy.ps1 runs this for you the first time; running it again is harmless.
+set -euo pipefail
+
+GODOT_VERSION="4.7.2-stable"
+PORT="${PORT:-24565}"
+case "$(uname -m)" in
+  x86_64)  ARCH=x86_64 ;;
+  aarch64) ARCH=arm64 ;;
+  *) echo "Unsupported CPU: $(uname -m)"; exit 1 ;;
+esac
+
+apt-get update -qq
+apt-get install -y -qq unzip curl ca-certificates >/dev/null
+
+id island >/dev/null 2>&1 || useradd --system --home /var/lib/monkey-island --shell /usr/sbin/nologin island
+mkdir -p /opt/monkey-island/game /var/lib/monkey-island
+chown -R island:island /var/lib/monkey-island
+
+if [ ! -x /opt/monkey-island/godot ] || ! /opt/monkey-island/godot --version 2>/dev/null | grep -q "${GODOT_VERSION%-stable}"; then
+  echo "Downloading Godot $GODOT_VERSION ($ARCH)..."
+  tmp=$(mktemp -d)
+  curl -fsSL -o "$tmp/godot.zip" "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/Godot_v${GODOT_VERSION}_linux.$ARCH.zip"
+  unzip -q "$tmp/godot.zip" -d "$tmp"
+  install -m 755 "$tmp"/Godot_v*_linux.$ARCH /opt/monkey-island/godot
+  rm -rf "$tmp"
+fi
+
+install -m 644 "$(dirname "$0")/monkey-island.service" /etc/systemd/system/monkey-island.service
+systemctl daemon-reload
+systemctl enable monkey-island >/dev/null
+
+# open the game port if the ufw firewall is on (cloud firewalls are set in the host's web panel)
+if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
+  ufw allow "$PORT/udp" >/dev/null
+fi
+echo "Setup done."

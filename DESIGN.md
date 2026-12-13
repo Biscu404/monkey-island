@@ -9,7 +9,7 @@ Items marked **(guess)** are my calls, not agreed yet. Change them freely. All n
 
 - **World:** one tiny island, cute bright shapes drawn in code (no art files yet). Plane wreck, 5 palm trees, 1 spring.
 - **Movement:** WASD / arrows, live speed. No collisions with props yet **(guess)**.
-- **Time dial:** every survival timer (hunger, thirst, regrowth, spoilage, healing) runs on world time. The host presses **T** to cycle x1 / x10 / x60 / x600. New islands start at **x60** (test mode). Actions and movement are always real time.
+- **Time dial:** every survival timer (hunger, thirst, regrowth, spoilage, healing) runs on world time. Set on the server (`--speed`), x1 / x10 / x60 / x600; in offline practice **T** cycles it. New islands start at **x60** (test mode). Actions and movement are always real time.
 - **Needs:** hunger empties in 1 world day, thirst in half a day. When either is empty you lose health. Eat and drink while both are above 30 to heal slowly.
 - **Fainting (guess):** at 0 health you faint, drop what you hold, and wake up at the wreck with half food and water.
 - **Hands:** exactly 2 slots, one item each, no stacking.
@@ -21,9 +21,9 @@ Items marked **(guess)** are my calls, not agreed yet. Change them freely. All n
 - **Stash:** one per player **(guess)**, 6 items, anyone can take from it (theft is allowed).
 - **Attack:** F or Space hits the nearest awake survivor in reach: small damage, knockback, interrupts their action.
 - **Chat:** Enter to talk. Speech bubbles only reach players within shouting range.
-- **Sleeping:** when you disconnect your body stays, asleep and protected (can't be hit, doesn't get hungry **(guess)**). Your stash is not protected. Rejoin with the same name to wake it.
-- **Multiplayer:** the host's game is the server (server-authoritative). Friends join by IP over LAN (or a VPN like Tailscale/ZeroTier over the internet). Solo play = hosting with nobody else.
-- **Persistence:** the host saves the island every 20 s and on quit. Keeps going where it left off.
+- **Sleeping:** when you disconnect your body stays, asleep and protected (can't be hit, doesn't get hungry **(guess)**). Your stash is not protected. Press Play again to wake it. Your name is tied to a secret key saved on your PC, so nobody else can wake your body; they get Name2.
+- **Multiplayer:** one island server (the same game run headless with `--server`, server-authoritative). For now it runs free on Biscu's PC behind a playit.gg tunnel, so it's only up while that PC is on; later it can move to an always-on free Oracle server (`server/README.md`). Everyone's game has its address built in: open it, type a name, press Play. No IPs, no hosting, no VPN. Offline practice = a private island on your own PC.
+- **Persistence:** the island keeps running while players are offline, as long as the server is up. It saves every 20 s and on shutdown. See `server/README.md`.
 
 ## Later / parking lot
 
@@ -32,5 +32,5 @@ Items marked **(guess)** are my calls, not agreed yet. Change them freely. All n
 - Seasons (normal ~80-90%, harsh ~55-65% supply), catch-up drops, rescue / ending.
 - Day/night look, weather, sounds, real pixel art (CC0 tiles).
 - Trading UI, alliance markers, stash locks or hiding.
-- Dedicated always-on server, internet matchmaking, mobile.
+- Several islands / server browser, mobile.
 - Research doc: https://claude.ai/artifact/RBXpeBV27HmtmsA8dV4YPb

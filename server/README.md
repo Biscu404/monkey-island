@@ -1,0 +1,59 @@
+# The island server
+
+One copy of the game runs with no screen (`--server`). It owns the island, keeps time running
+while nobody is online, and saves every 20 seconds. Everyone's game connects to it by itself:
+open the game, type a name, press Play.
+
+There are two ways to run it.
+
+## Now: free, on Biscu's PC (playit.gg)
+
+The server runs on Biscu's PC, and [playit.gg](https://playit.gg)'s free plan gives it a public address
+(free UDP tunnel, static address, no card). Friends install nothing.
+**The island only runs while Biscu's PC is on and the server window is open.**
+Time on the island stops while it's off, and continues when it's started again.
+
+- Start: double-click `Start island server.bat` (in the game folder). Keep the window open.
+- playit must be running too (installed once, starts with Windows, lives in the system tray).
+- The playit tunnel is a **UDP** tunnel to local port **24565**. Its address (like `name.gl.at.ply.gg:12345`)
+  is in `SERVER_ADDRESS` in `scripts/tune.gd`, so every exported zip connects to it.
+- The save is `%APPDATA%\Godot\app_userdata\Monkey Island\island-server.save`. Delete it for a fresh island.
+- Don't use "Test 2 players.bat" while the server runs: both want port 24565.
+- If the tunnel is ever deleted and recreated, its address changes: update `SERVER_ADDRESS`, rebuild, resend the zip.
+  (Or skip the rebuild: friends put a `server.txt` with the new address next to `MonkeyIsland.exe`.)
+
+## Later: free and always on (Oracle Cloud Always Free)
+
+Oracle's Always Free tier includes a small Arm Linux server that never expires. The island would then run
+24/7 even when Biscu's PC is off. Downsides: signup needs a card (not charged), new servers often fail with
+"out of capacity" (retry later or another region), and you must open UDP 24565 in Oracle's
+"security list" as well as on the machine. `setup.sh` already supports Arm. Once you have it, the steps
+below are the same. Any other Linux host (Hetzner, DigitalOcean, ~€4-6/month) works the same way.
+
+## Always-on Linux server: first-time setup
+
+1. Rent a small Linux server (Ubuntu 24.04, 1 GB RAM is plenty) and note its public IP.
+2. In the host's firewall settings, allow **UDP port 24565** in.
+3. From this folder's parent (the game folder), in PowerShell:
+   ```powershell
+   .\server\deploy.ps1 -Server root@YOUR.SERVER.IP -Setup
+   ```
+   It installs Godot 4.7.2 (headless), a `monkey-island` system service that restarts itself, and starts the island.
+4. Put the server's IP in `SERVER_ADDRESS` in `scripts/tune.gd`, rebuild the Windows zip, and send it to friends.
+   (Or, without rebuilding: a `server.txt` file next to `MonkeyIsland.exe` containing the IP.)
+
+## Updating the game
+
+1. Change code, test locally (`Test server.bat`).
+2. If the change affects what client and server send each other, bump `PROTOCOL` in `scripts/tune.gd`
+   so old copies get a "please download the new version" message.
+3. `.\server\deploy.ps1 -Server root@YOUR.SERVER.IP` (players are dropped for ~5 seconds and press Play again).
+4. Rebuild and send the zip if the client changed.
+
+## Looking after it
+
+- Logs: `ssh root@IP journalctl -u monkey-island -f`
+- Restart: `ssh root@IP systemctl restart monkey-island`
+- The island save is `/var/lib/monkey-island/island.save` (plain text). Copy it off to back it up;
+  delete it and restart for a fresh island.
+- Time speed: add `--speed 60` (or 1, 10, 600) to `ExecStart` in `monkey-island.service`, redeploy.

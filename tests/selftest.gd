@@ -5,6 +5,8 @@ extends SceneTree
 const World = preload("res://scripts/world.gd")
 const T = preload("res://scripts/tune.gd")
 
+const TEST_SAVE := "user://selftest.save"   # never touches the real island
+
 var w
 var fails := 0
 
@@ -22,9 +24,11 @@ func wait(sec: float) -> void:
 
 
 func _initialize() -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(World.SAVE_PATH))
+	var err := DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
+	print("removed old test save: ", err)
 	w = World.new()
 	w.setup(true, "Ann", false)
+	w.save_path = TEST_SAVE
 	root.add_child(w)
 	_run.call_deferred()
 
@@ -102,6 +106,22 @@ func _run() -> void:
 		palms1 += n
 	check(palms1 > palms0 or w.S.food_acc > food0, "coconuts regrow on world time")
 
+	# names belong to whoever first joined with them (secret key on their PC)
+	w._on_peer_disconnected(99)
+	check(w.S.players["Bob"].asleep, "Bob falls asleep when he leaves")
+	check(w._join_player(50, "Cat", "key-cat") == "Cat", "new name is free")
+	w._on_peer_disconnected(50)
+	check(w._join_player(51, "Cat", "key-other") == "Cat2", "someone else can't wake Cat's body")
+	check(w.S.players["Cat"].asleep, "Cat stays asleep")
+	check(w._join_player(52, "Cat", "key-cat") == "Cat", "Cat's owner wakes Cat")
+	check(not w.S.players["Cat"].asleep, "Cat is awake again")
+	check(w._join_player(53, "Cat", "key-cat") == "Cat" and w.S.players["Cat"].peer == 53, "owner reconnecting takes over the body")
+	w._save()
+	var saved = str_to_var(FileAccess.get_file_as_string(TEST_SAVE))
+	check(saved.keys.get("Cat", "") == "key-cat" and not w.S.has("keys"), "keys are saved but never broadcast")
+
 	print("RESULT: ", "ALL PASS" if fails == 0 else "%d FAILED" % fails)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(World.SAVE_PATH))
+	w.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
