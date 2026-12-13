@@ -2,6 +2,7 @@ extends Node2D
 ## The island.
 ## Host: owns the whole game state `S`, simulates it, and broadcasts it ~20x/sec.
 ## Client: sends keys to the host and draws the latest `S` it received.
+## Dedicated server: a host with no local player and nothing drawn (runs headless, always on).
 ## Solo play is just hosting with nobody else connected.
 
 signal leave(reason: String)
@@ -11,6 +12,9 @@ const Art = preload("res://scripts/art.gd")
 const SAVE_PATH := "user://island.save"
 
 var is_host := false
+var dedicated := false
+var save_path := SAVE_PATH
+var player_key := ""    # client: secret that proves the sleeping body with our name is ours
 var show_ip := false
 var wanted_name := ""
 var my_name := ""
@@ -18,6 +22,7 @@ var bot := false
 
 var S := {}             # the whole game state (host: authoritative, client: last snapshot)
 var peer_names := {}    # host only: peer id -> player name
+var keys := {}          # host only: player name -> secret key (kept out of the snapshots)
 
 # presentation only
 var disp := {}          # name -> smoothed draw position
@@ -49,7 +54,22 @@ func setup(host: bool, player_name: String, networked: bool, as_bot := false) ->
 	bot = as_bot
 
 
+func setup_server(path: String, speed: float) -> void:
+	is_host = true
+	dedicated = true
+	save_path = path
+	if speed > 0:
+		set_meta("speed_override", speed)
+
+
 func _ready() -> void:
+	if dedicated:
+		_load_or_new()
+		if has_meta("speed_override"):
+			S.speed = float(get_meta("speed_override"))
+		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+		print("[mi] island day %d, time speed x%d, %d survivors on file" % [int(S.time / T.DAY) + 1, int(S.speed), S.players.size()])
+		return
 	cam = Camera2D.new()
 	cam.zoom = Vector2(1.6, 1.6)
 	cam.position_smoothing_enabled = true
@@ -100,7 +120,7 @@ func _exit_tree() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_host:
+	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE) and is_host:
 		_save()
 
 
@@ -109,15 +129,16 @@ func _notification(what: int) -> void:
 # =====================================================================
 
 func _on_connected() -> void:
-	srv_hello.rpc_id(1, wanted_name)
+	srv_hello.rpc_id(1, wanted_name, player_key, T.PROTOCOL)
 
 
 func _on_connection_failed() -> void:
-	leave.emit("Couldn't reach the host. Check the IP and that they pressed Host.")
+	leave.emit("Couldn't reach the island server. Check your internet, or the server may be down for a minute (updating). Try again.")
 
 
 func _on_server_disconnected() -> void:
-	leave.emit("The host closed the island.")
+	if kicked == "":
+		leave.emit("Lost connection to the island. Your survivor is asleep there; press Play to wake up.")
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -134,11 +155,18 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func srv_hello(want: String) -> void:
+func srv_hello(want: String, key: String, protocol: int) -> void:
 	if not is_host:
 		return
 	var id := multiplayer.get_remote_sender_id()
-	var nm := _join_player(id, want)
+	if protocol != T.PROTOCOL:
+		cl_kick.rpc_id(id, "Your game is a different version from the island server. Download the latest Monkey Island zip and try again.")
+		print("[mi] refused peer ", id, ": protocol ", protocol, " (server has ", T.PROTOCOL, ")")
+		get_tree().create_timer(1.0).timeout.connect(func():
+			if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+				multiplayer.multiplayer_peer.disconnect_peer(id))
+		return
+	var nm := _join_player(id, want, key)
 	cl_welcome.rpc_id(id, nm)
 	print("[mi] ", nm, " joined (peer ", id, ")")
 
@@ -175,6 +203,16 @@ func cl_state(packed: PackedByteArray) -> void:
 @rpc("authority", "call_remote", "reliable")
 func cl_welcome(nm: String) -> void:
 	my_name = nm
+	if nm != wanted_name:
+		_toast("Someone else already owns the name %s here, so you're %s." % [wanted_name, nm])
+
+
+var kicked := ""
+
+@rpc("authority", "call_remote", "reliable")
+func cl_kick(reason: String) -> void:
+	kicked = reason
+	leave.emit(reason)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -228,9 +266,9 @@ func _new_world() -> Dictionary:
 
 func _load_or_new() -> void:
 	S = _new_world()
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path):
 		return
-	var v = str_to_var(FileAccess.get_file_as_string(SAVE_PATH))
+	var v = str_to_var(FileAccess.get_file_as_string(save_path))
 	if v is Dictionary and v.get("version", 0) == T.SAVE_VERSION:
 		S = v
 		for p in S.players.values():
@@ -238,28 +276,42 @@ func _load_or_new() -> void:
 			p.peer = 0
 			p.input = Vector2.ZERO
 			p.act = ""
+		keys = S.get("keys", {})
+		S.erase("keys")
 		print("[mi] loaded island, day ", int(S.time / T.DAY) + 1)
 
 
 func _save() -> void:
 	if S.is_empty():
 		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	# keys live in the save file but never in the snapshots sent to players
+	var out := S.duplicate()
+	out["keys"] = keys
+	var real := ProjectSettings.globalize_path(save_path)
+	DirAccess.make_dir_recursive_absolute(real.get_base_dir())
+	var f := FileAccess.open(real + ".tmp", FileAccess.WRITE)
 	if f:
-		f.store_string(var_to_str(S))
+		f.store_string(var_to_str(out))
+		f.close()
+		DirAccess.rename_absolute(real + ".tmp", real)   # never leaves a half-written save
 
 
-func _join_player(peer: int, want: String) -> String:
-	var nm := want.strip_edges().substr(0, 16)
-	if nm == "":
-		nm = "Survivor"
-	if S.players.has(nm) and not S.players[nm].asleep:
-		var k := 2
-		while S.players.has("%s%d" % [nm, k]) and not S.players["%s%d" % [nm, k]].asleep:
-			k += 1
-		nm = "%s%d" % [nm, k]
+func _join_player(peer: int, want: String, key := "") -> String:
+	var base := want.strip_edges().substr(0, 16)
+	if base == "":
+		base = "Survivor"
+	# A name is yours if nobody owns it yet, or you hold its key. Otherwise try Name2, Name3...
+	var nm := base
+	var k := 2
+	while not _can_take(nm, key):
+		nm = "%s%d" % [base, k]
+		k += 1
+	if keys.get(nm, "") == "":
+		keys[nm] = key
 	if S.players.has(nm):
 		var p: Dictionary = S.players[nm]
+		if not p.asleep and p.peer != peer:
+			peer_names.erase(p.peer)   # same owner reconnecting before the old link timed out
 		p.asleep = false
 		p.peer = peer
 		p.input = Vector2.ZERO
@@ -278,6 +330,15 @@ func _join_player(peer: int, want: String) -> String:
 		_tell_all("%s crawled out of the wreck." % nm)
 	peer_names[peer] = nm
 	return nm
+
+
+func _can_take(nm: String, key: String) -> bool:
+	if not S.players.has(nm):
+		return true
+	var owner_key: String = keys.get(nm, "")
+	if owner_key == "":
+		return S.players[nm].asleep   # old saves / local players: first come
+	return owner_key == key and key != ""
 
 
 func _player_of(peer: int) -> Dictionary:
@@ -710,6 +771,8 @@ func _bubble(who: String, msg: String) -> void:
 func _physics_process(dt: float) -> void:
 	if is_host and not S.is_empty():
 		_simulate(dt)
+	if dedicated:
+		return
 	var dir := Vector2.ZERO
 	if not chat.has_focus():
 		dir.x = float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
@@ -742,7 +805,7 @@ func _bot_think(dt: float) -> Vector2:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo):
+	if dedicated or not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var k: Key = event.physical_keycode
 	match k:
@@ -757,7 +820,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if is_host:
 				_send_cmd("speed")
 			else:
-				_toast("Only the host can change the time speed.")
+				_toast("Time speed is set on the island server.")
 		KEY_H: help_until = clock + 25.0 if help_until < clock else 0.0
 		KEY_ENTER, KEY_KP_ENTER:
 			chat.show()
@@ -786,6 +849,8 @@ func _input(event: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	clock += dt
+	if dedicated:
+		return
 	if not S.is_empty():
 		var k := 1.0 - exp(-14.0 * dt)
 		for nm in S.players:
@@ -802,6 +867,8 @@ func _process(dt: float) -> void:
 
 
 func _draw() -> void:
+	if dedicated:
+		return
 	Art.island(self, clock, decor)
 	if S.is_empty():
 		return

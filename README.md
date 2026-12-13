@@ -8,15 +8,14 @@ See `DESIGN.md` for the game idea and `PLAY.md` for the full controls.
 
 You need **Godot 4.7.2** (standard, not .NET). The `.bat` files expect it where `winget install GodotEngine.GodotEngine` puts it. If yours is somewhere else, edit the path in the two `.bat` files, or just open the folder in the Godot editor and press F5.
 
-- **`Play.bat`** opens the menu: Play solo, Host a game, or Join.
-- **`Test 2 players.bat`** opens two windows on one PC (one hosts, one joins) to try multiplayer alone.
+- **`Play.bat`** opens the menu: type a name, press Play (joins the island server), or practice offline.
+- **`Test server.bat`** runs a local island server plus two player windows, exactly like the real setup.
+- **`Test 2 players.bat`** the old LAN way (one window hosts, one joins), still handy for quick tests.
 
 ## Playing together
 
-1. One person clicks **Host a game**. Their IP shows in the top-right corner.
-2. Everyone else types that IP and clicks **Join**.
-
-Same Wi-Fi works directly. Over the internet, the easiest way is for everyone to install [Tailscale](https://tailscale.com/) and join using the host's Tailscale IP. The game uses UDP port 24565; allow Godot through the Windows firewall when asked.
+There's one always-on island server. Everyone's game connects to it by itself: open, type a name, Play.
+The island keeps running while nobody is on. How to set up and update the server: [`server/README.md`](server/README.md).
 
 ## Working on it
 

@@ -1,9 +1,9 @@
 # How to play Monkey Island (v1)
 
-**Start:** double-click `Play.bat` → type your name → **Play solo**.
-**Try multiplayer on one PC:** double-click `Test 2 players.bat` (two windows; click a window to control it).
-**With friends:** you click **Host a game**. Your IP shows top-right ("Friends join: ..."). Friends open the game, type that IP, click **Join**.
-Same Wi-Fi works directly. Over the internet, the easiest way is everyone installing Tailscale and using the host's Tailscale IP. Port is 24565 (UDP); Windows may ask to allow Godot through the firewall the first time, say yes.
+**Start:** open the game → type your name → **Play**. You land on the shared island with everyone else. Nothing to host or type in.
+**Practice offline:** the small link under Play gives you a private island.
+**Try the server setup on one PC:** double-click `Test server.bat` (a local island server plus two player windows; click a window to control it).
+The real island server is explained in `server/README.md`.
 
 | Key | Does |
 |---|---|
@@ -15,9 +15,9 @@ Same Wi-Fi works directly. Over the internet, the easiest way is everyone instal
 | Q | drop |
 | F / Space | hit the nearest survivor (interrupts what they're doing) |
 | Enter | talk (only people nearby see the bubble) |
-| T | time speed x1 / x10 / x60 / x600 (host only) |
+| T | time speed x1 / x10 / x60 / x600 (offline practice only) |
 | H | show controls, Esc back to menu |
 
-The host's island saves automatically and continues next time. Menu → "Start a fresh island" wipes it.
+The island server runs all the time and saves by itself. When you quit, your survivor sleeps where you left them.
 All numbers (drain rates, loot, timings) are in `scripts/tune.gd`.
 Rules self-test: `Godot_v4.7.2-stable_win64_console.exe --headless --path "D:\Monkey Island" -s res://tests/selftest.gd`

@@ -1,0 +1,19 @@
+[Unit]
+Description=Monkey Island game server (always-on island)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=island
+Group=island
+WorkingDirectory=/opt/monkey-island/game
+Environment=HOME=/var/lib/monkey-island
+ExecStart=/opt/monkey-island/godot --headless --path /opt/monkey-island/game -- --server --save /var/lib/monkey-island/island.save
+Restart=always
+RestartSec=3
+# ask nicely first; the island also autosaves every 20 s, so a hard stop loses at most that
+KillSignal=SIGINT
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

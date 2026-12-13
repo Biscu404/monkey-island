@@ -2,6 +2,11 @@ extends RefCounted
 ## Every tuning dial in one place. Change a number, restart, play.
 
 const SAVE_VERSION := 1
+# The always-on island server every copy of the game connects to.
+# A server.txt file next to the game (one line: address or address:port) overrides it.
+const SERVER_ADDRESS := ""
+# Bump when client and server must be updated together (old clients get a "please update" message).
+const PROTOCOL := 2
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
