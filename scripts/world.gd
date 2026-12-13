@@ -133,12 +133,12 @@ func _on_connected() -> void:
 
 
 func _on_connection_failed() -> void:
-	leave.emit("Couldn't reach the island server. Check your internet, or the server may be down for a minute (updating). Try again.")
+	leave.emit("Couldn't reach the island. The server is probably switched off right now (it runs on Biscu's PC). Try again later.")
 
 
 func _on_server_disconnected() -> void:
 	if kicked == "":
-		leave.emit("Lost connection to the island. Your survivor is asleep there; press Play to wake up.")
+		leave.emit("Lost connection to the island (the server may have been switched off). Your survivor is asleep there; press Play to wake up.")
 
 
 func _on_peer_disconnected(id: int) -> void:

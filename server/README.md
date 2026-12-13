@@ -1,10 +1,36 @@
 # The island server
 
-One always-on copy of the game runs on a small Linux server with no screen (`--server`).
-It owns the island, keeps time running while nobody is online, and saves every 20 seconds.
-Everyone's game connects to it by itself: open the game, type a name, press Play.
+One copy of the game runs with no screen (`--server`). It owns the island, keeps time running
+while nobody is online, and saves every 20 seconds. Everyone's game connects to it by itself:
+open the game, type a name, press Play.
 
-## First-time setup
+There are two ways to run it.
+
+## Now: free, on Biscu's PC (playit.gg)
+
+The server runs on Biscu's PC, and [playit.gg](https://playit.gg)'s free plan gives it a public address
+(free UDP tunnel, static address, no card). Friends install nothing.
+**The island only runs while Biscu's PC is on and the server window is open.**
+Time on the island stops while it's off, and continues when it's started again.
+
+- Start: double-click `Start island server.bat` (in the game folder). Keep the window open.
+- playit must be running too (installed once, starts with Windows, lives in the system tray).
+- The playit tunnel is a **UDP** tunnel to local port **24565**. Its address (like `name.gl.at.ply.gg:12345`)
+  is in `SERVER_ADDRESS` in `scripts/tune.gd`, so every exported zip connects to it.
+- The save is `%APPDATA%\Godot\app_userdata\Monkey Island\island-server.save`. Delete it for a fresh island.
+- Don't use "Test 2 players.bat" while the server runs: both want port 24565.
+- If the tunnel is ever deleted and recreated, its address changes: update `SERVER_ADDRESS`, rebuild, resend the zip.
+  (Or skip the rebuild: friends put a `server.txt` with the new address next to `MonkeyIsland.exe`.)
+
+## Later: free and always on (Oracle Cloud Always Free)
+
+Oracle's Always Free tier includes a small Arm Linux server that never expires. The island would then run
+24/7 even when Biscu's PC is off. Downsides: signup needs a card (not charged), new servers often fail with
+"out of capacity" (retry later or another region), and you must open UDP 24565 in Oracle's
+"security list" as well as on the machine. `setup.sh` already supports Arm. Once you have it, the steps
+below are the same. Any other Linux host (Hetzner, DigitalOcean, ~€4-6/month) works the same way.
+
+## Always-on Linux server: first-time setup
 
 1. Rent a small Linux server (Ubuntu 24.04, 1 GB RAM is plenty) and note its public IP.
 2. In the host's firewall settings, allow **UDP port 24565** in.

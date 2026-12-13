@@ -22,8 +22,8 @@ Items marked **(guess)** are my calls, not agreed yet. Change them freely. All n
 - **Attack:** F or Space hits the nearest awake survivor in reach: small damage, knockback, interrupts their action.
 - **Chat:** Enter to talk. Speech bubbles only reach players within shouting range.
 - **Sleeping:** when you disconnect your body stays, asleep and protected (can't be hit, doesn't get hungry **(guess)**). Your stash is not protected. Press Play again to wake it. Your name is tied to a secret key saved on your PC, so nobody else can wake your body; they get Name2.
-- **Multiplayer:** one always-on island server (the same game run headless with `--server`, server-authoritative) on a small rented Linux machine. Everyone's game has its address built in: open it, type a name, press Play. No IPs, no hosting, no VPN. Offline practice = a private island on your own PC.
-- **Persistence:** the server never stops, so the island keeps running while everyone is offline. It saves every 20 s and on shutdown. See `server/README.md`.
+- **Multiplayer:** one island server (the same game run headless with `--server`, server-authoritative). For now it runs free on Biscu's PC behind a playit.gg tunnel, so it's only up while that PC is on; later it can move to an always-on free Oracle server (`server/README.md`). Everyone's game has its address built in: open it, type a name, press Play. No IPs, no hosting, no VPN. Offline practice = a private island on your own PC.
+- **Persistence:** the island keeps running while players are offline, as long as the server is up. It saves every 20 s and on shutdown. See `server/README.md`.
 
 ## Later / parking lot
 

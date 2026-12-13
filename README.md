@@ -14,7 +14,7 @@ You need **Godot 4.7.2** (standard, not .NET). The `.bat` files expect it where 
 
 ## Playing together
 
-There's one always-on island server. Everyone's game connects to it by itself: open, type a name, Play.
+There's one island server (for now on Biscu's PC: `Start island server.bat` plus a free playit.gg tunnel). Everyone's game connects to it by itself: open, type a name, Play.
 The island keeps running while nobody is on. How to set up and update the server: [`server/README.md`](server/README.md).
 
 ## Working on it
