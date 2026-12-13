@@ -1,0 +1,6 @@
+# Normalize EOL for all files that Git considers text files.
+* text=auto eol=lf
+
+# Windows batch files must keep CRLF line endings
+*.bat text eol=crlf
+*.png binary

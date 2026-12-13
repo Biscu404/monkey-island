@@ -1,0 +1,25 @@
+# Godot 4 editor cache and imported assets (rebuilt automatically on open)
+.godot/
+.import/
+
+# Export output and platform templates
+/build/
+/export/
+/android/
+*.pck
+*.exe
+*.zip
+export_credentials.cfg
+
+# Mono / C# (in case it's ever used)
+.mono/
+data_*/
+mono_crash.*.json
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+.vscode/
+.idea/

@@ -1,0 +1,36 @@
+# Monkey Island — design one-pager
+
+Plane crash survivors stranded on a tiny island. Food and water are scarce. Fight, trade, ally.
+Rule of the project: **something playable right away, tested constantly, grown only from what proves fun.**
+
+Items marked **(guess)** are my calls, not agreed yet. Change them freely. All numbers live in `scripts/tune.gd`.
+
+## Version 1 scope
+
+- **World:** one tiny island, cute bright shapes drawn in code (no art files yet). Plane wreck, 5 palm trees, 1 spring.
+- **Movement:** WASD / arrows, live speed. No collisions with props yet **(guess)**.
+- **Time dial:** every survival timer (hunger, thirst, regrowth, spoilage, healing) runs on world time. The host presses **T** to cycle x1 / x10 / x60 / x600. New islands start at **x60** (test mode). Actions and movement are always real time.
+- **Needs:** hunger empties in 1 world day, thirst in half a day. When either is empty you lose health. Eat and drink while both are above 30 to heal slowly.
+- **Fainting (guess):** at 0 health you faint, drop what you hold, and wake up at the wreck with half food and water.
+- **Hands:** exactly 2 slots, one item each, no stacking.
+- **Food and water:**
+  - Plane wreck: finite opening loot (8 cans of beans, 8 water bottles). Searching takes 4 s and gives one random item.
+  - Palms grow coconuts, the spring refills sips. Supply per world day = awake players × daily need × season multiplier (0.85). Sleeping players don't count **(guess)**.
+  - Coconuts spoil 3 world days after picking. Cans and bottles never spoil **(guess)**.
+- **Actions take time and show a bar:** pick coconut 3 s, search wreck 4 s, drink at spring 3 s, eat/drink 2 s, build stash 3 s, take/store 1 s. Moving cancels an action. Getting hit interrupts it.
+- **Stash:** one per player **(guess)**, 6 items, anyone can take from it (theft is allowed).
+- **Attack:** F or Space hits the nearest awake survivor in reach: small damage, knockback, interrupts their action.
+- **Chat:** Enter to talk. Speech bubbles only reach players within shouting range.
+- **Sleeping:** when you disconnect your body stays, asleep and protected (can't be hit, doesn't get hungry **(guess)**). Your stash is not protected. Rejoin with the same name to wake it.
+- **Multiplayer:** the host's game is the server (server-authoritative). Friends join by IP over LAN (or a VPN like Tailscale/ZeroTier over the internet). Solo play = hosting with nobody else.
+- **Persistence:** the host saves the island every 20 s and on quit. Keeps going where it left off.
+
+## Later / parking lot
+
+- Skills with levels; teaching and watching others to learn.
+- Tech added live: fishing, fish traps, water mill, containers.
+- Seasons (normal ~80-90%, harsh ~55-65% supply), catch-up drops, rescue / ending.
+- Day/night look, weather, sounds, real pixel art (CC0 tiles).
+- Trading UI, alliance markers, stash locks or hiding.
+- Dedicated always-on server, internet matchmaking, mobile.
+- Research doc: https://claude.ai/artifact/RBXpeBV27HmtmsA8dV4YPb
