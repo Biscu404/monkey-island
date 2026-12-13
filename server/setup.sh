@@ -31,8 +31,13 @@ install -m 644 "$(dirname "$0")/monkey-island.service" /etc/systemd/system/monke
 systemctl daemon-reload
 systemctl enable monkey-island >/dev/null
 
-# open the game port if the ufw firewall is on (cloud firewalls are set in the host's web panel)
+# open the game port on the machine's own firewall (cloud firewalls are set in the host's web panel)
 if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
   ufw allow "$PORT/udp" >/dev/null
+fi
+# Oracle Cloud's Ubuntu images block everything but ssh with iptables rules, so allow the port there too
+if command -v iptables >/dev/null && ! iptables -C INPUT -p udp --dport "$PORT" -j ACCEPT 2>/dev/null; then
+  iptables -I INPUT -p udp --dport "$PORT" -j ACCEPT
+  if command -v netfilter-persistent >/dev/null; then netfilter-persistent save >/dev/null 2>&1 || true; fi
 fi
 echo "Setup done."
