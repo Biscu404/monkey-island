@@ -4,9 +4,14 @@ One copy of the game runs with no screen (`--server`). It owns the island, keeps
 while nobody is online, and saves every 20 seconds. Everyone's game connects to it by itself:
 open the game, type a name, press Play.
 
+**Live now:** Oracle Cloud Always Free, Frankfurt, VM.Standard.E2.1.Micro, public IP `92.6.143.21`, UDP 24565
+(open in the subnet's security list and in iptables). Log in with `ssh -i ~/.ssh/monkey_island_oracle ubuntu@92.6.143.21`.
+Oracle can reclaim an Always Free machine that stays nearly idle for 7 days; upgrading the account to Pay As You Go
+(still free within Always Free limits) stops that. Back up `/var/lib/monkey-island/island.save` now and then.
+
 There are two ways to run it.
 
-## Now: free, on Biscu's PC (playit.gg)
+## Fallback: free, on Biscu's PC (playit.gg)
 
 The server runs on Biscu's PC, and [playit.gg](https://playit.gg)'s free plan gives it a public address
 (free UDP tunnel, static address, no card). Friends install nothing.
@@ -22,7 +27,7 @@ Time on the island stops while it's off, and continues when it's started again.
 - If the tunnel is ever deleted and recreated, its address changes: update `SERVER_ADDRESS`, rebuild, resend the zip.
   (Or skip the rebuild: friends put a `server.txt` with the new address next to `MonkeyIsland.exe`.)
 
-## Later: free and always on (Oracle Cloud Always Free)
+## Free and always on (Oracle Cloud Always Free), the one in use
 
 Oracle's Always Free tier includes a small Arm Linux server that never expires. The island would then run
 24/7 even when Biscu's PC is off. Downsides: signup needs a card (not charged), new servers often fail with
@@ -36,7 +41,7 @@ below are the same. Any other Linux host (Hetzner, DigitalOcean, ~€4-6/month) 
 2. In the host's firewall settings, allow **UDP port 24565** in.
 3. From this folder's parent (the game folder), in PowerShell:
    ```powershell
-   .\server\deploy.ps1 -Server root@YOUR.SERVER.IP -Setup
+   .\server\deploy.ps1 -Server ubuntu@YOUR.SERVER.IP -Setup
    ```
    It installs Godot 4.7.2 (headless), a `monkey-island` system service that restarts itself, and starts the island.
 4. Put the server's IP in `SERVER_ADDRESS` in `scripts/tune.gd`, rebuild the Windows zip, and send it to friends.
@@ -47,13 +52,13 @@ below are the same. Any other Linux host (Hetzner, DigitalOcean, ~€4-6/month) 
 1. Change code, test locally (`Test server.bat`).
 2. If the change affects what client and server send each other, bump `PROTOCOL` in `scripts/tune.gd`
    so old copies get a "please download the new version" message.
-3. `.\server\deploy.ps1 -Server root@YOUR.SERVER.IP` (players are dropped for ~5 seconds and press Play again).
+3. `.\server\deploy.ps1 -Server ubuntu@YOUR.SERVER.IP` (players are dropped for ~5 seconds and press Play again).
 4. Rebuild and send the zip if the client changed.
 
 ## Looking after it
 
-- Logs: `ssh root@IP journalctl -u monkey-island -f`
-- Restart: `ssh root@IP systemctl restart monkey-island`
+- Logs: `ssh -i ~/.ssh/monkey_island_oracle ubuntu@IP sudo journalctl -u monkey-island -f`
+- Restart: `ssh -i ~/.ssh/monkey_island_oracle ubuntu@IP sudo systemctl restart monkey-island`
 - The island save is `/var/lib/monkey-island/island.save` (plain text). Copy it off to back it up;
   delete it and restart for a fresh island.
 - Time speed: add `--speed 60` (or 1, 10, 600) to `ExecStart` in `monkey-island.service`, redeploy.

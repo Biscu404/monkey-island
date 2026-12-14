@@ -4,7 +4,7 @@ extends RefCounted
 const SAVE_VERSION := 1
 # The always-on island server every copy of the game connects to.
 # A server.txt file next to the game (one line: address or address:port) overrides it.
-const SERVER_ADDRESS := ""
+const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
 const PROTOCOL := 2
 const PORT := 24565
