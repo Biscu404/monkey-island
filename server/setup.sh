@@ -11,6 +11,12 @@ case "$(uname -m)" in
   *) echo "Unsupported CPU: $(uname -m)"; exit 1 ;;
 esac
 
+# small machines (Oracle's free AMD micro has 1 GB): add 1 GB of swap so Godot never runs out of memory
+if [ "$(awk '/MemTotal/ {print $2}' /proc/meminfo)" -lt 2000000 ] && ! swapon --show | grep -q .; then
+  fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
+  grep -q "^/swapfile" /etc/fstab || echo "/swapfile none swap sw 0 0" >> /etc/fstab
+fi
+
 apt-get update -qq
 apt-get install -y -qq unzip curl ca-certificates >/dev/null
 
