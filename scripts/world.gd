@@ -133,7 +133,7 @@ func _on_connected() -> void:
 
 
 func _on_connection_failed() -> void:
-	leave.emit("Couldn't reach the island. The server is probably switched off right now (it runs on Biscu's PC). Try again later.")
+	leave.emit("Couldn't reach the island. The server may be restarting for an update. Try again in a minute.")
 
 
 func _on_server_disconnected() -> void:

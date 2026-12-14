@@ -35,10 +35,15 @@ chown -R island:island /opt/monkey-island/game
 sudo -u island HOME=/var/lib/monkey-island /opt/monkey-island/godot --headless --path /opt/monkey-island/game --import >/dev/null 2>&1 || true
 systemctl restart monkey-island
 sleep 3
-systemctl --no-pager --lines=8 status monkey-island
+systemctl is-active monkey-island
+journalctl -u monkey-island --no-pager -n 3 -o cat
 '@
 $remote = $remote.Replace("SETUP_PLACEHOLDER", $(if ($Setup) { "bash server/setup.sh" } else { "" }))
-# run as root via sudo (Oracle's Ubuntu logs in as 'ubuntu')
-($remote -replace "`r", "") | ssh @sshArgs $Server "sudo bash -s"
+# upload the steps as a file and run them as root (Oracle's Ubuntu logs in as 'ubuntu')
+$steps = Join-Path $env:TEMP "monkey-island-deploy.sh"
+[System.IO.File]::WriteAllText($steps, ($remote -replace "`r", ""))
+scp @sshArgs $steps "${Server}:/tmp/monkey-island-deploy.sh"
+if ($LASTEXITCODE -ne 0) { throw "Upload failed" }
+ssh @sshArgs $Server "sudo bash /tmp/monkey-island-deploy.sh"
 if ($LASTEXITCODE -ne 0) { throw "Remote step failed" }
 Write-Host "Island server updated."

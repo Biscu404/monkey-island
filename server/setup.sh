@@ -18,7 +18,7 @@ if [ "$(awk '/MemTotal/ {print $2}' /proc/meminfo)" -lt 2000000 ] && ! swapon --
 fi
 
 apt-get update -qq
-apt-get install -y -qq unzip curl ca-certificates >/dev/null
+apt-get install -y -qq unzip curl ca-certificates libfontconfig1 >/dev/null
 
 id island >/dev/null 2>&1 || useradd --system --home /var/lib/monkey-island --shell /usr/sbin/nologin island
 mkdir -p /opt/monkey-island/game /var/lib/monkey-island
