@@ -12,6 +12,7 @@ const Art = preload("res://scripts/art.gd")
 const Forest = preload("res://scripts/forest.gd")
 const CanopyShader = preload("res://scripts/canopy.gdshader")
 const SkillTree = preload("res://scripts/skill_tree.gd")
+const Sk = preload("res://scripts/skills.gd")
 
 # Walking under the trees: the leaves fade in a circle around you (your screen only).
 const REVEAL_RADIUS := 100.0      # world units
@@ -26,6 +27,8 @@ var show_ip := false
 var wanted_name := ""
 var my_name := ""
 var bot := false
+var is_admin := false   # may change the island's time speed (T)
+var admins := []        # host only: names allowed to change the time speed (server/admins.txt)
 
 var S := {}             # the whole game state (host: authoritative, client: last snapshot)
 var peer_names := {}    # host only: peer id -> player name
@@ -76,6 +79,7 @@ func setup_server(path: String, speed: float) -> void:
 func _ready() -> void:
 	if dedicated:
 		_load_or_new()
+		_load_admins()
 		if has_meta("speed_override"):
 			S.speed = float(get_meta("speed_override"))
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -193,7 +197,7 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 				multiplayer.multiplayer_peer.disconnect_peer(id))
 		return
 	var nm := _join_player(id, want, key)
-	cl_welcome.rpc_id(id, nm)
+	cl_welcome.rpc_id(id, nm, _is_admin(nm))
 	print("[mi] ", nm, " joined (peer ", id, ")")
 
 
@@ -227,10 +231,13 @@ func cl_state(packed: PackedByteArray) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func cl_welcome(nm: String) -> void:
+func cl_welcome(nm: String, admin: bool) -> void:
 	my_name = nm
+	is_admin = admin
 	if nm != wanted_name:
 		_toast("Someone else already owns the name %s here, so you're %s." % [wanted_name, nm])
+	if admin:
+		_toast("You're an island admin: T / Shift+T changes the time speed for everyone.")
 
 
 var kicked := ""
@@ -359,6 +366,28 @@ func _join_player(peer: int, want: String, key := "") -> String:
 	return nm
 
 
+## Admins may change the time speed. The local player on your own island always can.
+## On the server: a name listed in server/admins.txt, and only once that name is tied
+## to a secret key (so nobody else can play under it).
+func _is_admin(nm: String, peer := 0) -> bool:
+	if peer == 1 and not dedicated:
+		return true
+	return nm in admins and keys.get(nm, "") != ""
+
+
+func _load_admins() -> void:
+	admins.clear()
+	for path in ["res://server/admins.txt", save_path.get_base_dir().path_join("admins.txt")]:
+		if not FileAccess.file_exists(path):
+			continue
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			var nm := line.strip_edges()
+			if nm != "" and not nm.begins_with("#") and nm not in admins:
+				admins.append(nm)
+	if not admins.is_empty():
+		print("[mi] admins: ", ", ".join(admins))
+
+
 func _can_take(nm: String, key: String) -> bool:
 	if not S.players.has(nm):
 		return true
@@ -388,6 +417,19 @@ func _tell(p: Dictionary, msg: String) -> void:
 func _tell_all(msg: String) -> void:
 	for p in S.players.values():
 		_tell(p, msg)
+
+
+## Tell everyone within shouting range of p (not p).
+func _tell_near(p: Dictionary, msg: String) -> void:
+	for q in S.players.values():
+		if q.name != p.name and p.pos.distance_to(q.pos) <= T.CHAT_RANGE:
+			_tell(q, msg)
+
+
+## "a coconut", "a big fish", "canned beans"
+func _a(kind: String) -> String:
+	var l: String = T.ITEMS[kind].label.to_lower()
+	return l if l.ends_with("s") else ("an " if l[0] in "aeiou" else "a ") + l
 
 
 # =====================================================================
@@ -472,11 +514,16 @@ func _grow(gdt: float) -> void:
 		S.spring = mini(T.SPRING_MAX, S.spring + 1)
 
 
+## World seconds this item keeps before it rots (0 = never).
+func _shelf_life(it: Dictionary) -> float:
+	return T.ITEMS[it.type].spoil_days * T.DAY * float(it.get("keep", 1.0))
+
+
 func _rotten(it) -> bool:
 	if it == null:
 		return false
-	var days: float = T.ITEMS[it.type].spoil_days
-	return days > 0.0 and S.time - it.born > days * T.DAY
+	var life := _shelf_life(it)
+	return life > 0.0 and S.time - it.born > life
 
 
 func _spoil() -> void:
@@ -552,7 +599,29 @@ func find_target(pos: Vector2) -> Dictionary:
 		best = {"kind": "wreck", "id": 0}
 	var ds := pos.distance_to(T.SPRING_POS)
 	if ds < bd + 30.0:
+		bd = ds - 30.0
 		best = {"kind": "spring", "id": 0}
+	if pos.distance_to(T.FISH_SPOT) < bd:
+		best = {"kind": "fish", "id": 0}
+	return best
+
+
+## Your level in a skill (0 if you never trained it).
+func level(p: Dictionary, id: String) -> int:
+	return Sk.level_of(int(p.get("xp", {}).get(id, 0)))
+
+
+## The closest awake survivor you could hand something to.
+func give_target(p: Dictionary) -> Dictionary:
+	var best := {}
+	var bd: float = T.GIVE_RANGE
+	for q in S.players.values():
+		if q.name == p.name or q.asleep:
+			continue
+		var d: float = p.pos.distance_to(q.pos)
+		if d < bd:
+			bd = d
+			best = q
 	return best
 
 
@@ -615,6 +684,8 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 						_tell(p, "The spring is just mud right now. It refills slowly.")
 					else:
 						_start(p, "spring", T.TIME_SPRING, "Drinking", t)
+				"fish":
+					_start(p, "fish", Sk.fish_time(T.FISH_TIME, level(p, "fishing")), "Fishing", t)
 				"stash":
 					var st := _find_by_id(S.stashes, t.id)
 					if st.items.is_empty():
@@ -634,6 +705,20 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 				_tell(p, "That stash is full.")
 				return
 			_start(p, "store", T.TIME_STORE, "Storing", t)
+		"give":
+			var i := _held_slot(p)
+			if i < 0:
+				_tell(p, "You're not holding anything to give.")
+				return
+			var q := give_target(p)
+			if q.is_empty():
+				_tell(p, "Nobody close enough to hand it to.")
+				return
+			if _free_slot(q) < 0:
+				_tell(p, "%s's hands are full." % q.name)
+				return
+			_start(p, "give", T.TIME_GIVE, "Giving to %s" % q.name, {"to": q.name, "slot": i})
+			_tell(q, "%s is handing you %s..." % [p.name, _a(p.slots[i].type)])
 		"build":
 			if not _find_by_id(S.stashes, p.stash).is_empty():
 				_tell(p, "You already have a stash. (One each for now.)")
@@ -643,10 +728,16 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 				return
 			_start(p, "build", T.TIME_BUILD, "Building stash")
 		"speed":
-			if peer == 1:
-				var i := T.SPEEDS.find(S.speed)
-				S.speed = T.SPEEDS[(i + 1) % T.SPEEDS.size()]
-				_tell_all("Time now runs at x%d." % int(S.speed))
+			if not _is_admin(p.name, peer):
+				_tell(p, "Only an island admin can change the time speed.")
+				return
+			var i := T.SPEEDS.find(S.speed)
+			var step := -1 if arg < 0 else 1
+			if i < 0:
+				i = T.SPEEDS.find(T.DEFAULT_SPEED)
+			S.speed = T.SPEEDS[(i + step + T.SPEEDS.size()) % T.SPEEDS.size()]
+			_tell_all("%s set time to x%d." % [p.name, int(S.speed)])
+			print("[mi] speed x%d set by %s" % [int(S.speed), p.name])
 
 
 func _clear_spot(pos: Vector2) -> bool:
@@ -700,6 +791,45 @@ func _finish(p: Dictionary) -> void:
 			S.wreck[k] -= 1
 			p.slots[slot] = _new_item(k)
 			_tell(p, "Found: %s! (%d things left in the wreck)" % [T.ITEMS[k].label, _wreck_left()])
+		"fish":
+			if slot < 0:
+				_tell(p, "Your hands are full.")
+				return
+			var lv := level(p, "fishing")
+			if randf() >= Sk.fish_chance(T.FISH_CHANCE, lv):
+				_tell(p, "Nothing bit. Press E to cast again.")
+				return
+			var fish_kind := "big_fish" if randf() < Sk.big_fish_chance(lv) else "fish"
+			var it := _new_item(fish_kind)
+			if Sk.fish_keep(lv) != 1.0:
+				it["keep"] = Sk.fish_keep(lv)
+			p.slots[slot] = it
+			if not p.has("xp"):
+				p["xp"] = {}
+			var lv_change := Sk.add_xp(p.xp, "fishing", T.FISH_XP)
+			_tell(p, "%s! +%d Fishing XP" % ["A big fish" if fish_kind == "big_fish" else "Caught a fish", T.FISH_XP])
+			if lv_change[1] > lv_change[0]:
+				var d: Array = Sk.SKILLS.fishing.levels[lv_change[1] - 1]
+				_tell(p, "Fishing level %d!  %s: %s" % [lv_change[1], d[1], d[2]])
+				_tell_near(p, "%s reached Fishing %d." % [p.name, lv_change[1]])
+			print("[mi] fish %s %s (Fishing %d)" % [p.name, fish_kind, lv_change[1]])
+		"give":
+			var q: Dictionary = S.players.get(t.to, {})
+			var it = p.slots[t.slot]
+			if it == null:
+				return
+			if q.is_empty() or q.asleep or p.pos.distance_to(q.pos) > T.GIVE_RANGE * 1.5:
+				_tell(p, "%s walked away." % t.to)
+				return
+			var qs := _free_slot(q)
+			if qs < 0:
+				_tell(p, "%s's hands are full." % q.name)
+				return
+			q.slots[qs] = it
+			p.slots[t.slot] = null
+			_tell(p, "You gave %s %s." % [q.name, _a(it.type)])
+			_tell(q, "%s gave you %s." % [p.name, _a(it.type)])
+			print("[mi] give %s -> %s %s" % [p.name, q.name, it.type])
 		"spring":
 			if S.spring <= 0:
 				_tell(p, "The spring ran dry.")
@@ -842,12 +972,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_2: _send_cmd("use", 1)
 		KEY_Q: _send_cmd("drop")
 		KEY_B: _send_cmd("build")
+		KEY_G: _send_cmd("give")
 		KEY_F, KEY_SPACE: _send_cmd("attack")
 		KEY_T:
-			if is_host:
-				_send_cmd("speed")
+			if is_host or is_admin:
+				_send_cmd("speed", -1 if event.shift_pressed else 1)
 			else:
-				_toast("Time speed is set on the island server.")
+				_toast("Only island admins can change the time speed.")
 		KEY_K: skill_ui.toggle()
 		KEY_H: help_until = clock + 25.0 if help_until < clock else 0.0
 		KEY_ENTER, KEY_KP_ENTER:
@@ -908,6 +1039,7 @@ func _draw() -> void:
 	if S.is_empty():
 		return
 	Art.spring(self, T.SPRING_POS, S.spring, clock)
+	Art.jetty(self, T.FISH_SPOT, T.FISH_WATER, clock)
 	for g in S.ground:
 		Art.ellipse(self, g.pos + Vector2(0, 7), 7, 3, Art.SHADOW)
 		Art.item(self, g.pos, g.item.type)
@@ -935,6 +1067,8 @@ func _draw() -> void:
 				var p: Dictionary = S.players[th[2]]
 				var moving: bool = p.input.length() > 0.1 and not p.asleep
 				Art.survivor(self, disp.get(th[2], p.pos), p.color, p.face, p.asleep, p.hurt, walk.get(th[2], 0.0), moving, p.swing, clock)
+				if p.act == "fish":
+					Art.fishing_line(self, disp.get(th[2], p.pos), T.FISH_WATER, p.act_t / p.act_len, clock)
 
 
 ## Is this survivor hidden from me by the leaves? Under the trees you only see
@@ -985,12 +1119,23 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"palm": return T.PALMS[t.id] + Vector2(10, -88)
 		"wreck": return T.WRECK_POS + Vector2(0, -36)
 		"spring": return T.SPRING_POS + Vector2(0, -32)
+		"fish": return T.FISH_SPOT + Vector2(0, -26)
 	return Vector2.ZERO
 
 
 func _hint(me: Dictionary) -> String:
 	if me.act != "":
 		return "Move to cancel"
+	var h := _target_hint(me)
+	var held := _held_slot(me)
+	var q := give_target(me)
+	if held >= 0 and not q.is_empty():
+		var g := "[G] Give %s to %s" % [_a(me.slots[held].type), q.name]
+		h = g if h == "" else h + "      " + g
+	return h
+
+
+func _target_hint(me: Dictionary) -> String:
 	var t := find_target(me.pos)
 	if t.is_empty():
 		if _clear_spot(me.pos) and _find_by_id(S.stashes, me.stash).is_empty():
@@ -1002,6 +1147,9 @@ func _hint(me: Dictionary) -> String:
 		"wreck": return "[E] Search the wreck (%d things left)" % _wreck_left() if _wreck_left() > 0 else "The wreck is empty."
 		"spring": return "[E] Drink from the spring (%d sips)" % S.spring if S.spring > 0 else "The spring is dry. It refills slowly."
 		"stash": return "[E] Take   [R] Store"
+		"fish":
+			var lv := level(me, "fishing")
+			return "[E] Fish   (Fishing %d: %d s a cast, %d%% catch)" % [lv, roundi(Sk.fish_time(T.FISH_TIME, lv)), roundi(Sk.fish_chance(T.FISH_CHANCE, lv) * 100)]
 	return ""
 
 
@@ -1027,7 +1175,7 @@ func _draw_hud() -> void:
 	var clock_s := "Day %d   %02d:%02d" % [int(S.time / T.DAY) + 1, int(hours), int(fmod(hours * 60.0, 60.0))]
 	Art.round_rect(hud, Rect2(size.x - 244, 14, 230, 58 + (22 if show_ip else 0)), Color(0.1, 0.15, 0.2, 0.55), 10)
 	Art.text(hud, Vector2(size.x - 129, 38), clock_s, 18, Color.WHITE)
-	Art.text(hud, Vector2(size.x - 129, 60), "Time speed x%d%s" % [int(S.speed), "  (T)" if is_host else ""], 13, Color("ffe7a3"))
+	Art.text(hud, Vector2(size.x - 129, 60), "Time speed x%d%s" % [int(S.speed), "  (T)" if is_host or is_admin else ""], 13, Color("ffe7a3"))
 	if show_ip:
 		Art.text(hud, Vector2(size.x - 129, 82), "Friends join: " + (ips if ips != "" else "your IP"), 12, Color("b8f0ff"))
 
@@ -1041,11 +1189,11 @@ func _draw_hud() -> void:
 		if it != null:
 			Art.item(hud, r.get_center() + Vector2(0, -2), it.type, 2.6)
 			var label: String = T.ITEMS[it.type].label
-			var days: float = T.ITEMS[it.type].spoil_days
-			if days > 0 and S.time - it.born > days * T.DAY * 0.66:
+			var life := _shelf_life(it)
+			if life > 0 and S.time - it.born > life * 0.66:
 				label += " (going off)"
 			Art.text(hud, r.position + Vector2(34, 84), label, 11, Color.WHITE)
-	Art.text(hud, base + Vector2(74, -12), "[1]/[2] eat/drink   [Q] drop   [K] skills", 11, Color(1, 1, 1, 0.75))
+	Art.text(hud, base + Vector2(74, -12), "[1]/[2] eat/drink   [Q] drop   [G] give   [K] skills", 11, Color(1, 1, 1, 0.75))
 
 	# context hint
 	var hint := _hint(me)
@@ -1075,13 +1223,14 @@ func _draw_hud() -> void:
 	if help_until > clock:
 		var lines := [
 			"WASD / arrows  move",
-			"E  interact (pick, search, drink, take)",
+			"E  interact (pick, search, drink, take, fish)",
 			"1 / 2  eat or drink what's in that hand",
 			"R  store in stash     B  build your stash",
-			"Q  drop     F / Space  hit",
+			"Q  drop     G  give to the nearest survivor",
+			"F / Space  hit",
 			"Enter  talk (only people nearby hear you)",
 			"K  skills",
-			"T  time speed (host)     H  this help     Esc  menu",
+			"T  time speed (admins)     H  this help     Esc  menu",
 		]
 		var r := Rect2(14, 118, 330, 22 + lines.size() * 19)
 		Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.55), 10)

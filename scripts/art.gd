@@ -176,6 +176,53 @@ static func spring(ci: CanvasItem, p: Vector2, charges: int, t: float) -> void:
 		ci.draw_line(s - Vector2(0, tw), s + Vector2(0, tw), Color(0.85, 0.9, 0.85, 0.7), 1.5)
 
 
+## The fishing jetty: weathered planks from the beach out over the water, with
+## rings on the water where the fish are.
+static func jetty(ci: CanvasItem, spot: Vector2, water: Vector2, t: float) -> void:
+	var d := (water - spot).normalized()
+	var n := Vector2(-d.y, d.x)
+	var a := spot - d * 22.0
+	var b := spot + d * 64.0
+	var hw := 14.0
+	# posts under the far end
+	for k in [0.55, 1.0]:
+		var c := a.lerp(b, k)
+		for side in [-1.0, 1.0]:
+			ellipse(ci, c + n * hw * side + Vector2(0, 5), 4, 2, Color(0, 0, 0, 0.25))
+			ci.draw_rect(Rect2(c + n * hw * side + Vector2(-2.5, -2), Vector2(5, 9)), Color8(58, 46, 36))
+	ci.draw_colored_polygon(PackedVector2Array([a + n * hw + Vector2(0, 4), b + n * hw + Vector2(0, 4), b - n * hw + Vector2(0, 4), a - n * hw + Vector2(0, 4)]), Color(0, 0, 0, 0.22))
+	ci.draw_colored_polygon(PackedVector2Array([a + n * hw, b + n * hw, b - n * hw, a - n * hw]), Color8(112, 92, 68))
+	var planks := 11
+	for i in planks + 1:
+		var c := a.lerp(b, float(i) / planks)
+		ci.draw_line(c + n * hw, c - n * hw, Color8(80, 64, 48), 1.5)
+	ci.draw_line(a + n * hw, b + n * hw, Color8(140, 118, 88), 1.0)
+	# rings where the fish are
+	for i in 3:
+		var k := fmod(t * 0.4 + i / 3.0, 1.0)
+		var r := 6.0 + k * 26.0
+		ci.draw_arc(water + Vector2(10, 6), r, 0, TAU, 28, Color(0.8, 0.86, 0.8, 0.28 * (1.0 - k)), 1.0)
+	text(ci, b + Vector2(0, 26), "Fishing spot", 9, Color("e9eadf"))
+
+
+## A rod and line from a fishing survivor to the float. `k` is how far the cast is (0..1):
+## near the end the float bobs under as something bites (or doesn't).
+static func fishing_line(ci: CanvasItem, p: Vector2, water: Vector2, k: float, t: float) -> void:
+	var d := (water - p).normalized()
+	var hand := p + Vector2(d.x * 7.0, -18)
+	var tip := hand + d * 26.0 + Vector2(0, -16)
+	ci.draw_line(hand, tip, Color8(92, 70, 46), 2.0)
+	var bob := sin(t * 3.0) * 1.2
+	if k > 0.85:
+		bob = 3.0 + sin(t * 18.0) * 2.0
+	var float_at := water + Vector2(0, bob)
+	var mid := (tip + float_at) / 2.0 + Vector2(0, 10)
+	ci.draw_polyline(PackedVector2Array([tip, tip.lerp(mid, 0.5) + Vector2(0, 3), mid, mid.lerp(float_at, 0.5) + Vector2(0, 2), float_at]), Color(0.9, 0.9, 0.85, 0.7), 1.0)
+	ci.draw_circle(float_at, 2.5, Color8(196, 86, 64))
+	ci.draw_circle(float_at + Vector2(0, -1), 1.2, Color8(230, 226, 210))
+	ci.draw_arc(float_at + Vector2(0, 2), 5 + sin(t * 2.0), 0, TAU, 16, Color(0.8, 0.86, 0.8, 0.35), 1.0)
+
+
 static func stash(ci: CanvasItem, p: Vector2, owner_name: String, count: int) -> void:
 	ellipse(ci, p + Vector2(0, 4), 22, 7, SHADOW)
 	ci.draw_rect(Rect2(p + Vector2(-18, -22), Vector2(36, 24)), Color8(70, 54, 38))
@@ -202,6 +249,13 @@ static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
 			round_rect(ci, Rect2(p + Vector2(-5, -7) * s, Vector2(10, 16) * s), Color(0.55, 0.85, 1.0, 0.95), int(3 * s))
 			ci.draw_rect(Rect2(p + Vector2(-2.5, -11) * s, Vector2(5, 4) * s), Color8(74, 110, 138))
 			ci.draw_rect(Rect2(p + Vector2(-5, -1) * s, Vector2(10, 4) * s), Color("ffffff"))
+		"fish", "big_fish":
+			var z := s * (1.45 if kind == "big_fish" else 1.0)
+			var body := Color8(122, 140, 142) if kind == "fish" else Color8(108, 122, 104)
+			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(5, 0) * z, p + Vector2(9, -4) * z, p + Vector2(9, 4) * z]), body.darkened(0.25))
+			ellipse(ci, p + Vector2(-1, 0) * z, 7 * z, 3.6 * z, body)
+			ellipse(ci, p + Vector2(-1, 1.2) * z, 6 * z, 1.6 * z, body.lightened(0.3))
+			ci.draw_circle(p + Vector2(-5, -0.8) * z, 0.9 * z, Color8(30, 30, 30))
 
 
 # --- Survivors -------------------------------------------------------------------

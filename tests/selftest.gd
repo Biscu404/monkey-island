@@ -116,6 +116,76 @@ func _run() -> void:
 		palms1 += n
 	check(palms1 > palms0 or w.S.food_acc > food0, "coconuts regrow on world time")
 
+	# fishing: stand on the jetty, E casts, fish land in a hand and give Fishing XP
+	ann.slots = [null, null]
+	ann.act = ""
+	ann.pos = T.FISH_SPOT
+	check(w.find_target(ann.pos).get("kind", "") == "fish", "the jetty is a fishing spot")
+	w._on_cmd(1, "interact", 0)
+	check(ann.act == "fish" and is_equal_approx(ann.act_len, T.FISH_TIME), "E on the jetty casts (10 s at Fishing 0)")
+	var casts := 0
+	while ann.slots[0] == null and casts < 60:
+		if ann.act == "":
+			w._on_cmd(1, "interact", 0)
+		ann.act_len = 0.05   # don't wait 10 s per cast in the test
+		casts += 1
+		await wait(0.12)
+	check(ann.slots[0] != null and ann.slots[0].type == "fish", "a cast lands a raw fish (after %d casts)" % casts)
+	check(int(ann.xp.get("fishing", 0)) == T.FISH_XP, "a fish gives 10 Fishing XP")
+	ann.slots[0].born = w.S.time - T.DAY * 1.01
+	check(w._rotten(ann.slots[0]), "raw fish rots after a day")
+	check(Sk.fish_time(T.FISH_TIME, 1) < T.FISH_TIME and Sk.fish_chance(T.FISH_CHANCE, 2) > T.FISH_CHANCE and Sk.big_fish_chance(3) > 0.0 and Sk.big_fish_chance(2) == 0.0, "levels 1-3: faster, more reliable, big fish")
+	ann.xp["fishing"] = Sk.xp_for_level(4)
+	ann.slots = [null, null]
+	ann.act = ""
+	w._on_cmd(1, "interact", 0)
+	check(is_equal_approx(ann.act_len, T.FISH_TIME * 0.9), "Fishing 4 casts 10% faster")
+	casts = 0
+	while ann.slots[0] == null and casts < 60:
+		if ann.act == "":
+			w._on_cmd(1, "interact", 0)
+		ann.act_len = 0.05
+		casts += 1
+		await wait(0.12)
+	check(ann.slots[0] != null and float(ann.slots[0].get("keep", 1.0)) == 1.25, "Fishing 4 fish stay fresh 25% longer")
+	var lv_xp := {}
+	Sk.add_xp(lv_xp, "fishing", 999999)
+	check(lv_xp.fishing == Sk.xp_for_level(Sk.MAX_LEVEL), "XP stops at level 20")
+
+	# give: hand the held item to the nearest survivor
+	w.S.players["Bob"].asleep = false
+	bob.slots = [null, null]
+	bob.act = ""
+	ann.act = ""
+	ann.slots = [{"type": "coconut", "born": w.S.time}, null]
+	bob.pos = ann.pos + Vector2(30, 0)
+	w._on_cmd(1, "give", 0)
+	check(ann.act == "give" and ann.act_label == "Giving to Bob", "G starts a visible give to Bob")
+	await wait(T.TIME_GIVE + 0.3)
+	check(ann.slots[0] == null and bob.slots[0] != null and bob.slots[0].type == "coconut", "Bob gets the coconut")
+	bob.pos = ann.pos + Vector2(400, 0)
+	ann.slots[0] = {"type": "can", "born": 0.0}
+	w._on_cmd(1, "give", 0)
+	check(ann.act == "", "can't give to someone far away")
+	bob.pos = ann.pos + Vector2(30, 0)
+	bob.slots = [{"type": "can", "born": 0.0}, {"type": "can", "born": 0.0}]
+	w._on_cmd(1, "give", 0)
+	check(ann.act == "", "can't give to someone with full hands")
+	bob.slots = [null, null]
+	w._on_cmd(1, "give", 0)
+	ann.pos += Vector2(0, -5)   # tiny step: moving cancels
+	ann.input = Vector2(1, 0)
+	await wait(0.1)
+	ann.input = Vector2.ZERO
+	check(ann.act == "" and ann.slots[0] != null and bob.slots[0] == null, "moving cancels a give")
+
+	# time speed: only admins (and you on your own island)
+	var sp: float = w.S.speed
+	w._on_cmd(99, "speed", 1)
+	check(w.S.speed == sp, "a normal player can't change the time speed")
+	w._on_cmd(1, "speed", 1)
+	check(w.S.speed != sp, "you can on your own island")
+
 	# names belong to whoever first joined with them (secret key on their PC)
 	w._on_peer_disconnected(99)
 	check(w.S.players["Bob"].asleep, "Bob falls asleep when he leaves")
@@ -126,6 +196,13 @@ func _run() -> void:
 	check(w._join_player(52, "Cat", "key-cat") == "Cat", "Cat's owner wakes Cat")
 	check(not w.S.players["Cat"].asleep, "Cat is awake again")
 	check(w._join_player(53, "Cat", "key-cat") == "Cat" and w.S.players["Cat"].peer == 53, "owner reconnecting takes over the body")
+	w.admins = ["Cat", "Bob"]
+	sp = w.S.speed
+	w._on_cmd(53, "speed", 1)
+	check(w.S.speed != sp, "an admin listed in admins.txt can change the time speed")
+	sp = w.S.speed
+	w._on_cmd(99, "speed", 1)
+	check(w.S.speed == sp, "a listed name with no key yet isn't trusted as admin")
 	w._save()
 	var saved = str_to_var(FileAccess.get_file_as_string(TEST_SAVE))
 	check(saved.keys.get("Cat", "") == "key-cat" and not w.S.has("keys"), "keys are saved but never broadcast")

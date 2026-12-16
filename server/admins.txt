@@ -1,0 +1,7 @@
+# Island admins: one in-game name per line. Admins press T / Shift+T in the game to
+# change the island's time speed (x1, x10, x60, x600) for everyone.
+# A name only counts once it's tied to its owner's PC (the secret key made the first
+# time that name plays on this island), so nobody else can play under it.
+# A second admins.txt next to the island save (/var/lib/monkey-island/admins.txt)
+# also works and survives updates.
+Biscu
