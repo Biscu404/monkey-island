@@ -19,6 +19,9 @@ Items marked **(guess)** are my calls, not agreed yet. Change them freely. All n
   - Coconuts spoil 3 world days after picking. Cans and bottles never spoil **(guess)**.
 - **Actions take time and show a bar:** pick coconut 3 s, search wreck 4 s, drink at spring 3 s, eat/drink 2 s, build stash 3 s, take/store 1 s. Moving cancels an action. Getting hit interrupts it.
 - **Stash:** one per player **(guess)**, 6 items, anyone can take from it (theft is allowed).
+- **Fishing (Fishing skill, levels 1-4 built):** a jetty on the south-east beach. E casts: 10 s, 50% catch, raw fish = 25 food, rots in 1 world day. 10 Fishing XP per fish (level L to L+1 costs 50 + 25×L). Level 1 casts 10% faster, 2 catches 60%, 3 adds big fish (50 food, 10% of catches), 4 fish stay fresh 25% longer. Fish never run out **(skills doc; playtest whether this kills scarcity)**.
+- **Give:** G hands what you hold to the nearest awake survivor: 1.5 s bar everyone sees ("Giving to Bob"), cancelled by moving or a hit, fails if their hands are full. The server logs every give.
+- **Admins:** names in `server/admins.txt` (tied to their PC's key) change the island's time speed with T / Shift+T.
 - **Attack:** F or Space hits the nearest awake survivor in reach: small damage, knockback, interrupts their action.
 - **Chat:** Enter to talk. Speech bubbles only reach players within shouting range.
 - **Sleeping:** when you disconnect your body stays, asleep and protected (can't be hit, doesn't get hungry **(guess)**). Your stash is not protected. Press Play again to wake it. Your name is tied to a secret key saved on your PC, so nobody else can wake your body; they get Name2.

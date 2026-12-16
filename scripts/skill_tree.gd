@@ -76,16 +76,12 @@ func _add_test_xp(amount: int) -> void:
 	if not me.has("xp"):
 		me["xp"] = {}
 	var cur := int(me.xp.get(skill, 0))
-	var room := Sk.XP_CAP - Sk.total_xp(me.xp)
-	var add := mini(amount, mini(room, Sk.xp_for_level(Sk.MAX_LEVEL) - cur))
-	if add <= 0:
-		world._toast("At the skill cap. (Fading skills comes later.)" if room <= 0 else "%s is already maxed." % Sk.SKILLS[skill].name)
+	if Sk.total_xp(me.xp) >= Sk.XP_CAP or cur >= Sk.xp_for_level(Sk.MAX_LEVEL):
+		world._toast("At the skill cap. (Fading skills comes later.)" if cur < Sk.xp_for_level(Sk.MAX_LEVEL) else "%s is already maxed." % Sk.SKILLS[skill].name)
 		return
-	var before := Sk.level_of(cur)
-	me.xp[skill] = cur + add
-	var after := Sk.level_of(cur + add)
-	if after > before:
-		world._toast("%s %d!  %s" % [Sk.SKILLS[skill].name, after, Sk.SKILLS[skill].levels[after - 1][1]])
+	var lv: Array = Sk.add_xp(me.xp, skill, amount)
+	if lv[1] > lv[0]:
+		world._toast("%s %d!  %s" % [Sk.SKILLS[skill].name, lv[1], Sk.SKILLS[skill].levels[lv[1] - 1][1]])
 
 
 # ---------------------------------------------------------------------
@@ -162,7 +158,7 @@ func _draw() -> void:
 	# header
 	_label(p + Vector2(28, 44), "Skills", 28, CREAM)
 	var total := Sk.total_xp(_my_xp())
-	_label(p + Vector2(130, 42), "Total XP %s / %s   Skills can't be trained yet: this is the plan" % [_num(total), _num(Sk.XP_CAP)], 14, DIM)
+	_label(p + Vector2(130, 42), "Total XP %s / %s   Fishing levels 1-4 work now (fish at the jetty). The rest is the plan." % [_num(total), _num(Sk.XP_CAP)], 14, DIM)
 	close_btn = Rect2(p + Vector2(w - 52, 16), Vector2(34, 34))
 	Art.round_rect(self, close_btn, Color(1, 1, 1, 0.08), 8)
 	Art.text(self, close_btn.get_center() + Vector2(0, 7), "X", 18, CREAM, Color(0, 0, 0, 0))
@@ -252,6 +248,8 @@ func _draw_skill(area: Rect2) -> void:
 	else:
 		have = "Needs %s more XP" % _num(Sk.xp_for_level(shown) - xp)
 	_label(box.position + Vector2(box.size.x - 190, 34), have, 14, s.color.lightened(0.3) if shown <= lv else DIM)
+	var built := Sk.is_built(skill, shown)
+	_label(box.position + Vector2(box.size.x - 190, 56), "In the game now" if built else "Planned, not in the game yet", 12, GOLD if built else DIM)
 	test_btn = Rect2()
 	if _can_test():
 		test_btn = Rect2(box.position + Vector2(box.size.x - 190, box.size.y - 52), Vector2(172, 36))

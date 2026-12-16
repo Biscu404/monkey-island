@@ -12,6 +12,9 @@ const XP_BASE := 50          # level L -> L+1 costs XP_BASE + XP_STEP * L
 const XP_STEP := 25
 const XP_CAP := 11500        # total XP across all skills (about two masteries)
 
+# How many levels of each skill actually work in the game so far. The rest is the plan.
+const BUILT := {"fishing": 4}
+
 const ORDER := ["fishing", "gathering", "scavenging", "hunting", "fighting", "medicine", "sneaking", "endurance"]
 
 const SKILLS := {
@@ -259,3 +262,41 @@ static func total_xp(xp_by_skill: Dictionary) -> int:
 	for id in xp_by_skill:
 		t += int(xp_by_skill[id])
 	return t
+
+
+## Is this level of this skill in the game yet (or only planned)?
+static func is_built(id: String, level: int) -> bool:
+	return level <= int(BUILT.get(id, 0))
+
+
+## Add XP to one skill, within the per-skill max and the total cap.
+## Returns [levels before, levels after]. `xp_by_skill` is changed in place.
+static func add_xp(xp_by_skill: Dictionary, id: String, amount: int) -> Array:
+	var cur := int(xp_by_skill.get(id, 0))
+	var room := XP_CAP - total_xp(xp_by_skill)
+	var add := maxi(0, mini(amount, mini(room, xp_for_level(MAX_LEVEL) - cur)))
+	xp_by_skill[id] = cur + add
+	return [level_of(cur), level_of(cur + add)]
+
+
+# --- Fishing: what each level changes (levels 1-4 are built) --------------------
+# The base numbers live in tune.gd; these are the level perks from the skills doc.
+
+## Seconds per cast. Level 1 "Quicker casts": 10% faster.
+static func fish_time(base: float, level: int) -> float:
+	return base * (0.9 if level >= 1 else 1.0)
+
+
+## Chance a cast lands something. Level 2 "Steady line": 50% to 60%.
+static func fish_chance(base: float, level: int) -> float:
+	return base + (0.1 if level >= 2 else 0.0)
+
+
+## Chance a catch is a big fish. Level 3 "Big fish" perk: 10%.
+static func big_fish_chance(level: int) -> float:
+	return 0.1 if level >= 3 else 0.0
+
+
+## How much longer your fish stays fresh. Level 4 "Clean handling": 25% longer.
+static func fish_keep(level: int) -> float:
+	return 1.25 if level >= 4 else 1.0

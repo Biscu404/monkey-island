@@ -61,4 +61,7 @@ below are the same. Any other Linux host (Hetzner, DigitalOcean, ~€4-6/month) 
 - Restart: `ssh -i ~/.ssh/monkey_island_oracle ubuntu@IP sudo systemctl restart monkey-island`
 - The island save is `/var/lib/monkey-island/island.save` (plain text). Copy it off to back it up;
   delete it and restart for a fresh island.
-- Time speed: add `--speed 60` (or 1, 10, 600) to `ExecStart` in `monkey-island.service`, redeploy.
+- Time speed, live: island admins press **T** (faster) or **Shift+T** (slower) in the game. Admins are the names in
+  `server/admins.txt`, or in `/var/lib/monkey-island/admins.txt` on the server (that one survives updates).
+  A name only counts once its owner has played under it, so nobody else can take it. The speed is saved with the island.
+- Time speed at startup: add `--speed 60` (or 1, 10, 600) to `ExecStart` in `monkey-island.service`, redeploy.
