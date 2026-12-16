@@ -77,6 +77,11 @@ const STASH_GAP := 70.0             # min distance from other props
 const ISLAND_RADIUS := 560.0
 const WRECK_POS := Vector2(-290, 190)
 const SPAWN_POS := Vector2(-200, 250)
+# After dying you wait, then start a new survivor at one of these beaches (angles around the island).
+const RESPAWN_COOLDOWN := 120.0     # real seconds
+const RESPAWN_ANGLES := [0.3, 1.9, 3.4, 5.0]
+const RESPAWN_EDGE := 45.0          # how far inside the shore
+const KEEP_XP := 0.25               # share of each skill's XP a new survivor keeps
 const SPRING_POS := Vector2(180, -150)
 const FISH_SPOT := Vector2(377, 377)     # where you stand on the jetty (south-east beach)
 const FISH_WATER := Vector2(430, 430)    # where the float lands

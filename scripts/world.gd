@@ -32,6 +32,7 @@ var admins := []        # host only: names allowed to change the time speed (ser
 
 var S := {}             # the whole game state (host: authoritative, client: last snapshot)
 var peer_names := {}    # host only: peer id -> player name
+var respawn_at := {}    # host only: player name -> real ms when they may start a new survivor
 var keys := {}          # host only: player name -> secret key (kept out of the snapshots)
 
 # presentation only
@@ -197,6 +198,11 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 				multiplayer.multiplayer_peer.disconnect_peer(id))
 		return
 	var nm := _join_player(id, want, key)
+	if nm == "":
+		var who := want.strip_edges().substr(0, 16)
+		var left := int(ceil((respawn_at.get(who, 0) - Time.get_ticks_msec()) / 1000.0))
+		cl_kick.rpc_id(id, "You died. You can start a new survivor in %d s." % maxi(left, 1))
+		return
 	cl_welcome.rpc_id(id, nm, _is_admin(nm))
 	print("[mi] ", nm, " joined (peer ", id, ")")
 
@@ -297,6 +303,7 @@ func _new_world() -> Dictionary:
 		"wreck": T.WRECK_LOOT.duplicate(),
 		"stashes": [],
 		"corpses": [],
+		"legacy": {},
 		"ground": [],
 		"next_id": 1,
 		"food_acc": 0.0,
@@ -318,6 +325,8 @@ func _load_or_new() -> void:
 			p.act = ""
 		if not S.has("corpses"):
 			S["corpses"] = []
+		if not S.has("legacy"):
+			S["legacy"] = {}
 		keys = S.get("keys", {})
 		S.erase("keys")
 		print("[mi] loaded island, day ", int(S.time / T.DAY) + 1)
@@ -348,6 +357,8 @@ func _join_player(peer: int, want: String, key := "") -> String:
 	while not _can_take(nm, key):
 		nm = "%s%d" % [base, k]
 		k += 1
+	if peer != 1 and not S.players.has(nm) and respawn_at.get(nm, 0) > Time.get_ticks_msec():
+		return ""   # still in the respawn cooldown: the caller turns this into a message
 	if keys.get(nm, "") == "":
 		keys[nm] = key
 	if S.players.has(nm):
@@ -370,7 +381,15 @@ func _join_player(peer: int, want: String, key := "") -> String:
 			"cd": 0.0, "hurt": 0.0, "swing": 0.0, "stash": 0,
 			"xp": {},
 		}
-		_tell_all("%s crawled out of the wreck." % nm)
+		var np: Dictionary = S.players[nm]
+		if S.legacy.has(nm):   # a respawn: random beach, a quarter of the old skills
+			np.xp = S.legacy[nm]
+			S.legacy.erase(nm)
+			var a: float = T.RESPAWN_ANGLES.pick_random()
+			np.pos = Vector2.from_angle(a) * (Art.island_r(a) - T.RESPAWN_EDGE)
+			_tell_all("%s washed up on a beach." % nm)
+		else:
+			_tell_all("%s crawled out of the wreck." % nm)
 	peer_names[peer] = nm
 	return nm
 
@@ -588,6 +607,14 @@ func _die(p: Dictionary, cause: String) -> void:
 			leave.emit.call_deferred(msg)
 		else:
 			cl_died.rpc_id(peer, msg)
+	# the next survivor with this name keeps a small part of the skills (the pain, not the wipe)
+	var kept := {}
+	for id in p.get("xp", {}):
+		var v := int(float(p.xp[id]) * T.KEEP_XP)
+		if v > 0:
+			kept[id] = v
+	S.legacy[p.name] = kept
+	respawn_at[p.name] = Time.get_ticks_msec() + int(T.RESPAWN_COOLDOWN * 1000.0)
 	S.players.erase(p.name)   # keys[p.name] stays, so only the same player can reuse the name
 	_tell_all("%s died (%s)." % [p.name, cause])
 	print("[mi] ", p.name, " died: ", cause)

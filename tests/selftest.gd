@@ -97,6 +97,7 @@ func _run() -> void:
 	check(bob.hp == hp, "sleeping bodies can't be hit")
 	bob.asleep = false
 
+	ann.xp["fishing"] = 100
 	ann.hp = 5
 	ann.slots[0] = {"type": "can", "born": 0.0}
 	ann.cd = 0
@@ -105,10 +106,14 @@ func _run() -> void:
 	w._on_cmd(99, "attack", 0)
 	check(not w.S.players.has("Ann") and w.S.ground.size() >= 1, "killed: survivor is deleted, items drop")
 	check(w.S.corpses.size() == 1 and w.S.corpses[0].name == "Ann", "a corpse marks where Ann died")
-	# starting over: a brand-new survivor, no XP, full health
+	# starting over: a new survivor with 25% of the old XP, full health, random beach, after the cooldown
+	check(w._join_player(98, "Ann") == "", "cooldown blocks an immediate restart")
+	w.respawn_at.clear()
 	w._join_player(1, "Ann")
 	ann = w.S.players["Ann"]
-	check(ann.xp.is_empty() and ann.hp == 100.0 and ann.slots[0] == null, "new survivor starts from scratch")
+	check(ann.hp == 100.0 and ann.slots[0] == null and ann.pos.distance_to(T.SPAWN_POS) > 100.0, "new survivor: full health, empty hands, random beach")
+	check(int(ann.xp.get("fishing", 0)) == 25, "new survivor keeps 25% of the old skill XP")
+	ann.xp = {}
 	w._join_player(98, "Cy")
 	var cy: Dictionary = w.S.players["Cy"]
 	cy.hp = 0.0
