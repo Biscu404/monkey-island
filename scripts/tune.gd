@@ -6,7 +6,7 @@ const SAVE_VERSION := 1
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 3
+const PROTOCOL := 4
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -26,7 +26,7 @@ const REGEN_HP_PER_DAY := 100.0
 const REGEN_ABOVE := 30.0           # both bars above this -> heal
 const START_FOOD := 70.0
 const START_WATER := 70.0
-const RESPAWN_STAT := 50.0
+const CORPSE_DAYS := 2.0            # a body stays this many world days (its items stay until picked up or rotten)
 
 # --- Supply formula: spawned per day = awake players * daily need * season --
 const SEASON_MULT := 0.85
@@ -77,6 +77,11 @@ const STASH_GAP := 70.0             # min distance from other props
 const ISLAND_RADIUS := 560.0
 const WRECK_POS := Vector2(-290, 190)
 const SPAWN_POS := Vector2(-200, 250)
+# After dying you wait, then start a new survivor at one of these beaches (angles around the island).
+const RESPAWN_COOLDOWN := 120.0     # real seconds
+const RESPAWN_ANGLES := [0.3, 1.9, 3.4, 5.0]
+const RESPAWN_EDGE := 45.0          # how far inside the shore
+const KEEP_XP := 0.25               # share of each skill's XP a new survivor keeps
 const SPRING_POS := Vector2(180, -150)
 const FISH_SPOT := Vector2(377, 377)     # where you stand on the jetty (south-east beach)
 const FISH_WATER := Vector2(430, 430)    # where the float lands

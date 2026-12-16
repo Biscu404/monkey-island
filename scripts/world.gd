@@ -32,6 +32,7 @@ var admins := []        # host only: names allowed to change the time speed (ser
 
 var S := {}             # the whole game state (host: authoritative, client: last snapshot)
 var peer_names := {}    # host only: peer id -> player name
+var respawn_at := {}    # host only: player name -> real ms when they may start a new survivor
 var keys := {}          # host only: player name -> secret key (kept out of the snapshots)
 
 # presentation only
@@ -197,6 +198,11 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 				multiplayer.multiplayer_peer.disconnect_peer(id))
 		return
 	var nm := _join_player(id, want, key)
+	if nm == "":
+		var who := want.strip_edges().substr(0, 16)
+		var left := int(ceil((respawn_at.get(who, 0) - Time.get_ticks_msec()) / 1000.0))
+		cl_kick.rpc_id(id, "You died. You can start a new survivor in %d s." % maxi(left, 1))
+		return
 	cl_welcome.rpc_id(id, nm, _is_admin(nm))
 	print("[mi] ", nm, " joined (peer ", id, ")")
 
@@ -249,6 +255,12 @@ func cl_kick(reason: String) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
+func cl_died(msg: String) -> void:
+	kicked = msg
+	leave.emit(msg)
+
+
+@rpc("authority", "call_remote", "reliable")
 func cl_toast(msg: String) -> void:
 	_toast(msg)
 
@@ -290,6 +302,8 @@ func _new_world() -> Dictionary:
 		"spring": T.SPRING_START,
 		"wreck": T.WRECK_LOOT.duplicate(),
 		"stashes": [],
+		"corpses": [],
+		"legacy": {},
 		"ground": [],
 		"next_id": 1,
 		"food_acc": 0.0,
@@ -309,6 +323,10 @@ func _load_or_new() -> void:
 			p.peer = 0
 			p.input = Vector2.ZERO
 			p.act = ""
+		if not S.has("corpses"):
+			S["corpses"] = []
+		if not S.has("legacy"):
+			S["legacy"] = {}
 		keys = S.get("keys", {})
 		S.erase("keys")
 		print("[mi] loaded island, day ", int(S.time / T.DAY) + 1)
@@ -339,6 +357,8 @@ func _join_player(peer: int, want: String, key := "") -> String:
 	while not _can_take(nm, key):
 		nm = "%s%d" % [base, k]
 		k += 1
+	if peer != 1 and not S.players.has(nm) and respawn_at.get(nm, 0) > Time.get_ticks_msec():
+		return ""   # still in the respawn cooldown: the caller turns this into a message
 	if keys.get(nm, "") == "":
 		keys[nm] = key
 	if S.players.has(nm):
@@ -361,7 +381,15 @@ func _join_player(peer: int, want: String, key := "") -> String:
 			"cd": 0.0, "hurt": 0.0, "swing": 0.0, "stash": 0,
 			"xp": {},
 		}
-		_tell_all("%s crawled out of the wreck." % nm)
+		var np: Dictionary = S.players[nm]
+		if S.legacy.has(nm):   # a respawn: random beach, a quarter of the old skills
+			np.xp = S.legacy[nm]
+			S.legacy.erase(nm)
+			var a: float = T.RESPAWN_ANGLES.pick_random()
+			np.pos = Vector2.from_angle(a) * (Art.island_r(a) - T.RESPAWN_EDGE)
+			_tell_all("%s washed up on a beach." % nm)
+		else:
+			_tell_all("%s crawled out of the wreck." % nm)
 	peer_names[peer] = nm
 	return nm
 
@@ -389,12 +417,12 @@ func _load_admins() -> void:
 
 
 func _can_take(nm: String, key: String) -> bool:
+	var owner_key: String = keys.get(nm, "")
+	if owner_key != "":   # a name stays tied to its key, even after that survivor died
+		return owner_key == key
 	if not S.players.has(nm):
 		return true
-	var owner_key: String = keys.get(nm, "")
-	if owner_key == "":
-		return S.players[nm].asleep   # old saves / local players: first come
-	return owner_key == key and key != ""
+	return S.players[nm].asleep   # old saves / local players: first come
 
 
 func _player_of(peer: int) -> Dictionary:
@@ -482,7 +510,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 	elif p.hunger > T.REGEN_ABOVE and p.thirst > T.REGEN_ABOVE:
 		p.hp = minf(100.0, p.hp + T.REGEN_HP_PER_DAY / T.DAY * gdt)
 	if p.hp <= 0:
-		_faint(p, "You fainted from hunger and thirst...")
+		_die(p, "hunger and thirst")
 
 
 func _clamp_island(pos: Vector2) -> Vector2:
@@ -535,6 +563,7 @@ func _spoil() -> void:
 	for st in S.stashes:
 		st.items = st.items.filter(func(it): return not _rotten(it))
 	S.ground = S.ground.filter(func(g): return not _rotten(g.item))
+	S.corpses = S.corpses.filter(func(c): return S.time - c.died < T.CORPSE_DAYS * T.DAY)
 
 
 func _new_item(kind: String) -> Dictionary:
@@ -560,17 +589,35 @@ func _drop_at(pos: Vector2, it: Dictionary) -> void:
 	S.next_id += 1
 
 
-func _faint(p: Dictionary, msg: String) -> void:
+## Permanent death. The survivor is gone for good: skills, XP and name-bound body are
+## deleted. Their items drop where they fell and a corpse marks the spot (others can loot).
+## The player has to start a new survivor from the menu.
+func _die(p: Dictionary, cause: String) -> void:
 	for i in 2:
 		if p.slots[i] != null:
 			_drop_at(p.pos, p.slots[i])
 			p.slots[i] = null
-	p.pos = T.SPAWN_POS + Vector2(randf_range(-30, 30), randf_range(-15, 15))
-	p.hunger = maxf(p.hunger, T.RESPAWN_STAT)
-	p.thirst = maxf(p.thirst, T.RESPAWN_STAT)
-	p.hp = 100.0
-	p.act = ""
-	_tell(p, msg + " You wake up by the wreck.")
+	S.corpses.append({"id": S.next_id, "name": p.name, "pos": p.pos, "color": p.color, "died": S.time})
+	S.next_id += 1
+	var peer: int = p.peer
+	var msg := "You died: %s. Your skills are gone for good. Press Play to start a new survivor." % cause
+	if peer != 0:
+		peer_names.erase(peer)
+		if peer == 1 and not dedicated:
+			leave.emit.call_deferred(msg)
+		else:
+			cl_died.rpc_id(peer, msg)
+	# the next survivor with this name keeps a small part of the skills (the pain, not the wipe)
+	var kept := {}
+	for id in p.get("xp", {}):
+		var v := int(float(p.xp[id]) * T.KEEP_XP)
+		if v > 0:
+			kept[id] = v
+	S.legacy[p.name] = kept
+	respawn_at[p.name] = Time.get_ticks_msec() + int(T.RESPAWN_COOLDOWN * 1000.0)
+	S.players.erase(p.name)   # keys[p.name] stays, so only the same player can reuse the name
+	_tell_all("%s died (%s)." % [p.name, cause])
+	print("[mi] ", p.name, " died: ", cause)
 
 
 ## What's the closest thing this position could interact with? Shared by host
@@ -892,8 +939,8 @@ func _attack(p: Dictionary) -> void:
 	else:
 		_tell(target, "%s hit you!" % p.name)
 	if target.hp <= 0:
-		_tell(p, "You knocked out %s." % target.name)
-		_faint(target, "%s knocked you out." % p.name)
+		_tell(p, "You killed %s." % target.name)
+		_die(target, "killed by %s" % p.name)
 
 
 func _on_chat(peer: int, msg: String) -> void:
@@ -1040,6 +1087,9 @@ func _draw() -> void:
 		return
 	Art.spring(self, T.SPRING_POS, S.spring, clock)
 	Art.jetty(self, T.FISH_SPOT, T.FISH_WATER, clock)
+	for c in S.corpses:
+		Art.survivor(self, c.pos, c.color, 1.0, true, 0.0, 0.0, false, 0.0, clock, true)
+		Art.text(self, c.pos + Vector2(0, -30), c.name + " (died)", 11, Color(1, 1, 1, 0.8))
 	for g in S.ground:
 		Art.ellipse(self, g.pos + Vector2(0, 7), 7, 3, Art.SHADOW)
 		Art.item(self, g.pos, g.item.type)

@@ -11,7 +11,7 @@ Items marked **(guess)** are my calls, not agreed yet. Change them freely. All n
 - **Movement:** WASD / arrows, live speed. No collisions with props yet **(guess)**.
 - **Time dial:** every survival timer (hunger, thirst, regrowth, spoilage, healing) runs on world time. Set on the server (`--speed`), x1 / x10 / x60 / x600; in offline practice **T** cycles it. New islands start at **x60** (test mode). Actions and movement are always real time.
 - **Needs:** hunger empties in 1 world day, thirst in half a day. When either is empty you lose health. Eat and drink while both are above 30 to heal slowly.
-- **Fainting (guess):** at 0 health you faint, drop what you hold, and wake up at the wreck with half food and water.
+- **Death is permanent:** at 0 health (starved, dehydrated or beaten) you die. Your items drop where you fell, a body marks the spot for 2 world days, and your skills and XP are gone. You start over as a brand-new survivor from the menu (same name allowed, only your own key can use it).
 - **Hands:** exactly 2 slots, one item each, no stacking.
 - **Food and water:**
   - Plane wreck: finite opening loot (8 cans of beans, 8 water bottles). Searching takes 4 s and gives one random item.
