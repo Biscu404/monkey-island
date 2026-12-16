@@ -249,6 +249,12 @@ func cl_kick(reason: String) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
+func cl_died(msg: String) -> void:
+	kicked = msg
+	leave.emit(msg)
+
+
+@rpc("authority", "call_remote", "reliable")
 func cl_toast(msg: String) -> void:
 	_toast(msg)
 
@@ -290,6 +296,7 @@ func _new_world() -> Dictionary:
 		"spring": T.SPRING_START,
 		"wreck": T.WRECK_LOOT.duplicate(),
 		"stashes": [],
+		"corpses": [],
 		"ground": [],
 		"next_id": 1,
 		"food_acc": 0.0,
@@ -309,6 +316,8 @@ func _load_or_new() -> void:
 			p.peer = 0
 			p.input = Vector2.ZERO
 			p.act = ""
+		if not S.has("corpses"):
+			S["corpses"] = []
 		keys = S.get("keys", {})
 		S.erase("keys")
 		print("[mi] loaded island, day ", int(S.time / T.DAY) + 1)
@@ -389,12 +398,12 @@ func _load_admins() -> void:
 
 
 func _can_take(nm: String, key: String) -> bool:
+	var owner_key: String = keys.get(nm, "")
+	if owner_key != "":   # a name stays tied to its key, even after that survivor died
+		return owner_key == key
 	if not S.players.has(nm):
 		return true
-	var owner_key: String = keys.get(nm, "")
-	if owner_key == "":
-		return S.players[nm].asleep   # old saves / local players: first come
-	return owner_key == key and key != ""
+	return S.players[nm].asleep   # old saves / local players: first come
 
 
 func _player_of(peer: int) -> Dictionary:
@@ -482,7 +491,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 	elif p.hunger > T.REGEN_ABOVE and p.thirst > T.REGEN_ABOVE:
 		p.hp = minf(100.0, p.hp + T.REGEN_HP_PER_DAY / T.DAY * gdt)
 	if p.hp <= 0:
-		_faint(p, "You fainted from hunger and thirst...")
+		_die(p, "hunger and thirst")
 
 
 func _clamp_island(pos: Vector2) -> Vector2:
@@ -535,6 +544,7 @@ func _spoil() -> void:
 	for st in S.stashes:
 		st.items = st.items.filter(func(it): return not _rotten(it))
 	S.ground = S.ground.filter(func(g): return not _rotten(g.item))
+	S.corpses = S.corpses.filter(func(c): return S.time - c.died < T.CORPSE_DAYS * T.DAY)
 
 
 func _new_item(kind: String) -> Dictionary:
@@ -560,17 +570,27 @@ func _drop_at(pos: Vector2, it: Dictionary) -> void:
 	S.next_id += 1
 
 
-func _faint(p: Dictionary, msg: String) -> void:
+## Permanent death. The survivor is gone for good: skills, XP and name-bound body are
+## deleted. Their items drop where they fell and a corpse marks the spot (others can loot).
+## The player has to start a new survivor from the menu.
+func _die(p: Dictionary, cause: String) -> void:
 	for i in 2:
 		if p.slots[i] != null:
 			_drop_at(p.pos, p.slots[i])
 			p.slots[i] = null
-	p.pos = T.SPAWN_POS + Vector2(randf_range(-30, 30), randf_range(-15, 15))
-	p.hunger = maxf(p.hunger, T.RESPAWN_STAT)
-	p.thirst = maxf(p.thirst, T.RESPAWN_STAT)
-	p.hp = 100.0
-	p.act = ""
-	_tell(p, msg + " You wake up by the wreck.")
+	S.corpses.append({"id": S.next_id, "name": p.name, "pos": p.pos, "color": p.color, "died": S.time})
+	S.next_id += 1
+	var peer: int = p.peer
+	var msg := "You died: %s. Your skills are gone for good. Press Play to start a new survivor." % cause
+	if peer != 0:
+		peer_names.erase(peer)
+		if peer == 1 and not dedicated:
+			leave.emit.call_deferred(msg)
+		else:
+			cl_died.rpc_id(peer, msg)
+	S.players.erase(p.name)   # keys[p.name] stays, so only the same player can reuse the name
+	_tell_all("%s died (%s)." % [p.name, cause])
+	print("[mi] ", p.name, " died: ", cause)
 
 
 ## What's the closest thing this position could interact with? Shared by host
@@ -892,8 +912,8 @@ func _attack(p: Dictionary) -> void:
 	else:
 		_tell(target, "%s hit you!" % p.name)
 	if target.hp <= 0:
-		_tell(p, "You knocked out %s." % target.name)
-		_faint(target, "%s knocked you out." % p.name)
+		_tell(p, "You killed %s." % target.name)
+		_die(target, "killed by %s" % p.name)
 
 
 func _on_chat(peer: int, msg: String) -> void:
@@ -1040,6 +1060,9 @@ func _draw() -> void:
 		return
 	Art.spring(self, T.SPRING_POS, S.spring, clock)
 	Art.jetty(self, T.FISH_SPOT, T.FISH_WATER, clock)
+	for c in S.corpses:
+		Art.survivor(self, c.pos, c.color, 1.0, true, 0.0, 0.0, false, 0.0, clock, true)
+		Art.text(self, c.pos + Vector2(0, -30), c.name + " (died)", 11, Color(1, 1, 1, 0.8))
 	for g in S.ground:
 		Art.ellipse(self, g.pos + Vector2(0, 7), 7, 3, Art.SHADOW)
 		Art.item(self, g.pos, g.item.type)

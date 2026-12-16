@@ -103,7 +103,20 @@ func _run() -> void:
 	bob.cd = 0
 	bob.pos = ann.pos + Vector2(10, 0)
 	w._on_cmd(99, "attack", 0)
-	check(ann.hp == 100 and ann.slots[0] == null and w.S.ground.size() >= 1, "knocked out: drops items, wakes at wreck")
+	check(not w.S.players.has("Ann") and w.S.ground.size() >= 1, "killed: survivor is deleted, items drop")
+	check(w.S.corpses.size() == 1 and w.S.corpses[0].name == "Ann", "a corpse marks where Ann died")
+	# starting over: a brand-new survivor, no XP, full health
+	w._join_player(1, "Ann")
+	ann = w.S.players["Ann"]
+	check(ann.xp.is_empty() and ann.hp == 100.0 and ann.slots[0] == null, "new survivor starts from scratch")
+	w._join_player(98, "Cy")
+	var cy: Dictionary = w.S.players["Cy"]
+	cy.hp = 0.0
+	w._tick_player(cy, 0.01, 0.01)
+	check(not w.S.players.has("Cy") and w.S.corpses.size() == 2, "dying of hunger/thirst/hp 0 is permanent too")
+	w.S.time += T.CORPSE_DAYS * T.DAY + 10.0
+	w._spoil()
+	check(w.S.corpses.is_empty(), "old corpses fade away")
 
 	var food0: float = w.S.food_acc
 	var palms0 := 0

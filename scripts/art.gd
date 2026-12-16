@@ -302,12 +302,14 @@ static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Di
 			ci.draw_rect(Rect2(top_left + Vector2(x * u, j * u), Vector2(u, u)), col)
 
 
-static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep: bool, hurt: float, phase: float, moving: bool, swing: float, t: float) -> void:
+static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep: bool, hurt: float, phase: float, moving: bool, swing: float, t: float, dead := false) -> void:
 	var shirt := Color.from_hsv(col.h, col.s * 0.45, col.v * 0.62)
 	var pal := SKIN.duplicate()
 	pal["T"] = shirt
 	pal["t"] = shirt.darkened(0.22)
 	var tint := Color(0.8, 0.15, 0.1, clampf(hurt * 2.5, 0.0, 0.6))
+	if dead:
+		tint = Color(0.35, 0.37, 0.42, 0.6)
 	p = p.snapped(Vector2(2, 2))
 	ellipse(ci, p + Vector2(0, 1), 12, 4, Color(0, 0, 0, 0.22))
 	if asleep:
@@ -316,6 +318,11 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 		ci.draw_set_transform(c, -PI / 2.0)
 		_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint)
 		ci.draw_set_transform(Vector2.ZERO)
+		if dead:
+			var g := p + Vector2(22, -4)
+			ci.draw_line(g, g + Vector2(0, -16), Color("6b5a43"), 3.0)
+			ci.draw_line(g + Vector2(-5, -11), g + Vector2(5, -11), Color("6b5a43"), 3.0)
+			return
 		var z := fmod(t * 0.6, 1.0)
 		text(ci, c + Vector2(16 + z * 8, -12 - z * 14), "z", 10, Color(1, 1, 1, 0.8 - z * 0.8))
 		return

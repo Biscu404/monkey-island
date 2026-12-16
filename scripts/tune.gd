@@ -6,7 +6,7 @@ const SAVE_VERSION := 1
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 3
+const PROTOCOL := 4
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -26,7 +26,7 @@ const REGEN_HP_PER_DAY := 100.0
 const REGEN_ABOVE := 30.0           # both bars above this -> heal
 const START_FOOD := 70.0
 const START_WATER := 70.0
-const RESPAWN_STAT := 50.0
+const CORPSE_DAYS := 2.0            # a body stays this many world days (its items stay until picked up or rotten)
 
 # --- Supply formula: spawned per day = awake players * daily need * season --
 const SEASON_MULT := 0.85
