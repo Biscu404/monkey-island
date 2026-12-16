@@ -1,8 +1,18 @@
 extends RefCounted
-## Cute shapes drawn in code. Every function takes the CanvasItem to draw on,
-## so the world and the HUD can share them. No art files needed yet.
+## Drawing helpers. Every function takes the CanvasItem to draw on, so the world
+## and the HUD can share them. The island itself (ground, trees, palms) is pixel art
+## in art/, painted by tools/gen_island_art.py; one art pixel = 2 world units.
 
 const T = preload("res://scripts/tune.gd")
+const Forest = preload("res://scripts/forest.gd")
+const GROUND = preload("res://art/ground.png")
+const TRUNKS = preload("res://art/trunks.png")
+const CANOPY = preload("res://art/canopy.png")
+const PALM = preload("res://art/palm.png")
+const SEA := Color8(42, 74, 86)
+const MAP_SIZE := Vector2(1600, 1600)
+
+static var _canopy_img: Image
 
 const SHADOW := Color(0, 0, 0, 0.16)
 const INK := Color("3b2f2f")
@@ -54,121 +64,93 @@ static func _ring(scale: float, add: float, wob: float, phase: float) -> PackedV
 
 
 static func island(ci: CanvasItem, t: float, decor: Array) -> void:
-	ci.draw_rect(Rect2(-4000, -4000, 8000, 8000), Color("4cbfe6"))
-	# sparkly sea dots
+	ci.draw_rect(Rect2(-4000, -4000, 8000, 8000), SEA)
+	ci.draw_texture_rect(GROUND, Rect2(Forest.ORIGIN, MAP_SIZE), false)
+	# slow glints drifting on the water
 	for d in decor:
 		if d[0] == "wave":
-			var p: Vector2 = d[1] + Vector2(sin(t * 0.7 + d[2]) * 8.0, 0)
-			ci.draw_line(p, p + Vector2(10, 0), Color(1, 1, 1, 0.35 + 0.2 * sin(t * 2.0 + d[2])), 2.0)
-	# shallow water and foam, gently breathing
-	ci.draw_colored_polygon(_ring(1.0, 80.0 + sin(t * 0.9) * 5.0, 6.0, t * 0.3), Color("73d3f0"))
-	ci.draw_colored_polygon(_ring(1.0, 46.0 + sin(t * 1.1) * 4.0, 5.0, t * 0.4), Color("a3e5f6"))
-	ci.draw_colored_polygon(_ring(1.0, 16.0 + sin(t * 1.6) * 4.0, 3.0, t * 0.6), Color("eefcff"))
-	# sand, wet edge, grass
-	ci.draw_colored_polygon(_ring(1.0, 0.0, 0.0, 0.0), Color("f2d38f"))
-	ci.draw_colored_polygon(_ring(0.97, 0.0, 0.0, 0.0), Color("f8e2a8"))
-	ci.draw_colored_polygon(_ring(0.70, 0.0, 14.0, 0.5), Color("7fca5e"))
-	ci.draw_colored_polygon(_ring(0.62, 0.0, 16.0, 2.0), Color("8fd86b"))
-	for d in decor:
-		match d[0]:
-			"flower":
-				var p: Vector2 = d[1]
-				for k in 5:
-					ci.draw_circle(p + Vector2.from_angle(TAU * k / 5.0) * 3.0, 2.4, d[3])
-				ci.draw_circle(p, 1.8, Color("fff3b0"))
-			"tuft":
-				var p: Vector2 = d[1]
-				for k in 3:
-					ci.draw_line(p, p + Vector2(-4 + k * 4, -7 + absf(k - 1) * 2), Color("5fae47"), 2.0)
-			"shell":
-				ellipse(ci, d[1], 4, 3, Color("ffd6e0"))
-				ci.draw_line(d[1] + Vector2(0, -2), d[1] + Vector2(0, 2), Color("e8a8b8"), 1.0)
-			"rock":
-				ellipse(ci, d[1] + Vector2(0, 3), 9, 4, SHADOW)
-				ellipse(ci, d[1], 9, 6, Color("b9b4ac"))
-				ellipse(ci, d[1] + Vector2(-2, -2), 4, 2, Color("d8d4cd"))
+			var p: Vector2 = d[1] + Vector2(sin(t * 0.5 + d[2]) * 6.0, 0)
+			var a := 0.10 + 0.10 * sin(t * 1.3 + d[2])
+			if a > 0.08:
+				ci.draw_rect(Rect2(p.snapped(Vector2(2, 2)), Vector2(8, 2)), Color(0.75, 0.82, 0.76, a))
+
+
+## The leaf roof, drawn on its own node above everyone (see world.gd).
+static func canopy(ci: CanvasItem) -> void:
+	ci.draw_texture_rect(CANOPY, Rect2(Forest.ORIGIN, MAP_SIZE), false)
+
+
+## True when this world position is under the tree leaves.
+static func under_canopy(pos: Vector2) -> bool:
+	if _canopy_img == null:
+		_canopy_img = CANOPY.get_image()
+		if _canopy_img == null:
+			return false
+		if _canopy_img.is_compressed():
+			_canopy_img.decompress()
+	var px := Vector2i(((pos - Forest.ORIGIN) / Forest.UNIT).floor())
+	if px.x < 0 or px.y < 0 or px.x >= _canopy_img.get_width() or px.y >= _canopy_img.get_height():
+		return false
+	return _canopy_img.get_pixelv(px).a > 0.5
+
+
+static func trunk_rect(i: int) -> Rect2:
+	var r: Rect2 = Forest.TREES[i][1]
+	return Rect2(Forest.ORIGIN + r.position * Forest.UNIT, r.size * Forest.UNIT)
+
+
+## see_through: you're standing behind this trunk, so draw it faint.
+static func tree_trunk(ci: CanvasItem, i: int, see_through := false) -> void:
+	var r: Rect2 = Forest.TREES[i][1]
+	ci.draw_texture_rect_region(TRUNKS, trunk_rect(i), r, Color(1, 1, 1, 0.4 if see_through else 1.0))
 
 
 static func make_decor() -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var out := []
-	for i in 140:
+	for i in 160:
 		var a := rng.randf() * TAU
-		out.append(["wave", Vector2.from_angle(a) * rng.randf_range(T.ISLAND_RADIUS + 120, 1500), rng.randf() * 10.0])
-	var flower_cols := [Color("ff8fb1"), Color("ffffff"), Color("ffd166"), Color("c9a7ff")]
-	for i in 60:
-		var a := rng.randf() * TAU
-		var p := Vector2.from_angle(a) * island_r(a) * rng.randf() * 0.6
-		if _near_prop(p):
-			continue
-		out.append(["flower" if i % 3 == 0 else "tuft", p, 0, flower_cols[i % flower_cols.size()]])
-	for i in 18:
-		var a := rng.randf() * TAU
-		var p := Vector2.from_angle(a) * island_r(a) * rng.randf_range(0.76, 0.92)
-		if _near_prop(p):
-			continue
-		out.append(["shell" if i % 2 == 0 else "rock", p])
+		out.append(["wave", Vector2.from_angle(a) * rng.randf_range(T.ISLAND_RADIUS + 70, 1400), rng.randf() * 10.0])
 	return out
-
-
-static func _near_prop(p: Vector2) -> bool:
-	if p.distance_to(T.WRECK_POS) < 110 or p.distance_to(T.SPRING_POS) < 60:
-		return true
-	for q in T.PALMS:
-		if p.distance_to(q) < 30:
-			return true
-	return false
 
 
 # --- Props --------------------------------------------------------------------
 
 static func palm(ci: CanvasItem, p: Vector2, coconuts: int, t: float) -> void:
-	ellipse(ci, p + Vector2(8, 2), 30, 9, SHADOW)
-	var top := p + Vector2(12, -66)
-	for i in 8:
-		var k := i / 8.0
-		var c := p.lerp(top, k) + Vector2(-sin(k * PI) * 8.0, 0)
-		ci.draw_circle(c, 7.5 - k * 2.5, Color("a5703f") if i % 2 == 0 else Color("8f5d31"))
-	var sway := sin(t * 1.4 + p.x * 0.01) * 0.07
-	var leaf_cols := [Color("3fae5a"), Color("52c46b")]
-	for i in 7:
-		var a := PI + i * (PI / 6.0) + sway
-		var dir := Vector2.from_angle(a)
-		var tip := top + dir * 40.0 + Vector2(0, absf(cos(a)) * 16.0)
-		var mid := top.lerp(tip, 0.5) + Vector2(0, -4)
-		var perp := (tip - top).orthogonal().normalized() * 8.0
-		ci.draw_colored_polygon(PackedVector2Array([top, mid + perp, tip, mid - perp]), leaf_cols[i % 2])
+	var size := Vector2(PALM.get_width(), PALM.get_height()) * Forest.UNIT
+	ci.draw_texture_rect(PALM, Rect2(p - Forest.PALM_ANCHOR * Forest.UNIT, size), false)
+	var top := p + Vector2(12, -56)
 	for i in coconuts:
-		var c := top + Vector2(-7 + i * 7, 7 + (i % 2) * 3)
-		ci.draw_circle(c, 5.5, Color("6e4320"))
-		ci.draw_circle(c + Vector2(-1.5, -1.5), 1.6, Color("9a6a3e"))
+		var c := top + Vector2(-6 + i * 5, 2 + (i % 2) * 3)
+		ci.draw_rect(Rect2(c.snapped(Vector2(2, 2)), Vector2(4, 4)), Color8(72, 54, 36))
+		ci.draw_rect(Rect2(c.snapped(Vector2(2, 2)), Vector2(2, 2)), Color8(104, 80, 54))
 
 
 static func wreck(ci: CanvasItem, p: Vector2, remaining: int, t: float) -> void:
 	ellipse(ci, p + Vector2(0, 26), 95, 18, SHADOW)
-	var body := Color("e4ebf2")
-	var edge := Color("9fb0c0")
+	var body := Color8(170, 172, 166)
+	var edge := Color8(112, 116, 116)
 	# loose wing in the sand
-	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-20, 14), p + Vector2(40, 14), p + Vector2(70, 44), p + Vector2(-10, 44)]), Color("c9d3dc"))
+	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-20, 14), p + Vector2(40, 14), p + Vector2(70, 44), p + Vector2(-10, 44)]), Color8(140, 144, 140))
 	# tail fin lying apart
-	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-118, 20), p + Vector2(-92, -18), p + Vector2(-78, -16), p + Vector2(-84, 22)]), Color("d24f45"))
+	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-118, 20), p + Vector2(-92, -18), p + Vector2(-78, -16), p + Vector2(-84, 22)]), Color8(128, 70, 58))
 	# fuselage
 	ci.draw_circle(p + Vector2(48, -4), 22, edge)
 	ci.draw_rect(Rect2(p + Vector2(-62, -26), Vector2(112, 44)), edge)
 	ci.draw_circle(p + Vector2(48, -4), 20, body)
 	ci.draw_rect(Rect2(p + Vector2(-60, -24), Vector2(110, 40)), body)
-	ci.draw_rect(Rect2(p + Vector2(-60, -2), Vector2(120, 6)), Color("e2584d"))
+	ci.draw_rect(Rect2(p + Vector2(-60, -2), Vector2(120, 6)), Color8(128, 70, 58))
 	for i in 5:
-		ci.draw_circle(p + Vector2(-44 + i * 18, -12), 5, Color("5bb8ea"))
-		ci.draw_circle(p + Vector2(-45 + i * 18, -13.5), 1.8, Color(1, 1, 1, 0.8))
+		ci.draw_circle(p + Vector2(-44 + i * 18, -12), 5, Color8(60, 82, 92))
+		ci.draw_circle(p + Vector2(-45 + i * 18, -13.5), 1.8, Color(0.8, 0.85, 0.8, 0.5))
 	# torn back end
-	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-62, -26), p + Vector2(-70, -14), p + Vector2(-65, -6), p + Vector2(-72, 4), p + Vector2(-62, 18)]), Color("6d7a87"))
+	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-62, -26), p + Vector2(-70, -14), p + Vector2(-65, -6), p + Vector2(-72, 4), p + Vector2(-62, 18)]), Color8(70, 72, 72))
 	# crates spilled out = loot left
 	for i in mini(remaining, 5):
 		var c := p + Vector2(-50 + i * 20, 30 + (i % 2) * 6)
-		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 12)), Color("c08a4b"))
-		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 3)), Color("9c6b34"))
+		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 12)), Color8(122, 94, 64))
+		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 3)), Color8(90, 68, 46))
 	# smoke while there's still stuff to find
 	if remaining > 0:
 		for i in 3:
@@ -177,30 +159,30 @@ static func wreck(ci: CanvasItem, p: Vector2, remaining: int, t: float) -> void:
 
 
 static func spring(ci: CanvasItem, p: Vector2, charges: int, t: float) -> void:
-	ellipse(ci, p, 50, 30, Color("7c8a7a"))
-	ellipse(ci, p, 46, 27, Color("3fa7d9"))
+	ellipse(ci, p, 50, 30, Color8(78, 84, 70))
+	ellipse(ci, p, 46, 27, Color8(46, 80, 88))
 	var fill := clampf(charges / float(T.SPRING_MAX), 0.0, 1.0)
-	ellipse(ci, p + Vector2(0, 2), 40 * (0.35 + 0.65 * fill), 22 * (0.35 + 0.65 * fill), Color("7fd8f7"))
+	ellipse(ci, p + Vector2(0, 2), 40 * (0.35 + 0.65 * fill), 22 * (0.35 + 0.65 * fill), Color8(78, 120, 120))
 	for i in 6:
 		var a := TAU * i / 6.0 + 0.3
 		var r := p + Vector2(cos(a) * 50, sin(a) * 30)
-		ellipse(ci, r, 9, 6, Color("b9b4ac"))
-		ellipse(ci, r + Vector2(-2, -2), 4, 2, Color("d8d4cd"))
+		ellipse(ci, r, 9, 6, Color8(100, 98, 90))
+		ellipse(ci, r + Vector2(-2, -2), 4, 2, Color8(140, 136, 122))
 	for i in charges:
 		var a := TAU * i / maxf(1, charges) + t * 0.5
 		var s := p + Vector2(cos(a) * 22, sin(a) * 11)
 		var tw := 2.0 + 1.5 * sin(t * 4.0 + i)
-		ci.draw_line(s - Vector2(tw, 0), s + Vector2(tw, 0), Color.WHITE, 1.5)
-		ci.draw_line(s - Vector2(0, tw), s + Vector2(0, tw), Color.WHITE, 1.5)
+		ci.draw_line(s - Vector2(tw, 0), s + Vector2(tw, 0), Color(0.85, 0.9, 0.85, 0.7), 1.5)
+		ci.draw_line(s - Vector2(0, tw), s + Vector2(0, tw), Color(0.85, 0.9, 0.85, 0.7), 1.5)
 
 
 static func stash(ci: CanvasItem, p: Vector2, owner_name: String, count: int) -> void:
 	ellipse(ci, p + Vector2(0, 4), 22, 7, SHADOW)
-	ci.draw_rect(Rect2(p + Vector2(-18, -22), Vector2(36, 24)), Color("8a5a2b"))
-	ci.draw_rect(Rect2(p + Vector2(-16, -20), Vector2(32, 20)), Color("b5793d"))
-	ci.draw_rect(Rect2(p + Vector2(-18, -28), Vector2(36, 9)), Color("9c6531"))
-	ci.draw_rect(Rect2(p + Vector2(-18, -12), Vector2(36, 3)), Color("8a5a2b"))
-	ci.draw_rect(Rect2(p + Vector2(-3, -16), Vector2(6, 7)), Color("ffd166"))
+	ci.draw_rect(Rect2(p + Vector2(-18, -22), Vector2(36, 24)), Color8(70, 54, 38))
+	ci.draw_rect(Rect2(p + Vector2(-16, -20), Vector2(32, 20)), Color8(110, 86, 58))
+	ci.draw_rect(Rect2(p + Vector2(-18, -28), Vector2(36, 9)), Color8(90, 70, 48))
+	ci.draw_rect(Rect2(p + Vector2(-18, -12), Vector2(36, 3)), Color8(70, 54, 38))
+	ci.draw_rect(Rect2(p + Vector2(-3, -16), Vector2(6, 7)), Color8(150, 130, 80))
 	text(ci, p + Vector2(0, -34), "%s's stash (%d/%d)" % [owner_name, count, T.STASH_SLOTS], 9, Color("fff7e6"))
 
 
@@ -213,57 +195,88 @@ static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
 				ci.draw_circle(p + Vector2.from_angle(-PI / 2 + k * TAU / 3) * 2.6 * s + Vector2(1.5, 1.5) * s, 1.1 * s, Color("3a2210"))
 		"can":
 			ci.draw_rect(Rect2(p + Vector2(-6, -8) * s, Vector2(12, 16) * s), Color("aeb7c0"))
-			ci.draw_rect(Rect2(p + Vector2(-6, -4) * s, Vector2(12, 8) * s), Color("e2584d"))
+			ci.draw_rect(Rect2(p + Vector2(-6, -4) * s, Vector2(12, 8) * s), Color8(150, 82, 70))
 			ci.draw_circle(p + Vector2(0, 0) * s, 2.2 * s, Color("ffd166"))
 			ci.draw_rect(Rect2(p + Vector2(-6, -8) * s, Vector2(12, 2) * s), Color("8a949e"))
 		"bottle":
 			round_rect(ci, Rect2(p + Vector2(-5, -7) * s, Vector2(10, 16) * s), Color(0.55, 0.85, 1.0, 0.95), int(3 * s))
-			ci.draw_rect(Rect2(p + Vector2(-2.5, -11) * s, Vector2(5, 4) * s), Color("3d7bd9"))
+			ci.draw_rect(Rect2(p + Vector2(-2.5, -11) * s, Vector2(5, 4) * s), Color8(74, 110, 138))
 			ci.draw_rect(Rect2(p + Vector2(-5, -1) * s, Vector2(10, 4) * s), Color("ffffff"))
 
 
 # --- Survivors -------------------------------------------------------------------
 
+# 12 x 17 art pixels, one art pixel = 2 world units. Letters map to colors below;
+# T/t (shirt) take the player's color, muted.
+const BODY := [
+	"....OOOO....",
+	"...OHHHHO...",
+	"..OHHHHHHO..",
+	"..OHSSSSHO..",
+	"..OSeSSeSO..",
+	"..OSSSSSsO..",
+	"...OBbBBO...",
+	"..OTTTTTtOO.",
+	".OSTTTtTTtSO",
+	".OSTTTTTTtsO",
+	".OsOTTTTtOsO",
+	"..O.PPPPpO..",
+]
+const LEGS := [
+	["...OPPpPPO..", "...OPPOPpO..", "...OPPOPpO..", "...OFFOFFO..", "....OO.OO..."],
+	["...OPPpPPO..", "...OPPOPpO..", "..OPPO.OPpO.", "..OFFO.OFFO.", "...OO...OO.."],
+	["...OPPpPPO..", "...OPPOPpO..", "...OPPOPpO..", "...OFFOFFO..", "....OO.OO..."],
+	["...OPPpPPO..", "..OPPO.OPpO.", "..OPPO.OPpO.", "..OFFO..OFO.", "..OO.....O.."],
+]
+const SKIN := {"O": Color8(28, 24, 22), "H": Color8(52, 40, 32), "S": Color8(170, 128, 98), "s": Color8(140, 102, 78),
+	"e": Color8(36, 30, 28), "B": Color8(70, 54, 42), "b": Color8(90, 70, 54), "P": Color8(82, 86, 92), "p": Color8(62, 66, 72),
+	"F": Color8(44, 36, 30)}
+
+
+static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color) -> void:
+	var u := 2.0
+	for j in rows.size():
+		var row: String = rows[j]
+		for i in row.length():
+			var ch := row[i]
+			if ch == ".":
+				continue
+			var col: Color = pal[ch]
+			if tint.a > 0:
+				col = col.lerp(Color(tint.r, tint.g, tint.b), tint.a)
+			var x := (row.length() - 1 - i) if flip else i
+			ci.draw_rect(Rect2(top_left + Vector2(x * u, j * u), Vector2(u, u)), col)
+
+
 static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep: bool, hurt: float, phase: float, moving: bool, swing: float, t: float) -> void:
-	ellipse(ci, p + Vector2(0, 1), 13, 5, SHADOW)
-	var bob := -absf(sin(phase)) * 3.0 if moving else sin(t * 2.0) * 0.6
+	var shirt := Color.from_hsv(col.h, col.s * 0.45, col.v * 0.62)
+	var pal := SKIN.duplicate()
+	pal["T"] = shirt
+	pal["t"] = shirt.darkened(0.22)
+	var tint := Color(0.8, 0.15, 0.1, clampf(hurt * 2.5, 0.0, 0.6))
+	p = p.snapped(Vector2(2, 2))
+	ellipse(ci, p + Vector2(0, 1), 12, 4, Color(0, 0, 0, 0.22))
 	if asleep:
-		# lying down: squashed blob, eyes closed
-		var c := p + Vector2(0, -8)
-		ellipse(ci, c, 17, 10, col.darkened(0.35))
-		ellipse(ci, c, 16, 9, col)
-		ci.draw_line(c + Vector2(-8, -2), c + Vector2(-3, -2), INK, 1.5)
-		ci.draw_line(c + Vector2(3, -2), c + Vector2(8, -2), INK, 1.5)
+		# lying on the ground, rotated onto its side
+		var c := p + Vector2(0, -6)
+		ci.draw_set_transform(c, -PI / 2.0)
+		_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint)
+		ci.draw_set_transform(Vector2.ZERO)
 		var z := fmod(t * 0.6, 1.0)
-		text(ci, c + Vector2(12 + z * 8, -14 - z * 14), "z", 10, Color(1, 1, 1, 1.0 - z))
+		text(ci, c + Vector2(16 + z * 8, -12 - z * 14), "z", 10, Color(1, 1, 1, 0.8 - z * 0.8))
 		return
-	var c := p + Vector2(0, -15 + bob)
-	# feet
-	var step := sin(phase) * 3.0 if moving else 0.0
-	ellipse(ci, p + Vector2(-5 + step, -1), 4, 2.5, col.darkened(0.45))
-	ellipse(ci, p + Vector2(5 - step, -1), 4, 2.5, col.darkened(0.45))
-	# body
-	ci.draw_circle(c, 14.5, col.darkened(0.35))
-	ci.draw_circle(c, 13, col)
-	ellipse(ci, c + Vector2(0, 5), 8, 6, col.lightened(0.35))
-	# little leaf sprout on top
-	ellipse(ci, c + Vector2(3, -15), 5, 2.5, Color("52c46b"))
-	ci.draw_line(c + Vector2(0, -12), c + Vector2(2, -15), Color("3c8f4a"), 1.5)
-	# face
-	var e := c + Vector2(face * 3.5, -3)
-	ci.draw_circle(e + Vector2(-4.5, 0), 2.4, INK)
-	ci.draw_circle(e + Vector2(4.5, 0), 2.4, INK)
-	ci.draw_circle(e + Vector2(-5.2, -0.8), 0.9, Color.WHITE)
-	ci.draw_circle(e + Vector2(3.8, -0.8), 0.9, Color.WHITE)
-	ellipse(ci, e + Vector2(-8, 4), 2.8, 1.6, Color(1, 0.45, 0.55, 0.45))
-	ellipse(ci, e + Vector2(8, 4), 2.8, 1.6, Color(1, 0.45, 0.55, 0.45))
-	ci.draw_arc(e + Vector2(0, 2.5), 2.0, 0.2, PI - 0.2, 8, INK, 1.2)
-	if hurt > 0:
-		ci.draw_circle(c, 13, Color(1, 0.25, 0.25, clampf(hurt * 2.5, 0, 0.7)))
+	var frame := 0
+	if moving:
+		frame = int(fmod(phase / 4.0, 4.0))
+	var bob := -2.0 if moving and frame % 2 == 1 else 0.0
+	var tl := p + Vector2(-12, -34 + bob)
+	_sprite_rows(BODY, ci, tl, pal, face < 0, tint)
+	_sprite_rows(LEGS[frame], ci, tl + Vector2(0, BODY.size() * 2), pal, face < 0, tint)
 	if swing > 0:
+		var c := p + Vector2(0, -18)
 		var k := 1.0 - swing / 0.25
 		var a0 := -1.2 + k * 1.6
-		ci.draw_arc(c + Vector2(face * 6, 2), 24, a0 if face > 0 else PI - a0 - 1.0, (a0 if face > 0 else PI - a0 - 1.0) + 1.0, 10, Color(1, 1, 1, 0.8 * (1.0 - k)), 3.0)
+		ci.draw_arc(c + Vector2(face * 6, 2), 24, a0 if face > 0 else PI - a0 - 1.0, (a0 if face > 0 else PI - a0 - 1.0) + 1.0, 10, Color(0.9, 0.88, 0.8, 0.7 * (1.0 - k)), 3.0)
 
 
 static func bubble(ci: CanvasItem, anchor: Vector2, s: String) -> void:

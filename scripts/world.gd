@@ -9,6 +9,12 @@ signal leave(reason: String)
 
 const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
+const Forest = preload("res://scripts/forest.gd")
+const CanopyShader = preload("res://scripts/canopy.gdshader")
+
+# Walking under the trees: the leaves fade in a circle around you (your screen only).
+const REVEAL_RADIUS := 100.0      # world units
+const REVEAL_EDGE := 28.0
 const SAVE_PATH := "user://island.save"
 
 var is_host := false
@@ -43,6 +49,9 @@ var bot_timer := 0.0
 var bot_dir := Vector2.ZERO
 
 var cam: Camera2D
+var canopy_node: Node2D
+var overlay: Node2D
+var reveal := 0.0     # 0..1, grows while you stand under the leaves
 var hud: Control
 var chat: LineEdit
 
@@ -70,8 +79,20 @@ func _ready() -> void:
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 		print("[mi] island day %d, time speed x%d, %d survivors on file" % [int(S.time / T.DAY) + 1, int(S.speed), S.players.size()])
 		return
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	canopy_node = Node2D.new()
+	canopy_node.z_index = 5
+	canopy_node.material = ShaderMaterial.new()
+	canopy_node.material.shader = CanopyShader
+	canopy_node.draw.connect(func(): Art.canopy(canopy_node))
+	add_child(canopy_node)
+	overlay = Node2D.new()
+	overlay.z_index = 6
+	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	overlay.draw.connect(_draw_overlay)
+	add_child(overlay)
 	cam = Camera2D.new()
-	cam.zoom = Vector2(1.6, 1.6)
+	cam.zoom = Vector2(1.5, 1.5)
 	cam.position_smoothing_enabled = true
 	cam.position_smoothing_speed = 6.0
 	add_child(cam)
@@ -861,8 +882,15 @@ func _process(dt: float) -> void:
 			disp[nm] = nxt
 		if disp.has(my_name):
 			cam.position = disp[my_name]
+			var inside := Art.under_canopy(disp[my_name])
+			reveal = move_toward(reveal, 1.0 if inside else 0.0, dt * 3.0)
+			var mat: ShaderMaterial = canopy_node.material
+			mat.set_shader_parameter("player_px", (disp[my_name] + Vector2(0, -16) - Forest.ORIGIN) / Forest.UNIT)
+			mat.set_shader_parameter("radius", REVEAL_RADIUS / Forest.UNIT * reveal)
+			mat.set_shader_parameter("edge", REVEAL_EDGE / Forest.UNIT * reveal + 0.01)
 	toasts = toasts.filter(func(x): return x.until > clock)
 	queue_redraw()
+	overlay.queue_redraw()
 	hud.queue_redraw()
 
 
@@ -880,6 +908,8 @@ func _draw() -> void:
 	var things := []
 	for i in T.PALMS.size():
 		things.append([T.PALMS[i].y, "palm", i])
+	for i in Forest.TREES.size():
+		things.append([Forest.TREES[i][0].y, "tree", i])
 	things.append([T.WRECK_POS.y + 20, "wreck", 0])
 	for st in S.stashes:
 		things.append([st.pos.y, "stash", st])
@@ -889,32 +919,56 @@ func _draw() -> void:
 	for th in things:
 		match th[1]:
 			"palm": Art.palm(self, T.PALMS[th[2]], S.palms[th[2]], clock)
+			"tree":
+				var mine: Vector2 = disp.get(my_name, Vector2(99999, 99999))
+				Art.tree_trunk(self, th[2], Art.trunk_rect(th[2]).grow(4).has_point(mine + Vector2(0, -16)))
 			"wreck": Art.wreck(self, T.WRECK_POS, _wreck_left(), clock)
 			"stash": Art.stash(self, th[2].pos, th[2].owner, th[2].items.size())
 			"player":
 				var p: Dictionary = S.players[th[2]]
 				var moving: bool = p.input.length() > 0.1 and not p.asleep
 				Art.survivor(self, disp.get(th[2], p.pos), p.color, p.face, p.asleep, p.hurt, walk.get(th[2], 0.0), moving, p.swing, clock)
+
+
+## Is this survivor hidden from me by the leaves? Under the trees you only see
+## people inside your own see-through circle.
+func _hidden_from_me(nm: String) -> bool:
+	if nm == my_name:
+		return false
+	var pos: Vector2 = disp.get(nm, S.players[nm].pos)
+	if not Art.under_canopy(pos + Vector2(0, -16)):
+		return false
+	var mine: Vector2 = disp.get(my_name, Vector2(99999, 99999))
+	return mine.distance_to(pos) > REVEAL_RADIUS * reveal + 6.0
+
+
+## Drawn above the leaves: the interact arrow, names, action bars, chat bubbles.
+func _draw_overlay() -> void:
+	if S.is_empty():
+		return
+	var ci := overlay
 	# what you'd interact with
 	var me: Dictionary = S.players.get(my_name, {})
 	if not me.is_empty() and me.act == "":
 		var t := find_target(me.pos)
 		if not t.is_empty():
 			var at := _target_pos(t) + Vector2(0, -8 + sin(clock * 5.0) * 3.0)
-			draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -10), at + Vector2(6, -10), at]), Color(1, 1, 1, 0.9))
+			ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -10), at + Vector2(6, -10), at]), Color(1, 1, 1, 0.9))
 	# labels on top of everything
 	for nm in S.players:
 		var p: Dictionary = S.players[nm]
+		if _hidden_from_me(nm):
+			continue
 		var head: Vector2 = disp.get(nm, p.pos) + Vector2(0, -40)
-		Art.text(self, head, nm + (" (asleep)" if p.asleep else ""), 10, Color.WHITE)
+		Art.text(ci, head, nm + (" (asleep)" if p.asleep else ""), 10, Color.WHITE)
 		if p.act != "":
 			var w := 40.0
 			var r := Rect2(head + Vector2(-w / 2, -22), Vector2(w, 6))
-			Art.round_rect(self, r.grow(1.5), Color(0, 0, 0, 0.5), 4)
-			Art.round_rect(self, Rect2(r.position, Vector2(w * clampf(p.act_t / p.act_len, 0, 1), 6)), Color("ffd166"), 3)
-			Art.text(self, head + Vector2(0, -26), p.act_label + "...", 9, Color("fff3c4"))
+			Art.round_rect(ci, r.grow(1.5), Color(0, 0, 0, 0.5), 4)
+			Art.round_rect(ci, Rect2(r.position, Vector2(w * clampf(p.act_t / p.act_len, 0, 1), 6)), Color("ffd166"), 3)
+			Art.text(ci, head + Vector2(0, -26), p.act_label + "...", 9, Color("fff3c4"))
 		if bubbles.has(nm) and bubbles[nm].until > clock:
-			Art.bubble(self, head + Vector2(0, -12 - (26 if p.act != "" else 0)), bubbles[nm].text)
+			Art.bubble(ci, head + Vector2(0, -12 - (26 if p.act != "" else 0)), bubbles[nm].text)
 
 
 func _target_pos(t: Dictionary) -> Vector2:
