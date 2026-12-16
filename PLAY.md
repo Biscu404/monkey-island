@@ -16,6 +16,7 @@ The real island server is explained in `server/README.md`.
 | F / Space | hit the nearest survivor (interrupts what they're doing) |
 | Enter | talk (only people nearby see the bubble) |
 | T | time speed x1 / x10 / x60 / x600 (offline practice only) |
+| K | skills: all 8 skills and what every level gives (preview, not trainable yet) |
 | H | show controls, Esc back to menu |
 
 The island server runs all the time and saves by itself. When you quit, your survivor sleeps where you left them.

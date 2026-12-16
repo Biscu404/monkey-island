@@ -4,6 +4,7 @@ extends SceneTree
 
 const World = preload("res://scripts/world.gd")
 const T = preload("res://scripts/tune.gd")
+const Sk = preload("res://scripts/skills.gd")
 
 const TEST_SAVE := "user://selftest.save"   # never touches the real island
 
@@ -35,7 +36,16 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	# skills: 8 skills, 20 levels each, XP curve 50 + 25 x level
+	check(Sk.ORDER.size() == 8, "there are 8 skills")
+	var full := true
+	for id in Sk.ORDER:
+		full = full and Sk.SKILLS[id].levels.size() == Sk.MAX_LEVEL
+	check(full, "every skill has 20 levels")
+	check(Sk.xp_for_level(10) == 1625 and Sk.xp_for_level(20) == 5750, "XP to reach 10 and 20")
+	check(Sk.level_of(0) == 0 and Sk.level_of(49) == 0 and Sk.level_of(50) == 1 and Sk.level_of(99999) == 20, "level from XP")
 	var ann: Dictionary = w.S.players["Ann"]
+	check(ann.xp is Dictionary and ann.xp.is_empty(), "new survivors start with no skill XP")
 	# a second (local, fake) survivor to fight and steal
 	w._join_player(99, "Bob")
 	var bob: Dictionary = w.S.players["Bob"]

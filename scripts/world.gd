@@ -11,6 +11,7 @@ const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
 const Forest = preload("res://scripts/forest.gd")
 const CanopyShader = preload("res://scripts/canopy.gdshader")
+const SkillTree = preload("res://scripts/skill_tree.gd")
 
 # Walking under the trees: the leaves fade in a circle around you (your screen only).
 const REVEAL_RADIUS := 100.0      # world units
@@ -54,6 +55,7 @@ var overlay: Node2D
 var reveal := 0.0     # 0..1, grows while you stand under the leaves
 var hud: Control
 var chat: LineEdit
+var skill_ui: Control
 
 
 func setup(host: bool, player_name: String, networked: bool, as_bot := false) -> void:
@@ -115,6 +117,9 @@ func _ready() -> void:
 	chat.hide()
 	chat.text_submitted.connect(_on_chat_submitted)
 	layer.add_child(chat)
+	skill_ui = SkillTree.new()
+	skill_ui.world = self
+	layer.add_child(skill_ui)
 	decor = Art.make_decor()
 
 	if show_ip:
@@ -347,6 +352,7 @@ func _join_player(peer: int, want: String, key := "") -> String:
 			"asleep": false, "peer": peer, "input": Vector2.ZERO, "face": 1.0,
 			"act": "", "act_t": 0.0, "act_len": 0.0, "act_label": "", "act_target": {},
 			"cd": 0.0, "hurt": 0.0, "swing": 0.0, "stash": 0,
+			"xp": {},
 		}
 		_tell_all("%s crawled out of the wreck." % nm)
 	peer_names[peer] = nm
@@ -795,7 +801,7 @@ func _physics_process(dt: float) -> void:
 	if dedicated:
 		return
 	var dir := Vector2.ZERO
-	if not chat.has_focus():
+	if not chat.has_focus() and not skill_ui.visible:
 		dir.x = float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
 		dir.y = float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
 	if bot:
@@ -842,6 +848,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_send_cmd("speed")
 			else:
 				_toast("Time speed is set on the island server.")
+		KEY_K: skill_ui.toggle()
 		KEY_H: help_until = clock + 25.0 if help_until < clock else 0.0
 		KEY_ENTER, KEY_KP_ENTER:
 			chat.show()
@@ -1038,7 +1045,7 @@ func _draw_hud() -> void:
 			if days > 0 and S.time - it.born > days * T.DAY * 0.66:
 				label += " (going off)"
 			Art.text(hud, r.position + Vector2(34, 84), label, 11, Color.WHITE)
-	Art.text(hud, base + Vector2(74, -12), "[1]/[2] eat/drink   [Q] drop", 11, Color(1, 1, 1, 0.75))
+	Art.text(hud, base + Vector2(74, -12), "[1]/[2] eat/drink   [Q] drop   [K] skills", 11, Color(1, 1, 1, 0.75))
 
 	# context hint
 	var hint := _hint(me)
@@ -1073,6 +1080,7 @@ func _draw_hud() -> void:
 			"R  store in stash     B  build your stash",
 			"Q  drop     F / Space  hit",
 			"Enter  talk (only people nearby hear you)",
+			"K  skills",
 			"T  time speed (host)     H  this help     Esc  menu",
 		]
 		var r := Rect2(14, 118, 330, 22 + lines.size() * 19)
