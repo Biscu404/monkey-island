@@ -21,6 +21,7 @@ The island keeps running while nobody is on. How to set up and update the server
 
 - Game rules and numbers (drain rates, loot, timings) live in `scripts/tune.gd`.
 - The island art (ground, giant trees, palms) is pixel art in `art/`, painted by `tools/gen_island_art.py` (Python with numpy and Pillow). Change the script and run `python tools/gen_island_art.py` to repaint it; it also writes the tree list in `scripts/forest.gd`.
+- **Pass/fail check** (run before calling any change done): `python tools/check.py` (Windows: `tools\check.bat`). Imports the project, loads every script and scene, runs the rules self-test, boots a headless server, joins it with a headless client, and boots the offline client. Prints `PASS`, or `FAIL` with the first errors. About 45 s. On Linux it downloads Godot 4.7.2 by itself; elsewhere set `GODOT` to the console exe if it isn't found.
 - Rules self-test:
   ```
   Godot_v4.7.2-stable_win64_console.exe --headless --path . -s res://tests/selftest.gd
