@@ -1029,6 +1029,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_K: skill_ui.toggle()
 		KEY_H: help_until = clock + 25.0 if help_until < clock else 0.0
 		KEY_ENTER, KEY_KP_ENTER:
+			if event.alt_pressed:
+				return # Godot 4.8: Alt+Enter is the built-in fullscreen toggle, don't also open chat
 			chat.show()
 			chat.grab_focus()
 		KEY_ESCAPE:
