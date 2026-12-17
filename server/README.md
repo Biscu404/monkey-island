@@ -43,7 +43,7 @@ below are the same. Any other Linux host (Hetzner, DigitalOcean, ~€4-6/month) 
    ```powershell
    .\server\deploy.ps1 -Server ubuntu@YOUR.SERVER.IP -Setup
    ```
-   It installs Godot 4.7.2 (headless), a `monkey-island` system service that restarts itself, and starts the island.
+   It installs Godot 4.8 (headless), a `monkey-island` system service that restarts itself, and starts the island.
 4. Put the server's IP in `SERVER_ADDRESS` in `scripts/tune.gd`, rebuild the Windows zip, and send it to friends.
    (Or, without rebuilding: a `server.txt` file next to `MonkeyIsland.exe` containing the IP.)
 

@@ -4,16 +4,16 @@
     python tools/check.py          (Windows: tools\\check.bat)
 
 Steps: import project, load every script/scene, rules self-test, boot a headless
-server, connect a headless client to it, boot the offline client. Needs Godot 4.7.2:
+server, connect a headless client to it, boot the offline client. Needs Godot 4.8:
 uses $GODOT, then PATH, then the winget install on Windows, then (Linux only) downloads
-the official 4.7.2 build into ~/.cache after checking its SHA-512.
+the official 4.8 build into ~/.cache after checking its SHA-512.
 """
 import os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request, zipfile, hashlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VER = "4.7.2-stable"
+VER = "4.8-stable"
 LINUX_ZIP = f"Godot_v{VER}_linux.x86_64.zip"
-LINUX_SHA512 = "9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65"
+LINUX_SHA512 = "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"
 URL = f"https://github.com/godotengine/godot-builds/releases/download/{VER}/{LINUX_ZIP}"
 # Lines in Godot's output that mean something is broken.
 BAD = re.compile(r"SCRIPT ERROR|Parse Error|^ERROR:|Failed to load|Cannot (call|infer|get|set)|Invalid (call|access|assignment|get|set)|Identifier .* not declared|BAD (SCRIPT|SCENE)|FAIL |Segmentation|CRASH|Condition .* is true", re.M)
@@ -47,7 +47,7 @@ def find_godot():
             zipfile.ZipFile(z).extractall(d)
             os.chmod(exe, 0o755)
         return exe
-    sys.exit("FAIL: Godot not found. Set GODOT to the path of the Godot 4.7.2 console exe.")
+    sys.exit("FAIL: Godot not found. Set GODOT to the path of the Godot 4.8 console exe.")
 
 
 def run(godot, args, timeout, user=()):
