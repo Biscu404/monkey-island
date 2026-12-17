@@ -3,7 +3,7 @@
 # deploy.ps1 runs this for you the first time; running it again is harmless.
 set -euo pipefail
 
-GODOT_VERSION="4.7.2-stable"
+GODOT_VERSION="4.8-stable"
 PORT="${PORT:-24565}"
 case "$(uname -m)" in
   x86_64)  ARCH=x86_64 ;;
