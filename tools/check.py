@@ -4,16 +4,16 @@
     python tools/check.py          (Windows: tools\\check.bat)
 
 Steps: import project, load every script/scene, rules self-test, boot a headless
-server, connect a headless client to it, boot the offline client. Needs Godot 4.7.2:
+server, connect a headless client to it, boot the offline client. Needs Godot 4.8:
 uses $GODOT, then PATH, then the winget install on Windows, then (Linux only) downloads
-the official 4.7.2 build into ~/.cache after checking its SHA-512.
+the official 4.8 build into ~/.cache after checking its SHA-512.
 """
-import os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request, zipfile, hashlib
+import threading, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request, zipfile, hashlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VER = "4.7.2-stable"
+VER = "4.8-stable"
 LINUX_ZIP = f"Godot_v{VER}_linux.x86_64.zip"
-LINUX_SHA512 = "9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65"
+LINUX_SHA512 = "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"
 URL = f"https://github.com/godotengine/godot-builds/releases/download/{VER}/{LINUX_ZIP}"
 # Lines in Godot's output that mean something is broken.
 BAD = re.compile(r"SCRIPT ERROR|Parse Error|^ERROR:|Failed to load|Cannot (call|infer|get|set)|Invalid (call|access|assignment|get|set)|Identifier .* not declared|BAD (SCRIPT|SCENE)|FAIL |Segmentation|CRASH|Condition .* is true", re.M)
@@ -47,7 +47,7 @@ def find_godot():
             zipfile.ZipFile(z).extractall(d)
             os.chmod(exe, 0o755)
         return exe
-    sys.exit("FAIL: Godot not found. Set GODOT to the path of the Godot 4.7.2 console exe.")
+    sys.exit("FAIL: Godot not found. Set GODOT to the path of the Godot 4.8 console exe.")
 
 
 def run(godot, args, timeout, user=()):
@@ -86,6 +86,9 @@ def main():
         save = os.path.join(tmp, "check.save")
         srv = subprocess.Popen([godot, "--headless", "--path", ROOT, "--", "--server", "--port", str(port), "--save", save],
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        lines = []
+        # Read the server's output as it arrives: on Windows terminate() is a hard kill and would lose buffered output.
+        threading.Thread(target=lambda: [lines.append(l) for l in srv.stdout], daemon=True).start()
         time.sleep(3)
         rc, cout = run(godot, [], 60, ["--connect", f"127.0.0.1:{port}", "--name", "CheckBot", "--bot", "--quit-after", "6"])
         step("client joins server", rc, cout)
@@ -93,9 +96,11 @@ def main():
         if alive:
             srv.terminate()
         try:
-            sout = srv.communicate(timeout=10)[0]
+            srv.wait(timeout=10)
         except subprocess.TimeoutExpired:
-            srv.kill(); sout = srv.communicate()[0]
+            srv.kill(); srv.wait()
+        time.sleep(0.5)
+        sout = "".join(lines)
         bad_srv = (not alive) or errors(sout) or "island server running" not in sout
         if bad_srv:
             fails.append(("server boot", [("server exited early" if not alive else "no startup line")] + (errors(sout) or sout.strip().splitlines()[-5:])[:6]))

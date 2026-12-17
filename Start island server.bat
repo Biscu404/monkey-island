@@ -7,7 +7,7 @@ echo  MONKEY ISLAND SERVER
 echo  Keep this window open while people play. The island runs only while it is open.
 echo  Make sure playit is running too (it shows in the system tray).
 echo.
-"%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "%~dp0." -- --server --save user://island-server.save
+"%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.8-stable_win64_console.exe" --headless --path "%~dp0." -- --server --save user://island-server.save
 echo.
 echo  The server stopped. Press any key to close.
 pause >nul

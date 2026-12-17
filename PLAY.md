@@ -24,4 +24,4 @@ The real island server is explained in `server/README.md`.
 
 The island server runs all the time and saves by itself. When you quit, your survivor sleeps where you left them.
 All numbers (drain rates, loot, timings) are in `scripts/tune.gd`.
-Rules self-test: `Godot_v4.7.2-stable_win64_console.exe --headless --path "D:\Monkey Island" -s res://tests/selftest.gd`
+Rules self-test: `Godot_v4.8-stable_win64_console.exe --headless --path "D:\Monkey Island" -s res://tests/selftest.gd`
