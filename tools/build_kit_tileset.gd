@@ -2,8 +2,7 @@ extends SceneTree
 ## Builds art/kit/kit_tileset.tres from scripts/kit_data.gd (made by tools/gen_art_kit.py).
 ##   godot --headless --path . -s res://tools/build_kit_tileset.gd
 ## Source 0 = terrain.png (terrain set 0, "match corners": ground and water blend by themselves).
-## Source 1 = river.png (plain tiles, drawn on a layer above the ground).
-## Water tiles use the engine's animated tiles: 4 frames side by side, no shader, no script.
+## Water tiles use the engine's animated tiles: 8 frames side by side, one every Kit.FRAME_TIME seconds (a slow, calm loop), no shader, no script.
 
 const Kit := preload("res://scripts/kit_data.gd")
 
@@ -32,7 +31,7 @@ func _initialize() -> void:
 			terrain.set_tile_animation_columns(c, 0)          # all frames in one row
 			terrain.set_tile_animation_frames_count(c, t[2])
 			for f in t[2]:
-				terrain.set_tile_animation_frame_duration(c, f, 0.3)
+				terrain.set_tile_animation_frame_duration(c, f, Kit.FRAME_TIME)
 		var td := terrain.get_tile_data(c, 0)
 		td.terrain_set = 0
 		td.terrain = t[7]
@@ -42,19 +41,6 @@ func _initialize() -> void:
 		td.set_terrain_peering_bit(TileSet.CELL_NEIGHBOR_BOTTOM_LEFT_CORNER, t[6])
 		td.probability = t[8]
 
-	var river := TileSetAtlasSource.new()
-	river.texture = load("res://art/kit/river.png")
-	river.texture_region_size = Vector2i(Kit.TILE, Kit.TILE)
-	ts.add_source(river, 1)
-	for n in Kit.RIVER_TILES:
-		var rc := Vector2i(Kit.RIVER_TILES[n][0], Kit.RIVER_TILES[n][1])
-		river.create_tile(rc)
-		river.set_tile_animation_columns(rc, 0)
-		river.set_tile_animation_frames_count(rc, Kit.FRAMES)
-		for f in Kit.FRAMES:
-			river.set_tile_animation_frame_duration(rc, f, 0.3)
-		river.get_tile_data(rc, 0).set_custom_data("kit_name", n)
-
 	var err := ResourceSaver.save(ts, "res://art/kit/kit_tileset.tres")
-	print("kit_tileset.tres saved: ", err, " terrain tiles ", Kit.TERRAIN_TILES.size(), " river tiles ", Kit.RIVER_TILES.size())
+	print("kit_tileset.tres saved: ", err, " terrain tiles ", Kit.TERRAIN_TILES.size())
 	quit(0 if err == OK else 1)
