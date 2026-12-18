@@ -18,6 +18,48 @@ func check(ok: bool, what: String) -> void:
 		fails += 1
 
 
+## Runs the host forward by `sec` seconds right now (no real waiting).
+func sim(sec: float) -> void:
+	var t := 0.0
+	while t < sec:
+		w._simulate(0.02)
+		t += 0.02
+
+
+## Both fighters ready: side by side 30 units apart (a faces b), full health and stamina, empty hands, nothing pending.
+func fresh(a: Dictionary, b: Dictionary, keep_pos := false) -> void:
+	for p in [a, b]:
+		p.hp = 100.0
+		p.stam = T.STAM_MAX
+		p.hunger = 70.0
+		p.thirst = 70.0
+		p.cs = ""
+		p.cs_t = 0.0
+		p.heavy = false
+		p.want_strike = false
+		p.want_guard = false
+		p.guard_t = 99.0
+		p.guard_cd = 0.0
+		p.buf = ""
+		p.down = false
+		p.immune_t = 0.0
+		p.act = ""
+		p.input = Vector2.ZERO
+		p.asleep = false
+		p.slots = [null, null]
+	w.S.fx.clear()
+	if not keep_pos:
+		a.pos = Vector2(0, 0)
+		b.pos = Vector2(30, 0)
+	a.aim = (b.pos - a.pos).normalized()
+	b.aim = (a.pos - b.pos).normalized()
+
+
+## Health regrows a hair while the clock runs, so compare with a little room.
+func near(a: float, b: float) -> bool:
+	return absf(a - b) < 0.5
+
+
 func wait(sec: float) -> void:
 	var end := Time.get_ticks_msec() + int(sec * 1000)
 	while Time.get_ticks_msec() < end:
@@ -49,6 +91,7 @@ func _run() -> void:
 	# a second (local, fake) survivor to fight and steal
 	w._join_player(99, "Bob")
 	var bob: Dictionary = w.S.players["Bob"]
+	bob.peer = 0   # a fake survivor: nobody to send toasts to
 
 	ann.pos = T.PALMS[0] + Vector2(0, 10)
 	w._on_cmd(1, "interact", 0)
@@ -83,28 +126,177 @@ func _run() -> void:
 	await wait(T.TIME_TAKE + 0.3)
 	check(bob.slots[0] != null and w.S.stashes[0].items.is_empty(), "Bob can steal from Ann's stash")
 
+	# --- combat: strike / guard / step (the server decides every hit; sim() runs the host for real-time-free seconds)
+	var sticks := 0
+	var rocks := 0
+	for g in w.S.ground:
+		sticks += int(g.item.type == "stick")
+		rocks += int(g.item.type == "rock")
+	check(sticks == 2 and rocks == 2, "two sticks and two rocks lie near the start")
+
 	ann.pos = T.SPRING_POS + Vector2(0, 20)
 	bob.pos = ann.pos + Vector2(20, 0)
 	w._on_cmd(1, "interact", 0)
 	await wait(0.5)
-	w._on_cmd(99, "attack", 0)
-	check(ann.act == "" and ann.hp < 100, "getting hit interrupts and hurts")
+	fresh(ann, bob, true)
+	ann.act = "spring"
+	ann.act_len = 3.0
+	bob.aim = Vector2(-1, 0)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	check(bob.cs == "wind" and ann.hp == 100.0, "a strike winds up first: no damage yet")
+	sim(T.FIST.wind + 0.05)
+	check(ann.act == "" and near(ann.hp, 100.0 - T.FIST.damage), "light fist hit: damage, and it interrupts the action")
+	check(w.S.fx.size() > 0 and w.S.fx[0].kind == "hit", "a hit marker is sent for everyone nearby to see")
+	sim(1.0)
+	check(bob.cs == "" and is_equal_approx(ann.pos.distance_to(bob.pos), 20.0 + T.KNOCKBACK), "hit pushes the target back")
 
+	fresh(ann, bob)
 	bob.asleep = true
-	var hp: float = bob.hp
-	ann.cd = 0
-	w._on_cmd(1, "attack", 0)
-	check(bob.hp == hp, "sleeping bodies can't be hit")
+	ann.aim = Vector2(1, 0)
+	w._on_cmd(1, "strike_down", 0)
+	w._on_cmd(1, "strike_up", 0)
+	sim(T.FIST.wind + 0.05)
+	check(bob.hp == 100.0, "sleeping bodies can't be hit")
 	bob.asleep = false
+	check(w.S.fx.back().kind == "miss", "a swing at nothing shows a miss")
 
+	fresh(ann, bob)   # guard beats strike: the block costs stamina, no damage
+	ann.aim = Vector2(1, 0)
+	w._on_cmd(1, "guard_down", 0)
+	check(ann.cs == "guard", "right mouse raises the guard")
+	sim(0.4)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(T.FIST.wind + 0.05)
+	check(ann.hp == 100.0 and is_equal_approx(ann.stam, T.STAM_MAX - T.BLOCK_COST) and w.S.fx.back().kind == "block", "guard blocks a light strike (costs stamina)")
+
+	fresh(ann, bob)   # a guard raised just as the hit lands is a parry
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(0.3)
+	w._on_cmd(1, "guard_down", 0)
+	sim(0.2)
+	check(ann.hp == 100.0 and bob.cs == "stagger" and w.S.fx.back().kind == "parry", "parry staggers the attacker")
+	sim(T.PARRY_STAGGER + 0.1)
+	check(bob.cs == "", "the stagger wears off")
+
+	fresh(ann, bob)   # heavy beats guard
+	w._on_cmd(1, "guard_down", 0)
+	sim(0.4)
+	w._on_cmd(99, "strike_down", 0)
+	sim(T.FIST.wind + 0.05)
+	check(bob.cs == "wind" and not bob.heavy and ann.hp == 100.0, "holding past the light wind-up does not fire; it keeps charging")
+	sim(T.HEAVY_HOLD - T.FIST.wind + 0.05)
+	check(bob.heavy and w.S.fx.back().kind == "charge", "holding long enough charges a heavy (with a pop everyone sees)")
+	w._on_cmd(99, "strike_up", 0)
+	sim(T.HEAVY_RELEASE_WIND + 0.05)
+	check(ann.cs == "stagger" and ann.hp == 100.0 and ann.stam < T.STAM_MAX - T.GUARD_BREAK_STAM + 1.0, "heavy breaks the guard")
+
+	fresh(ann, bob)   # a hold shorter than the heavy time is a light strike, fired on release
+	w._on_cmd(99, "strike_down", 0)
+	sim(T.FIST.wind + 0.05)
+	w._on_cmd(99, "strike_up", 0)
+	sim(0.05)
+	check(not bob.heavy and near(ann.hp, 100.0 - T.FIST.damage), "a medium hold is still a light strike")
+
+	fresh(ann, bob)   # step beats heavy
+	w._on_cmd(99, "strike_down", 0)
+	sim(T.HEAVY_HOLD + 0.05)
+	w._on_cmd(99, "strike_up", 0)
+	sim(0.1)
+	w._on_cmd(1, "step", 0)
+	check(ann.cs == "step", "space starts a step")
+	sim(T.HEAVY_RELEASE_WIND + 0.3)
+	check(ann.hp == 100.0 and ann.pos.distance_to(bob.pos) > 100.0 and ann.stam < T.STAM_MAX, "stepping out of a heavy: no hit, stamina spent")
+
+	fresh(ann, bob)   # hits from behind do extra damage
+	ann.aim = Vector2(-1, 0)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(T.FIST.wind + 0.05)
+	check(near(ann.hp, 100.0 - T.FIST.damage * T.BACK_MULT), "hit from behind does extra damage")
+
+	fresh(ann, bob)   # a guard doesn't cover your back
+	ann.aim = Vector2(-1, 0)
+	w._on_cmd(1, "guard_down", 0)
+	sim(0.4)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(T.FIST.wind + 0.05)
+	check(ann.hp < 100.0, "guarding doesn't stop a hit from behind")
+
+	fresh(ann, bob)   # weapons: reach differs, fists are the fallback
+	ann.pos = bob.pos + Vector2(-70, 0)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(T.FIST.wind + 0.05)
+	check(ann.hp == 100.0, "fists can't reach 70 units")
+	sim(1.0)
+	bob.slots[1] = {"type": "stick", "born": 0.0}
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(T.WEAPONS.stick.wind + 0.05)
+	check(near(ann.hp, 100.0 - T.WEAPONS.stick.damage), "a stick reaches further and hits harder")
+	bob.slots[1] = null
+	bob.slots[0] = {"type": "can", "born": 0.0}
+	check(w._weapon(bob).label == "Fists", "any other held item fights like a fist")
+	bob.slots[0] = {"type": "rock", "born": 0.0}
+	w._on_cmd(99, "use", 0)
+	check(bob.act == "", "a rock can't be eaten")
+
+	fresh(ann, bob)   # stamina: a hungry fighter has less of it, and an empty one can't strike
+	ann.hunger = 0.0
+	w._tick_player(ann, 0.02, 0.0)
+	check(ann.stam <= T.STAM_MAX * T.STAM_HUNGRY_FLOOR + 0.01, "hungry: smaller stamina pool")
+	ann.hunger = 70.0
+	bob.stam = 3.0
+	w._on_cmd(99, "strike_down", 0)
+	check(bob.cs == "", "no stamina, no strike")
+	w._on_cmd(99, "strike_up", 0)
+
+	# knockout: downed, not dead. Rob, revive (immune to the attacker), bleed out, finish off.
+	fresh(ann, bob)
+	ann.slots[0] = {"type": "can", "born": 0.0}
+	bob.slots = [null, null]
+	ann.hp = 10.0
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(T.FIST.wind + 0.05)
+	check(w.S.players.has("Ann") and ann.down and ann.hp == 0.0, "0 HP in a fight = downed, not dead")
+	sim(1.0)
+	ann.pos = bob.pos + Vector2(-30, 0)   # (the hit pushed them back: step close again)
+	check(w.find_target(bob.pos, "Bob").get("kind", "") == "downed", "a downed survivor can be interacted with")
+	w._on_cmd(99, "interact", 0)
+	check(bob.act == "rob", "E on a downed survivor starts robbing")
+	sim(T.TIME_ROB + 0.1)
+	check(bob.slots[0] != null and bob.slots[0].type == "can" and ann.slots[0] == null, "robbed their hand slots")
+	w._on_cmd(99, "revive", 0)
+	check(bob.act == "revive", "C starts a revive")
+	sim(T.REVIVE_TIME + 0.1)
+	check(not ann.down and near(ann.hp, T.REVIVE_HP), "revived: back up with some health")
+	bob.stam = 100.0
+	ann.pos = bob.pos + Vector2(-30, 0)
+	bob.aim = Vector2(-1, 0)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(T.FIST.wind + 0.05)
+	check(near(ann.hp, T.REVIVE_HP) and w.S.fx.back().kind == "immune", "a revived survivor is immune to whoever downed them")
+	sim(1.0)
+	fresh(ann, bob)
 	ann.xp["fishing"] = 100
 	ann.hp = 5
 	ann.slots[0] = {"type": "can", "born": 0.0}
-	ann.cd = 0
-	bob.cd = 0
-	bob.pos = ann.pos + Vector2(10, 0)
-	w._on_cmd(99, "attack", 0)
-	check(not w.S.players.has("Ann") and w.S.ground.size() >= 1, "killed: survivor is deleted, items drop")
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(T.FIST.wind + 0.05)
+	check(ann.down and w.S.players.has("Ann"), "downed again")
+	ann.pos = bob.pos + Vector2(-30, 0)
+	sim(1.0)
+	w._on_cmd(99, "finish", 0)
+	check(bob.act == "finish", "X starts finishing them off")
+	sim(T.FINISH_TIME + 0.1)
+	check(not w.S.players.has("Ann") and w.S.ground.size() >= 1, "finished off: survivor is deleted, items drop")
 	check(w.S.corpses.size() == 1 and w.S.corpses[0].name == "Ann", "a corpse marks where Ann died")
 	# starting over: a new survivor with 25% of the old XP, full health, random beach, after the cooldown
 	check(w._join_player(98, "Ann") == "", "cooldown blocks an immediate restart")
@@ -124,6 +316,13 @@ func _run() -> void:
 	w.S.time += T.CORPSE_DAYS * T.DAY + 10.0
 	w._spoil()
 	check(w.S.corpses.is_empty(), "old corpses fade away")
+	w._join_player(96, "Dee")
+	var dee: Dictionary = w.S.players["Dee"]
+	dee.peer = 0
+	w._down(dee, w.S.players["Bob"])
+	dee.down_t = T.BLEED_OUT - 0.05
+	sim(0.1)
+	check(not w.S.players.has("Dee") and w.S.corpses.size() == 1, "a downed survivor nobody helps bleeds out and dies for good")
 
 	var food0: float = w.S.food_acc
 	var palms0 := 0

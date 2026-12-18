@@ -249,6 +249,12 @@ static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
 			round_rect(ci, Rect2(p + Vector2(-5, -7) * s, Vector2(10, 16) * s), Color(0.55, 0.85, 1.0, 0.95), int(3 * s))
 			ci.draw_rect(Rect2(p + Vector2(-2.5, -11) * s, Vector2(5, 4) * s), Color8(74, 110, 138))
 			ci.draw_rect(Rect2(p + Vector2(-5, -1) * s, Vector2(10, 4) * s), Color("ffffff"))
+		"stick":
+			ci.draw_line(p + Vector2(-9, 6) * s, p + Vector2(9, -6) * s, Color("7a5230"), 3.0 * s)
+			ci.draw_line(p + Vector2(-1, 1) * s, p + Vector2(3, 5) * s, Color("7a5230"), 2.0 * s)
+		"rock":
+			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-7, 4) * s, p + Vector2(-5, -4) * s, p + Vector2(1, -7) * s, p + Vector2(7, -2) * s, p + Vector2(6, 5) * s]), Color("8e8e96"))
+			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-5, -4) * s, p + Vector2(1, -7) * s, p + Vector2(2, -2) * s]), Color("b4b4bd"))
 		"fish", "big_fish":
 			var z := s * (1.45 if kind == "big_fish" else 1.0)
 			var body := Color8(122, 140, 142) if kind == "fish" else Color8(108, 122, 104)
@@ -302,12 +308,12 @@ static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Di
 			ci.draw_rect(Rect2(top_left + Vector2(x * u, j * u), Vector2(u, u)), col)
 
 
-static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep: bool, hurt: float, phase: float, moving: bool, swing: float, t: float, dead := false) -> void:
+static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep: bool, hurt: float, phase: float, moving: bool, swing: float, t: float, dead := false, downed := false) -> void:
 	var shirt := Color.from_hsv(col.h, col.s * 0.45, col.v * 0.62)
 	var pal := SKIN.duplicate()
 	pal["T"] = shirt
 	pal["t"] = shirt.darkened(0.22)
-	var tint := Color(0.8, 0.15, 0.1, clampf(hurt * 2.5, 0.0, 0.6))
+	var tint := Color(0.8, 0.15, 0.1, clampf(hurt * 2.4, 0.0, 0.8))
 	if dead:
 		tint = Color(0.35, 0.37, 0.42, 0.6)
 	p = p.snapped(Vector2(2, 2))
@@ -322,6 +328,11 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 			var g := p + Vector2(22, -4)
 			ci.draw_line(g, g + Vector2(0, -16), Color("6b5a43"), 3.0)
 			ci.draw_line(g + Vector2(-5, -11), g + Vector2(5, -11), Color("6b5a43"), 3.0)
+			return
+		if downed:   # knocked out in a fight: a red cross, not a sleeping "z"
+			var g := p + Vector2(0, -26)
+			ci.draw_line(g + Vector2(-6, 0), g + Vector2(6, 0), Color("ff3b30"), 3.0)
+			ci.draw_line(g + Vector2(0, -6), g + Vector2(0, 6), Color("ff3b30"), 3.0)
 			return
 		var z := fmod(t * 0.6, 1.0)
 		text(ci, c + Vector2(16 + z * 8, -12 - z * 14), "z", 10, Color(1, 1, 1, 0.8 - z * 0.8))

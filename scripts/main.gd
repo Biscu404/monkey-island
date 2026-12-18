@@ -15,6 +15,7 @@ const SETTINGS_PATH := "user://settings.cfg"
 var menu: Control
 var name_edit: LineEdit
 var play_btn: Button
+var ip_edit: LineEdit
 var status: Label
 var world: Node
 var server_addr := ""
@@ -198,6 +199,20 @@ func _build_menu() -> void:
 	solo.flat = true
 	solo.add_theme_color_override("font_color", Color("9a8466"))
 	box.add_child(solo)
+
+	# Test on one PC with two copies of the game: copy 1 hosts, copy 2 joins 127.0.0.1 (use different names).
+	var test_lbl := Label.new()
+	test_lbl.text = "Test with a friend or a second window (use different names):"
+	test_lbl.add_theme_color_override("font_color", Color("9a8466"))
+	test_lbl.add_theme_font_size_override("font_size", 12)
+	box.add_child(test_lbl)
+	var host_btn := _button("Host a test island on this PC", func(): _start("host", ""))
+	box.add_child(host_btn)
+	ip_edit = LineEdit.new()
+	ip_edit.text = "127.0.0.1"
+	ip_edit.placeholder_text = "Host's address (127.0.0.1 = this PC)"
+	box.add_child(ip_edit)
+	box.add_child(_button("Join a test island at that address", func(): _start("join", ip_edit.text.strip_edges())))
 
 	if server_addr == "":
 		status.text = "The island server isn't set up yet. You can practice offline for now."
