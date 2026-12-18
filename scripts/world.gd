@@ -47,6 +47,11 @@ var ips := ""
 
 var send_timer := 0.0
 var last_dir := Vector2.ZERO
+var last_aim := Vector2.ZERO
+var my_aim := Vector2(1, 0)
+var fx_seen := {}       # snapshot marker id -> true (so each hit/miss shows once on this screen)
+var fx_ready := false
+var floats := []        # [{text, pos, color, t0}] rising hit/miss/block words
 var snap_timer := 0.0
 var save_timer := 0.0
 var spoil_timer := 0.0
@@ -151,6 +156,8 @@ func _exit_tree() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not dedicated and not S.is_empty():
+		_release_combat()
 	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE) and is_host:
 		_save()
 
@@ -180,6 +187,11 @@ func _on_peer_disconnected(id: int) -> void:
 	p.peer = 0
 	p.input = Vector2.ZERO
 	p.act = ""
+	p.want_strike = false
+	p.want_guard = false
+	p.buf = ""
+	if p.cs in ["guard", "wind"]:
+		p.cs = ""
 	_tell_all("%s fell asleep." % p.name)
 	print("[mi] ", p.name, " left")
 	peer_names.erase(id)
@@ -208,12 +220,14 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func srv_input(dir: Vector2) -> void:
+func srv_input(dir: Vector2, aim: Vector2) -> void:
 	if not is_host:
 		return
 	var p := _player_of(multiplayer.get_remote_sender_id())
 	if not p.is_empty():
 		p.input = dir.limit_length(1.0)
+		if aim.length() > 0.1:
+			p.aim = aim.normalized()
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -308,21 +322,36 @@ func _new_world() -> Dictionary:
 		"next_id": 1,
 		"food_acc": 0.0,
 		"water_acc": 0.0,
+		"fx": [],
 	}
 
 
 func _load_or_new() -> void:
 	S = _new_world()
-	if not FileAccess.file_exists(save_path):
-		return
+	if FileAccess.file_exists(save_path):
+		_load_save()
+	if not S.get("weapons_seeded", false):   # new island, or an old one that never had weapons
+		for w in T.WEAPON_SPAWNS:
+			S.ground.append({"id": S.next_id, "pos": w[1], "item": {"type": w[0], "born": 0.0}})
+			S.next_id += 1
+		S["weapons_seeded"] = true
+
+
+func _load_save() -> void:
 	var v = str_to_var(FileAccess.get_file_as_string(save_path))
 	if v is Dictionary and v.get("version", 0) == T.SAVE_VERSION:
 		S = v
+		S["fx"] = []
 		for p in S.players.values():
 			p.asleep = true
 			p.peer = 0
 			p.input = Vector2.ZERO
 			p.act = ""
+			_combat_init(p)
+			p.cs = ""
+			p.want_strike = false
+			p.want_guard = false
+			p.buf = ""
 		if not S.has("corpses"):
 			S["corpses"] = []
 		if not S.has("legacy"):
@@ -368,6 +397,7 @@ func _join_player(peer: int, want: String, key := "") -> String:
 		p.asleep = false
 		p.peer = peer
 		p.input = Vector2.ZERO
+		_combat_init(p)
 		_tell_all("%s woke up." % nm)
 	else:
 		S.players[nm] = {
@@ -378,10 +408,11 @@ func _join_player(peer: int, want: String, key := "") -> String:
 			"slots": [null, null],
 			"asleep": false, "peer": peer, "input": Vector2.ZERO, "face": 1.0,
 			"act": "", "act_t": 0.0, "act_len": 0.0, "act_label": "", "act_target": {},
-			"cd": 0.0, "hurt": 0.0, "swing": 0.0, "stash": 0,
+			"hurt": 0.0, "swing": 0.0, "stash": 0,
 			"xp": {},
 		}
 		var np: Dictionary = S.players[nm]
+		_combat_init(np)
 		if S.legacy.has(nm):   # a respawn: random beach, a quarter of the old skills
 			np.xp = S.legacy[nm]
 			S.legacy.erase(nm)
@@ -469,6 +500,9 @@ func _simulate(dt: float) -> void:
 	S.time += gdt
 	for p in S.players.values():
 		_tick_player(p, dt, gdt)
+	for f in S.fx:
+		f.ttl -= dt
+	S.fx = S.fx.filter(func(f): return f.ttl > 0.0)
 	_grow(gdt)
 	spoil_timer -= dt
 	if spoil_timer <= 0:
@@ -486,24 +520,37 @@ func _simulate(dt: float) -> void:
 
 
 func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
+	if not p.has("cs"):
+		_combat_init(p)
+	if p.down:   # bleeding out keeps ticking even if the player left (no escaping by logging off)
+		p.down_t += dt
+		if p.down_t >= T.BLEED_OUT:
+			_die(p, "bled out")
+			return
 	if p.asleep:
 		return
-	p.cd = maxf(0.0, p.cd - dt)
 	p.hurt = maxf(0.0, p.hurt - dt)
 	p.swing = maxf(0.0, p.swing - dt)
+	_tick_combat(p, dt)
 	var dir: Vector2 = p.input
+	if p.down or p.cs == "step":
+		dir = Vector2.ZERO
 	if dir.length() > 0.1:
 		p.act = ""   # moving cancels whatever you were doing
-		p.pos = _clamp_island(p.pos + dir.normalized() * T.MOVE_SPEED * dt)
-		if absf(dir.x) > 0.1:
+		p.pos = _clamp_island(p.pos + dir.normalized() * T.MOVE_SPEED * _move_mult(p) * dt)
+		if absf(dir.x) > 0.1 and p.cs == "":
 			p.face = signf(dir.x)
 	elif p.act != "":
 		p.act_t += dt
 		if p.act_t >= p.act_len:
 			_finish(p)
+	if p.cs != "" and absf(p.aim.x) > 0.2:
+		p.face = signf(p.aim.x)   # fighters look where they aim
 	# survival runs on world time
 	p.hunger = maxf(0.0, p.hunger - T.HUNGER_PER_DAY / T.DAY * gdt)
 	p.thirst = maxf(0.0, p.thirst - T.THIRST_PER_DAY / T.DAY * gdt)
+	if p.down:
+		return
 	var empty := int(p.hunger <= 0.0) + int(p.thirst <= 0.0)
 	if empty > 0:
 		p.hp -= T.STARVE_HP_PER_DAY / T.DAY * gdt * empty
@@ -622,9 +669,15 @@ func _die(p: Dictionary, cause: String) -> void:
 
 ## What's the closest thing this position could interact with? Shared by host
 ## (to act) and every client (to show the "[E] ..." hint).
-func find_target(pos: Vector2) -> Dictionary:
+func find_target(pos: Vector2, me_name := "") -> Dictionary:
 	var best := {}
 	var bd: float = T.INTERACT_RANGE
+	for q in S.players.values():   # a downed survivor can be robbed
+		if q.name != me_name and q.get("down", false):
+			var d := pos.distance_to(q.pos)
+			if d < bd:
+				bd = d
+				best = {"kind": "downed", "id": 0, "name": q.name}
 	for g in S.ground:
 		var d := pos.distance_to(g.pos)
 		if d < bd:
@@ -691,9 +744,33 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 	var p := _player_of(peer)
 	if p.is_empty() or p.asleep:
 		return
+	if p.down:
+		return
+	if p.cs != "" and cmd not in ["strike_down", "strike_up", "guard_down", "guard_up", "step", "speed"]:
+		return   # busy fighting
 	match cmd:
-		"attack":
-			_attack(p)
+		"strike_down":
+			_press_strike(p)
+		"strike_up":
+			p.want_strike = false
+		"guard_down":
+			p.want_guard = true
+			if p.cs == "" and p.guard_cd <= 0.0:
+				_raise_guard(p)
+		"guard_up":
+			p.want_guard = false
+			if p.cs == "guard":
+				_lower_guard(p)
+		"step":
+			_press_step(p)
+		"revive", "finish":
+			var q := downed_near(p)
+			if q.is_empty():
+				_tell(p, "Nobody downed within reach.")
+			elif cmd == "revive":
+				_start(p, "revive", T.REVIVE_TIME, "Reviving %s" % q.name, {"name": q.name})
+			else:
+				_start(p, "finish", T.FINISH_TIME, "Finishing off %s" % q.name, {"name": q.name})
 		"drop":
 			var i := _held_slot(p)
 			if i >= 0:
@@ -704,17 +781,25 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 			var it = p.slots[i]
 			if it == null:
 				_tell(p, "Slot %d is empty." % (i + 1))
+			elif T.ITEMS[it.type].food <= 0.0 and T.ITEMS[it.type].water <= 0.0:
+				_tell(p, "You can't eat a %s. Hit someone with it instead." % T.ITEMS[it.type].label.to_lower())
 			else:
 				var drink: bool = T.ITEMS[it.type].water > T.ITEMS[it.type].food
 				_start(p, "eat", T.TIME_EAT, "Drinking" if drink else "Eating", {"slot": i})
 		"interact":
-			var t := find_target(p.pos)
+			var t := find_target(p.pos, p.name)
 			if t.is_empty():
 				return
 			if t.kind != "spring" and _free_slot(p) < 0:
 				_tell(p, "Your hands are full! (2 slots) Eat something, drop (Q) or store (R).")
 				return
 			match t.kind:
+				"downed":
+					var q: Dictionary = S.players.get(t.name, {})
+					if q.is_empty() or (q.slots[0] == null and q.slots[1] == null):
+						_tell(p, "%s has nothing on them." % t.name)
+					else:
+						_start(p, "rob", T.TIME_ROB, "Robbing %s" % t.name, {"name": t.name})
 				"ground": _start(p, "ground", T.TIME_GROUND, "Picking up", t)
 				"palm":
 					if S.palms[t.id] <= 0:
@@ -740,7 +825,7 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 					else:
 						_start(p, "take", T.TIME_TAKE, "Rummaging", t)
 		"store":
-			var t := find_target(p.pos)
+			var t := find_target(p.pos, p.name)
 			if t.get("kind", "") != "stash":
 				_tell(p, "Stand next to a stash to store things.")
 				return
@@ -903,6 +988,8 @@ func _finish(p: Dictionary) -> void:
 			p.hunger = minf(100.0, p.hunger + T.ITEMS[it.type].food)
 			p.thirst = minf(100.0, p.thirst + T.ITEMS[it.type].water)
 			p.slots[t.slot] = null
+		"rob", "revive", "finish":
+			_finish_downed(p, kind, t, slot)
 		"build":
 			var st := {"id": S.next_id, "pos": p.pos, "owner": p.name, "items": []}
 			S.next_id += 1
@@ -911,36 +998,305 @@ func _finish(p: Dictionary) -> void:
 			_tell(p, "Stash built. Press R next to it to store. Anyone can open it...")
 
 
-func _attack(p: Dictionary) -> void:
-	if p.cd > 0:
+# =====================================================================
+#  Host: combat (strike / guard / step). The server decides every hit.
+#  Per survivor: cs = "" | "wind" | "recover" | "guard" | "step" | "stagger"
+# =====================================================================
+
+func _combat_defaults() -> Dictionary:
+	return {
+		"cs": "", "cs_t": 0.0, "cs_len": 0.0, "heavy": false,
+		"want_strike": false, "want_guard": false, "guard_t": 0.0, "guard_cd": 0.0,
+		"stam": T.STAM_MAX, "stam_wait": 0.0, "aim": Vector2(1, 0), "step_dir": Vector2.ZERO,
+		"buf": "", "buf_t": 0.0,
+		"down": false, "down_t": 0.0, "down_by": "", "immune_from": "", "immune_t": 0.0,
+	}
+
+
+## Fills in any combat fields a survivor (new, or from an older save) doesn't have yet.
+func _combat_init(p: Dictionary) -> void:
+	var d := _combat_defaults()
+	for k in d:
+		if not p.has(k):
+			p[k] = d[k]
+
+
+## The weapon you'd fight with: the first held item that is a weapon, else your fists.
+func _weapon(p: Dictionary) -> Dictionary:
+	for i in 2:
+		var it = p.slots[i]
+		if it != null and T.WEAPONS.has(it.type):
+			return T.WEAPONS[it.type]
+	return T.FIST
+
+
+## 1.0 when well fed and watered, down to 0 when starving or parched.
+func _need_factor(p: Dictionary) -> float:
+	return clampf(minf(p.hunger, p.thirst) / T.STAM_NEED_FULL, 0.0, 1.0)
+
+
+func _stam_cap(p: Dictionary) -> float:
+	return T.STAM_MAX * lerpf(T.STAM_HUNGRY_FLOOR, 1.0, _need_factor(p))
+
+
+func _move_mult(p: Dictionary) -> float:
+	match p.cs:
+		"guard": return T.MOVE_GUARD
+		"wind": return T.MOVE_WIND
+		"recover": return T.MOVE_RECOVER
+		"stagger": return T.MOVE_STAGGER
+	return 1.0
+
+
+func _enter(p: Dictionary, state: String, secs: float) -> void:
+	p.cs = state
+	p.cs_t = 0.0
+	p.cs_len = secs
+
+
+func _spend(p: Dictionary, amount: float) -> void:
+	p.stam = maxf(0.0, p.stam - amount)
+	p.stam_wait = T.STAM_REGEN_DELAY
+
+
+func _fx(kind: String, pos: Vector2, n := 0) -> void:
+	S.fx.append({"id": S.next_id, "kind": kind, "pos": pos, "n": n, "ttl": T.FX_TTL})
+	S.next_id += 1
+
+
+func _tick_combat(p: Dictionary, dt: float) -> void:
+	p.guard_t += dt
+	p.guard_cd = maxf(0.0, p.guard_cd - dt)
+	p.immune_t = maxf(0.0, p.immune_t - dt)
+	p.buf_t -= dt
+	if p.buf_t <= 0.0:
+		p.buf = ""
+	# stamina: capped by hunger and thirst, refills when you are not guarding or winding up
+	p.stam_wait = maxf(0.0, p.stam_wait - dt)
+	p.stam = minf(p.stam, _stam_cap(p))
+	if p.stam_wait <= 0.0 and p.cs != "guard" and p.cs != "wind":
+		p.stam = minf(_stam_cap(p), p.stam + T.STAM_REGEN * lerpf(0.5, 1.0, _need_factor(p)) * dt)
+	if p.down:
 		return
-	p.cd = T.ATTACK_COOLDOWN
-	p.swing = 0.25
-	var target := {}
-	var bd: float = T.ATTACK_RANGE
+	match p.cs:
+		"wind":
+			p.cs_t += dt
+			if not p.heavy and p.want_strike and p.cs_t >= T.HEAVY_HOLD and p.stam >= T.HEAVY_EXTRA:
+				_spend(p, T.HEAVY_EXTRA)
+				p.heavy = true
+				p.cs_len = _weapon(p).wind * T.HEAVY_WIND_MULT
+			if p.cs_t >= p.cs_len:
+				_resolve_strike(p)
+		"recover", "stagger":
+			p.cs_t += dt
+			if p.cs_t >= p.cs_len:
+				p.cs = ""
+		"step":
+			p.cs_t += dt
+			p.pos = _clamp_island(p.pos + p.step_dir * (T.STEP_DIST / T.STEP_TIME) * dt)
+			if p.cs_t >= p.cs_len:
+				_enter(p, "recover", T.STEP_RECOVER)
+		"guard":
+			if not p.want_guard:
+				_lower_guard(p)
+	if p.cs == "":
+		if p.buf == "strike":
+			p.buf = ""
+			_begin_strike(p)
+		elif p.buf == "step":
+			p.buf = ""
+			_begin_step(p)
+		elif p.want_guard and p.guard_cd <= 0.0:
+			_raise_guard(p)
+
+
+func _raise_guard(p: Dictionary) -> void:
+	p.act = ""
+	_enter(p, "guard", 0.0)
+	p.guard_t = 0.0
+
+
+func _lower_guard(p: Dictionary) -> void:
+	p.cs = ""
+	p.guard_cd = T.GUARD_RELOWER
+
+
+func _press_strike(p: Dictionary) -> void:
+	p.want_strike = true
+	if p.cs != "" and p.cs != "guard":
+		p.buf = "strike"
+		p.buf_t = T.INPUT_BUFFER
+		return
+	_begin_strike(p)
+
+
+func _begin_strike(p: Dictionary) -> void:
+	if p.stam < T.STRIKE_COST:
+		_tell(p, "Out of breath! Wait a moment.")
+		return
+	_spend(p, T.STRIKE_COST)
+	p.act = ""
+	p.heavy = false
+	_enter(p, "wind", _weapon(p).wind)
+
+
+func _press_step(p: Dictionary) -> void:
+	if p.cs != "" and p.cs != "guard":
+		p.buf = "step"
+		p.buf_t = T.INPUT_BUFFER
+		return
+	_begin_step(p)
+
+
+func _begin_step(p: Dictionary) -> void:
+	if p.stam < T.STEP_COST:
+		_tell(p, "Out of breath! Wait a moment.")
+		return
+	_spend(p, T.STEP_COST)
+	p.act = ""
+	p.step_dir = p.input.normalized() if p.input.length() > 0.1 else -p.aim
+	_enter(p, "step", T.STEP_TIME)
+
+
+func _resolve_strike(p: Dictionary) -> void:
+	var w := _weapon(p)
+	var heavy: bool = p.heavy
+	var reach: float = w.reach
+	var dmg: float = w.damage * (T.HEAVY_DAMAGE_MULT if heavy else 1.0)
+	_enter(p, "recover", w.recover * (T.HEAVY_RECOVER_MULT if heavy else 1.0))
+	p.swing = 0.2
+	var aim: Vector2 = p.aim
+	var any := false
 	for q in S.players.values():
-		if q.name == p.name or q.asleep:
+		if q.name == p.name or q.asleep or q.down:
+			continue
+		var v: Vector2 = q.pos - p.pos
+		var d := v.length()
+		if d > reach:
+			continue
+		if d > 8.0 and absf(aim.angle_to(v)) > deg_to_rad(w.arc) * 0.5:
+			continue
+		any = true
+		_land(p, q, dmg, heavy)
+	if not any:
+		_fx("miss", p.pos + aim * reach * 0.8)
+
+
+## One strike reaching one target. guard beats strike, heavy beats guard, step beats heavy.
+func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
+	var to_a: Vector2 = a.pos - t.pos
+	var dir: Vector2 = to_a.normalized() if to_a.length() > 1.0 else -a.aim
+	var spot: Vector2 = t.pos
+	if t.cs == "step" and t.cs_t < T.STEP_IFRAMES:
+		_fx("dodge", spot)
+		return
+	if t.immune_t > 0.0 and t.immune_from == a.name:
+		_fx("immune", spot)
+		_tell(a, "%s was just revived: you can't hurt them for a while." % t.name)
+		return
+	var facing: float = t.aim.dot(dir)
+	if t.cs == "guard" and absf(t.aim.angle_to(dir)) <= deg_to_rad(T.GUARD_ARC) * 0.5:
+		if not heavy and t.guard_t <= T.PARRY_WINDOW:
+			_enter(a, "stagger", T.PARRY_STAGGER)   # parry: the attacker is staggered
+			a.want_strike = false
+			a.buf = ""
+			t.stam = minf(_stam_cap(t), t.stam + T.PARRY_REFUND)
+			_fx("parry", spot)
+			_tell(t, "Parry! %s is staggered." % a.name)
+			_tell(a, "%s parried you." % t.name)
+			return
+		if not heavy and t.stam > T.BLOCK_COST:
+			_spend(t, T.BLOCK_COST)
+			t.pos = _clamp_island(t.pos - dir * T.BLOCK_PUSH)
+			_fx("block", spot)
+			return
+		# a heavy strike, or a guard with no stamina left, breaks the guard
+		_spend(t, T.GUARD_BREAK_STAM)
+		_enter(t, "stagger", T.GUARD_BREAK_STAGGER)
+		t.want_strike = false
+		t.buf = ""
+		_fx("guardbreak", spot)
+		_tell(t, "%s broke your guard!" % a.name)
+		return
+	var behind: bool = facing < T.BACK_DOT
+	var amount: float = dmg * (T.BACK_MULT if behind else 1.0)
+	t.hp -= amount
+	t.hurt = 0.3
+	t.pos = _clamp_island(t.pos - dir * T.KNOCKBACK)
+	if t.act != "":
+		_tell(t, "%s hit you! Your %s was interrupted." % [a.name, String(t.act_label).to_lower()])
+		t.act = ""
+	if t.cs == "wind" or t.cs == "guard":   # a hit interrupts a wind-up (and punishes a guard that faced away)
+		_enter(t, "stagger", T.HEAVY_HIT_STUN if heavy else T.HIT_STUN)
+		t.want_strike = false
+		t.buf = ""
+	_fx("back" if behind else ("heavy" if heavy else "hit"), spot, int(round(amount)))
+	if t.hp <= 0.0:
+		_down(t, a)
+
+
+## 0 HP in a fight: downed, not dead. Anyone can rob, revive or finish them off; they bleed out if nobody does.
+func _down(t: Dictionary, a: Dictionary) -> void:
+	t.hp = 0.0
+	t.down = true
+	t.down_t = 0.0
+	t.down_by = a.name
+	t.cs = ""
+	t.act = ""
+	t.want_strike = false
+	t.want_guard = false
+	t.buf = ""
+	t.input = Vector2.ZERO
+	_fx("down", t.pos)
+	_tell(t, "You're down! Bleeding out in %d s unless someone helps you." % int(T.BLEED_OUT))
+	_tell(a, "You knocked %s down. [E] rob  [C] revive  [X] finish off" % t.name)
+	_tell_near(t, "%s was knocked down by %s." % [t.name, a.name])
+	print("[mi] down %s by %s" % [t.name, a.name])
+
+
+## The closest downed survivor (not you) you could rob, revive or finish off.
+func downed_near(p: Dictionary) -> Dictionary:
+	var best := {}
+	var bd: float = T.INTERACT_RANGE
+	for q in S.players.values():
+		if q.name == p.name or not q.get("down", false):
 			continue
 		var d: float = p.pos.distance_to(q.pos)
 		if d < bd:
 			bd = d
-			target = q
-	if target.is_empty():
+			best = q
+	return best
+
+
+func _finish_downed(p: Dictionary, kind: String, t: Dictionary, slot: int) -> void:
+	var q: Dictionary = S.players.get(t.name, {})
+	if q.is_empty() or not q.down or p.pos.distance_to(q.pos) > T.INTERACT_RANGE * 1.5:
+		_tell(p, "Too late: %s isn't down any more." % t.name)
 		return
-	target.hp -= T.ATTACK_DAMAGE
-	target.hurt = 0.3
-	var push: Vector2 = (target.pos - p.pos).normalized()
-	if push == Vector2.ZERO:
-		push = Vector2(p.face, 0)
-	target.pos = _clamp_island(target.pos + push * T.KNOCKBACK)
-	if target.act != "":
-		target.act = ""
-		_tell(target, "%s hit you! Your %s was interrupted." % [p.name, String(target.act_label).to_lower()])
-	else:
-		_tell(target, "%s hit you!" % p.name)
-	if target.hp <= 0:
-		_tell(p, "You killed %s." % target.name)
-		_die(target, "killed by %s" % p.name)
+	match kind:
+		"rob":
+			var i := 0 if q.slots[0] != null else 1
+			if q.slots[i] == null:
+				_tell(p, "%s has nothing on them." % q.name)
+			elif slot < 0:
+				_tell(p, "Your hands are full.")
+			else:
+				p.slots[slot] = q.slots[i]
+				q.slots[i] = null
+				print("[mi] rob %s took from downed %s" % [p.name, q.name])
+		"revive":
+			q.down = false
+			q.hp = T.REVIVE_HP
+			q.stam = T.STAM_MAX * T.REVIVE_STAM_FRAC
+			q.cs = ""
+			q.immune_from = q.down_by   # whoever knocked them down can't hurt them for a while
+			q.immune_t = T.REVIVE_IMMUNITY
+			_tell(q, "%s revived you. %s can't hurt you for a while." % [p.name, q.down_by])
+			_tell(p, "You revived %s." % q.name)
+			print("[mi] revive %s by %s" % [q.name, p.name])
+		"finish":
+			_tell(p, "You finished off %s." % q.name)
+			_die(q, "finished off by %s" % p.name)
 
 
 func _on_chat(peer: int, msg: String) -> void:
@@ -983,15 +1339,21 @@ func _physics_process(dt: float) -> void:
 		dir.y = float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
 	if bot:
 		dir = _bot_think(dt)
+	elif disp.has(my_name):
+		var v: Vector2 = get_global_mouse_position() - (disp[my_name] + Vector2(0, -18))
+		if v.length() > 6.0:
+			my_aim = v.normalized()
 	if is_host:
 		var me := _player_of(1)
 		if not me.is_empty():
 			me.input = dir
+			me.aim = my_aim
 	elif my_name != "":
 		send_timer -= dt
-		if dir != last_dir or send_timer <= 0:
-			srv_input.rpc_id(1, dir)
+		if dir != last_dir or send_timer <= 0 or (my_aim.distance_to(last_aim) > 0.08 and send_timer <= 0.1):
+			srv_input.rpc_id(1, dir, my_aim)
 			last_dir = dir
+			last_aim = my_aim
 			send_timer = 0.15
 
 
@@ -1003,13 +1365,54 @@ func _bot_think(dt: float) -> Vector2:
 		bot_dir = Vector2.from_angle(randf() * TAU) if randf() < 0.6 else Vector2.ZERO
 		match randi() % 4:
 			0: _send_cmd("interact")
-			1: _send_cmd("attack")
+			1:
+				var target := _nearest_other()
+				if not target.is_empty():
+					my_aim = (target.pos - S.players[my_name].pos).normalized()
+				_send_cmd("strike_down")
+				get_tree().create_timer(0.1).timeout.connect(func(): _send_cmd("strike_up"))
 			2: _send_chat("hello from %s" % my_name)
 	return bot_dir
 
 
+func _nearest_other() -> Dictionary:
+	var best := {}
+	var bd := 99999.0
+	var me: Dictionary = S.players.get(my_name, {})
+	if me.is_empty():
+		return best
+	for q in S.players.values():
+		if q.name != my_name and not q.asleep and me.pos.distance_to(q.pos) < bd:
+			bd = me.pos.distance_to(q.pos)
+			best = q
+	return best
+
+
+## Let go of strike and guard (opening a menu, chat, or leaving the window must not leave them stuck on).
+func _release_combat() -> void:
+	if my_name != "":
+		_send_cmd("strike_up")
+		_send_cmd("guard_up")
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if dedicated or not (event is InputEventKey and event.pressed and not event.echo):
+	if dedicated:
+		return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT:
+			if event.pressed and (skill_ui.visible or chat.visible):
+				return
+			var strike: bool = event.button_index == MOUSE_BUTTON_LEFT
+			_send_cmd(("strike_" if strike else "guard_") + ("down" if event.pressed else "up"))
+			get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and not event.pressed:
+		if event.physical_keycode == KEY_F:
+			_send_cmd("strike_up")
+		elif event.physical_keycode == KEY_V:
+			_send_cmd("guard_up")
+		return
+	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var k: Key = event.physical_keycode
 	match k:
@@ -1020,17 +1423,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_Q: _send_cmd("drop")
 		KEY_B: _send_cmd("build")
 		KEY_G: _send_cmd("give")
-		KEY_F, KEY_SPACE: _send_cmd("attack")
+		KEY_F: _send_cmd("strike_down")
+		KEY_V: _send_cmd("guard_down")
+		KEY_SPACE: _send_cmd("step")
+		KEY_C: _send_cmd("revive")
+		KEY_X: _send_cmd("finish")
 		KEY_T:
 			if is_host or is_admin:
 				_send_cmd("speed", -1 if event.shift_pressed else 1)
 			else:
 				_toast("Only island admins can change the time speed.")
-		KEY_K: skill_ui.toggle()
+		KEY_K:
+			_release_combat()
+			skill_ui.toggle()
 		KEY_H: help_until = clock + 25.0 if help_until < clock else 0.0
 		KEY_ENTER, KEY_KP_ENTER:
 			if event.alt_pressed:
 				return # Godot 4.8: Alt+Enter is the built-in fullscreen toggle, don't also open chat
+			_release_combat()
 			chat.show()
 			chat.grab_focus()
 		KEY_ESCAPE:
@@ -1075,10 +1485,42 @@ func _process(dt: float) -> void:
 			mat.set_shader_parameter("player_px", (disp[my_name] + Vector2(0, -16) - Forest.ORIGIN) / Forest.UNIT)
 			mat.set_shader_parameter("radius", REVEAL_RADIUS / Forest.UNIT * reveal)
 			mat.set_shader_parameter("edge", REVEAL_EDGE / Forest.UNIT * reveal + 0.01)
+	_collect_fx()
 	toasts = toasts.filter(func(x): return x.until > clock)
+	floats = floats.filter(func(f): return clock - f.t0 < 1.0)
 	queue_redraw()
 	overlay.queue_redraw()
 	hud.queue_redraw()
+
+
+## New hit / miss / block / parry / guard break / dodge markers from the server become rising words.
+func _collect_fx() -> void:
+	if S.is_empty() or not S.has("fx"):
+		return
+	for f in S.fx:
+		if fx_seen.has(f.id):
+			continue
+		fx_seen[f.id] = true
+		if not fx_ready:
+			continue   # the first snapshot only marks what already happened
+		var text := ""
+		var col := Color.WHITE
+		match f.kind:
+			"hit": text = "-%d" % f.n; col = Color("ff6b6b")
+			"heavy": text = "HEAVY -%d" % f.n; col = Color("ff3b30")
+			"back": text = "BACK HIT -%d" % f.n; col = Color("ff9f1c")
+			"miss": text = "miss"; col = Color(0.85, 0.85, 0.85)
+			"block": text = "Block"; col = Color("7ec8ff")
+			"parry": text = "PARRY!"; col = Color("ffe45e")
+			"guardbreak": text = "GUARD BREAK!"; col = Color("ff9f1c")
+			"dodge": text = "dodge"; col = Color.WHITE
+			"immune": text = "immune"; col = Color("b8f0ff")
+			"down": text = "DOWN!"; col = Color("ff3b30")
+		if text != "":
+			floats.append({"text": text, "pos": f.pos, "color": col, "t0": clock})
+	fx_ready = true
+	if fx_seen.size() > 400:
+		fx_seen.clear()
 
 
 func _draw() -> void:
@@ -1118,9 +1560,46 @@ func _draw() -> void:
 			"player":
 				var p: Dictionary = S.players[th[2]]
 				var moving: bool = p.input.length() > 0.1 and not p.asleep
-				Art.survivor(self, disp.get(th[2], p.pos), p.color, p.face, p.asleep, p.hurt, walk.get(th[2], 0.0), moving, p.swing, clock)
+				var at: Vector2 = disp.get(th[2], p.pos)
+				Art.survivor(self, at, p.color, p.face, p.asleep or p.down, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down)
+				_draw_combat(p, at)
 				if p.act == "fish":
 					Art.fishing_line(self, disp.get(th[2], p.pos), T.FISH_WATER, p.act_t / p.act_len, clock)
+
+
+## Placeholder combat visuals everyone sees: the wind-up wedge, the guard shield, the step streak.
+func _draw_combat(p: Dictionary, at: Vector2) -> void:
+	if p.asleep or p.down:
+		return
+	var c := at + Vector2(0, -18)
+	var aim: Vector2 = p.aim
+	var a0 := aim.angle()
+	var w := _weapon(p)
+	match p.cs:
+		"wind":
+			var k := clampf(p.cs_t / maxf(p.cs_len, 0.01), 0.0, 1.0)
+			var half := deg_to_rad(w.arc) * 0.5
+			var col := Color(1.0, 0.3, 0.15) if p.heavy else Color(1.0, 0.93, 0.6)
+			var pts := PackedVector2Array([c])
+			for i in 9:
+				pts.append(c + Vector2.from_angle(a0 - half + half * 2.0 * i / 8.0) * w.reach)
+			draw_colored_polygon(pts, Color(col.r, col.g, col.b, 0.07 + 0.30 * k))
+			draw_arc(c, w.reach, a0 - half, a0 + half, 12, Color(col.r, col.g, col.b, 0.35 + 0.5 * k), 2.0)
+			# the weapon is held back, then sweeps as the wind-up fills
+			var tip: Vector2 = c + aim.rotated(-half * (1.0 - k)) * (w.reach * 0.75)
+			draw_line(c + aim * 8.0, tip, Color("8a6a3a") if w.label == "Stick" else (Color("8e8e96") if w.label == "Rock" else Color(1, 0.85, 0.7)), 4.0 if w.label != "Fists" else 5.0)
+		"guard":
+			var half := deg_to_rad(T.GUARD_ARC) * 0.5
+			var ready: bool = p.guard_t <= T.PARRY_WINDOW   # bright while a hit would be a parry
+			draw_arc(c, 26.0, a0 - half, a0 + half, 14, Color(1, 0.95, 0.5, 0.95) if ready else Color(0.45, 0.75, 1.0, 0.85), 5.0)
+		"step":
+			draw_line(c, c - p.step_dir * 36.0, Color(1, 1, 1, 0.5), 8.0)
+		"stagger":
+			for i in 3:
+				draw_circle(at + Vector2(0, -44) + Vector2(cos(clock * 9.0 + i * 2.1) * 12.0, sin(clock * 9.0 + i * 2.1) * 4.0), 2.5, Color("ffe45e"))
+	if p.swing > 0.0:   # the hit itself
+		var half := deg_to_rad(w.arc) * 0.5
+		draw_arc(c, w.reach * 0.85, a0 - half, a0 + half, 12, Color(1, 1, 1, p.swing / 0.2 * 0.8), 5.0)
 
 
 ## Is this survivor hidden from me by the leaves? Under the trees you only see
@@ -1143,17 +1622,24 @@ func _draw_overlay() -> void:
 	# what you'd interact with
 	var me: Dictionary = S.players.get(my_name, {})
 	if not me.is_empty() and me.act == "":
-		var t := find_target(me.pos)
+		var t := find_target(me.pos, my_name)
 		if not t.is_empty():
 			var at := _target_pos(t) + Vector2(0, -8 + sin(clock * 5.0) * 3.0)
 			ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -10), at + Vector2(6, -10), at]), Color(1, 1, 1, 0.9))
+	_draw_floats(ci)
 	# labels on top of everything
 	for nm in S.players:
 		var p: Dictionary = S.players[nm]
 		if _hidden_from_me(nm):
 			continue
 		var head: Vector2 = disp.get(nm, p.pos) + Vector2(0, -40)
-		Art.text(ci, head, nm + (" (asleep)" if p.asleep else ""), 10, Color.WHITE)
+		Art.text(ci, head, nm + (" (asleep)" if p.asleep else "") + (" (DOWN)" if p.down else ""), 10, Color("ff8a80") if p.down else Color.WHITE)
+		if p.down:
+			var bw := 40.0
+			var br := Rect2(head + Vector2(-bw / 2, -22), Vector2(bw, 6))
+			Art.round_rect(ci, br.grow(1.5), Color(0, 0, 0, 0.5), 4)
+			Art.round_rect(ci, Rect2(br.position, Vector2(bw * clampf(1.0 - p.down_t / T.BLEED_OUT, 0, 1), 6)), Color("ff3b30"), 3)
+			Art.text(ci, head + Vector2(0, -26), "bleeding out", 9, Color("ffb4ab"))
 		if p.act != "":
 			var w := 40.0
 			var r := Rect2(head + Vector2(-w / 2, -22), Vector2(w, 6))
@@ -1164,8 +1650,22 @@ func _draw_overlay() -> void:
 			Art.bubble(ci, head + Vector2(0, -12 - (26 if p.act != "" else 0)), bubbles[nm].text)
 
 
+## Rising combat words, drawn above the leaves but only where you could see the fight.
+func _draw_floats(ci: CanvasItem) -> void:
+	var mine: Vector2 = disp.get(my_name, Vector2(99999, 99999))
+	for f in floats:
+		var under := Art.under_canopy(f.pos + Vector2(0, -16))
+		if under and mine.distance_to(f.pos) > REVEAL_RADIUS * reveal + 6.0:
+			continue
+		var k: float = (clock - f.t0) / 1.0
+		var col: Color = f.color
+		col.a = 1.0 - k * k
+		Art.text(ci, f.pos + Vector2(0, -52 - k * 26.0), f.text, 13, col, Color(0, 0, 0, 0.35 * col.a))
+
+
 func _target_pos(t: Dictionary) -> Vector2:
 	match t.kind:
+		"downed": return disp.get(t.name, S.players[t.name].pos) + Vector2(0, -52)
 		"ground": return _find_by_id(S.ground, t.id).get("pos", Vector2.ZERO)
 		"stash": return _find_by_id(S.stashes, t.id).get("pos", Vector2.ZERO) + Vector2(0, -44)
 		"palm": return T.PALMS[t.id] + Vector2(10, -88)
@@ -1188,12 +1688,13 @@ func _hint(me: Dictionary) -> String:
 
 
 func _target_hint(me: Dictionary) -> String:
-	var t := find_target(me.pos)
+	var t := find_target(me.pos, my_name)
 	if t.is_empty():
 		if _clear_spot(me.pos) and _find_by_id(S.stashes, me.stash).is_empty():
 			return "[B] Build your stash here"
 		return ""
 	match t.kind:
+		"downed": return "%s is down.   [E] Rob   [C] Revive (4 s)   [X] Finish off (permanent death)" % t.name
 		"ground": return "[E] Pick up %s" % T.ITEMS[_find_by_id(S.ground, t.id).item.type].label
 		"palm": return "[E] Pick a coconut (%d up there)" % S.palms[t.id] if S.palms[t.id] > 0 else "No coconuts yet. They regrow over time."
 		"wreck": return "[E] Search the wreck (%d things left)" % _wreck_left() if _wreck_left() > 0 else "The wreck is empty."
@@ -1217,10 +1718,17 @@ func _draw_hud() -> void:
 	var me: Dictionary = S.players[my_name]
 
 	# needs
-	Art.round_rect(hud, Rect2(14, 14, 250, 92), Color(0.1, 0.15, 0.2, 0.55), 10)
+	Art.round_rect(hud, Rect2(14, 14, 250, 118), Color(0.1, 0.15, 0.2, 0.55), 10)
 	_bar(Vector2(30, 34), me.hunger, Color("f0a23b"), "food")
 	_bar(Vector2(30, 60), me.thirst, Color("4fb3ff"), "water")
 	_bar(Vector2(30, 86), me.hp, Color("ff5d73"), "heart")
+	_bar(Vector2(30, 112), me.stam, Color("9be38c"), "stam")
+	# stamina cap shrinks when hungry or thirsty (a tick shows where it ends)
+	var cap_x := 30.0 + 18.0 + 190.0 * _stam_cap(me) / T.STAM_MAX
+	hud.draw_line(Vector2(cap_x, 104), Vector2(cap_x, 120), Color(1, 1, 1, 0.8), 2.0)
+	if me.down:
+		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3), "YOU'RE DOWN", 34, Color("ff5d73"), Color(0, 0, 0, 0.6))
+		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3 + 30), "Bleeding out in %d s. Someone can revive you, rob you or finish you off." % maxi(0, int(ceil(T.BLEED_OUT - me.down_t))), 16, Color.WHITE, Color(0, 0, 0, 0.6))
 
 	# clock & speed
 	var hours: float = fmod(S.time, T.DAY) / 3600.0
@@ -1246,6 +1754,8 @@ func _draw_hud() -> void:
 				label += " (going off)"
 			Art.text(hud, r.position + Vector2(34, 84), label, 11, Color.WHITE)
 	Art.text(hud, base + Vector2(74, -12), "[1]/[2] eat/drink   [Q] drop   [G] give   [K] skills", 11, Color(1, 1, 1, 0.75))
+	var wp := _weapon(me)
+	Art.text(hud, base + Vector2(74, 98), "Fighting with: %s (reach %d, wind-up %.2f s, hit %d)" % [wp.label, int(wp.reach), wp.wind, int(wp.damage)], 11, Color(1, 1, 1, 0.75))
 
 	# context hint
 	var hint := _hint(me)
@@ -1253,7 +1763,7 @@ func _draw_hud() -> void:
 		Art.text(hud, Vector2(size.x / 2.0, size.y - 130), hint, 17, Color("fff3c4"))
 
 	# stash contents when standing next to one
-	var t := find_target(me.pos)
+	var t := find_target(me.pos, my_name)
 	if t.get("kind", "") == "stash":
 		var st := _find_by_id(S.stashes, t.id)
 		var w := 30.0 * T.STASH_SLOTS + 16
@@ -1279,12 +1789,16 @@ func _draw_hud() -> void:
 			"1 / 2  eat or drink what's in that hand",
 			"R  store in stash     B  build your stash",
 			"Q  drop     G  give to the nearest survivor",
-			"F / Space  hit",
+			"Left mouse  strike (tap = light, hold = heavy: breaks guard)",
+			"Right mouse / V  guard (slow; raise it as a hit lands = parry)",
+			"Space  step (quick dodge, costs stamina)",
+			"Aim with the mouse. Hits from behind hurt more.",
+			"Downed survivor: E rob, C revive, X finish off",
 			"Enter  talk (only people nearby hear you)",
 			"K  skills",
 			"T  time speed (admins)     H  this help     Esc  menu",
 		]
-		var r := Rect2(14, 118, 330, 22 + lines.size() * 19)
+		var r := Rect2(14, 144, 430, 22 + lines.size() * 19)
 		Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.55), 10)
 		for i in lines.size():
 			hud.draw_string(ThemeDB.fallback_font, r.position + Vector2(14, 24 + i * 19), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
@@ -1295,6 +1809,7 @@ func _bar(at: Vector2, value: float, col: Color, icon: String) -> void:
 		"food": Art.icon_food(hud, at)
 		"water": Art.icon_water(hud, at)
 		"heart": Art.icon_heart(hud, at)
+		"stam": hud.draw_circle(at + Vector2(7, 0), 6.0, Color("9be38c"))
 	var r := Rect2(at + Vector2(18, -8), Vector2(190, 16))
 	Art.round_rect(hud, r, Color(0, 0, 0, 0.35), 8)
 	if value > 0.5:
