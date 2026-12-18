@@ -313,7 +313,7 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 	var pal := SKIN.duplicate()
 	pal["T"] = shirt
 	pal["t"] = shirt.darkened(0.22)
-	var tint := Color(0.8, 0.15, 0.1, clampf(hurt * 2.5, 0.0, 0.6))
+	var tint := Color(0.8, 0.15, 0.1, clampf(hurt * 2.4, 0.0, 0.8))
 	if dead:
 		tint = Color(0.35, 0.37, 0.42, 0.6)
 	p = p.snapped(Vector2(2, 2))

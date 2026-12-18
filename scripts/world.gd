@@ -51,6 +51,7 @@ var last_aim := Vector2.ZERO
 var my_aim := Vector2(1, 0)
 var fx_seen := {}       # snapshot marker id -> true (so each hit/miss shows once on this screen)
 var fx_ready := false
+var shake := 0.0         # screen shake from nearby hits (presentation only)
 var floats := []        # [{text, pos, color, t0}] rising hit/miss/block words
 var snap_timer := 0.0
 var save_timer := 0.0
@@ -1081,12 +1082,20 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 	match p.cs:
 		"wind":
 			p.cs_t += dt
-			if not p.heavy and p.want_strike and p.cs_t >= T.HEAVY_HOLD and p.stam >= T.HEAVY_EXTRA:
-				_spend(p, T.HEAVY_EXTRA)
-				p.heavy = true
-				p.cs_len = _weapon(p).wind * T.HEAVY_WIND_MULT
-			if p.cs_t >= p.cs_len:
-				_resolve_strike(p)
+			var w := _weapon(p)
+			if not p.heavy:
+				if p.want_strike and p.cs_t >= T.HEAVY_HOLD and p.stam >= T.HEAVY_EXTRA:
+					_spend(p, T.HEAVY_EXTRA)   # held long enough: it charges into a heavy
+					p.heavy = true
+					p.cs_len = T.HEAVY_MAX_HOLD + T.HEAVY_RELEASE_WIND
+					_fx("charge", p.pos)
+				elif p.cs_t >= w.wind and (not p.want_strike or p.cs_t >= T.HEAVY_HOLD):
+					_resolve_strike(p)   # a tap, or a hold that is too tired to go heavy
+			else:
+				if not p.want_strike and p.cs_len > p.cs_t + T.HEAVY_RELEASE_WIND:
+					p.cs_len = p.cs_t + T.HEAVY_RELEASE_WIND   # let go: swing shortly
+				if p.cs_t >= p.cs_len:
+					_resolve_strike(p)
 		"recover", "stagger":
 			p.cs_t += dt
 			if p.cs_t >= p.cs_len:
@@ -1221,8 +1230,8 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
 	var behind: bool = facing < T.BACK_DOT
 	var amount: float = dmg * (T.BACK_MULT if behind else 1.0)
 	t.hp -= amount
-	t.hurt = 0.3
-	t.pos = _clamp_island(t.pos - dir * T.KNOCKBACK)
+	t.hurt = T.HURT_FLASH
+	t.pos = _clamp_island(t.pos - dir * T.KNOCKBACK * (T.HEAVY_KNOCK_MULT if heavy else 1.0))
 	if t.act != "":
 		_tell(t, "%s hit you! Your %s was interrupted." % [a.name, String(t.act_label).to_lower()])
 		t.act = ""
@@ -1486,6 +1495,8 @@ func _process(dt: float) -> void:
 			mat.set_shader_parameter("radius", REVEAL_RADIUS / Forest.UNIT * reveal)
 			mat.set_shader_parameter("edge", REVEAL_EDGE / Forest.UNIT * reveal + 0.01)
 	_collect_fx()
+	shake = move_toward(shake, 0.0, dt * 22.0)
+	cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
 	toasts = toasts.filter(func(x): return x.until > clock)
 	floats = floats.filter(func(f): return clock - f.t0 < 1.0)
 	queue_redraw()
@@ -1506,6 +1517,7 @@ func _collect_fx() -> void:
 		var text := ""
 		var col := Color.WHITE
 		match f.kind:
+			"charge": text = "HEAVY!"; col = Color("ff6b35")
 			"hit": text = "-%d" % f.n; col = Color("ff6b6b")
 			"heavy": text = "HEAVY -%d" % f.n; col = Color("ff3b30")
 			"back": text = "BACK HIT -%d" % f.n; col = Color("ff9f1c")
@@ -1516,6 +1528,13 @@ func _collect_fx() -> void:
 			"dodge": text = "dodge"; col = Color.WHITE
 			"immune": text = "immune"; col = Color("b8f0ff")
 			"down": text = "DOWN!"; col = Color("ff3b30")
+		var near_me: bool = disp.has(my_name) and disp[my_name].distance_to(f.pos) < 320.0
+		if near_me:
+			match f.kind:
+				"hit": shake = maxf(shake, 3.0)
+				"heavy", "back", "guardbreak": shake = maxf(shake, 7.0)
+				"parry": shake = maxf(shake, 4.0)
+				"charge": shake = maxf(shake, 2.0)
 		if text != "":
 			floats.append({"text": text, "pos": f.pos, "color": col, "t0": clock})
 	fx_ready = true
@@ -1577,17 +1596,32 @@ func _draw_combat(p: Dictionary, at: Vector2) -> void:
 	var w := _weapon(p)
 	match p.cs:
 		"wind":
-			var k := clampf(p.cs_t / maxf(p.cs_len, 0.01), 0.0, 1.0)
+			# The wedge is the hit area. Its fill grows from you to the edge as the strike gets ready;
+			# red and pulsing = a charged heavy. The little weapon marks where the hit will land.
 			var half := deg_to_rad(w.arc) * 0.5
+			var k := 1.0 if p.heavy else clampf(p.cs_t / maxf(w.wind, 0.01), 0.0, 1.0)
 			var col := Color(1.0, 0.3, 0.15) if p.heavy else Color(1.0, 0.93, 0.6)
+			var pulse := 0.5 + 0.5 * sin(clock * 22.0) if p.heavy else 0.0
+			var fill_r: float = w.reach * k
 			var pts := PackedVector2Array([c])
 			for i in 9:
-				pts.append(c + Vector2.from_angle(a0 - half + half * 2.0 * i / 8.0) * w.reach)
-			draw_colored_polygon(pts, Color(col.r, col.g, col.b, 0.07 + 0.30 * k))
-			draw_arc(c, w.reach, a0 - half, a0 + half, 12, Color(col.r, col.g, col.b, 0.35 + 0.5 * k), 2.0)
-			# the weapon is held back, then sweeps as the wind-up fills
-			var tip: Vector2 = c + aim.rotated(-half * (1.0 - k)) * (w.reach * 0.75)
-			draw_line(c + aim * 8.0, tip, Color("8a6a3a") if w.label == "Stick" else (Color("8e8e96") if w.label == "Rock" else Color(1, 0.85, 0.7)), 4.0 if w.label != "Fists" else 5.0)
+				pts.append(c + Vector2.from_angle(a0 - half + half * 2.0 * i / 8.0) * fill_r)
+			draw_colored_polygon(pts, Color(col.r, col.g, col.b, 0.25 + 0.2 * pulse))
+			draw_arc(c, w.reach, a0 - half, a0 + half, 12, Color(col.r, col.g, col.b, 0.5 + 0.4 * pulse), 3.0 if p.heavy else 2.0)
+			draw_line(c, c + Vector2.from_angle(a0 - half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
+			draw_line(c, c + Vector2.from_angle(a0 + half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
+			var hold_item := ""
+			for i in 2:
+				if p.slots[i] != null and T.WEAPONS.has(p.slots[i].type):
+					hold_item = p.slots[i].type
+					break
+			if hold_item != "":
+				Art.item(self, c + aim * (w.reach * 0.6) - Vector2(0, 2), hold_item, 1.1)
+			else:
+				draw_circle(c + aim * (w.reach * 0.6), 5.0, Color(1, 0.85, 0.7))
+			if p.heavy and p.cs_t - T.HEAVY_HOLD < 0.3:   # the "charged!" burst
+				var bk: float = (p.cs_t - T.HEAVY_HOLD) / 0.3
+				draw_arc(at + Vector2(0, -18), 14.0 + bk * 40.0, 0.0, TAU, 24, Color(1.0, 0.45, 0.2, 1.0 - bk), 4.0)
 		"guard":
 			var half := deg_to_rad(T.GUARD_ARC) * 0.5
 			var ready: bool = p.guard_t <= T.PARRY_WINDOW   # bright while a hit would be a parry

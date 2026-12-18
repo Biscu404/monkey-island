@@ -85,13 +85,19 @@ const WEAPONS := {
 	"stick": {"label": "Stick", "reach": 78.0, "arc": 70.0, "wind": 0.55, "recover": 0.40, "damage": 26.0},
 	"rock": {"label": "Rock", "reach": 40.0, "arc": 90.0, "wind": 0.80, "recover": 0.60, "damage": 42.0},
 }
-const HEAVY_HOLD := 0.25            # keep the strike button down this long and it turns heavy (tap = light)
-const HEAVY_WIND_MULT := 1.7        # heavy wind-up = weapon wind x this (counted from the press)
+# Strike button: tap = light (lands after the weapon's wind-up, or when you let go if you held a bit longer).
+# Hold it HEAVY_HOLD seconds and the strike charges into a heavy (red, "HEAVY!" pop). Let go to swing it
+# (HEAVY_RELEASE_WIND later), or it swings by itself after HEAVY_MAX_HOLD.
+const HEAVY_HOLD := 0.60
+const HEAVY_RELEASE_WIND := 0.30
+const HEAVY_MAX_HOLD := 1.60
 const HEAVY_RECOVER_MULT := 1.5
 const HEAVY_DAMAGE_MULT := 1.5
 const BACK_MULT := 1.5              # hit from behind (more than ~110 degrees off their aim)
 const BACK_DOT := -0.35
-const KNOCKBACK := 24.0
+const KNOCKBACK := 36.0
+const HEAVY_KNOCK_MULT := 1.8
+const HURT_FLASH := 0.5            # seconds a hit survivor stays red
 const BLOCK_PUSH := 10.0
 const HIT_STUN := 0.30              # a hit interrupts a wind-up and staggers this long
 const HEAVY_HIT_STUN := 0.5

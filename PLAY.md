@@ -14,7 +14,7 @@ The real island server is explained in `server/README.md`.
 | B | build your stash (one each) |
 | Q | drop |
 | G | give what you hold to the nearest survivor (1.5 s, they see it coming) |
-| Left mouse (or F) | strike where you aim: tap = light, hold = heavy (slow, breaks guard) |
+| Left mouse (or F) | strike where you aim: tap = light; keep holding ~0.6 s and it charges into a heavy (red wedge, "HEAVY!" pop), let go to swing it; breaks guard |
 | Right mouse (or V) | guard (hold): you walk slowly; raise it just as a hit lands = parry |
 | Space | step: quick dodge in your move direction (backwards if you stand still), costs stamina |
 | E / C / X | next to a downed survivor: rob / revive (4 s) / finish off (3 s, permanent death) |
