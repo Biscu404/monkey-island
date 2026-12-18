@@ -1,0 +1,77 @@
+type,name,grid,x_east_from_grid_origin,y_south_from_grid_origin,capacity,unit,shared_stock_group,notes
+Beach spawn,S1,A5,1335,7125,,,,
+Beach spawn,S2,C3,3435,4305,,,,
+Beach spawn,S3,J2,13815,1635,,,,
+Beach spawn,S4,O6,22005,8130,,,,
+Beach spawn,S5,N8,20715,11295,,,,
+Beach spawn,S6,L9,17445,12240,,,,
+Beach spawn,S7,I10,12225,14910,,,,
+Beach spawn,S8,D10,4740,14070,,,,
+Drinking water,Ford 1,D6,5805,8895,6,sips,,Shallow crossing. Rain refill.
+Drinking water,Ford 2,F6,7650,7965,6,sips,,Shallow crossing. Rain refill.
+Drinking water,Ford 3,K6,15645,8790,6,sips,,Shallow crossing. Rain refill.
+Drinking water,Great Forest spring,D4,5565,5265,5,sips,,Steady refill.
+Drinking water,East Wood spring,M6,18585,7830,4,sips,,Steady refill.
+Drinking water,Waterfall pool,H3,11070,4260,20,sips,,Rain refill.
+Drinking water,Central Lake,H6,11835,8505,20,sips,,Rain refill.
+Berries,Big Berry Meadow,F8,8685,11355,12,bushes,,
+Berries,Lakeside,J5,13680,6165,5,bushes,,
+Berries,West arm,B5,2640,6375,3,bushes,,
+Berries,North cliffs,G3,9945,3570,2,bushes,,
+Coconuts,Southwest hook,C10,3405,14505,7,fruiting palms,,
+Coconuts,Gulf shore,J9,14910,12285,5,fruiting palms,,
+Coconuts,Crash Beach,G10,9120,14775,4,fruiting palms,,
+Coconuts,East coast,O7,21795,9195,3,fruiting palms,,
+Coconuts,West Notch,C4,3030,5220,2,fruiting palms,,
+Crab rocks,Gulf shore,I8,13155,11655,4,crabs,,
+Crab rocks,South beach,E10,7245,14820,3,crabs,,
+Crab rocks,Southwest hook,B10,2670,14490,3,crabs,,
+Crab rocks,East coast,O7,21615,9780,2,crabs,,
+Crab rocks,West Notch,B4,2775,4635,2,crabs,,
+Fishing,Central Lake spot 1,F5,8880,7260,24,fish,Central Lake,Shared stock. Capacity listed once per area.
+Fishing,Central Lake spot 2,I5,12345,6525,,fish,Central Lake,Shared stock. Capacity listed once per area.
+Fishing,Central Lake spot 3,I6,12570,8265,,fish,Central Lake,Shared stock. Capacity listed once per area.
+Fishing,Central Lake spot 4,H7,11130,9255,,fish,Central Lake,Shared stock. Capacity listed once per area.
+Fishing,Reef Gulf spot 1,J8,14640,10650,18,big fish,Reef Gulf,Shared stock. Capacity listed once per area.
+Fishing,Reef Gulf spot 2,L7,17100,10440,,big fish,Reef Gulf,Shared stock. Capacity listed once per area.
+Fishing,Reef Gulf spot 3,M8,18690,11340,,big fish,Reef Gulf,Shared stock. Capacity listed once per area.
+Fishing,West river mouth spot 1,D7,4740,9270,8,fish,West river mouth,Shared stock. Capacity listed once per area.
+Fishing,Hook Bay spot 1,D10,5505,14580,5,fish,Hook Bay,Shared stock. Capacity listed once per area.
+Fishing,Ford 2 spot 1,E6,7215,8250,3,fish,Ford 2,Shared stock. Capacity listed once per area.
+Aircraft,Tail,F2,8850,2880,,,,
+Aircraft,Forest wing,E4,7005,5010,,,,
+Aircraft,West wing,C5,3555,7005,,,,
+Aircraft,Engine,G6,9990,8895,,,,
+Aircraft,Fuselage,G8,10335,11715,,,,
+Aircraft,Cockpit,H10,11055,14685,,,,
+Luggage,Bag 1,F3,8415,3615,,,,
+Luggage,Bag 2,E4,6375,5760,,,,
+Luggage,Bag 3,C5,4305,6255,,,,
+Luggage,Bag 4,G4,9345,5250,,,,
+Luggage,Bag 5,G7,10095,10140,,,,
+Luggage,Bag 6,H8,11475,10980,,,,
+Luggage,Bag 7,H9,10725,12870,,,,
+Luggage,Bag 8,G10,9975,13950,,,,
+Bridge,Falls Bridge,H4,11115,5175,,,,Pirate ruins. Choke point.
+Bridge,West Bridge,E6,6645,8310,,,,Pirate ruins. Choke point.
+Bridge,Gulf Bridge,J6,14895,8220,,,,Pirate ruins. Choke point.
+Pass,North Pass,I3,13335,3075,,,,Choke point.
+Pier,North Pier,M7,18810,9870,,,,Pirate ruins.
+Pier,South Pier,L9,16875,12090,,,,Pirate ruins.
+Ruins,Pirate camp,D3,4935,3960,,,,
+Wreck,Sunken pirate ship,B2,2970,2925,,,,
+Area reference,Volcano,L3,16755,4230,,,,Reference point only.
+Area reference,River source,H2,10905,2130,,,,Reference point only.
+Area reference,Waterfall,H3,11100,3795,,,,Reference point only.
+Area reference,Lake Islet,H5,11085,7035,,,,Reference point only.
+Area reference,Reef Islet,M9,19065,12345,,,,Reference point only.
+Area reference,North Islets,P2,22665,2715,,,,Reference point only.
+Area reference,South Islets,O10,21630,14325,,,,Reference point only.
+Area reference,Coral reef,K8,16140,11160,,,,Reference point only.
+Area reference,Sharks,N9,20355,12570,,,,Reference point only.
+Area reference,Great Forest,D4,5535,4635,,,,Reference point only.
+Area reference,East Wood,M5,18000,7155,,,,Reference point only.
+Area reference,Small Grove,E9,7290,12945,,,,Reference point only.
+Area reference,Crash Beach,H10,11400,14760,,,,Reference point only.
+Area reference,West Bay,C7,3165,9525,,,,Reference point only.
+Area reference,Reef Gulf,K7,16320,10095,,,,Reference point only.

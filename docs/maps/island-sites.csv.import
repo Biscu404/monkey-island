@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bsfuunb8snv6t"
+
+[deps]
+
+files=["res://docs/maps/island-sites.name.translation", "res://docs/maps/island-sites.grid.translation", "res://docs/maps/island-sites.x.translation", "res://docs/maps/island-sites.y.translation", "res://docs/maps/island-sites.capacity.translation", "res://docs/maps/island-sites.unit.translation", "res://docs/maps/island-sites.shared.translation", "res://docs/maps/island-sites.notes.translation"]
+
+source_file="res://docs/maps/island-sites.csv"
+dest_files=["res://docs/maps/island-sites.name.translation", "res://docs/maps/island-sites.grid.translation", "res://docs/maps/island-sites.x.translation", "res://docs/maps/island-sites.y.translation", "res://docs/maps/island-sites.capacity.translation", "res://docs/maps/island-sites.unit.translation", "res://docs/maps/island-sites.shared.translation", "res://docs/maps/island-sites.notes.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true
