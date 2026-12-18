@@ -108,6 +108,18 @@ def main():
 
         rc, out = run(godot, [], 60, ["--solo", "--bot", "--quit-after", "5"])
         step("offline client boots", rc, out)
+
+        # art kit showcase: builds the map, paints it by terrain; every cell must get a tile (no 2x2 corner
+        # block may need a blend that the TileSet lacks)
+        rc, out = run(godot, [], 60, ["--artkit", "--quit-after", "3"])
+        step("art kit showcase builds", rc, out)
+        rc, out2 = run(godot, ["-s", "res://tests/artkit_button.gd"], 60)
+        step("art kit menu button opens and closes", rc, out2)
+        if " 0 left empty" not in out:
+            fails.append(("art kit terrain", [l for l in out.splitlines() if "[kit]" in l][:3] or ["no [kit] output"]))
+            print("FAIL art kit terrain autotiling")
+        else:
+            print("ok   art kit terrain autotiling has no holes")
     except subprocess.TimeoutExpired as e:
         fails.append(("timeout", [f"hung: {' '.join(map(str, e.cmd[-4:]))}"]))
     finally:

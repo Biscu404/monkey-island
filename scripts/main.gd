@@ -6,10 +6,12 @@ extends Node
 ##   --server [--port N] [--save PATH] [--speed N]   run the headless island server
 ##   --connect ADDR[:PORT]   join that server instead of the built-in one
 ##   --solo | --host | --join IP   offline / LAN testing
+##   --artkit   open the art kit showcase straight away (client only)
 ##   --name N   --bot   --quit-after SEC   --shot file.png
 
 const T = preload("res://scripts/tune.gd")
 const World = preload("res://scripts/world.gd")
+const ArtKit = preload("res://scripts/art_kit.gd")
 const SETTINGS_PATH := "user://settings.cfg"
 
 var menu: Control
@@ -48,6 +50,9 @@ func _ready() -> void:
 		_start("host", "", as_bot)
 	elif args.has("--join"):
 		_start("join", _arg(args, "--join", "127.0.0.1"), as_bot)
+	elif args.has("--artkit"):
+		var at := _arg(args, "--at", "").split(",")      # optional: start at cell x,y with zoom z (for screenshots)
+		_open_art_kit(Vector2(float(at[0]), float(at[1])) if at.size() == 2 else Vector2.ZERO, float(_arg(args, "--zoom", "1")), args.has("--rain"), args.has("--labels"))
 	elif args.has("--connect") or args.has("--play"):
 		_start("join", server_addr, as_bot)
 
@@ -214,6 +219,11 @@ func _build_menu() -> void:
 	box.add_child(ip_edit)
 	box.add_child(_button("Join a test island at that address", func(): _start("join", ip_edit.text.strip_edges())))
 
+	var kit_btn := _button("View art kit", func(): _open_art_kit())
+	kit_btn.flat = true
+	kit_btn.add_theme_color_override("font_color", Color("9a8466"))
+	box.add_child(kit_btn)
+
 	if server_addr == "":
 		status.text = "The island server isn't set up yet. You can practice offline for now."
 	name_edit.grab_focus.call_deferred()
@@ -270,6 +280,21 @@ func _start(mode: String, addr: String, as_bot := false) -> void:
 	world.player_key = player_key
 	world.leave.connect(_on_leave)
 	add_child(world)
+	menu.hide()
+
+
+## Showcase of the island art kit (art/kit/): every map piece placed in a small walkable island. Client only.
+func _open_art_kit(start_cell := Vector2.ZERO, zoom := 1.0, rain := false, names := false) -> void:
+	var kit := ArtKit.new()
+	kit.start_cell = start_cell
+	kit.start_zoom = zoom
+	kit.rain_on = rain
+	kit.start_labels = names
+	kit.name = "ArtKit"
+	kit.leave.connect(func(_r: String):
+		kit.queue_free()
+		menu.show())
+	add_child(kit)
 	menu.hide()
 
 
