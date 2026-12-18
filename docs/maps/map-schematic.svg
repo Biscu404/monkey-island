@@ -1,0 +1,566 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:xlink="http://www.w3.org/1999/xlink" width="4100" height="2620" viewBox="0 0 2050 1310" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" xmlns:c2pa="http://c2pa.org/manifest"><title>Reef Gulf — survival island</title><desc>North-up game layout. One grid square equals 1,500 units. Walk from S1 to S4 across the trail above Central Lake.</desc>
+<defs><path id="main" d="M135 413 L181 374 Q209 336 164 322 L190 274 235 273 Q273 238 249 196 L302 181 327 137 380 147 461 91 510 99 544 77 643 103 705 72 764 82 808 57 908 98 955 81 979 106 1030 114 1098 76 1176 116 1224 102 1272 145 1346 157 1365 224 1393 241 1387 286 Q1334 313 1397 347 L1450 369 1474 426 1435 456 1441 492 1488 539 1460 577 1471 634 1422 696 1412 749 1350 801 1324 749 1332 692 1296 657 1236 662 1218 639 Q1193 589 1151 621 L1128 649 1091 644 1064 619 998 623 943 645 Q915 675 873 674 Q827 678 832 713 Q840 741 873 735 L910 730 888 768 Q884 810 948 815 L1005 802 1041 819 1109 802 Q1181 786 1219 838 L1238 897 1203 955 1151 967 1141 945 Q1193 883 1134 881 L1085 894 1044 931 987 949 944 934 Q916 948 898 988 L833 1015 Q727 977 653 1008 L574 986 527 1009 465 999 418 1028 395 994 413 952 Q394 918 329 947 L254 980 146 981 191 927 228 921 263 871 232 833 150 817 107 773 153 739 Q231 771 291 726 C367 681 365 590 297 555 Q264 533 213 563 L156 552 120 511 72 502 86 448 Z"/><path id="lakeArea" d="M538 518 Q528 481 565 452 L598 443 Q625 397 675 408 L706 387 761 386 Q807 362 861 394 L891 443 Q943 472 902 515 L864 536 Q840 550 869 587 L841 615 785 608 750 640 Q705 662 663 636 L654 602 Q599 617 573 583 L571 549Z"/><clipPath id="clip"><use xlink:href="#main"/></clipPath><g id="palm"><path d="M0 0 Q-4 -5 0 -11 Q4 -6 0 0" transform="rotate(0)" fill="#227453"/><path d="M0 0 Q-4 -5 0 -11 Q4 -6 0 0" transform="rotate(45)" fill="#227453"/><path d="M0 0 Q-4 -5 0 -11 Q4 -6 0 0" transform="rotate(90)" fill="#227453"/><path d="M0 0 Q-4 -5 0 -11 Q4 -6 0 0" transform="rotate(135)" fill="#227453"/><path d="M0 0 Q-4 -5 0 -11 Q4 -6 0 0" transform="rotate(180)" fill="#227453"/><path d="M0 0 Q-4 -5 0 -11 Q4 -6 0 0" transform="rotate(225)" fill="#227453"/><path d="M0 0 Q-4 -5 0 -11 Q4 -6 0 0" transform="rotate(270)" fill="#227453"/><path d="M0 0 Q-4 -5 0 -11 Q4 -6 0 0" transform="rotate(315)" fill="#227453"/><circle cx="0" cy="0" r="2" fill="#145E4C" stroke="none" stroke-width="1"/></g><g id="bush"><circle cx="-3" cy="1" r="3.8" fill="#609653" stroke="none" stroke-width="1"/><circle cx="2" cy="-2" r="4.7" fill="#609653" stroke="none" stroke-width="1"/><circle cx="5" cy="3" r="2.7" fill="#609653" stroke="none" stroke-width="1"/></g><g id="rock"><path d="M-8 3 L-5 -6 4 -8 10 0 6 6 -4 7Z" fill="#88948A" stroke="#556860" stroke-width="1.3" /></g><g id="coco"><circle cx="0" cy="0" r="12" fill="#FFFFFF" stroke="#20644A" stroke-width="1.3"/><use xlink:href="#palm" transform="translate(0.00 0.00) rotate(0.0) scale(0.980)" /><circle cx="-2" cy="-1" r="2.6" fill="#F9B32C" stroke="#674415" stroke-width="1"/><circle cx="2" cy="2" r="2.6" fill="#F9B32C" stroke="#674415" stroke-width="1"/></g><g id="berry"><circle cx="0" cy="0" r="11" fill="#FFFFFF" stroke="#AC4163" stroke-width="1.4"/><path d="M0 0 Q-12 -10 -3 -9 L1 -6 Q10 -12 7 -5Z" fill="#266740" stroke="none" stroke-width="1" /><circle cx="-4" cy="0" r="3.7" fill="#D43557" stroke="#972D51" stroke-width="1"/><circle cx="4" cy="0" r="3.7" fill="#D43557" stroke="#972D51" stroke-width="1"/><circle cx="0" cy="5" r="3.7" fill="#D43557" stroke="#972D51" stroke-width="1"/></g><g id="fish"><circle cx="0" cy="0" r="10" fill="#075779" stroke="#FFFFFF" stroke-width="1.4"/><path d="M-4 0 Q2 -7 7 0 Q2 7 -4 0 L-7 4 V-4Z" fill="#FFFFFF" stroke="none" stroke-width="1" /><circle cx="4" cy="-0.5" r="1" fill="#075779" stroke="none" stroke-width="1"/></g><g id="drink"><path d="M0 -12 Q-8 -2 -8 2 A8 8 0 1 0 8 2 Q8 -2 0 -12Z" fill="#144DBB" stroke="#FFFFFF" stroke-width="1.7" /><path d="M-4 2 Q-4 6 0 6" fill="none" stroke="#FFFFFF" stroke-width="1.5" /></g><g id="crab"><circle cx="0" cy="0" r="11" fill="#FFFFFF" stroke="#9E442E" stroke-width="1.4"/><path d="M-8 6 L-5 1 -8 -2 M8 6 L5 1 8 -2 M-8 2 H8" fill="none" stroke="#BF4A2C" stroke-width="1.7" /><circle cx="-7" cy="-3" r="2.8" fill="#C14926" stroke="none" stroke-width="1"/><circle cx="7" cy="-3" r="2.8" fill="#C14926" stroke="none" stroke-width="1"/><rect x="-5" y="-3" width="10" height="9" rx="4" fill="#C14926" stroke="none" stroke-width="1" /></g><g id="ford"><path d="M-10 -12 H10 V12 H-10Z" fill="#B2E6FA" stroke="#064A72" stroke-width="1.3" stroke-dasharray="3 3"/><circle cx="0" cy="-8" r="2.2" fill="#FFFFFF" stroke="#064A72" stroke-width="0.6"/><circle cx="0" cy="-2" r="2.2" fill="#FFFFFF" stroke="#064A72" stroke-width="0.6"/><circle cx="0" cy="4" r="2.2" fill="#FFFFFF" stroke="#064A72" stroke-width="0.6"/><circle cx="0" cy="10" r="2.2" fill="#FFFFFF" stroke="#064A72" stroke-width="0.6"/></g><g id="bridge"><rect x="-7" y="-19" width="14" height="38" rx="0" fill="#FFD79C" stroke="#83552C" stroke-width="2" /><path d="M-7 -13 H7 M-7 -7 H4 M-7 -1 H7 M-4 5 H7 M-7 11 H7" fill="none" stroke="#83552C" stroke-width="1.7" /></g><g id="pier"><rect x="-5" y="-20" width="10" height="40" rx="0" fill="#F1C994" stroke="#83552C" stroke-width="2" /><rect x="-15" y="12" width="30" height="9" rx="0" fill="#F1C994" stroke="#83552C" stroke-width="2" /><path d="M-5 1 H5 M-5 -5 H3 M-5 7 H5 M-5 -12 H5" fill="none" stroke="#83552C" stroke-width="1.4" /></g><g id="ruin"><path d="M-14 -1 V-12 H-3 M3 -12 H14 V4 M14 9 V13 H4 M-3 13 H-14 V6 M-2 0 H4 V-5" fill="none" stroke="#83552C" stroke-width="4" /></g><g id="bag"><rect x="-2" y="-6" width="5" height="4" rx="0" fill="none" stroke="#AB2D6B" stroke-width="1.5" /><rect x="-7" y="-4" width="14" height="10" rx="2" fill="#FFF5F1" stroke="#AB2D6B" stroke-width="1.6" /><path d="M-3 -4 V6 M3 -4 V6" fill="none" stroke="#AB2D6B" stroke-width="1.2" /></g><g id="wing"><path d="M-18 6 L12 -8 21 -6 -11 11Z" fill="#FFFFFF" stroke="#143641" stroke-width="1.9" /><path d="M9 -5 L13 -2" fill="none" stroke="#AB2D6B" stroke-width="3" /></g><g id="tail"><path d="M-19 9 L-16 4 -4 1 5 -16 14 -16 12 9Z" fill="#FFFFFF" stroke="#143641" stroke-width="2" /><path d="M4 -9 H12" fill="none" stroke="#AB2D6B" stroke-width="4" /></g><g id="engine"><circle cx="0" cy="0" r="14" fill="#FFFFFF" stroke="#143641" stroke-width="2"/><circle cx="0" cy="0" r="9" fill="#143641" stroke="none" stroke-width="1"/><circle cx="0" cy="0" r="3" fill="#FFFFFF" stroke="none" stroke-width="1"/><path d="M0 -3 L3 -9" fill="none" stroke="#90BBC8" stroke-width="1.5" transform="rotate(0)"/><path d="M0 -3 L3 -9" fill="none" stroke="#90BBC8" stroke-width="1.5" transform="rotate(60)"/><path d="M0 -3 L3 -9" fill="none" stroke="#90BBC8" stroke-width="1.5" transform="rotate(120)"/><path d="M0 -3 L3 -9" fill="none" stroke="#90BBC8" stroke-width="1.5" transform="rotate(180)"/><path d="M0 -3 L3 -9" fill="none" stroke="#90BBC8" stroke-width="1.5" transform="rotate(240)"/><path d="M0 -3 L3 -9" fill="none" stroke="#90BBC8" stroke-width="1.5" transform="rotate(300)"/></g><g id="body"><path d="M-10 -23 H10 V21 L5 18 2 23 -5 18 -10 23Z" fill="#FFFFFF" stroke="#143641" stroke-width="2" /><path d="M-9 -16 H9" fill="none" stroke="#AB2D6B" stroke-width="4" /><path d="M-5 -10 V15 M5 -10 V15" fill="none" stroke="#143641" stroke-width="2.4" stroke-dasharray="2 5"/></g><g id="nose"><path d="M-13 -13 H13 V5 Q12 20 0 24 Q-12 20 -13 5Z" fill="#FFFFFF" stroke="#143641" stroke-width="2" /><path d="M-12 -6 H12" fill="none" stroke="#AB2D6B" stroke-width="4" /><path d="M-9 4 H9 Q9 13 0 15 Q-9 13 -9 4Z" fill="#143641" stroke="none" stroke-width="1" /></g><g id="shark"><path d="M-21 0 L-29 -8 -26 0 -29 8 -21 1 -5 4 -8 12 4 5 Q15 5 21 0 Q15 -5 4 -5 L-8 -12 -5 -4Z" fill="#314B5C" stroke="none" stroke-width="1" /><circle cx="13" cy="-1" r="1.2" fill="#FFFFFF" stroke="none" stroke-width="1"/></g><g id="wreck"><path d="M-28 -8 L-15 -13 14 -13 32 0 14 13 -16 13 -28 7Z" fill="#719D9C" stroke="#48695D" stroke-width="2" stroke-dasharray="5 3"/><path d="M-28 -8 L-15 -13 0 -13 -4 -6 1 -2 -8 5 -26 6Z" fill="#97683B" stroke="#5B412B" stroke-width="2" /><path d="M-8 3 L5 -15 M10 -3 L22 0 10 4Z" fill="none" stroke="#5B412B" stroke-width="2.4" /><path d="M-30 3 H-9 M-1 6 H23 M-15 13 H7" fill="none" stroke="#F7FFFF" stroke-width="2.6" /></g><g id="flow"><path d="M-7 -5 L4 0 -7 5" fill="none" stroke="#064A72" stroke-width="2.8" /></g><g id="choke"><circle cx="0" cy="0" r="23" fill="none" stroke="#AF451A" stroke-width="2.3" stroke-dasharray="5 4"/></g></defs>
+<g id="Sheet" inkscape:groupmode="layer" inkscape:label="Sheet" >
+<rect x="0" y="0" width="2050" height="1310" rx="0" fill="#F4F7F5" stroke="none" stroke-width="1" /><rect x="0" y="0" width="2050" height="72" rx="0" fill="#143641" stroke="none" stroke-width="1" /><text x="39" y="45.85" font-size="31" fill="#FFFFFF" font-weight="700" text-anchor="start" letter-spacing="0" >Reef Gulf</text><text x="244" y="42.25" font-size="15" fill="#C9E9DE" font-weight="700" text-anchor="start" letter-spacing="1.8" >SURVIVAL ISLAND   /   LEVEL DESIGN</text><text x="2014" y="40.90" font-size="14" fill="#FFFFFF" font-weight="700" text-anchor="end" letter-spacing="1" >NORTH UP     /     16 × 11 GRID     /     1,500 UNITS PER SQUARE</text>
+</g>
+<g id="Coast-and-beaches" inkscape:groupmode="layer" inkscape:label="Coast and beaches" transform="translate(54 113)">
+<rect x="0" y="0" width="1600" height="1100" rx="0" fill="#A6D4DF" stroke="none" stroke-width="1" /><use xlink:href="#main" fill="#C6E9E7" stroke="#C6E9E7" stroke-width="61"/><path d="M157 175 L212 153 261 172 295 208 246 246 199 233 151 206Z" fill="#C6E9E7" stroke="none" stroke-width="1" /><use xlink:href="#main" fill="#F7D997" stroke="#487F80" stroke-width="2.5"/><use xlink:href="#main" fill="#E2EABD" stroke="#F7D997" stroke-width="35" clip-path="url(#clip)"/><use xlink:href="#main" fill="none" stroke="#487F80" stroke-width="1.5"/>
+<path d="M1489 171 l33 -9 24 24 -22 14 -33 -7 z M1458 218 l14 -11 15 14 -15 8 z M1396 958 l36 -27 43 12 16 24 -19 20 -41 -10 -32 10 z M1500 917 l23 3 6 22 -21 -7 z" fill="#F7D997" stroke="#C6E9E7" stroke-width="19" /><path d="M1489 171 l33 -9 24 24 -22 14 -33 -7 z M1458 218 l14 -11 15 14 -15 8 z M1396 958 l36 -27 43 12 16 24 -19 20 -41 -10 -32 10 z M1500 917 l23 3 6 22 -21 -7 z" fill="#F7D997" stroke="#487F80" stroke-width="1.7" />
+<path d="M1256 809 L1280 796 1294 809 1286 836 1263 854 1244 846 Z" fill="#F7D997" stroke="#C6E9E7" stroke-width="19" /><path d="M1256 809 L1280 796 1294 809 1286 836 1263 854 1244 846 Z" fill="#F7D997" stroke="#487F80" stroke-width="1.7" />
+</g>
+<g id="Terrain" inkscape:groupmode="layer" inkscape:label="Terrain" transform="translate(54 113)">
+<path d="M248 350 L278 318 303 284 362 276 377 251 442 255 453 280 514 272 554 298 531 330 557 350 517 372 527 410 491 430 462 413 436 450 389 447 358 480 322 476 309 446 269 431 251 396 216 389Z" fill="#85BE8D" stroke="#428861" stroke-width="1.8" />
+<path d="M1079 418 L1138 404 1160 383 1211 403 1255 381 1280 411 1330 423 1324 459 1379 494 1340 529 1330 562 1261 572 1233 555 1191 581 1155 543 1109 547 1117 510 1061 478Z" fill="#85BE8D" stroke="#428861" stroke-width="1.8" />
+<path d="M406 841 L452 815 478 785 531 801 534 827 576 854 547 900 511 893 488 917 441 881 402 884Z" fill="#85BE8D" stroke="#428861" stroke-width="1.8" />
+<path d="M496 724 L540 692 591 701 625 728 653 753 632 801 604 816 559 789 504 793 477 755Z" fill="#C0DB85" stroke="#7B9C4B" stroke-width="1.8" />
+<path d="M255 208 L316 171 336 150 390 163 461 115 528 125 556 102 640 131 704 96 765 107 811 84 897 125 858 169 852 216 800 238 764 198 712 228 662 216 639 240 592 212 555 236 490 207 451 235 393 212 336 239 294 219 263 249Z" fill="#AFB4AD" stroke="#657469" stroke-width="1.8" />
+<path d="M958 116 L1025 140 1102 103 1165 145 1214 129 1265 171 1326 185 1344 235 1372 258 1342 320 1370 364 1435 389 1447 422 1411 460 1420 495 1394 536 1360 478 1351 439 1297 391 1308 360 1252 319 1252 257 1214 215 1183 232 1132 195 1082 211 1054 193 1004 216 975 192 916 218 941 164Z" fill="#AFB4AD" stroke="#657469" stroke-width="1.8" />
+<path d="M1005 275 L1049 242 1104 225 1188 252 1227 317 1199 365 1134 372 1103 351 1043 365 987 320Z" fill="#DA9473" stroke="#A75B38" stroke-width="1.8" />
+<path d="M261 221 L344 186 396 190 459 149 525 165 561 142 641 173 705 137 781 146 813 122 875 151 M951 151 L1021 170 1108 145 1161 175 1211 167 1300 207 1320 251 1312 318 1343 376 1401 406 1386 451 1399 502" fill="none" stroke="#6E7975" stroke-width="5" /><path d="M343 186 L365 213 M459 149 L475 193 M525 165 L551 202 M641 173 L616 204 M706 138 L689 191 M813 122 L827 176 M1108 145 L1099 184 M1211 167 L1195 197 M1312 318 L1277 293 M1401 406 L1366 409" fill="none" stroke="#6E7975" stroke-width="3" />
+<path d="M1041 300 L1064 263 1113 251 1164 276 1187 322 1142 342 1094 325 1049 331Z" fill="none" stroke="#AB583B" stroke-width="2" /><circle cx="1117" cy="282" r="17" fill="#973F25" stroke="#FFE8BD" stroke-width="2"/><circle cx="1117" cy="282" r="7" fill="#FECB7D" stroke="none" stroke-width="1"/>
+</g>
+<g id="Hydrology" inkscape:groupmode="layer" inkscape:label="Hydrology" transform="translate(54 113)">
+<path d="M727 142 L702 163 716 200 744 221 740 265 742 290 728 314 741 345 748 398" fill="none" stroke="#064A72" stroke-width="20" /><path d="M727 142 L702 163 716 200 744 221 740 265 742 290 728 314 741 345 748 398" fill="none" stroke="#6BBCE0" stroke-width="17" />
+<path d="M553 516 L524 521 510 531 475 553 443 554 417 564 387 593 365 613 342 619" fill="none" stroke="#064A72" stroke-width="20" /><path d="M553 516 L524 521 510 531 475 553 443 554 417 564 387 593 365 613 342 619" fill="none" stroke="#6BBCE0" stroke-width="17" />
+<path d="M887 498 L924 514 954 537 993 548 1024 563 1043 586 1055 604 1075 630" fill="none" stroke="#064A72" stroke-width="20" /><path d="M887 498 L924 514 954 537 993 548 1024 563 1043 586 1055 604 1075 630" fill="none" stroke="#6BBCE0" stroke-width="17" />
+<use xlink:href="#lakeArea" fill="#6BBCE0" stroke="#064A72" stroke-width="2"/><path d="M690 473 L715 445 751 443 782 467 762 492 711 496Z" fill="#F7D997" stroke="#064A72" stroke-width="1.3" /><path d="M702 471 L720 451 749 451 769 466 757 483 718 486Z" fill="#E2EABD" stroke="none" stroke-width="1" />
+<path d="M882 518 L852 536 Q823 551 854 588 L834 603 789 596 750 628 Q705 648 674 629 L661 590 Q602 606 584 579" fill="none" stroke="#AAE0F1" stroke-width="10" />
+<path d="M700 279 L720 262 762 262 779 277 762 303 713 305 693 291Z" fill="#6BBCE0" stroke="#064A72" stroke-width="1.7" /><path d="M725 248 H757 M725 253 H757 M725 258 H757" fill="none" stroke="#FFFFFF" stroke-width="3" />
+<use xlink:href="#flow" transform="translate(726.00 208.00) rotate(36.0) scale(1.000)" />
+<use xlink:href="#flow" transform="translate(734.00 327.00) rotate(68.0) scale(1.000)" />
+<use xlink:href="#flow" transform="translate(746.00 372.00) rotate(82.0) scale(1.000)" />
+<use xlink:href="#flow" transform="translate(520.00 524.00) rotate(145.0) scale(1.000)" />
+<use xlink:href="#flow" transform="translate(427.00 560.00) rotate(158.0) scale(1.000)" />
+<use xlink:href="#flow" transform="translate(365.00 612.00) rotate(153.0) scale(1.000)" />
+<use xlink:href="#flow" transform="translate(943.00 529.00) rotate(37.0) scale(1.000)" />
+<use xlink:href="#flow" transform="translate(1016.00 559.00) rotate(23.0) scale(1.000)" />
+<use xlink:href="#flow" transform="translate(1059.00 613.00) rotate(60.0) scale(1.000)" />
+</g>
+<g id="Reef-and-hazards" inkscape:groupmode="layer" inkscape:label="Reef and hazards" transform="translate(54 113)">
+<path d="M978 756 L1010 727 1031 739 1070 721 1107 730 1137 714 1173 738 1149 752 1111 747 1080 764 1049 757 1011 774Z" fill="#ED8676" stroke="#AD4F47" stroke-width="1.8" /><path d="M1187 722 L1201 692 1223 708 1219 729 1204 740Z" fill="#ED8676" stroke="#AD4F47" stroke-width="1.8" />
+<use xlink:href="#shark" transform="translate(1357.00 838.00) rotate(-16.0) scale(0.870)" />
+<use xlink:href="#shark" transform="translate(1412.00 864.00) rotate(150.0) scale(0.870)" />
+<use xlink:href="#shark" transform="translate(1336.00 876.00) rotate(32.0) scale(0.870)" />
+</g>
+<g id="Palms-and-cover" inkscape:groupmode="layer" inkscape:label="Palms and cover" transform="translate(54 113)">
+<use xlink:href="#palm" transform="translate(137.00 426.00) rotate(278.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(190.28 379.76) rotate(234.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(326.96 156.31) rotate(54.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(367.04 154.63) rotate(312.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(401.04 145.63) rotate(201.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(441.88 126.12) rotate(146.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(470.00 108.00) rotate(18.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(516.00 112.00) rotate(4.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(561.71 96.50) rotate(78.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(605.96 114.00) rotate(134.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(641.96 112.00) rotate(262.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(690.57 96.71) rotate(261.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(726.83 97.67) rotate(197.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(758.40 93.00) rotate(53.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(810.00 76.50) rotate(223.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(843.82 88.95) rotate(340.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(876.45 100.64) rotate(177.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(968.67 114.11) rotate(99.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1004.92 125.62) rotate(190.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1040.74 126.03) rotate(207.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1075.41 100.36) rotate(32.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1131.05 108.82) rotate(242.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1179.14 130.45) rotate(204.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1210.92 123.23) rotate(265.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1248.64 150.76) rotate(145.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1288.55 165.70) rotate(294.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1331.74 170.58) rotate(137.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1343.03 216.94) rotate(76.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1367.65 240.00) rotate(352.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1367.65 281.61) rotate(336.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1363.46 340.79) rotate(114.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1398.27 358.13) rotate(111.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1436.00 380.00) rotate(237.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1455.06 405.90) rotate(51.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1444.80 436.00) rotate(261.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1426.21 491.26) rotate(199.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1401.22 696.45) rotate(76.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1350.80 768.60) rotate(321.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1343.86 704.48) rotate(162.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1317.15 655.54) rotate(354.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1283.15 641.04) rotate(113.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1225.00 621.00) rotate(352.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1136.11 617.26) rotate(135.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1103.11 627.47) rotate(55.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1075.06 608.12) rotate(127.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(975.83 616.67) rotate(328.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(919.00 644.00) rotate(253.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(945.00 627.00) rotate(230.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(891.68 658.90) rotate(3.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(831.07 671.21) rotate(104.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(820.09 703.80) rotate(162.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(829.09 742.80) rotate(79.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(860.95 745.74) rotate(121.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(887.69 808.18) rotate(70.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(917.40 822.80) rotate(282.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(968.60 824.27) rotate(320.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1019.60 823.20) rotate(132.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1084.11 818.97) rotate(284.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1198.27 828.60) rotate(129.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1218.90 871.23) rotate(344.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1213.56 915.59) rotate(55.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1197.56 945.59) rotate(143.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1157.41 943.44) rotate(220.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1179.54 917.74) rotate(244.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1175.91 877.33) rotate(198.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1103.81 878.50) rotate(286.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1071.31 877.00) rotate(124.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1035.18 918.11) rotate(184.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(999.60 923.60) rotate(326.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(965.43 920.83) rotate(166.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(930.56 929.05) rotate(11.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(901.59 947.51) rotate(178.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(884.19 983.75) rotate(318.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(853.25 991.25) rotate(22.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(680.10 988.32) rotate(315.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(557.64 981.57) rotate(324.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(445.00 997.00) rotate(358.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(418.73 940.15) rotate(199.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(397.04 914.03) rotate(292.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(353.04 920.03) rotate(83.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(271.41 962.10) rotate(232.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(210.89 934.37) rotate(7.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(262.03 909.10) rotate(6.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(274.71 862.13) rotate(324.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(253.40 829.20) rotate(125.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(223.10 819.24) rotate(76.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(163.33 807.33) rotate(139.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(131.74 776.39) rotate(284.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(200.26 770.44) rotate(30.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(157.26 753.44) rotate(339.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(253.08 762.95) rotate(241.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(288.33 739.92) rotate(11.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(317.14 725.40) rotate(144.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(346.79 679.87) rotate(62.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(364.87 625.34) rotate(281.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(343.66 576.85) rotate(31.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(323.87 548.46) rotate(88.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(276.52 529.05) rotate(161.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(229.92 537.32) rotate(47.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(152.00 533.67) rotate(20.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(192.00 545.67) rotate(169.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(135.00 498.00) rotate(159.0) scale(0.910)" />
+<use xlink:href="#palm" transform="translate(1326.00 541.00) rotate(135.0) scale(0.819)" />
+<use xlink:href="#palm" transform="translate(431.00 689.00) rotate(191.0) scale(0.802)" />
+<use xlink:href="#bush" transform="translate(610.00 650.00) rotate(172.0) scale(0.908)" />
+<use xlink:href="#rock" transform="translate(637.00 819.00) rotate(140.0) scale(1.008)" />
+<use xlink:href="#palm" transform="translate(823.00 876.00) rotate(287.0) scale(0.958)" />
+<use xlink:href="#palm" transform="translate(563.00 365.00) rotate(60.0) scale(0.799)" />
+<use xlink:href="#palm" transform="translate(632.00 870.00) rotate(138.0) scale(0.865)" />
+<use xlink:href="#palm" transform="translate(377.00 276.00) rotate(179.0) scale(1.035)" />
+<use xlink:href="#palm" transform="translate(740.00 949.00) rotate(23.0) scale(0.943)" />
+<use xlink:href="#rock" transform="translate(928.00 887.00) rotate(66.0) scale(0.868)" />
+<use xlink:href="#palm" transform="translate(1167.00 503.00) rotate(74.0) scale(0.936)" />
+<use xlink:href="#bush" transform="translate(590.00 332.00) rotate(73.0) scale(0.861)" />
+<use xlink:href="#palm" transform="translate(1298.00 377.00) rotate(317.0) scale(0.954)" />
+<use xlink:href="#palm" transform="translate(534.00 400.00) rotate(1.0) scale(0.830)" />
+<use xlink:href="#palm" transform="translate(471.00 787.00) rotate(139.0) scale(0.798)" />
+<use xlink:href="#rock" transform="translate(1061.00 199.00) rotate(351.0) scale(0.958)" />
+<use xlink:href="#palm" transform="translate(988.00 225.00) rotate(327.0) scale(0.868)" />
+<use xlink:href="#palm" transform="translate(848.00 927.00) rotate(290.0) scale(0.876)" />
+<use xlink:href="#palm" transform="translate(1282.00 412.00) rotate(266.0) scale(1.007)" />
+<use xlink:href="#bush" transform="translate(458.00 266.00) rotate(179.0) scale(1.025)" />
+<use xlink:href="#palm" transform="translate(419.00 812.00) rotate(275.0) scale(0.861)" />
+<use xlink:href="#palm" transform="translate(229.00 423.00) rotate(161.0) scale(0.846)" />
+<use xlink:href="#palm" transform="translate(1214.00 284.00) rotate(58.0) scale(0.889)" />
+<use xlink:href="#palm" transform="translate(1039.00 479.00) rotate(299.0) scale(0.974)" />
+<use xlink:href="#palm" transform="translate(887.00 558.00) rotate(262.0) scale(0.969)" />
+<use xlink:href="#palm" transform="translate(861.00 612.00) rotate(129.0) scale(1.001)" />
+<use xlink:href="#palm" transform="translate(982.00 317.00) rotate(336.0) scale(0.928)" />
+<use xlink:href="#rock" transform="translate(1354.00 482.00) rotate(2.0) scale(0.886)" />
+<use xlink:href="#rock" transform="translate(1066.00 536.00) rotate(329.0) scale(1.063)" />
+<use xlink:href="#rock" transform="translate(1379.00 619.00) rotate(118.0) scale(0.967)" />
+<use xlink:href="#rock" transform="translate(330.00 465.00) rotate(67.0) scale(0.821)" />
+<use xlink:href="#rock" transform="translate(1273.00 586.00) rotate(67.0) scale(0.878)" />
+<use xlink:href="#palm" transform="translate(842.00 374.00) rotate(264.0) scale(0.996)" />
+<use xlink:href="#bush" transform="translate(309.00 395.00) rotate(156.0) scale(0.879)" />
+<use xlink:href="#rock" transform="translate(1216.00 343.00) rotate(211.0) scale(0.844)" />
+<use xlink:href="#palm" transform="translate(470.00 450.00) rotate(197.0) scale(0.925)" />
+<use xlink:href="#bush" transform="translate(614.00 931.00) rotate(308.0) scale(1.062)" />
+<use xlink:href="#bush" transform="translate(705.00 722.00) rotate(353.0) scale(0.798)" />
+<use xlink:href="#bush" transform="translate(624.00 240.00) rotate(288.0) scale(0.934)" />
+<use xlink:href="#bush" transform="translate(544.00 321.00) rotate(145.0) scale(0.972)" />
+<use xlink:href="#palm" transform="translate(320.00 830.00) rotate(168.0) scale(1.056)" />
+<use xlink:href="#rock" transform="translate(788.00 830.00) rotate(350.0) scale(0.928)" />
+<use xlink:href="#bush" transform="translate(849.00 227.00) rotate(202.0) scale(0.800)" />
+<use xlink:href="#bush" transform="translate(780.00 900.00) rotate(206.0) scale(0.854)" />
+<use xlink:href="#rock" transform="translate(794.00 785.00) rotate(174.0) scale(0.924)" />
+<use xlink:href="#bush" transform="translate(592.00 881.00) rotate(318.0) scale(0.994)" />
+<use xlink:href="#rock" transform="translate(774.00 650.00) rotate(77.0) scale(0.856)" />
+<use xlink:href="#palm" transform="translate(250.00 350.00) rotate(173.0) scale(0.935)" />
+<use xlink:href="#palm" transform="translate(365.00 767.00) rotate(341.0) scale(0.967)" />
+<use xlink:href="#palm" transform="translate(1130.00 577.00) rotate(224.0) scale(0.876)" />
+<use xlink:href="#palm" transform="translate(527.00 886.00) rotate(159.0) scale(0.999)" />
+<use xlink:href="#palm" transform="translate(664.00 723.00) rotate(193.0) scale(0.835)" />
+<use xlink:href="#palm" transform="translate(938.00 228.00) rotate(196.0) scale(0.969)" />
+<use xlink:href="#palm" transform="translate(461.00 914.00) rotate(235.0) scale(1.025)" />
+<use xlink:href="#palm" transform="translate(817.00 291.00) rotate(285.0) scale(0.905)" />
+<use xlink:href="#palm" transform="translate(1126.00 506.00) rotate(147.0) scale(0.800)" />
+<use xlink:href="#palm" transform="translate(1412.00 528.00) rotate(162.0) scale(0.996)" />
+<use xlink:href="#rock" transform="translate(488.00 673.00) rotate(298.0) scale(0.800)" />
+<use xlink:href="#palm" transform="translate(873.00 301.00) rotate(356.0) scale(1.028)" />
+<use xlink:href="#bush" transform="translate(427.00 355.00) rotate(280.0) scale(0.959)" />
+<use xlink:href="#palm" transform="translate(516.00 630.00) rotate(43.0) scale(1.054)" />
+<use xlink:href="#rock" transform="translate(269.00 411.00) rotate(16.0) scale(0.992)" />
+<use xlink:href="#palm" transform="translate(877.00 874.00) rotate(48.0) scale(0.762)" />
+<use xlink:href="#palm" transform="translate(209.00 475.00) rotate(351.0) scale(1.028)" />
+<use xlink:href="#palm" transform="translate(473.00 594.00) rotate(304.0) scale(0.789)" />
+<use xlink:href="#palm" transform="translate(417.00 237.00) rotate(123.0) scale(0.865)" />
+<use xlink:href="#rock" transform="translate(290.00 341.00) rotate(185.0) scale(0.823)" />
+<use xlink:href="#bush" transform="translate(731.00 899.00) rotate(277.0) scale(0.852)" />
+<use xlink:href="#palm" transform="translate(630.00 609.00) rotate(10.0) scale(1.025)" />
+<use xlink:href="#palm" transform="translate(730.00 386.00) rotate(101.0) scale(0.867)" />
+<use xlink:href="#palm" transform="translate(1181.00 452.00) rotate(268.0) scale(0.996)" />
+<use xlink:href="#rock" transform="translate(922.00 277.00) rotate(99.0) scale(0.822)" />
+<use xlink:href="#bush" transform="translate(1009.00 354.00) rotate(50.0) scale(0.904)" />
+<use xlink:href="#palm" transform="translate(1097.00 419.00) rotate(256.0) scale(1.013)" />
+<use xlink:href="#bush" transform="translate(398.00 348.00) rotate(96.0) scale(0.916)" />
+<use xlink:href="#rock" transform="translate(1114.00 207.00) rotate(18.0) scale(0.834)" />
+<use xlink:href="#palm" transform="translate(1101.00 461.00) rotate(12.0) scale(0.942)" />
+<use xlink:href="#rock" transform="translate(283.00 798.00) rotate(212.0) scale(0.953)" />
+<use xlink:href="#palm" transform="translate(391.00 872.00) rotate(248.0) scale(0.886)" />
+<use xlink:href="#palm" transform="translate(1126.00 436.00) rotate(279.0) scale(0.972)" />
+<use xlink:href="#palm" transform="translate(840.00 798.00) rotate(209.0) scale(1.045)" />
+<use xlink:href="#bush" transform="translate(563.00 908.00) rotate(169.0) scale(1.071)" />
+<use xlink:href="#palm" transform="translate(639.00 769.00) rotate(65.0) scale(1.066)" />
+<use xlink:href="#rock" transform="translate(1193.00 391.00) rotate(303.0) scale(0.877)" />
+<use xlink:href="#palm" transform="translate(671.00 893.00) rotate(196.0) scale(0.960)" />
+<use xlink:href="#rock" transform="translate(977.00 269.00) rotate(354.0) scale(0.827)" />
+<use xlink:href="#palm" transform="translate(680.00 391.00) rotate(255.0) scale(1.005)" />
+<use xlink:href="#palm" transform="translate(403.00 542.00) rotate(8.0) scale(1.080)" />
+<use xlink:href="#palm" transform="translate(952.00 511.00) rotate(188.0) scale(0.928)" />
+<use xlink:href="#bush" transform="translate(732.00 674.00) rotate(0.0) scale(0.987)" />
+<use xlink:href="#palm" transform="translate(485.00 738.00) rotate(142.0) scale(1.074)" />
+<use xlink:href="#palm" transform="translate(415.00 729.00) rotate(202.0) scale(0.775)" />
+<use xlink:href="#bush" transform="translate(568.00 260.00) rotate(142.0) scale(0.782)" />
+<use xlink:href="#palm" transform="translate(1411.00 595.00) rotate(6.0) scale(0.869)" />
+<use xlink:href="#rock" transform="translate(1156.00 532.00) rotate(108.0) scale(0.981)" />
+<use xlink:href="#palm" transform="translate(762.00 712.00) rotate(346.0) scale(0.932)" />
+<use xlink:href="#bush" transform="translate(1304.00 438.00) rotate(44.0) scale(0.952)" />
+<use xlink:href="#palm" transform="translate(402.00 432.00) rotate(308.0) scale(1.059)" />
+<use xlink:href="#palm" transform="translate(1226.00 245.00) rotate(5.0) scale(0.934)" />
+<use xlink:href="#rock" transform="translate(483.00 216.00) rotate(204.0) scale(0.954)" />
+<use xlink:href="#bush" transform="translate(562.00 449.00) rotate(5.0) scale(1.065)" />
+<use xlink:href="#rock" transform="translate(1077.00 384.00) rotate(65.0) scale(0.856)" />
+<use xlink:href="#rock" transform="translate(763.00 209.00) rotate(131.0) scale(0.841)" />
+<use xlink:href="#palm" transform="translate(918.00 354.00) rotate(66.0) scale(0.781)" />
+<use xlink:href="#bush" transform="translate(1217.00 450.00) rotate(30.0) scale(1.008)" />
+<use xlink:href="#palm" transform="translate(1181.00 419.00) rotate(75.0) scale(1.070)" />
+<use xlink:href="#bush" transform="translate(702.00 324.00) rotate(97.0) scale(1.001)" />
+<use xlink:href="#palm" transform="translate(268.00 257.00) rotate(53.0) scale(0.874)" />
+<use xlink:href="#bush" transform="translate(324.00 790.00) rotate(47.0) scale(0.894)" />
+<use xlink:href="#palm" transform="translate(238.00 380.00) rotate(317.0) scale(0.968)" />
+<use xlink:href="#palm" transform="translate(564.00 627.00) rotate(266.0) scale(1.079)" />
+<use xlink:href="#palm" transform="translate(341.00 353.00) rotate(117.0) scale(0.949)" />
+<use xlink:href="#palm" transform="translate(524.00 819.00) rotate(164.0) scale(1.055)" />
+<use xlink:href="#palm" transform="translate(542.00 549.00) rotate(121.0) scale(0.752)" />
+<use xlink:href="#palm" transform="translate(517.00 992.00) rotate(75.0) scale(0.765)" />
+<use xlink:href="#palm" transform="translate(654.00 950.00) rotate(161.0) scale(0.862)" />
+<use xlink:href="#rock" transform="translate(371.00 404.00) rotate(106.0) scale(0.953)" />
+<use xlink:href="#rock" transform="translate(438.00 424.00) rotate(338.0) scale(1.074)" />
+<use xlink:href="#palm" transform="translate(1076.00 441.00) rotate(312.0) scale(0.771)" />
+<use xlink:href="#rock" transform="translate(1067.00 480.00) rotate(269.0) scale(0.871)" />
+<use xlink:href="#rock" transform="translate(1220.00 415.00) rotate(222.0) scale(0.932)" />
+<use xlink:href="#palm" transform="translate(471.00 884.00) rotate(140.0) scale(0.996)" />
+<use xlink:href="#palm" transform="translate(319.00 334.00) rotate(286.0) scale(1.033)" />
+<use xlink:href="#rock" transform="translate(1213.00 506.00) rotate(207.0) scale(1.066)" />
+<use xlink:href="#rock" transform="translate(1310.00 518.00) rotate(282.0) scale(0.941)" />
+<use xlink:href="#palm" transform="translate(1196.00 567.00) rotate(110.0) scale(1.034)" />
+<use xlink:href="#palm" transform="translate(1268.00 451.00) rotate(55.0) scale(0.800)" />
+<use xlink:href="#palm" transform="translate(420.00 877.00) rotate(115.0) scale(1.071)" />
+<use xlink:href="#palm" transform="translate(365.00 445.00) rotate(187.0) scale(0.822)" />
+<use xlink:href="#palm" transform="translate(531.00 290.00) rotate(174.0) scale(0.788)" />
+<use xlink:href="#palm" transform="translate(515.00 339.00) rotate(352.0) scale(0.897)" />
+<use xlink:href="#palm" transform="translate(445.00 827.00) rotate(135.0) scale(0.753)" />
+<use xlink:href="#rock" transform="translate(420.00 281.00) rotate(204.0) scale(0.919)" />
+<use xlink:href="#palm" transform="translate(723.00 455.00) rotate(0.0) scale(0.780)" />
+<use xlink:href="#palm" transform="translate(757.00 486.00) rotate(0.0) scale(0.780)" />
+<use xlink:href="#palm" transform="translate(1511.00 181.00) rotate(0.0) scale(0.780)" />
+<use xlink:href="#palm" transform="translate(1442.00 955.00) rotate(0.0) scale(0.780)" />
+<use xlink:href="#palm" transform="translate(1271.00 823.00) rotate(0.0) scale(0.780)" />
+</g>
+<g id="Pirate-trails" inkscape:groupmode="layer" inkscape:label="Pirate trails" transform="translate(54 113)">
+<path d="M89 475 164 465 251 450 327 433 412 400 480 393 566 378 630 362 690 348 741 345 803 346 885 329 949 351 1012 393 1075 398 1141 429 1232 442 1292 476 1350 512 1405 551 1467 542" fill="none" stroke="#FFEFBD" stroke-width="5.7" /><path d="M89 475 164 465 251 450 327 433 412 400 480 393 566 378 630 362 690 348 741 345 803 346 885 329 949 351 1012 393 1075 398 1141 429 1232 442 1292 476 1350 512 1405 551 1467 542" fill="none" stroke="#966232" stroke-width="2.4" stroke-dasharray="7 5"/>
+<path d="M229 287 L283 293 329 264 365 289 371 351 412 400" fill="none" stroke="#FFEFBD" stroke-width="5.7" /><path d="M229 287 L283 293 329 264 365 289 371 351 412 400" fill="none" stroke="#966232" stroke-width="2.4" stroke-dasharray="7 5"/>
+<path d="M480 393 L477 309 504 260 555 242 631 264 690 348" fill="none" stroke="#FFEFBD" stroke-width="5.7" /><path d="M480 393 L477 309 504 260 555 242 631 264 690 348" fill="none" stroke="#966232" stroke-width="2.4" stroke-dasharray="7 5"/>
+<path d="M803 346 L844 301 891 256 889 205 915 147 921 109" fill="none" stroke="#FFEFBD" stroke-width="5.7" /><path d="M803 346 L844 301 891 256 889 205 915 147 921 109" fill="none" stroke="#966232" stroke-width="2.4" stroke-dasharray="7 5"/>
+<path d="M891 256 L948 265 949 351 936 426 961 479 993 548 974 597 929 624 879 643 829 647 775 682 669 696 584 667 520 611 510 531 480 393" fill="none" stroke="#FFEFBD" stroke-width="5.7" /><path d="M891 256 L948 265 949 351 936 426 961 479 993 548 974 597 929 624 879 643 829 647 775 682 669 696 584 667 520 611 510 531 480 393" fill="none" stroke="#966232" stroke-width="2.4" stroke-dasharray="7 5"/>
+<path d="M251 450 L281 510 371 520 427 521 443 554 459 619 510 680 584 667" fill="none" stroke="#FFEFBD" stroke-width="5.7" /><path d="M251 450 L281 510 371 520 427 521 443 554 459 619 510 680 584 667" fill="none" stroke="#966232" stroke-width="2.4" stroke-dasharray="7 5"/>
+<path d="M371 520 L387 593 407 673 379 741 293 788 230 783 178 778" fill="none" stroke="#FFEFBD" stroke-width="5.7" /><path d="M371 520 L387 593 407 673 379 741 293 788 230 783 178 778" fill="none" stroke="#966232" stroke-width="2.4" stroke-dasharray="7 5"/>
+<path d="M407 673 L459 619 M379 741 L431 761 510 680 M431 761 L379 831 311 896 262 942 210 961 M311 896 L316 938 M379 831 L477 844 549 888 642 915 737 980 815 994" fill="none" stroke="#FFEFBD" stroke-width="5.7" /><path d="M407 673 L459 619 M379 741 L431 761 510 680 M431 761 L379 831 311 896 262 942 210 961 M311 896 L316 938 M379 831 L477 844 549 888 642 915 737 980 815 994" fill="none" stroke="#966232" stroke-width="2.4" stroke-dasharray="7 5"/>
+<path d="M669 696 L621 751 580 763 549 888 M621 751 L689 781 746 843 770 902 737 980 M775 682 L777 762 746 843 869 860 963 884 1051 859 1125 811 1163 816" fill="none" stroke="#FFEFBD" stroke-width="5.7" /><path d="M669 696 L621 751 580 763 549 888 M621 751 L689 781 746 843 770 902 737 980 M775 682 L777 762 746 843 869 860 963 884 1051 859 1125 811 1163 816" fill="none" stroke="#966232" stroke-width="2.4" stroke-dasharray="7 5"/>
+<path d="M974 597 L1009 606 1043 586 1092 594 1140 605 1200 584 1260 611 1254 659 M1043 586 L1111 514 1141 429 M1260 611 L1333 600 1405 551 M1333 600 L1385 659 1381 753 M1232 442 L1239 522 1200 584" fill="none" stroke="#FFEFBD" stroke-width="5.7" /><path d="M974 597 L1009 606 1043 586 1092 594 1140 605 1200 584 1260 611 1254 659 M1043 586 L1111 514 1141 429 M1260 611 L1333 600 1405 551 M1333 600 L1385 659 1381 753 M1232 442 L1239 522 1200 584" fill="none" stroke="#966232" stroke-width="2.4" stroke-dasharray="7 5"/>
+</g>
+<g id="Crash-trajectory" inkscape:groupmode="layer" inkscape:label="Crash trajectory" transform="translate(54 113)">
+<path d="M542 91 L590 192 622 351 666 593 689 781 737 980" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-dasharray=".1 10"/><path d="M542 91 L590 192 622 351 666 593 689 781 737 980" fill="none" stroke="#AB2D6B" stroke-width="3.8" stroke-dasharray=".1 10"/>
+<path d="M603 281 l7 7 4 -9" fill="none" stroke="#AB2D6B" stroke-width="2.8" />
+<path d="M636 454 l7 7 4 -9" fill="none" stroke="#AB2D6B" stroke-width="2.8" />
+<path d="M671 671 l7 7 4 -9" fill="none" stroke="#AB2D6B" stroke-width="2.8" />
+<path d="M711 890 l7 7 4 -9" fill="none" stroke="#AB2D6B" stroke-width="2.8" />
+</g>
+<g id="Grid" inkscape:groupmode="layer" inkscape:label="Grid" transform="translate(54 113)">
+<path d="M0 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="50" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >A</text>
+<text x="50" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >A</text>
+<path d="M100 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="150" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >B</text>
+<text x="150" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >B</text>
+<path d="M200 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="250" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >C</text>
+<text x="250" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >C</text>
+<path d="M300 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="350" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >D</text>
+<text x="350" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >D</text>
+<path d="M400 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="450" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >E</text>
+<text x="450" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >E</text>
+<path d="M500 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="550" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >F</text>
+<text x="550" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >F</text>
+<path d="M600 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="650" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >G</text>
+<text x="650" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >G</text>
+<path d="M700 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="750" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >H</text>
+<text x="750" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >H</text>
+<path d="M800 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="850" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >I</text>
+<text x="850" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >I</text>
+<path d="M900 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="950" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >J</text>
+<text x="950" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >J</text>
+<path d="M1000 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="1050" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >K</text>
+<text x="1050" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >K</text>
+<path d="M1100 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="1150" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >L</text>
+<text x="1150" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >L</text>
+<path d="M1200 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="1250" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >M</text>
+<text x="1250" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >M</text>
+<path d="M1300 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="1350" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >N</text>
+<text x="1350" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >N</text>
+<path d="M1400 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="1450" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >O</text>
+<text x="1450" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >O</text>
+<path d="M1500 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="1550" y="-10.75" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >P</text>
+<text x="1550" y="1121.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >P</text>
+<path d="M1600 0v1100" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<path d="M0 0h1600" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="-18" y="54.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >1</text>
+<text x="1618" y="54.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >1</text>
+<path d="M0 100h1600" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="-18" y="154.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >2</text>
+<text x="1618" y="154.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >2</text>
+<path d="M0 200h1600" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="-18" y="254.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >3</text>
+<text x="1618" y="254.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >3</text>
+<path d="M0 300h1600" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="-18" y="354.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >4</text>
+<text x="1618" y="354.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >4</text>
+<path d="M0 400h1600" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="-18" y="454.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >5</text>
+<text x="1618" y="454.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >5</text>
+<path d="M0 500h1600" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="-18" y="554.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >6</text>
+<text x="1618" y="554.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >6</text>
+<path d="M0 600h1600" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="-18" y="654.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >7</text>
+<text x="1618" y="654.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >7</text>
+<path d="M0 700h1600" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="-18" y="754.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >8</text>
+<text x="1618" y="754.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >8</text>
+<path d="M0 800h1600" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="-18" y="854.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >9</text>
+<text x="1618" y="854.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >9</text>
+<path d="M0 900h1600" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="-18" y="954.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >10</text>
+<text x="1618" y="954.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >10</text>
+<path d="M0 1000h1600" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<text x="-18" y="1054.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >11</text>
+<text x="1618" y="1054.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >11</text>
+<path d="M0 1100h1600" fill="none" stroke="#143641" stroke-width="0.85" opacity=".36"/>
+<rect x="0" y="0" width="1600" height="1100" rx="0" fill="none" stroke="#143641" stroke-width="1.8" />
+</g>
+<g id="Callout-lines" inkscape:groupmode="layer" inkscape:label="Callout lines" transform="translate(54 113)">
+<path d="M383 604 L370 641" fill="none" stroke="#39575E" stroke-width="1.25" />
+<path d="M1047 578 L1068 558 1086 558" fill="none" stroke="#39575E" stroke-width="1.25" />
+<path d="M1270 692 L1254 681" fill="none" stroke="#39575E" stroke-width="1.25" />
+<path d="M1107 855 L1099 838 1114 810" fill="none" stroke="#39575E" stroke-width="1.25" />
+<path d="M709 294 L728 287" fill="none" stroke="#39575E" stroke-width="1.25" />
+<path d="M1003 515 L994 527" fill="none" stroke="#39575E" stroke-width="1.25" />
+<path d="M453 519 L448 531" fill="none" stroke="#39575E" stroke-width="1.25" />
+<path d="M766 318 L755 330" fill="none" stroke="#39575E" stroke-width="1.25" />
+<path d="M315 613 L304 598" fill="none" stroke="#39575E" stroke-width="1.25" />
+<path d="M167 164 L185 180" fill="none" stroke="#39575E" stroke-width="1.25" />
+<path d="M533 87 L540 91" fill="none" stroke="#39575E" stroke-width="1.25" />
+<path d="M1450 659 L1472 655" fill="none" stroke="#39575E" stroke-width="1.25" />
+<path d="M886 779 L913 791 930 791" fill="none" stroke="#39575E" stroke-width="1.25" />
+</g>
+<g id="Ruined-crossings" inkscape:groupmode="layer" inkscape:label="Ruined crossings" transform="translate(54 113)">
+<use xlink:href="#bridge" transform="translate(741.00 345.00) rotate(-12.0) scale(1.000)" id="site-bridge-741-345"/>
+<use xlink:href="#choke" transform="translate(741.00 345.00) rotate(0.0) scale(1.000)" id="site-choke-741-345"/>
+<use xlink:href="#bridge" transform="translate(443.00 554.00) rotate(-7.0) scale(1.000)" id="site-bridge-443-554"/>
+<use xlink:href="#choke" transform="translate(443.00 554.00) rotate(0.0) scale(1.000)" id="site-choke-443-554"/>
+<use xlink:href="#bridge" transform="translate(993.00 548.00) rotate(21.0) scale(1.000)" id="site-bridge-993-548"/>
+<use xlink:href="#choke" transform="translate(993.00 548.00) rotate(0.0) scale(1.000)" id="site-choke-993-548"/>
+<use xlink:href="#choke" transform="translate(889.00 205.00) rotate(0.0) scale(1.000)" id="site-choke-889-205"/>
+<use xlink:href="#pier" transform="translate(1254.00 658.00) rotate(7.0) scale(1.000)" id="site-pier-1254-658"/>
+<use xlink:href="#pier" transform="translate(1125.00 806.00) rotate(192.0) scale(1.000)" id="site-pier-1125-806"/>
+<use xlink:href="#ruin" transform="translate(329.00 264.00) rotate(0.0) scale(1.000)" id="site-ruin-329-264"/>
+</g>
+<g id="Wreckage" inkscape:groupmode="layer" inkscape:label="Wreckage" transform="translate(54 113)">
+<use xlink:href="#wreck" transform="translate(198.00 195.00) rotate(22.0) scale(1.230)" id="site-wreck-198-195"/>
+<use xlink:href="#tail" transform="translate(590.00 192.00) rotate(-14.0) scale(1.000)" id="site-tail-590-192"/>
+<use xlink:href="#wing" transform="translate(467.00 334.00) rotate(9.0) scale(1.000)" id="site-wing-467-334"/>
+<use xlink:href="#wing" transform="translate(237.00 467.00) rotate(-7.0) scale(1.000)" id="site-wing-237-467"/>
+<use xlink:href="#engine" transform="translate(666.00 593.00) rotate(0.0) scale(1.000)" id="site-engine-666-593"/>
+<use xlink:href="#body" transform="translate(689.00 781.00) rotate(-10.0) scale(1.000)" id="site-body-689-781"/>
+<use xlink:href="#nose" transform="translate(737.00 979.00) rotate(-11.0) scale(1.000)" id="site-nose-737-979"/>
+<use xlink:href="#bag" transform="translate(561.00 241.00) rotate(-12.0) scale(1.000)" id="site-bag-561-241"/>
+<use xlink:href="#bag" transform="translate(425.00 384.00) rotate(-12.0) scale(1.000)" id="site-bag-425-384"/>
+<use xlink:href="#bag" transform="translate(287.00 417.00) rotate(-12.0) scale(1.000)" id="site-bag-287-417"/>
+<use xlink:href="#bag" transform="translate(623.00 350.00) rotate(-12.0) scale(1.000)" id="site-bag-623-350"/>
+<use xlink:href="#bag" transform="translate(673.00 676.00) rotate(-12.0) scale(1.000)" id="site-bag-673-676"/>
+<use xlink:href="#bag" transform="translate(765.00 732.00) rotate(-12.0) scale(1.000)" id="site-bag-765-732"/>
+<use xlink:href="#bag" transform="translate(715.00 858.00) rotate(-12.0) scale(1.000)" id="site-bag-715-858"/>
+<use xlink:href="#bag" transform="translate(665.00 930.00) rotate(-12.0) scale(1.000)" id="site-bag-665-930"/>
+</g>
+<g id="Beach-spawns" inkscape:groupmode="layer" inkscape:label="Beach spawns" transform="translate(54 113)">
+<circle cx="89" cy="475" r="15" fill="#673AC3" stroke="#FFFFFF" stroke-width="2.7"/><text x="89" y="479.20" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle" letter-spacing="0" >S1</text>
+<circle cx="229" cy="287" r="15" fill="#673AC3" stroke="#FFFFFF" stroke-width="2.7"/><text x="229" y="291.20" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle" letter-spacing="0" >S2</text>
+<circle cx="921" cy="109" r="15" fill="#673AC3" stroke="#FFFFFF" stroke-width="2.7"/><text x="921" y="113.20" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle" letter-spacing="0" >S3</text>
+<circle cx="1467" cy="542" r="15" fill="#673AC3" stroke="#FFFFFF" stroke-width="2.7"/><text x="1467" y="546.20" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle" letter-spacing="0" >S4</text>
+<circle cx="1381" cy="753" r="15" fill="#673AC3" stroke="#FFFFFF" stroke-width="2.7"/><text x="1381" y="757.20" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle" letter-spacing="0" >S5</text>
+<circle cx="1163" cy="816" r="15" fill="#673AC3" stroke="#FFFFFF" stroke-width="2.7"/><text x="1163" y="820.20" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle" letter-spacing="0" >S6</text>
+<circle cx="815" cy="994" r="15" fill="#673AC3" stroke="#FFFFFF" stroke-width="2.7"/><text x="815" y="998.20" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle" letter-spacing="0" >S7</text>
+<circle cx="316" cy="938" r="15" fill="#673AC3" stroke="#FFFFFF" stroke-width="2.7"/><text x="316" y="942.20" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle" letter-spacing="0" >S8</text>
+</g>
+<g id="Fords" inkscape:groupmode="layer" inkscape:label="Fords" transform="translate(54 113)">
+<use xlink:href="#ford" transform="translate(387.00 593.00) rotate(-38.0) scale(1.000)" id="site-ford-387-593"/>
+<use xlink:href="#drink" transform="translate(400.00 599.00) rotate(0.0) scale(0.840)" id="site-drink-400-599"/>
+<use xlink:href="#ford" transform="translate(510.00 531.00) rotate(-24.0) scale(1.000)" id="site-ford-510-531"/>
+<use xlink:href="#drink" transform="translate(523.00 537.00) rotate(0.0) scale(0.840)" id="site-drink-523-537"/>
+<use xlink:href="#ford" transform="translate(1043.00 586.00) rotate(53.0) scale(1.000)" id="site-ford-1043-586"/>
+<use xlink:href="#drink" transform="translate(1056.00 592.00) rotate(0.0) scale(0.840)" id="site-drink-1056-592"/>
+</g>
+<g id="Resources" inkscape:groupmode="layer" inkscape:label="Resources" transform="translate(54 113)">
+<use xlink:href="#drink" transform="translate(371.00 351.00) rotate(0.0) scale(1.000)" id="site-drink-371-351"/>
+<use xlink:href="#drink" transform="translate(1239.00 522.00) rotate(0.0) scale(1.000)" id="site-drink-1239-522"/>
+<use xlink:href="#drink" transform="translate(738.00 284.00) rotate(0.0) scale(1.000)" id="site-drink-738-284"/>
+<use xlink:href="#drink" transform="translate(789.00 567.00) rotate(0.0) scale(1.000)" id="site-drink-789-567"/>
+<use xlink:href="#berry" transform="translate(579.00 757.00) rotate(0.0) scale(1.000)" id="site-berry-579-757"/>
+<use xlink:href="#berry" transform="translate(912.00 411.00) rotate(0.0) scale(1.000)" id="site-berry-912-411"/>
+<use xlink:href="#berry" transform="translate(176.00 425.00) rotate(0.0) scale(1.000)" id="site-berry-176-425"/>
+<use xlink:href="#berry" transform="translate(663.00 238.00) rotate(0.0) scale(1.000)" id="site-berry-663-238"/>
+<use xlink:href="#coco" transform="translate(227.00 967.00) rotate(0.0) scale(1.000)" id="site-coco-227-967"/>
+<use xlink:href="#coco" transform="translate(994.00 819.00) rotate(0.0) scale(1.000)" id="site-coco-994-819"/>
+<use xlink:href="#coco" transform="translate(608.00 985.00) rotate(0.0) scale(1.000)" id="site-coco-608-985"/>
+<use xlink:href="#coco" transform="translate(1453.00 613.00) rotate(0.0) scale(1.000)" id="site-coco-1453-613"/>
+<use xlink:href="#coco" transform="translate(202.00 348.00) rotate(0.0) scale(1.000)" id="site-coco-202-348"/>
+<use xlink:href="#crab" transform="translate(877.00 777.00) rotate(0.0) scale(1.000)" id="site-crab-877-777"/>
+<use xlink:href="#crab" transform="translate(483.00 988.00) rotate(0.0) scale(1.000)" id="site-crab-483-988"/>
+<use xlink:href="#crab" transform="translate(178.00 966.00) rotate(0.0) scale(1.000)" id="site-crab-178-966"/>
+<use xlink:href="#crab" transform="translate(1441.00 652.00) rotate(0.0) scale(1.000)" id="site-crab-1441-652"/>
+<use xlink:href="#crab" transform="translate(185.00 309.00) rotate(0.0) scale(1.000)" id="site-crab-185-309"/>
+<use xlink:href="#fish" transform="translate(592.00 484.00) rotate(0.0) scale(1.000)" id="site-fish-592-484"/>
+<use xlink:href="#fish" transform="translate(823.00 435.00) rotate(0.0) scale(1.000)" id="site-fish-823-435"/>
+<use xlink:href="#fish" transform="translate(838.00 551.00) rotate(0.0) scale(1.000)" id="site-fish-838-551"/>
+<use xlink:href="#fish" transform="translate(742.00 617.00) rotate(0.0) scale(1.000)" id="site-fish-742-617"/>
+<use xlink:href="#fish" transform="translate(976.00 710.00) rotate(0.0) scale(1.000)" id="site-fish-976-710"/>
+<use xlink:href="#fish" transform="translate(1140.00 696.00) rotate(0.0) scale(1.000)" id="site-fish-1140-696"/>
+<use xlink:href="#fish" transform="translate(1246.00 756.00) rotate(0.0) scale(1.000)" id="site-fish-1246-756"/>
+<use xlink:href="#fish" transform="translate(316.00 618.00) rotate(0.0) scale(1.000)" id="site-fish-316-618"/>
+<use xlink:href="#fish" transform="translate(367.00 972.00) rotate(0.0) scale(1.000)" id="site-fish-367-972"/>
+<use xlink:href="#fish" transform="translate(481.00 550.00) rotate(0.0) scale(1.000)" id="site-fish-481-550"/>
+</g>
+<g id="Area-names" inkscape:groupmode="layer" inkscape:label="Area names" transform="translate(54 113)">
+<text x="470" y="187.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="1.1" stroke="#AFB4AD" stroke-width="3.3" style="paint-order:stroke fill">NORTHERN RIDGE</text>
+<text x="1278" y="229.20" font-size="12" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="1.1" stroke="#AFB4AD" stroke-width="3.3" style="paint-order:stroke fill">EAST</text>
+<text x="1291" y="246.20" font-size="12" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="1.1" stroke="#AFB4AD" stroke-width="3.3" style="paint-order:stroke fill">RIDGE</text>
+<text x="1111" y="319.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="1.1" stroke="#DA9473" stroke-width="3.3" style="paint-order:stroke fill">VOLCANO</text>
+<text x="369" y="314.60" font-size="16" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="1.1" stroke="#85BE8D" stroke-width="3.3" style="paint-order:stroke fill">GREAT FOREST</text>
+<text x="1200" y="482.25" font-size="15" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="1.1" stroke="#85BE8D" stroke-width="3.3" style="paint-order:stroke fill">EAST WOOD</text>
+<text x="486" y="867.20" font-size="12" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0.5" stroke="#85BE8D" stroke-width="3.3" style="paint-order:stroke fill">SMALL GROVE</text>
+<text x="565" y="722.55" font-size="13" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0.4" stroke="#C0DB85" stroke-width="3.3" style="paint-order:stroke fill">BIG BERRY MEADOW</text>
+<text x="211" y="640.95" font-size="17" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="1.1" stroke="#A6D4DF" stroke-width="3.3" style="paint-order:stroke fill">WEST BAY</text>
+<text x="758" y="531.95" font-size="17" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="1.1" stroke="#6BBCE0" stroke-width="3.3" style="paint-order:stroke fill">CENTRAL LAKE</text>
+<text x="739" y="475.50" font-size="10" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" stroke="#E2EABD" stroke-width="3.3" style="paint-order:stroke fill">Lake Islet</text>
+<text x="728" y="1046.30" font-size="18" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="1.1" stroke="#A6D4DF" stroke-width="3.3" style="paint-order:stroke fill">CRASH BEACH</text>
+<text x="170" y="1028.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="1.1" stroke="#A6D4DF" stroke-width="3.3" style="paint-order:stroke fill">SOUTHWEST HOOK</text>
+<text x="1088" y="678.95" font-size="17" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="1.1" stroke="#A6D4DF" stroke-width="3.3" style="paint-order:stroke fill">REEF GULF</text>
+<text x="1076" y="748.20" font-size="12" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0.4" stroke="#ED8676" stroke-width="3.3" style="paint-order:stroke fill">Coral reef</text>
+<text x="1405" y="908.90" font-size="14" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="1.1" stroke="#A6D4DF" stroke-width="3.3" style="paint-order:stroke fill">Sharks</text>
+<text x="1287" y="883.50" font-size="10" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0.2" stroke="#A6D4DF" stroke-width="3.3" style="paint-order:stroke fill">Reef Islet</text>
+<text x="1503" y="142.20" font-size="12" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0.3" stroke="#A6D4DF" stroke-width="3.3" style="paint-order:stroke fill">North Islets</text>
+<text x="1458" y="1015.20" font-size="12" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0.3" stroke="#A6D4DF" stroke-width="3.3" style="paint-order:stroke fill">South Islets</text>
+<text x="366" y="1008.20" font-size="12" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0.45" stroke="#A6D4DF" stroke-width="3.3" style="paint-order:stroke fill">HOOK BAY</text>
+<text x="109" y="363.20" font-size="12" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0.3" stroke="#A6D4DF" stroke-width="3.3" style="paint-order:stroke fill">West Notch</text>
+</g>
+<g id="Labels" inkscape:groupmode="layer" inkscape:label="Labels" transform="translate(54 113)">
+<text x="121" y="135.55" font-size="13" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" stroke="#A6D4DF" stroke-width="3.3" style="paint-order:stroke fill">Sunken pirate ship</text>
+<text x="121" y="153.50" font-size="10" fill="#49646C" font-weight="700" text-anchor="middle" letter-spacing="0" stroke="#A6D4DF" stroke-width="3.3" style="paint-order:stroke fill">NW cliff shallows</text>
+<rect x="272.1" y="228.0" width="119.7" height="18" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="332" y="240.85" font-size="11" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >Pirate camp ruins</text>
+<rect x="754.5" y="305.5" width="76.9" height="17" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="793" y="317.50" font-size="10" fill="#83552C" font-weight="700" text-anchor="middle" letter-spacing="0" >Falls Bridge</text>
+<rect x="398.4" y="503.5" width="79.1" height="17" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="438" y="515.50" font-size="10" fill="#83552C" font-weight="700" text-anchor="middle" letter-spacing="0" >West Bridge</text>
+<rect x="969.2" y="498.5" width="73.7" height="17" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="1006" y="510.50" font-size="10" fill="#83552C" font-weight="700" text-anchor="middle" letter-spacing="0" >Gulf Bridge</text>
+<rect x="1260.0" y="685.5" width="68.0" height="17" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="1294" y="697.50" font-size="10" fill="#83552C" font-weight="700" text-anchor="middle" letter-spacing="0" >North Pier</text>
+<rect x="1093.5" y="848.5" width="69.0" height="17" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="1128" y="860.50" font-size="10" fill="#83552C" font-weight="700" text-anchor="middle" letter-spacing="0" >South Pier</text>
+<rect x="863.1" y="161.5" width="83.8" height="19" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="905" y="175.20" font-size="12" fill="#83552C" font-weight="700" text-anchor="middle" letter-spacing="0" >North Pass</text>
+<rect x="677.8" y="110.5" width="80.4" height="17" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="718" y="122.50" font-size="10" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >River source</text>
+<text x="805" y="253.85" font-size="11" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" stroke="#E2EABD" stroke-width="3.3" style="paint-order:stroke fill">Waterfall</text>
+<text x="414" y="468.85" font-size="11" fill="#064A72" font-weight="700" text-anchor="middle" letter-spacing="0" stroke="#E2EABD" stroke-width="3.3" style="paint-order:stroke fill">West outlet</text>
+<text x="977" y="474.85" font-size="11" fill="#064A72" font-weight="700" text-anchor="middle" letter-spacing="0" stroke="#E2EABD" stroke-width="3.3" style="paint-order:stroke fill">Gulf outlet</text>
+<rect x="447.2" y="74.0" width="77.5" height="18" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="486" y="86.85" font-size="11" fill="#AB2D6B" font-weight="700" text-anchor="middle" letter-spacing="0" >Crash path</text>
+<rect x="592.8" y="156.0" width="32.5" height="18" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="609" y="168.85" font-size="11" fill="#AB2D6B" font-weight="700" text-anchor="middle" letter-spacing="0" >Tail</text>
+<rect x="445.4" y="356.0" width="83.2" height="18" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="487" y="368.85" font-size="11" fill="#AB2D6B" font-weight="700" text-anchor="middle" letter-spacing="0" >Forest wing</text>
+<rect x="204.6" y="487.0" width="74.9" height="18" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="242" y="499.85" font-size="11" fill="#AB2D6B" font-weight="700" text-anchor="middle" letter-spacing="0" >West wing</text>
+<rect x="683.9" y="588.0" width="52.3" height="18" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="710" y="600.85" font-size="11" fill="#AB2D6B" font-weight="700" text-anchor="middle" letter-spacing="0" >Engine</text>
+<rect x="715.1" y="783.0" width="65.9" height="18" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="748" y="795.85" font-size="11" fill="#AB2D6B" font-weight="700" text-anchor="middle" letter-spacing="0" >Fuselage</text>
+<rect x="753.8" y="948.0" width="56.4" height="18" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="782" y="960.85" font-size="11" fill="#AB2D6B" font-weight="700" text-anchor="middle" letter-spacing="0" >Cockpit</text>
+<text x="573" y="244.32" font-size="9.5" fill="#AB2D6B" font-weight="700" text-anchor="start" letter-spacing="0" stroke="#FFFFFF" stroke-width="3.3" style="paint-order:stroke fill">Bag 1</text>
+<text x="437" y="387.32" font-size="9.5" fill="#AB2D6B" font-weight="700" text-anchor="start" letter-spacing="0" stroke="#FFFFFF" stroke-width="3.3" style="paint-order:stroke fill">Bag 2</text>
+<text x="299" y="420.32" font-size="9.5" fill="#AB2D6B" font-weight="700" text-anchor="start" letter-spacing="0" stroke="#FFFFFF" stroke-width="3.3" style="paint-order:stroke fill">Bag 3</text>
+<text x="635" y="353.32" font-size="9.5" fill="#AB2D6B" font-weight="700" text-anchor="start" letter-spacing="0" stroke="#FFFFFF" stroke-width="3.3" style="paint-order:stroke fill">Bag 4</text>
+<text x="685" y="679.33" font-size="9.5" fill="#AB2D6B" font-weight="700" text-anchor="start" letter-spacing="0" stroke="#FFFFFF" stroke-width="3.3" style="paint-order:stroke fill">Bag 5</text>
+<text x="777" y="735.33" font-size="9.5" fill="#AB2D6B" font-weight="700" text-anchor="start" letter-spacing="0" stroke="#FFFFFF" stroke-width="3.3" style="paint-order:stroke fill">Bag 6</text>
+<text x="727" y="861.33" font-size="9.5" fill="#AB2D6B" font-weight="700" text-anchor="start" letter-spacing="0" stroke="#FFFFFF" stroke-width="3.3" style="paint-order:stroke fill">Bag 7</text>
+<text x="677" y="933.33" font-size="9.5" fill="#AB2D6B" font-weight="700" text-anchor="start" letter-spacing="0" stroke="#FFFFFF" stroke-width="3.3" style="paint-order:stroke fill">Bag 8</text>
+<rect x="309.0" y="641.25" width="93.9" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="356" y="653.67" font-size="10.5" fill="#124998" font-weight="700" text-anchor="middle" letter-spacing="0" >Ford 1 · 6 sips</text>
+<rect x="489.0" y="569.25" width="93.9" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="536" y="581.67" font-size="10.5" fill="#124998" font-weight="700" text-anchor="middle" letter-spacing="0" >Ford 2 · 6 sips</text>
+<rect x="1066.0" y="549.25" width="93.9" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="1113" y="561.67" font-size="10.5" fill="#124998" font-weight="700" text-anchor="middle" letter-spacing="0" >Ford 3 · 6 sips</text>
+<rect x="296.6" y="366.25" width="94.7" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="344" y="378.68" font-size="10.5" fill="#124998" font-weight="700" text-anchor="middle" letter-spacing="0" >Spring · 5 sips</text>
+<rect x="1217.6" y="538.25" width="94.7" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="1265" y="550.67" font-size="10.5" fill="#124998" font-weight="700" text-anchor="middle" letter-spacing="0" >Spring · 4 sips</text>
+<rect x="573.4" y="284.25" width="147.2" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="647" y="296.68" font-size="10.5" fill="#124998" font-weight="700" text-anchor="middle" letter-spacing="0" >Waterfall pool · 20 sips</text>
+<rect x="754.5" y="578.25" width="91.1" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="800" y="590.67" font-size="10.5" fill="#124998" font-weight="700" text-anchor="middle" letter-spacing="0" >Lake · 20 sips</text>
+<rect x="502.9" y="776.25" width="124.1" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="565" y="788.67" font-size="10.5" fill="#9D284B" font-weight="700" text-anchor="middle" letter-spacing="0" >Berries · 12 bushes</text>
+<rect x="916.6" y="421.25" width="116.8" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="975" y="433.68" font-size="10.5" fill="#9D284B" font-weight="700" text-anchor="middle" letter-spacing="0" >Berries · 5 bushes</text>
+<rect x="114.6" y="392.25" width="116.8" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="173" y="404.68" font-size="10.5" fill="#9D284B" font-weight="700" text-anchor="middle" letter-spacing="0" >Berries · 3 bushes</text>
+<rect x="583.6" y="207.25" width="116.8" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="642" y="219.68" font-size="10.5" fill="#9D284B" font-weight="700" text-anchor="middle" letter-spacing="0" >Berries · 2 bushes</text>
+<rect x="125.9" y="906.25" width="122.2" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="187" y="918.67" font-size="10.5" fill="#146344" font-weight="700" text-anchor="middle" letter-spacing="0" >Coconuts · 7 palms</text>
+<rect x="923.9" y="838.25" width="122.2" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="985" y="850.67" font-size="10.5" fill="#146344" font-weight="700" text-anchor="middle" letter-spacing="0" >Coconuts · 5 palms</text>
+<rect x="519.9" y="949.25" width="122.2" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="581" y="961.67" font-size="10.5" fill="#146344" font-weight="700" text-anchor="middle" letter-spacing="0" >Coconuts · 4 palms</text>
+<rect x="1456.9" y="573.25" width="122.2" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="1518" y="585.67" font-size="10.5" fill="#146344" font-weight="700" text-anchor="middle" letter-spacing="0" >Coconuts · 3 palms</text>
+<rect x="47.9" y="328.25" width="122.2" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="109" y="340.68" font-size="10.5" fill="#146344" font-weight="700" text-anchor="middle" letter-spacing="0" >Coconuts · 2 palms</text>
+<rect x="922.2" y="782.25" width="91.6" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="968" y="794.67" font-size="10.5" fill="#983820" font-weight="700" text-anchor="middle" letter-spacing="0" >Crab rocks · 4</text>
+<rect x="409.2" y="952.25" width="91.6" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="455" y="964.67" font-size="10.5" fill="#983820" font-weight="700" text-anchor="middle" letter-spacing="0" >Crab rocks · 3</text>
+<rect x="49.2" y="946.25" width="91.6" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="95" y="958.67" font-size="10.5" fill="#983820" font-weight="700" text-anchor="middle" letter-spacing="0" >Crab rocks · 3</text>
+<rect x="1468.2" y="639.25" width="91.6" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="1514" y="651.67" font-size="10.5" fill="#983820" font-weight="700" text-anchor="middle" letter-spacing="0" >Crab rocks · 2</text>
+<rect x="71.2" y="295.25" width="91.6" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="117" y="307.68" font-size="10.5" fill="#983820" font-weight="700" text-anchor="middle" letter-spacing="0" >Crab rocks · 2</text>
+<rect x="667.4" y="537.0" width="109.2" height="18" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="722" y="549.85" font-size="11" fill="#064A72" font-weight="700" text-anchor="middle" letter-spacing="0" >24 fish · 4 spots</text>
+<rect x="994.7" y="692.0" width="132.5" height="18" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="1061" y="704.85" font-size="11" fill="#064A72" font-weight="700" text-anchor="middle" letter-spacing="0" >18 big fish · 3 spots</text>
+<rect x="178.6" y="585.25" width="126.8" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="242" y="597.67" font-size="10.5" fill="#064A72" font-weight="700" text-anchor="middle" letter-spacing="0" >River mouth · 8 fish</text>
+<rect x="344.6" y="1017.25" width="42.9" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="366" y="1029.67" font-size="10.5" fill="#064A72" font-weight="700" text-anchor="middle" letter-spacing="0" >5 fish</text>
+<rect x="486.8" y="591.25" width="100.3" height="17.5" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1" /><text x="537" y="603.67" font-size="10.5" fill="#064A72" font-weight="700" text-anchor="middle" letter-spacing="0" >3 fish at Ford 2</text>
+</g>
+<g id="Scale-and-key" inkscape:groupmode="layer" inkscape:label="Scale and key" >
+<text x="54" y="1254.20" font-size="12" fill="#087668" font-weight="700" text-anchor="start" letter-spacing="1.25" >WALK SCALE</text><rect x="190" y="1240" width="100" height="11" rx="0" fill="#143641" stroke="#143641" stroke-width="1.4" /><rect x="290" y="1240" width="100" height="11" rx="0" fill="#FFFFFF" stroke="#143641" stroke-width="1.4" /><rect x="390" y="1240" width="100" height="11" rx="0" fill="#143641" stroke="#143641" stroke-width="1.4" /><text x="190" y="1269.85" font-size="11" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >0</text><text x="290" y="1269.85" font-size="11" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >1,500</text><text x="390" y="1269.85" font-size="11" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >3,000</text><text x="490" y="1269.85" font-size="11" fill="#143641" font-weight="700" text-anchor="middle" letter-spacing="0" >4,500 units</text><text x="575" y="1247.90" font-size="14" fill="#143641" font-weight="700" text-anchor="start" letter-spacing="0" >10 seconds per square</text><text x="575" y="1270.20" font-size="12" fill="#49646C" font-weight="400" text-anchor="start" letter-spacing="0" >Assumed speed of 150 game units per second</text><text x="1025" y="1248.25" font-size="15" fill="#143641" font-weight="700" text-anchor="start" letter-spacing="0" >S1 to S4 via Falls Bridge    /    2 min 25 s</text><text x="1025" y="1270.20" font-size="12" fill="#49646C" font-weight="400" text-anchor="start" letter-spacing="0" >21,777 units along the trail at walking speed, excluding stops and terrain penalties.</text><rect x="1690" y="83" width="338" height="1194" rx="8" fill="#FFFFFF" stroke="#B8D0CB" stroke-width="1.4" /><text x="1710" y="124.05" font-size="23" fill="#143641" font-weight="700" text-anchor="start" letter-spacing="0" >Map key</text><text x="1710" y="158.55" font-size="13" fill="#087668" font-weight="700" text-anchor="start" letter-spacing="1.25" >01   /   TERRAIN</text><rect x="1710" y="178" width="20" height="16" rx="2" fill="#E2EABD" stroke="#678389" stroke-width="0.7" /><text x="1737" y="189.99" font-size="11.4" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Open ground</text><rect x="1867" y="178" width="20" height="16" rx="2" fill="#F7D997" stroke="#678389" stroke-width="0.7" /><text x="1894" y="189.99" font-size="11.4" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Beach</text><rect x="1710" y="205" width="20" height="16" rx="2" fill="#85BE8D" stroke="#678389" stroke-width="0.7" /><text x="1737" y="216.99" font-size="11.4" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Forest · wood</text><rect x="1867" y="205" width="20" height="16" rx="2" fill="#C0DB85" stroke="#678389" stroke-width="0.7" /><text x="1894" y="216.99" font-size="11.4" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Berry meadow</text><rect x="1710" y="232" width="20" height="16" rx="2" fill="#AFB4AD" stroke="#678389" stroke-width="0.7" /><text x="1737" y="243.99" font-size="11.4" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Ridge / cliffs</text><rect x="1867" y="232" width="20" height="16" rx="2" fill="#DA9473" stroke="#678389" stroke-width="0.7" /><text x="1894" y="243.99" font-size="11.4" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Volcano</text><rect x="1710" y="259" width="20" height="16" rx="2" fill="#6BBCE0" stroke="#678389" stroke-width="0.7" /><text x="1737" y="270.99" font-size="11.4" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Fresh water</text><rect x="1867" y="259" width="20" height="16" rx="2" fill="#AAE0F1" stroke="#678389" stroke-width="0.7" /><text x="1894" y="270.99" font-size="11.4" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Lake shallows</text><rect x="1710" y="286" width="20" height="16" rx="2" fill="#A6D4DF" stroke="#678389" stroke-width="0.7" /><text x="1737" y="297.99" font-size="11.4" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Sea / gulf</text><rect x="1867" y="286" width="20" height="16" rx="2" fill="#C6E9E7" stroke="#678389" stroke-width="0.7" /><text x="1894" y="297.99" font-size="11.4" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Sea shallows</text><rect x="1710" y="313" width="20" height="16" rx="2" fill="#ED8676" stroke="#678389" stroke-width="0.7" /><text x="1737" y="324.99" font-size="11.4" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Coral reef</text><rect x="1867" y="313" width="20" height="16" rx="2" fill="#6E7975" stroke="#678389" stroke-width="0.7" /><text x="1894" y="324.99" font-size="11.4" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Ridge crest</text><use xlink:href="#palm" transform="translate(1720.00 350.00) rotate(0.0) scale(0.900)" /><text x="1734" y="353.85" font-size="11" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Palm</text><use xlink:href="#bush" transform="translate(1810.00 350.00) rotate(0.0) scale(0.900)" /><text x="1824" y="353.85" font-size="11" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Bush</text><use xlink:href="#rock" transform="translate(1893.00 350.00) rotate(0.0) scale(0.900)" /><text x="1907" y="353.85" font-size="11" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Cover rock</text><path d="M1708 374 H2009" fill="none" stroke="#CCDBD8" stroke-width="1.3" /><text x="1710" y="401.55" font-size="13" fill="#087668" font-weight="700" text-anchor="start" letter-spacing="1.25" >02   /   FOOD AND WATER</text><use xlink:href="#berry" transform="translate(1724.00 428.00) rotate(0.0) scale(0.900)" /><text x="1749" y="432.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Berries · number of bushes</text><use xlink:href="#coco" transform="translate(1724.00 455.00) rotate(0.0) scale(0.900)" /><text x="1749" y="459.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Coconuts · fruiting palm count</text><use xlink:href="#crab" transform="translate(1724.00 482.00) rotate(0.0) scale(0.900)" /><text x="1749" y="486.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Crab rocks · number of crabs</text><use xlink:href="#fish" transform="translate(1724.00 509.00) rotate(0.0) scale(0.900)" /><text x="1749" y="513.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >One fishing spot · stock shared by area</text><use xlink:href="#drink" transform="translate(1724.00 536.00) rotate(0.0) scale(0.900)" /><text x="1749" y="540.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Drinking point · capacity in sips</text><use xlink:href="#ford" transform="translate(1724.00 563.00) rotate(0.0) scale(0.900)" /><text x="1749" y="567.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Shallow ford · cross and drink</text><use xlink:href="#flow" transform="translate(1724.00 590.00) rotate(0.0) scale(0.900)" /><text x="1749" y="594.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >River flow from source to sea</text><text x="1710" y="623.20" font-size="12" fill="#064A72" font-weight="700" text-anchor="start" letter-spacing="0" >Seawater is undrinkable.</text><text x="1710" y="644.02" font-size="11.5" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Drink from rivers only at the three fords.</text><text x="1710" y="664.02" font-size="11.5" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Springs refill steadily. Rain refills the rest.</text><path d="M1708 681 H2009" fill="none" stroke="#CCDBD8" stroke-width="1.3" /><text x="1710" y="708.55" font-size="13" fill="#087668" font-weight="700" text-anchor="start" letter-spacing="1.25" >03   /   TRAVEL AND RISK</text><circle cx="1724" cy="737" r="13" fill="#673AC3" stroke="none" stroke-width="1"/><text x="1724" y="740.67" font-size="10.5" fill="#FFFFFF" font-weight="700" text-anchor="middle" letter-spacing="0" >S1</text><text x="1749" y="741.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Beach spawn · S1 through S8</text><path d="M1710 766h28" fill="none" stroke="#966232" stroke-width="2.4" stroke-dasharray="6 4"/><text x="1749" y="770.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Old pirate trail</text><use xlink:href="#bridge" transform="translate(1724.00 796.00) rotate(0.0) scale(0.720)" /><text x="1749" y="800.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Rotten bridge · passable</text><use xlink:href="#pier" transform="translate(1724.00 829.00) rotate(0.0) scale(0.720)" /><text x="1749" y="833.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Ruined pier · no boat service</text><use xlink:href="#ruin" transform="translate(1724.00 860.00) rotate(0.0) scale(0.740)" /><text x="1749" y="864.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Pirate camp ruins</text><use xlink:href="#choke" transform="translate(1724.00 893.00) rotate(0.0) scale(0.590)" /><text x="1749" y="897.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Choke point · bridge or North Pass</text><use xlink:href="#shark" transform="translate(1724.00 926.00) rotate(0.0) scale(0.580)" /><text x="1749" y="930.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Sharks beyond the gulf mouth</text><path d="M1708 951 H2009" fill="none" stroke="#CCDBD8" stroke-width="1.3" /><text x="1710" y="979.55" font-size="13" fill="#087668" font-weight="700" text-anchor="start" letter-spacing="1.25" >04   /   WRECKAGE</text><path d="M1711 1008h27" fill="none" stroke="#AB2D6B" stroke-width="3.8" stroke-dasharray=".1 8"/><text x="1749" y="1012.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Crash path · mountain to beach</text><use xlink:href="#bag" transform="translate(1724.00 1035.00) rotate(0.0) scale(1.160)" /><text x="1749" y="1039.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Bag 1–8 · scattered luggage</text><use xlink:href="#wreck" transform="translate(1724.00 1067.00) rotate(0.0) scale(0.580)" /><text x="1749" y="1071.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Partly submerged pirate ship</text><use xlink:href="#tail" transform="translate(1724.00 1106.00) rotate(0.0) scale(0.680)" /><text x="1743" y="1110.03" font-size="11.5" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Tail</text><use xlink:href="#wing" transform="translate(1826.00 1106.00) rotate(0.0) scale(0.680)" /><text x="1845" y="1110.03" font-size="11.5" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Wing × 2</text><use xlink:href="#engine" transform="translate(1928.00 1106.00) rotate(0.0) scale(0.680)" /><text x="1947" y="1110.03" font-size="11.5" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Engine</text><use xlink:href="#body" transform="translate(1724.00 1145.00) rotate(0.0) scale(0.680)" /><text x="1743" y="1149.03" font-size="11.5" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Fuselage</text><use xlink:href="#nose" transform="translate(1826.00 1145.00) rotate(0.0) scale(0.680)" /><text x="1845" y="1149.03" font-size="11.5" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >Cockpit</text><path d="M1708 1176 H2009" fill="none" stroke="#CCDBD8" stroke-width="1.3" /><text x="1710" y="1205.55" font-size="13" fill="#087668" font-weight="700" text-anchor="start" letter-spacing="1.25" >05   /   SPRING LOCATIONS</text><text x="1710" y="1234.20" font-size="12" fill="#143641" font-weight="700" text-anchor="start" letter-spacing="0" >Great Forest</text><text x="1865" y="1234.20" font-size="12" fill="#087668" font-weight="700" text-anchor="start" letter-spacing="0" >D4</text><text x="1943" y="1234.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >5 sips</text><text x="1710" y="1258.20" font-size="12" fill="#143641" font-weight="700" text-anchor="start" letter-spacing="0" >East Wood</text><text x="1865" y="1258.20" font-size="12" fill="#087668" font-weight="700" text-anchor="start" letter-spacing="0" >M6</text><text x="1943" y="1258.20" font-size="12" fill="#143641" font-weight="400" text-anchor="start" letter-spacing="0" >4 sips</text>
+</g>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYToxNGRkZjg1ZC05NGU3LTQxZmEtOTkyYi1kYjFmZTFiNmJkNjgAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaJ2q0mt3zieFvl1SBJeGsxIAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDoyNTg0YWU1NC05YWMwLTRjZGMtYTk4MC1iN2M1ZGMyMGI1OWRscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoBhw7lDTteeO2YTUN9IdPiwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggm2CRXg+s0pKuvRA4D1QA/eBWA0ED0Qx/uw27Z/CnpM6kZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaPKuY32ypmY0EoT/1h/y/2oAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRKAAAAAAAAAAAAAGRoYXNoWCDi6FnBnL4U3gU9l1SRRJn2qmNhHWofsOdGz9wqp+pWCmRuYW1lbmp1bWJmIG1hbmlmZXN0amV4Y2x1c2lvbnOBomVzdGFydBoAAWiRZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjE0ZGRmODVkLTk0ZTctNDFmYS05OTJiLWRiMWZlMWI2YmQ2OC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmI2MjdkNjYzLWU2YTctNGJjMy1iZTZiLTE1NDc0ZDA4MTBlZXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCbYJFeD6zSkq69EDgPVAD94FYDQQPRDH+7Dbtn8KekzqJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg/HPzVSvjGjRv5RlqJHgekqSWoIQyjwhv1pGfcGLHlGaiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggYgGm1M+rhH9iRqJikS/f2/1haH6Mful0Xohn7dPBcNt0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQI4WfMvUpHwsL8aMCVqsqJfLUNreZE+DBfBZi3uhnF39q5LsDDFXLnQ9iPpkr9Rmr3iHMiAa5O20B4f1/omYATw=</c2pa:manifest></metadata></svg>
