@@ -82,14 +82,14 @@ def lobes_for(kind, rr, r):
             a = k / n * 2 * math.pi + rr.uniform(-.15, .15)
             d = rr.uniform(.50, .60) * r
             s = rr.uniform(.40, .48) * r
-            add(math.cos(a) * d, math.sin(a) * d, s, s * rr.uniform(.95, 1.0), 0, rr.uniform(-.06, .06))
+            add(math.cos(a) * d, math.sin(a) * d * .94, s, s * rr.uniform(.9, 1.0), 0, rr.uniform(-.06, .06))
     elif kind == "umbrella":
         n = 9
         for k in range(n):
             a = k / n * 2 * math.pi + rr.uniform(-.1, .1)
             d = rr.uniform(.50, .62) * r
-            add(math.cos(a) * d * 1.12, math.sin(a) * d * .95, rr.uniform(.36, .44) * r, rr.uniform(.34, .42) * r, a, rr.uniform(-.05, .05))
-        add(0, 0, .6 * r, .55 * r, 0, .08, .1)
+            add(math.cos(a) * d * 1.12, math.sin(a) * d * .72, rr.uniform(.34, .44) * r, rr.uniform(.28, .36) * r, a, rr.uniform(-.05, .05))
+        add(0, 0, .6 * r, .42 * r, 0, .08, .1)
     elif kind == "giant":
         for k in range(5):
             a = k / 5 * 2 * math.pi + rr.uniform(-.2, .2)
@@ -102,10 +102,10 @@ def lobes_for(kind, rr, r):
         add(0, 0, .45 * r, .45 * r, 0, .08, .1)
     elif kind == "fig":
         rot = rr.uniform(0, math.pi)
-        add(0, 0, .68 * r, .60 * r, rot, .06, .1)
+        add(0, 0, .70 * r, .52 * r, rot, .06, .1)
         for k in range(6):
             a = rot + (k / 6) * 2 * math.pi + rr.uniform(-.3, .3)
-            ex, ey = math.cos(a) * .74 * r, math.sin(a) * .64 * r
+            ex, ey = math.cos(a) * .74 * r, math.sin(a) * .56 * r
             ca, sa = math.cos(rot), math.sin(rot)
             add(ex * ca - ey * sa, ex * sa + ey * ca, rr.uniform(.26, .36) * r, rr.uniform(.24, .32) * r, 0, rr.uniform(-.05, .05))
     elif kind in ("feather", "gum"):
@@ -127,7 +127,7 @@ def crown(kind, seed, r, tint=(0, 0, 0)):
     """Render one crown to an RGBA array. tint = (hue shift, sat mult-1, val mult-1) for this tree."""
     rr = np.random.default_rng(seed)
     name, h, s, v = KINDS[kind]
-    pal = ramp(h + tint[0], s * .88 * (1 + tint[1]), v * .90 * (1 + tint[2]))
+    pal = ramp(h + tint[0], s * .94 * (1 + tint[1]), v * .95 * (1 + tint[2]))
     pal = np.array(pal, np.float32)
     outl = pal[0] * OUTLINE_K
     size = int(r * 2.6)
@@ -147,7 +147,7 @@ def crown(kind, seed, r, tint=(0, 0, 0)):
         # normal in lobe space rotated back to screen space
         nx_l, ny_l = u * .9, w * .9
         nx, ny = nx_l * ca - ny_l * sa, nx_l * sa + ny_l * ca
-        light = .5 + .40 * (-(nx * lx + ny * ly)) * 0.9 + .30 * (hgt - .5) + tone
+        light = .5 + .55 * (-(nx * lx + ny * ly)) * 0.9 + .30 * (hgt - .5) + tone
         score = np.where(d2 < 1, hgt + z, -9)
         upd = score > best
         best = np.where(upd, score, best)
@@ -162,7 +162,7 @@ def crown(kind, seed, r, tint=(0, 0, 0)):
     fl = rr.random((size, size))
     shade = shade + np.where(fl < .02, .22, 0) - np.where(fl > .985, .22, 0)
     # darker toward the lower right of the whole crown (global form light)
-    shade = shade + .22 - .30 * np.clip(np.hypot(xx - c, yy - c) / r, 0, 1.2)
+    shade = shade - .10 * np.clip(((xx - c) * .5 + (yy - c) * .6) / r, -1, 1)
     # quantise into the 4 tones: hard steps, no dither
     idx = np.clip(np.floor(shade * 4.0 + .15), 0, 3).astype(int)
     img = np.zeros((size, size, 4), np.float32)
@@ -195,7 +195,7 @@ def paste(canvas, spr, cx, cy):
     region[:] = np.where(a, s[..., :3], region)
 
 
-def shadow_on(canvas, spr, cx, cy, dx=2, dy=2, k=.28):
+def shadow_on(canvas, spr, cx, cy, dx=7, dy=6, k=.30):
     h, w = spr.shape[:2]
     x0, y0 = int(cx - w / 2) + dx, int(cy - h / 2) + dy
     xs, ys = max(x0, 0), max(y0, 0)
@@ -214,36 +214,38 @@ def up(arr, k):
 
 
 # ------------------------------------------------------------------ palm sprite (same design as the game's palm, new colours + variants)
-def palm(seed, nfr=9, flen=(16, 20), curl=.35, hue=100, sat=.60, val=.62, wmax=3.4, H=64):
-    """Top-down palm: fronds radiate from the trunk top (a small brown dot)."""
-    W = H
+def palm(seed, height=30, lean=6, nfr=8, flen=(13, 18), hue=100, sat=.60, val=.62, droop=7, W=64):
+    H = 64
     img = np.zeros((H, W, 4), np.uint8)
-    leaf = ramp(hue, sat * .9, val * .92)
-    trunk = [hsv(24, .50, .30), hsv(30, .42, .55)]
+    leaf = ramp(hue, sat * .94, val * .95)
+    trunk = [hsv(24, .50, .30), hsv(26, .45, .42), hsv(30, .42, .55), hsv(34, .38, .68)]
+    ax, ay = W // 2, 58
+    pts = [(ax + lean * (i / height) ** 2, ay - i) for i in range(height)]
+    for i, (px, py) in enumerate(pts):
+        band = trunk[1] if (i // 3) % 2 else trunk[2]
+        for dx in (-1, 0, 1):
+            c = trunk[3] if dx == -1 else (trunk[0] if dx == 1 else band)
+            y, x = int(py), int(px + dx)
+            if 0 <= y < H and 0 <= x < W:
+                img[y, x] = (*c, 255)
+    cx, cy = pts[-1]
     prr = np.random.default_rng(seed)
-    cx = cy = H / 2
-    order = sorted(range(nfr), key=lambda k: prr.random())
-    for k in order:
-        a = k / nfr * 2 * np.pi + prr.uniform(-.15, .15)
+    for k in range(nfr):
+        a = k / nfr * 2 * np.pi + prr.uniform(-.2, .2)
         L = prr.uniform(*flen)
-        bend = curl * prr.choice([-1, 1])
-        for s_ in range(int(L * 3)):
-            t = s_ / (L * 3)
-            ang = a + bend * t * t
-            fx, fy = cx + math.cos(ang) * L * t, cy + math.sin(ang) * L * t
-            wd = wmax * (math.sin(math.pi * min(t * 1.1, 1)) ** .7) + .4
-            nx, ny = -math.sin(ang), math.cos(ang)
-            for o in np.arange(-wd, wd + .01, .5):
-                px, py = int(round(fx + nx * o)), int(round(fy + ny * o))
-                facing = (nx * -.7 + ny * -.7) * np.sign(o if o else 1)   # side toward upper-left light
-                sh = 3 if facing > .15 and abs(o) > wd * .35 else (1 if facing < -.15 and abs(o) > wd * .35 else 2)
-                if abs(o) < .3:
-                    sh = 3                      # midrib highlight
+        for s_ in range(int(L * 2)):
+            t = s_ / (L * 2)
+            fx = cx + math.cos(a) * L * t
+            fy = cy + math.sin(a) * L * t * .75 + droop * t * t
+            wdt = 2.2 * (1 - t) + .6
+            for o in np.arange(-wdt, wdt + .1, .7):
+                px = int(fx - math.sin(a) * o)
+                py = int(fy + math.cos(a) * o * .75)
+                shade = 3 if o < -wdt * .3 else (1 if o > wdt * .4 else 2)
+                if (s_ + int(o * 3)) % 5 == 0:
+                    shade = max(shade - 1, 0)
                 if 0 <= py < H and 0 <= px < W:
-                    img[py, px] = (*leaf[sh], 255)
-    for dy in range(-1, 2):
-        for dx in range(-1, 2):
-            img[int(cy) + dy, int(cx) + dx] = (*trunk[1 if dx + dy < 1 else 0], 255)
+                    img[py, px] = (*leaf[shade], 255)
     return img
 
 
@@ -293,20 +295,23 @@ def sheet_trees(r=58, scale=3):
 # ------------------------------------------------------------------ sheet 3: palms
 def sheet_palms(scale=5):
     var = [
-        ("Classic", dict(nfr=9, flen=(16, 20), curl=.35, hue=100, sat=.62, val=.62)),
-        ("Short bushy", dict(nfr=12, flen=(11, 15), curl=.25, hue=84, sat=.68, val=.70, wmax=3.0)),
-        ("Long drooping", dict(nfr=7, flen=(20, 25), curl=.7, hue=128, sat=.54, val=.60, wmax=3.6)),
-        ("Young, upright", dict(nfr=6, flen=(12, 16), curl=.15, hue=92, sat=.70, val=.76, wmax=2.6)),
+        ("Tall lean", dict(height=30, lean=6, nfr=8, hue=100, sat=.62, val=.62)),
+        ("Short bushy", dict(height=20, lean=3, nfr=10, flen=(11, 15), hue=84, sat=.68, val=.70, droop=5)),
+        ("Tall, strong lean", dict(height=34, lean=-11, nfr=7, flen=(15, 20), hue=128, sat=.54, val=.60, droop=9)),
+        ("Young, upright", dict(height=24, lean=1, nfr=6, flen=(12, 16), hue=92, sat=.70, val=.76, droop=3)),
     ]
     W = 64
-    can = np.zeros((W + 8, W * len(var), 3), np.uint8)
+    can = np.zeros((72, W * len(var), 3), np.uint8)
     can[:] = NEW["Sand"][2]
     for i, (nm, kw) in enumerate(var):
         spr = palm(5 + i, **kw)
-        pad = np.zeros((W + 8, W, 4), np.uint8)
-        pad[8:] = spr
-        shadow_on(can, pad, W * i + W / 2, (W + 8) / 2, 2, 2, .3)
-        paste(can, pad, W * i + W / 2, (W + 8) / 2)
+        for k in range(int(kw["height"] * .9)):
+            x, y = int(W * i + W / 2 + 4 + k * .9), int(58 + k * .25)
+            if 0 <= y < 72 and x < can.shape[1]:
+                can[y, x] = np.array(NEW["Sand"][0])
+        pad = np.zeros((72, W, 4), np.uint8)
+        pad[:64] = spr
+        paste(can, pad, W * i + W / 2, 36)
     img = Image.fromarray(up(can, scale))
     d = ImageDraw.Draw(img)
     for i, (nm, _) in enumerate(var):
