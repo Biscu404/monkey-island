@@ -445,6 +445,7 @@ func _run() -> void:
 	# 60 s of walking on clear ground: 7,800 units straight and diagonal, at speed x1
 	w.S.speed = 1.0
 	ann = w.S.players["Ann"]
+	m.decor.solid = false   # a straight line across the island meets trees: this times the speed only
 	for dir in [Vector2(1, 0), Vector2(1, 1).normalized()]:
 		fresh(ann, bob)
 		ann.input = dir
@@ -461,6 +462,7 @@ func _run() -> void:
 		var d: float = ann.pos.distance_to(p0)
 		check(absf(d - 7800.0) < 80.0, "60 s of walking covers about 7,800 units (%s): %d" % ["straight" if dir.y == 0.0 else "diagonal", int(d)])
 	ann.input = Vector2.ZERO
+	m.decor.solid = true
 	# solid things stop you
 	var lake_c: Vector2 = Vector2(11025.0, 7590.0) * m.scale
 	check(not m.walkable(lake_c), "the Central Lake blocks walking")
@@ -473,8 +475,85 @@ func _run() -> void:
 	w._on_cmd(1, "tp", 3)
 	check(ann.pos.distance_to(m.spawns[3]) < 1.0, "test build: the jump command puts you at spawn S4")
 
+	# teleport: admins only, lands on ground, never in water or rock
+	ann.pos = m.test_ground
+	w._on_teleport(1, m.spawns[5] + Vector2(0, 40))
+	check(ann.pos.distance_to(m.spawns[5]) < 300.0, "teleport puts the host where they click")
+	w._on_teleport(1, Vector2(11025.0, 7590.0) * m.scale)
+	check(m.walkable(ann.pos), "teleport onto water or rock lands on the nearest ground, or stays put")
+	var stood: Vector2 = ann.pos
+	w._on_teleport(1, m.bounds.position - Vector2(20000, 20000))
+	check(ann.pos == stood, "teleport far out to sea is refused")
+	bob = w.S.players["Bob"]
+	bob.peer = 99
+	bob.pos = m.test_ground
+	bob.asleep = false
+	bob.down = false
+	w._on_teleport(99, m.spawns[5])
+	check(bob.pos == m.test_ground, "someone who is not an admin cannot teleport")
+
+	_check_decor(m)
+
 	print("RESULT: ", "ALL PASS" if fails == 0 else "%d FAILED" % fails)
 	w.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
+
+
+## Trees and palms: the same island every time, trails and spawns clear, nothing sealed in.
+func _check_decor(m) -> void:
+	var again = m.Decor.new(m)
+	var probe: Vector2 = Vector2(5300, 4700) * m.scale        # inside the Great Forest
+	var k := Vector2i((probe / again.CELL).floor())
+	var trees := 0
+	var same := true
+	var gap := INF
+	var near: Array = []
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var a: Dictionary = m.decor.cell(k + Vector2i(x, y))
+			var b: Dictionary = again.cell(k + Vector2i(x, y))
+			same = same and str(a.trees) == str(b.trees) and str(a.palms) == str(b.palms) and str(a.roof) == str(b.roof)
+			for t in a.trees:
+				near.append(t[0])
+	trees = near.size()
+	for i in near.size():
+		for j in range(i + 1, near.size()):
+			gap = minf(gap, near[i].distance_to(near[j]))
+	check(same, "trees come out the same every time (map data and a fixed seed)")
+	check(trees > 150, "the Great Forest is dense: %d trunks in 9 squares" % trees)
+	check(gap >= m.Decor.TREE_GAP - 0.5, "trunks keep their distance, so you can walk round each: closest %d" % int(gap))
+	var blocked_at := Vector2.INF
+	for flat in m.D.TRAILS + [m.D.ROUTE, m.D.CRASH_PATH]:
+		for i in range(0, flat.size() - 2, 2):
+			var a: Vector2 = Vector2(flat[i], flat[i + 1]) * m.scale
+			var b: Vector2 = Vector2(flat[i + 2], flat[i + 3]) * m.scale
+			for n in int(a.distance_to(b) / 30.0) + 1:
+				var p: Vector2 = a.move_toward(b, n * 30.0)
+				if m.decor.blocked(p) or m.decor.blocked(p + (b - a).orthogonal().normalized() * 60.0):
+					blocked_at = p
+	check(blocked_at == Vector2.INF, "no trunk on or right beside any trail %s" % ("" if blocked_at == Vector2.INF else str(blocked_at / m.scale)))
+	for c in m.crossings:
+		for n in range(-20, 21):
+			if m.decor.blocked(c.pos + c.n * (c.hl * n / 20.0)):
+				blocked_at = c.pos
+	check(blocked_at == Vector2.INF, "bridges and fords are clear of trunks")
+	# from every spawn, walking round the trunks, you get well away from it
+	for i in m.spawns.size():
+		var start: Vector2 = m.spawns[i]
+		var seen := {Vector2i.ZERO: true}
+		var open: Array = [Vector2i.ZERO]
+		var out := false
+		while not open.is_empty() and not out:
+			var c: Vector2i = open.pop_back()
+			for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0)]:
+				var nx: Vector2i = c + d
+				var p: Vector2 = start + Vector2(nx) * 40.0
+				if seen.has(nx) or not m.walkable(p):
+					continue
+				seen[nx] = true
+				open.append(nx)
+				out = out or m.decor.trail_distance(p) < 60.0 and p.distance_to(start) > 250.0 or p.distance_to(start) > 1500.0
+		check(out, "spawn S%d is not walled in" % (i + 1))
+

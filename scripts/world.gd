@@ -10,6 +10,7 @@ signal leave(reason: String)
 const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
 const IslandMap = preload("res://scripts/island_map.gd")
+const CanopyShader = preload("res://scripts/canopy.gdshader")
 const SkillTree = preload("res://scripts/skill_tree.gd")
 const Sk = preload("res://scripts/skills.gd")
 
@@ -66,9 +67,22 @@ var wt_ms0 := 0
 var wt_ticks := 0
 var wt_dist := 0.0
 var dbg_done := false
+const REVEAL_RADIUS := 100.0   # world units: the see-through circle in the leaves
+const REVEAL_EDGE := 28.0
+var fps_test := 0.0         # --fps-test=S: measure the frame rate for S seconds, print it, quit
+var fps_times := PackedFloat32Array()
+var fps_last := 0
+var fps_t := 0.0
 
 var cam: Camera2D
 var overlay: Node2D
+var canopy_node: Node2D      # the leaf roof, above everyone
+var reveal := 0.0            # 0..1, how open the see-through circle is
+var zoom_target := ZOOM_PLAY # admins and the host may zoom out to see the island
+var zoom_now := ZOOM_PLAY
+const ZOOM_PLAY := 1.5       # the normal view, and as close as it goes
+const ZOOM_SIMPLE := 0.7     # further out than this, the island is drawn as a plain map
+const ZOOM_STEP := 1.35      # one notch of the wheel
 var hud: Control
 var chat: LineEdit
 var skill_ui: Control
@@ -100,14 +114,26 @@ func _ready() -> void:
 		print("[mi] island day %d, time speed x%d, %d survivors on file" % [int(S.time / T.DAY) + 1, int(S.speed), S.players.size()])
 		return
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	map.build_overview()
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED   # the ground grain and the sea tile
+	canopy_node = Node2D.new()
+	canopy_node.z_index = 5
+	canopy_node.material = ShaderMaterial.new()
+	canopy_node.material.shader = CanopyShader
+	canopy_node.draw.connect(func(): map.decor.draw_canopy(canopy_node, _view_rect()))
+	add_child(canopy_node)
 	walk_test = T.TEST_BUILD and OS.get_cmdline_user_args().has("--walk-test")
+	if T.TEST_BUILD:
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--fps-test="):
+				fps_test = float(a.get_slice("=", 1))
 	overlay = Node2D.new()
 	overlay.z_index = 6
 	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	overlay.draw.connect(_draw_overlay)
 	add_child(overlay)
 	cam = Camera2D.new()
-	cam.zoom = Vector2(1.5, 1.5)
+	cam.zoom = Vector2(ZOOM_PLAY, ZOOM_PLAY)
 	cam.position_smoothing_enabled = true
 	cam.position_smoothing_speed = 6.0
 	add_child(cam)
@@ -153,6 +179,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	map.decor.finish()   # background tree work ends before the game does
 	if is_host:
 		_save()
 
@@ -299,6 +326,36 @@ func _send_chat(msg: String) -> void:
 		_on_chat(1, msg)
 	else:
 		srv_chat.rpc_id(1, msg)
+
+
+## Admins and the host: click the zoomed-out map to be put there. The server decides.
+func _send_teleport(at: Vector2) -> void:
+	if is_host:
+		_on_teleport(1, at)
+	else:
+		srv_teleport.rpc_id(1, at)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_teleport(at: Vector2) -> void:
+	if is_host:
+		_on_teleport(multiplayer.get_remote_sender_id(), at)
+
+
+func _on_teleport(peer: int, at: Vector2) -> void:
+	var p := _player_of(peer)
+	if p.is_empty() or p.asleep or p.down or not at.is_finite():
+		return
+	if not _is_admin(p.name, peer):
+		_tell(p, "Only an island admin can teleport.")
+		return
+	var to: Vector2 = map.near_walkable(at, 60.0)   # water or rock: the closest ground, up to about 2,400 units away
+	if not map.walkable(to):
+		_tell(p, "Nowhere to stand there: click closer to land.")
+		return
+	p.pos = to
+	p.act = ""
+	p.input = Vector2.ZERO
 
 
 # =====================================================================
@@ -1378,7 +1435,7 @@ func _physics_process(dt: float) -> void:
 func _walk_timer_tick(dt: float, pos: Vector2) -> void:
 	var s1: Vector2 = map.spawns[0]
 	var s4: Vector2 = map.spawns[3]
-	if walk_last.distance_to(pos) > 2500.0:   # a jump (J key, respawn): start over
+	if walk_last.distance_to(pos) > 150.0:   # a jump (J key, teleport, respawn), never a walked frame: start over
 		walk_last = pos
 		walk_state = 0
 		walk_msg = ""
@@ -1402,6 +1459,28 @@ func _walk_timer_tick(dt: float, pos: Vector2) -> void:
 	walk_last = pos
 
 
+## `--fps-test=S`: after a 3 s warm-up, time every frame for S seconds, print the result and quit.
+func _fps_tick() -> void:
+	var now := Time.get_ticks_usec()
+	var ms := (now - fps_last) / 1000.0
+	fps_last = now
+	if clock < 3.0:
+		return
+	fps_times.append(ms)
+	fps_t += ms / 1000.0
+	if fps_t >= fps_test:
+		var sorted := fps_times.duplicate()
+		sorted.sort()
+		var sum := 0.0
+		for v in sorted:
+			sum += v
+		print("[mi] FPS-TEST: %.1f fps avg, %.2f ms avg, %.2f ms 99th percentile, %.2f ms worst, %d frames, %d draw calls" % [
+			1000.0 * sorted.size() / sum, sum / sorted.size(), sorted[int(sorted.size() * 0.99)], sorted[-1], sorted.size(),
+			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+		fps_test = 0.0
+		get_tree().quit()
+
+
 ## `--jump-spawn N` / `--jump-at X,Y` (plan units): a test build starts at that place (used for screenshots).
 func _debug_jump() -> void:
 	if dbg_done or not is_host:
@@ -1415,6 +1494,8 @@ func _debug_jump() -> void:
 			var xy := a.get_slice("=", 1).split(",")
 			me.pos = map.near_walkable(Vector2(float(xy[0]), float(xy[1])) * map.scale)
 	disp[my_name] = me.pos
+	if OS.get_cmdline_user_args().has("--map-view"):
+		_set_zoom(_zoom_whole())
 
 
 func _mmss(t: float) -> String:
@@ -1493,6 +1574,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if dedicated:
 		return
 	if event is InputEventMouseButton:
+		if event.pressed and can_zoom() and not skill_ui.visible and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			_set_zoom(zoom_target * (ZOOM_STEP if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / ZOOM_STEP))
+			get_viewport().set_input_as_handled()
+			return
+		if zoom_now < ZOOM_SIMPLE and can_zoom() and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_send_teleport(make_input_local(event).position)
+			walk_state = 0   # a teleport is never part of a timed walk
+			walk_msg = ""
+			zoom_target = ZOOM_PLAY   # straight back down to look, without gliding over the island
+			zoom_now = ZOOM_PLAY
+			get_viewport().set_input_as_handled()
+			return
 		if event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT:
 			if event.pressed and (skill_ui.visible or chat.visible):
 				return
@@ -1527,6 +1620,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				_send_cmd("speed", -1 if event.shift_pressed else 1)
 			else:
 				_toast("Only island admins can change the time speed.")
+		KEY_M:
+			if can_zoom():
+				_set_zoom(_zoom_whole() if zoom_target > _zoom_whole() * 1.01 else ZOOM_PLAY)
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			if can_zoom():
+				_set_zoom(zoom_target / ZOOM_STEP)
+		KEY_EQUAL, KEY_KP_ADD:
+			if can_zoom():
+				_set_zoom(zoom_target * ZOOM_STEP)
 		KEY_K:
 			_release_combat()
 			skill_ui.toggle()
@@ -1569,6 +1671,8 @@ func _process(dt: float) -> void:
 	clock += dt
 	if dedicated:
 		return
+	if fps_test > 0.0:
+		_fps_tick()
 	if not S.is_empty():
 		var k := 1.0 - exp(-14.0 * dt)
 		for nm in S.players:
@@ -1578,7 +1682,12 @@ func _process(dt: float) -> void:
 			walk[nm] = walk.get(nm, 0.0) + (cur.distance_to(nxt) * 0.25)
 			disp[nm] = nxt
 		if disp.has(my_name):
-			cam.position = disp[my_name]
+			_zoom_tick(dt, disp[my_name])
+			reveal = move_toward(reveal, 1.0 if map.decor.under_canopy(disp[my_name] + Vector2(0, -16)) else 0.0, dt * 3.0)
+			var mat: ShaderMaterial = canopy_node.material
+			mat.set_shader_parameter("player_pos", disp[my_name] + Vector2(0, -16))
+			mat.set_shader_parameter("radius", REVEAL_RADIUS * reveal)
+			mat.set_shader_parameter("edge", REVEAL_EDGE * reveal + 0.5)
 			if T.TEST_BUILD:
 				_walk_timer_tick(dt, disp[my_name])
 				_debug_jump()
@@ -1589,6 +1698,11 @@ func _process(dt: float) -> void:
 	floats = floats.filter(func(f): return clock - f.t0 < 1.0)
 	queue_redraw()
 	overlay.queue_redraw()
+	overlay.visible = zoom_now >= ZOOM_SIMPLE
+	canopy_node.visible = overlay.visible
+	if overlay.visible:
+		map.decor.prefetch(_view_rect())
+	canopy_node.queue_redraw()
 	hud.queue_redraw()
 
 
@@ -1634,6 +1748,9 @@ func _draw() -> void:
 	if dedicated:
 		return
 	var view := _view_rect()
+	if zoom_now < ZOOM_SIMPLE:
+		_draw_far(view)
+		return
 	map.draw(self, view, clock)
 	if S.is_empty():
 		return
@@ -1659,6 +1776,8 @@ func _draw() -> void:
 			_local(Vector2.ZERO)
 	# y-sorted props and survivors (only the ones near the screen)
 	var things := []
+	var mine: Vector2 = disp.get(my_name, Vector2.INF)
+	map.decor.gather(view, things)
 	for i in map.palms.size():
 		if near.has_point(map.palms[i]):
 			things.append([map.palms[i].y, "palm", i])
@@ -1674,10 +1793,12 @@ func _draw() -> void:
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for th in things:
 		match th[1]:
+			"trunk":
+				map.decor.draw_trunk(self, th[2], mine)
+			"decor_palm":
+				map.decor.draw_palm(self, th[2][0], th[2][1], th[2][2], clock, mine)
 			"palm":
-				_local(map.palms[th[2]])
-				Art.palm(self, Vector2.ZERO, S.palms[th[2]], clock)
-				_local(Vector2.ZERO)
+				_grove_palm(map.palms[th[2]], S.palms[th[2]], th[2])
 				Art.text(self, map.palms[th[2]] + Vector2(0, 26), "Coconuts · %s" % map.palm_names[th[2]], 9, Color("e9eadf"))
 			"wreck":
 				_local(map.wreck)
@@ -1689,6 +1810,8 @@ func _draw() -> void:
 				Art.stash(self, Vector2.ZERO, th[2].owner, th[2].items.size())
 				_local(Vector2.ZERO)
 			"player":
+				if _hidden_from_me(th[2]):
+					continue
 				var p: Dictionary = S.players[th[2]]
 				var moving: bool = p.input.length() > 0.1 and not p.asleep
 				var at: Vector2 = disp.get(th[2], p.pos)
@@ -1698,6 +1821,65 @@ func _draw() -> void:
 				if p.act == "fish":
 					Art.fishing_line(self, Vector2.ZERO, map.fish_water - at, p.act_t / p.act_len, clock)
 				_local(Vector2.ZERO)
+
+
+## Zoomed out: the plain map, and only you on it.
+func _draw_far(view: Rect2) -> void:
+	map.draw_overview(self, view, zoom_now)
+	if disp.has(my_name):
+		draw_set_transform(disp[my_name], 0.0, Vector2.ONE / zoom_now)
+		draw_circle(Vector2.ZERO, 7.0, Color.BLACK)
+		draw_circle(Vector2.ZERO, 5.0, Color("ff5d73"))
+		draw_set_transform(Vector2.ZERO)
+
+
+## Zooming out is for admins (and whoever hosts), like the time speed.
+func can_zoom() -> bool:
+	return is_host or is_admin
+
+
+## The zoom at which the whole island fits on the screen.
+func _zoom_whole() -> float:
+	var room: Vector2 = get_viewport_rect().size / (map.bounds.size * 1.08)
+	return minf(room.x, room.y)
+
+
+func _set_zoom(z: float) -> void:
+	zoom_target = clampf(z, _zoom_whole(), ZOOM_PLAY)
+
+
+## Glide to the wanted zoom. The camera slides from you towards the middle of the island as you zoom out, so the
+## whole of it fits at the far end while you never leave the screen.
+func _zoom_tick(dt: float, me: Vector2) -> void:
+	if not can_zoom():
+		zoom_target = ZOOM_PLAY
+	zoom_now = exp(lerpf(log(zoom_now), log(zoom_target), 1.0 - exp(-12.0 * dt)))
+	if absf(zoom_now - zoom_target) < zoom_target * 0.002:
+		zoom_now = zoom_target
+	cam.zoom = Vector2(zoom_now, zoom_now)
+	var f := clampf((1.0 / zoom_now - 1.0 / ZOOM_PLAY) / (1.0 / _zoom_whole() - 1.0 / ZOOM_PLAY), 0.0, 1.0)
+	cam.position_smoothing_enabled = zoom_now == ZOOM_PLAY
+	cam.position = me.lerp(map.bounds.get_center(), f)
+
+
+## One of the five coconut groves: a big palm with its coconuts.
+func _grove_palm(at: Vector2, coconuts: int, i: int) -> void:
+	map.decor.draw_palm(self, at, 2 + i % 2, float(i) * 1.7, clock, disp.get(my_name, Vector2.INF))
+	for n in coconuts:
+		var c := at + Vector2(-8 + n * 8, -100 + (n % 2) * 6)
+		draw_rect(Rect2(c, Vector2(6, 6)), Color8(72, 54, 36))
+		draw_rect(Rect2(c, Vector2(3, 3)), Color8(104, 80, 54))
+
+
+## Is this survivor hidden from me by the leaves? Under the trees you only see people inside your own circle.
+func _hidden_from_me(nm: String) -> bool:
+	if nm == my_name:
+		return false
+	var pos: Vector2 = disp.get(nm, S.players[nm].pos)
+	if not map.decor.under_canopy(pos + Vector2(0, -16)):
+		return false
+	var mine: Vector2 = disp.get(my_name, Vector2.INF)
+	return mine.distance_to(pos) > REVEAL_RADIUS * reveal + 6.0
 
 
 ## Draw the next things around `at` instead of around the world origin. The island is huge, and far from (0, 0) the
@@ -1792,6 +1974,8 @@ func _draw_overlay() -> void:
 	_draw_floats(ci)
 	# labels on top of everything
 	for nm in S.players:
+		if _hidden_from_me(nm):
+			continue
 		var p: Dictionary = S.players[nm]
 		# drawn around the head (see _local): far from (0, 0) the bubble and bar shapes would fail to triangulate
 		ci.draw_set_transform(disp.get(nm, p.pos) + Vector2(0, -40))
@@ -1877,6 +2061,10 @@ func _draw_hud() -> void:
 		return
 	var me: Dictionary = S.players[my_name]
 
+	if zoom_now < ZOOM_SIMPLE:   # the map view: nothing in the way but how to get back
+		Art.text(hud, Vector2(size.x / 2.0, size.y - 16), "Click to teleport     M  back to your survivor     mouse wheel or - =  zoom", 13, Color.WHITE)
+		return
+
 	# needs
 	Art.round_rect(hud, Rect2(14, 14, 250, 118), Color(0.1, 0.15, 0.2, 0.55), 10)
 	_bar(Vector2(30, 34), me.hunger, Color("f0a23b"), "food")
@@ -1960,6 +2148,8 @@ func _draw_hud() -> void:
 			"K  skills",
 			"T  time speed (admins)     H  this help     Esc  menu",
 		]
+		if can_zoom():
+			lines.append("M  map (click it to teleport)   wheel or - =  zoom (admins)")
 		var r := Rect2(14, 144, 430, 22 + lines.size() * 19)
 		Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.55), 10)
 		for i in lines.size():

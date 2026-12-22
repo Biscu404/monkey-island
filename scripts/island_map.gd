@@ -9,24 +9,30 @@ extends RefCounted
 
 const D = preload("res://scripts/map_data.gd")
 const T = preload("res://scripts/tune.gd")
+const Decor = preload("res://scripts/island_decor.gd")
+const DecorArt = preload("res://scripts/decor_art.gd")
 
 const CHUNK := 12288.0              # world units: terrain is cut into squares this big and only the ones near the screen are drawn
 const STEP_MAX := 6.0               # a move is checked in steps this small, so nothing can be skipped through a wall
 const TRAIL_WIDTH := 90.0
 const CELL := 4096.0                # markers and trees are looked up in squares this big
 
-const SEA := Color("a6d4df")
-const C_HALO := Color("c6e9e7")
-const C_SAND := Color("f7d997")
-const C_EDGE := Color("487f80")
-const C_GRASS := Color("e2eabd")
-const C_MEADOW := Color("c0db85")
-const C_FOREST := Color("85be8d")
-const C_RIDGE := Color("afb4ad")
-const C_VOLCANO := Color("da9473")
-const C_WATER := Color("6bbce0")
-const C_TRAIL := Color("d9bf86")
-const C_REEF := Color("ed8676")
+const TILE := 512.0                 # one repeat of the ground grain (256 art px)
+const WATER_TILE := 256.0
+
+# muted colours taken from the game's own ground art
+const SEA := Color8(42, 74, 86)
+const C_HALO := Color8(84, 128, 124)
+const C_SAND := Color8(214, 195, 150)
+const C_EDGE := Color8(154, 141, 108)
+const C_GRASS := Color8(106, 130, 74)
+const C_MEADOW := Color8(124, 142, 78)
+const C_FOREST := Color8(56, 76, 48)
+const C_RIDGE := Color8(122, 118, 104)
+const C_VOLCANO := Color8(128, 92, 72)
+const C_WATER := Color8(78, 122, 122)
+const C_TRAIL := Color8(178, 156, 112)
+const C_REEF := Color8(156, 108, 98)
 
 static var _inst = null
 
@@ -49,9 +55,10 @@ var areas: Array = []               # [{name, poly, rect, size}]
 var area_points: Array = []         # [{name, pos}]
 var sites: Array = []               # [{type, name, pos, cap, unit}]
 var site_cells := {}
-var tree_cells := {}
 var bounds := Rect2()
 var chunks := {}                    # Vector2i -> ArrayMesh (built when first needed)
+var _overview: ArrayMesh = null    # the whole island in one mesh, for zoomed-out views
+var decor                           # island_decor.gd: trees, palms, bushes, rocks, grass
 var _layers: Array = []             # [{polys, color, edge}] in drawing order (built with the first chunk)
 
 
@@ -109,9 +116,8 @@ func _init() -> void:
 		var e := {"type": s[0], "name": s[1], "pos": Vector2(s[2], s[3]) * scale, "cap": s[4], "unit": s[5]}
 		sites.append(e)
 		_cell_add(site_cells, e.pos, e)
-	for i in range(0, D.TREES.size(), 3):
-		_cell_add(tree_cells, Vector2(D.TREES[i], D.TREES[i + 1]) * scale, Vector3(D.TREES[i] * scale, D.TREES[i + 1] * scale, D.TREES[i + 2]))
 	bounds = Rect2(D.BOUNDS.position * scale, D.BOUNDS.size * scale)
+	decor = Decor.new(self)
 
 
 func _poly(flat: PackedFloat32Array) -> PackedVector2Array:
@@ -151,8 +157,13 @@ func in_crossing(p: Vector2) -> bool:
 	return false
 
 
-## May a survivor stand here? On land, not on a mountain, the volcano or the lake, and not in a river unless on a ford or bridge.
+## May a survivor stand here? The ground must allow it and no tree trunk may be in the way.
 func walkable(p: Vector2) -> bool:
+	return walkable_ground(p) and not decor.blocked(p)
+
+
+## On land, not on a mountain, the volcano or the lake, and not in a river unless on a ford or bridge (trees aside).
+func walkable_ground(p: Vector2) -> bool:
 	var on_land := false
 	for e in land:
 		if _in(e, p):
@@ -295,21 +306,52 @@ func _build_layers() -> void:
 		{"polys": halo, "color": C_HALO, "edge": Color(0, 0, 0, 0)},
 		{"polys": sand, "color": C_SAND, "edge": C_EDGE},
 		{"polys": grass, "color": C_GRASS, "edge": Color(0, 0, 0, 0)},
-		{"polys": meadow, "color": C_MEADOW, "edge": Color("7b9c4b")},
-		{"polys": forest, "color": C_FOREST, "edge": Color("428861")},
+		{"polys": meadow, "color": C_MEADOW, "edge": Color(0, 0, 0, 0)},
+		{"polys": forest, "color": C_FOREST, "edge": Color(0, 0, 0, 0)},
 		{"polys": trails, "color": C_TRAIL, "edge": Color(0, 0, 0, 0)},
-		{"polys": ridge, "color": C_RIDGE, "edge": Color("657469")},
-		{"polys": volcano, "color": C_VOLCANO, "edge": Color("a75b38")},
-		{"polys": [crater], "color": Color("973f25"), "edge": Color(0, 0, 0, 0)},
-		{"polys": [crater_in], "color": Color("fecb7d"), "edge": Color(0, 0, 0, 0)},
-		{"polys": river_polys, "color": C_WATER, "edge": Color("064a72")},
-		{"polys": [_poly(D.LAKE)], "color": C_WATER, "edge": Color("064a72")},
-		{"polys": [_poly(D.LAKE_ISLET)], "color": C_SAND, "edge": Color("064a72")},
-		{"polys": reef, "color": C_REEF, "edge": Color("ad4f47")},
-		{"polys": shallow, "color": Color("bfe3f0"), "edge": Color(0, 0, 0, 0)},
-		{"polys": stones, "color": Color("8e949a"), "edge": Color(0, 0, 0, 0)},
-		{"polys": deck, "color": Color("8b5a2b"), "edge": Color("4d3118")},
+		{"polys": ridge, "color": C_RIDGE, "edge": Color8(78, 76, 68)},
+		{"polys": volcano, "color": C_VOLCANO, "edge": Color8(90, 62, 50)},
+		{"polys": [crater], "color": Color8(96, 52, 40), "edge": Color(0, 0, 0, 0)},
+		{"polys": [crater_in], "color": Color8(176, 120, 76), "edge": Color(0, 0, 0, 0)},
+		{"polys": river_polys, "color": C_WATER, "edge": Color8(52, 90, 94)},
+		{"polys": [_poly(D.LAKE)], "color": C_WATER, "edge": Color8(52, 90, 94)},
+		{"polys": [_poly(D.LAKE_ISLET)], "color": C_SAND, "edge": Color8(52, 90, 94)},
+		{"polys": reef, "color": C_REEF, "edge": Color8(112, 74, 70)},
+		{"polys": shallow, "color": Color8(112, 150, 140), "edge": Color(0, 0, 0, 0)},
+		{"polys": stones, "color": Color8(112, 112, 102), "edge": Color(0, 0, 0, 0)},
+		{"polys": deck, "color": Color8(112, 88, 60), "edge": Color8(66, 48, 32)},
 	]
+
+
+## Made while the game loads, so the first zoom out does not stutter.
+func build_overview() -> void:
+	if _overview == null:
+		_overview = _mesh(bounds.grow(2000.0), Vector2.ZERO, false)
+
+
+## The whole island seen from far away: plain shapes, trails and names, no trees. `zoom` is the camera's, so that
+## lines and text keep the same size on screen however far out you are.
+func draw_overview(ci: CanvasItem, view: Rect2, zoom: float) -> void:
+	build_overview()
+	ci.draw_rect(view.grow(64.0), SEA)
+	ci.draw_mesh(_overview, null)
+	for t in D.TRAILS:
+		var pts := PackedVector2Array()
+		for i in range(0, t.size(), 2):
+			pts.append(Vector2(t[i], t[i + 1]) * scale)
+		ci.draw_polyline(pts, C_TRAIL, maxf(TRAIL_WIDTH, 1.5 / zoom))
+	for a in area_points:
+		_map_text(ci, a.pos, a.name, zoom, 11, Color(1, 1, 1, 0.85))
+	for i in spawns.size():
+		_map_text(ci, spawns[i], "S%d" % (i + 1), zoom, 15, Color("fff3c4"))
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+func _map_text(ci: CanvasItem, at: Vector2, s: String, zoom: float, size: int, col: Color) -> void:
+	var f := ThemeDB.fallback_font
+	ci.draw_set_transform(at, 0.0, Vector2.ONE / zoom)
+	ci.draw_string_outline(f, Vector2(-150, 0), s, HORIZONTAL_ALIGNMENT_CENTER, 300.0, size, 4, Color(0, 0, 0, 0.7))
+	ci.draw_string(f, Vector2(-150, 0), s, HORIZONTAL_ALIGNMENT_CENTER, 300.0, size, col)
 
 
 func _circle(c: Vector2, r: float, n: int) -> PackedVector2Array:
@@ -320,9 +362,12 @@ func _circle(c: Vector2, r: float, n: int) -> PackedVector2Array:
 
 
 func _chunk_mesh(k: Vector2i) -> ArrayMesh:
+	return _mesh(Rect2(Vector2(k) * CHUNK, Vector2(CHUNK, CHUNK)).grow(2.0), Vector2(k) * CHUNK, true)
+
+
+func _mesh(rect: Rect2, origin: Vector2, edges: bool) -> ArrayMesh:
 	if _layers.is_empty():
 		_build_layers()
-	var rect := Rect2(Vector2(k) * CHUNK, Vector2(CHUNK, CHUNK)).grow(2.0)
 	var clip := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
 	var verts := PackedVector2Array()
 	var cols := PackedColorArray()
@@ -333,7 +378,7 @@ func _chunk_mesh(k: Vector2i) -> ArrayMesh:
 			if not pr.intersects(rect):
 				continue
 			var whole: bool = rect.encloses(pr)
-			if layer.edge.a > 0.0:   # the thin dark edge: the whole shape a touch bigger, underneath (cut to the chunk afterwards,
+			if edges and layer.edge.a > 0.0:   # the thin dark edge: the whole shape a touch bigger, underneath (cut to the chunk afterwards,
 				# so the chunk border itself never gets an outline)
 				for big in Geometry2D.offset_polygon(poly, 2.5, Geometry2D.JOIN_MITER):
 					var bigs: Array = [big] if whole else Geometry2D.intersect_polygons(big, clip)
@@ -350,6 +395,11 @@ func _chunk_mesh(k: Vector2i) -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_COLOR] = cols
 	arrays[Mesh.ARRAY_INDEX] = idx
+	var uvs := PackedVector2Array()
+	uvs.resize(verts.size())
+	for i in verts.size():
+		uvs[i] = (verts[i] - origin) / TILE
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 
@@ -366,10 +416,14 @@ func _add_tris(poly: PackedVector2Array, color: Color, verts: PackedVector2Array
 		idx.append(base + t)
 
 
-## Draws the ground, trees and planned-spot markers that are inside `view` (world units). Cheap when you stand still
+## Draws the ground, the flat decoration and planned-spot markers that are inside `view` (world units). Cheap when you stand still
 ## and when you walk: at most a few chunks of terrain and a few dozen markers are touched per frame.
 func draw(ci: CanvasItem, view: Rect2, t: float) -> void:
-	ci.draw_rect(view.grow(64.0), SEA)
+	var w := view.grow(64.0)
+	var from := (w.position / WATER_TILE).floor() * WATER_TILE
+	ci.draw_set_transform(from, 0.0, Vector2(2, 2))     # one art pixel = 2 world units
+	ci.draw_texture_rect(DecorArt.WATER, Rect2(Vector2.ZERO, ((w.end - from) / WATER_TILE).ceil() * WATER_TILE * 0.5), true)
+	ci.draw_set_transform(Vector2.ZERO)
 	var c0 := Vector2i((view.position / CHUNK).floor())
 	var c1 := Vector2i((view.end / CHUNK).floor())
 	for cy in range(c0.y, c1.y + 1):
@@ -379,31 +433,38 @@ func draw(ci: CanvasItem, view: Rect2, t: float) -> void:
 				continue
 			if not chunks.has(k):
 				chunks[k] = _chunk_mesh(k)
-			ci.draw_mesh(chunks[k], null)
-	# trees and markers, from the small squares around the screen
+			ci.draw_mesh(chunks[k], DecorArt.GRAIN)
+	decor.draw_ground(ci, view)
+	# markers, from the small squares around the screen
 	var g0 := Vector2i((view.position / CELL).floor())
 	var g1 := Vector2i((view.end / CELL).floor())
 	var fv := view.grow(160.0)
-	for gy in range(g0.y, g1.y + 1):
-		for gx in range(g0.x, g1.x + 1):
-			var k := Vector2i(gx, gy)
-			for tr in tree_cells.get(k, []):
-				if fv.has_point(Vector2(tr.x, tr.y)):
-					_tree(ci, Vector2(tr.x, tr.y), tr.z)
 	for gy in range(g0.y, g1.y + 1):
 		for gx in range(g0.x, g1.x + 1):
 			for s in site_cells.get(Vector2i(gx, gy), []):
 				if fv.has_point(s.pos):
 					_site(ci, s, t)
 	for c in crossings:
+		if c.kind == "bridge":
+			_bark(ci, c, view)
+	for c in crossings:
 		if fv.has_point(c.pos):
 			_label(ci, c.pos + Vector2(0, -34), "%s (%s)" % [c.name, "fallen tree" if c.kind == "bridge" else "ford"], Color("fff3c4"))
 
 
-func _tree(ci: CanvasItem, p: Vector2, size: float) -> void:
-	ci.draw_circle(p + Vector2(0, 8), 62.0 * size, Color(0, 0, 0, 0.14))
-	ci.draw_circle(p, 58.0 * size, Color("3f8f58"))
-	ci.draw_circle(p + Vector2(-14, -14) * size, 30.0 * size, Color("57a96d"))
+## Bark streaks and moss on a fallen-tree bridge, only the stretch near the screen.
+func _bark(ci: CanvasItem, c: Dictionary, view: Rect2) -> void:
+	var half: float = c.hw * 0.55
+	var n := int(c.hl / 45.0)
+	for i in range(-n, n):
+		var h := absi(i * 7919 + 13)
+		var at: Vector2 = c.pos + c.n * (i * 45.0) + c.t * (float(h % 101) / 50.0 - 1.0) * (half - 8.0)
+		if not view.has_point(at):
+			continue
+		var along: Vector2 = c.n * (24.0 + h % 50)
+		ci.draw_line(at, at + along, Color8(84, 64, 42) if h % 3 else Color8(132, 106, 74), 4.0)
+		if h % 11 == 0:
+			ci.draw_rect(Rect2(at, Vector2(14, 8)), Color8(88, 112, 62))
 
 
 func _label(ci: CanvasItem, p: Vector2, s: String, col := Color.WHITE) -> void:
