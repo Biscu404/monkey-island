@@ -475,6 +475,23 @@ func _run() -> void:
 	w._on_cmd(1, "tp", 3)
 	check(ann.pos.distance_to(m.spawns[3]) < 1.0, "test build: the jump command puts you at spawn S4")
 
+	# teleport: admins only, lands on ground, never in water or rock
+	ann.pos = m.test_ground
+	w._on_teleport(1, m.spawns[5] + Vector2(0, 40))
+	check(ann.pos.distance_to(m.spawns[5]) < 300.0, "teleport puts the host where they click")
+	w._on_teleport(1, Vector2(11025.0, 7590.0) * m.scale)
+	check(m.walkable(ann.pos), "teleport onto water or rock lands on the nearest ground, or stays put")
+	var stood: Vector2 = ann.pos
+	w._on_teleport(1, m.bounds.position - Vector2(20000, 20000))
+	check(ann.pos == stood, "teleport far out to sea is refused")
+	bob = w.S.players["Bob"]
+	bob.peer = 99
+	bob.pos = m.test_ground
+	bob.asleep = false
+	bob.down = false
+	w._on_teleport(99, m.spawns[5])
+	check(bob.pos == m.test_ground, "someone who is not an admin cannot teleport")
+
 	_check_decor(m)
 
 	print("RESULT: ", "ALL PASS" if fails == 0 else "%d FAILED" % fails)

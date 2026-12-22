@@ -328,6 +328,36 @@ func _send_chat(msg: String) -> void:
 		srv_chat.rpc_id(1, msg)
 
 
+## Admins and the host: click the zoomed-out map to be put there. The server decides.
+func _send_teleport(at: Vector2) -> void:
+	if is_host:
+		_on_teleport(1, at)
+	else:
+		srv_teleport.rpc_id(1, at)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_teleport(at: Vector2) -> void:
+	if is_host:
+		_on_teleport(multiplayer.get_remote_sender_id(), at)
+
+
+func _on_teleport(peer: int, at: Vector2) -> void:
+	var p := _player_of(peer)
+	if p.is_empty() or p.asleep or p.down or not at.is_finite():
+		return
+	if not _is_admin(p.name, peer):
+		_tell(p, "Only an island admin can teleport.")
+		return
+	var to: Vector2 = map.near_walkable(at, 60.0)   # water or rock: the closest ground, up to about 2,400 units away
+	if not map.walkable(to):
+		_tell(p, "Nowhere to stand there: click closer to land.")
+		return
+	p.pos = to
+	p.act = ""
+	p.input = Vector2.ZERO
+
+
 # =====================================================================
 #  Host: state, save, joining
 # =====================================================================
@@ -1405,7 +1435,7 @@ func _physics_process(dt: float) -> void:
 func _walk_timer_tick(dt: float, pos: Vector2) -> void:
 	var s1: Vector2 = map.spawns[0]
 	var s4: Vector2 = map.spawns[3]
-	if walk_last.distance_to(pos) > 2500.0:   # a jump (J key, respawn): start over
+	if walk_last.distance_to(pos) > 150.0:   # a jump (J key, teleport, respawn), never a walked frame: start over
 		walk_last = pos
 		walk_state = 0
 		walk_msg = ""
@@ -1546,6 +1576,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.pressed and can_zoom() and not skill_ui.visible and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			_set_zoom(zoom_target * (ZOOM_STEP if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / ZOOM_STEP))
+			get_viewport().set_input_as_handled()
+			return
+		if zoom_now < ZOOM_SIMPLE and can_zoom() and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_send_teleport(make_input_local(event).position)
+			walk_state = 0   # a teleport is never part of a timed walk
+			walk_msg = ""
+			zoom_target = ZOOM_PLAY   # straight back down to look, without gliding over the island
+			zoom_now = ZOOM_PLAY
 			get_viewport().set_input_as_handled()
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT:
@@ -2024,7 +2062,7 @@ func _draw_hud() -> void:
 	var me: Dictionary = S.players[my_name]
 
 	if zoom_now < ZOOM_SIMPLE:   # the map view: nothing in the way but how to get back
-		Art.text(hud, Vector2(size.x / 2.0, size.y - 16), "M  back to your survivor     mouse wheel or - =  zoom", 13, Color.WHITE)
+		Art.text(hud, Vector2(size.x / 2.0, size.y - 16), "Click to teleport     M  back to your survivor     mouse wheel or - =  zoom", 13, Color.WHITE)
 		return
 
 	# needs
@@ -2111,7 +2149,7 @@ func _draw_hud() -> void:
 			"T  time speed (admins)     H  this help     Esc  menu",
 		]
 		if can_zoom():
-			lines.append("M  whole map     mouse wheel or - =  zoom (admins)")
+			lines.append("M  map (click it to teleport)   wheel or - =  zoom (admins)")
 		var r := Rect2(14, 144, 430, 22 + lines.size() * 19)
 		Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.55), 10)
 		for i in lines.size():
