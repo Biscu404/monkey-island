@@ -49,8 +49,8 @@ func fresh(a: Dictionary, b: Dictionary, keep_pos := false) -> void:
 		p.slots = [null, null]
 	w.S.fx.clear()
 	if not keep_pos:
-		a.pos = Vector2(0, 0)
-		b.pos = Vector2(30, 0)
+		a.pos = w.map.test_ground
+		b.pos = w.map.test_ground + Vector2(30, 0)
 	a.aim = (b.pos - a.pos).normalized()
 	b.aim = (a.pos - b.pos).normalized()
 
@@ -93,13 +93,13 @@ func _run() -> void:
 	var bob: Dictionary = w.S.players["Bob"]
 	bob.peer = 0   # a fake survivor: nobody to send toasts to
 
-	ann.pos = T.PALMS[0] + Vector2(0, 10)
+	ann.pos = w.map.palms[0] + Vector2(0, 10)
 	w._on_cmd(1, "interact", 0)
 	check(ann.act == "palm", "pressing E at a palm starts climbing")
 	await wait(T.TIME_PICK + 0.3)
 	check(ann.slots[0] != null and ann.slots[0].type == "coconut", "coconut lands in slot 1")
 
-	ann.pos = T.WRECK_POS + Vector2(0, 40)
+	ann.pos = w.map.wreck + Vector2(0, 40)
 	w._on_cmd(1, "interact", 0)
 	await wait(T.TIME_SEARCH + 0.3)
 	check(ann.slots[1] != null and ann.slots[1].type in ["can", "bottle"], "searching the wreck gives a can or bottle")
@@ -113,7 +113,7 @@ func _run() -> void:
 	await wait(T.TIME_EAT + 0.3)
 	check(ann.hunger > before and ann.slots[0] == null, "eating the coconut fills hunger and empties the slot")
 
-	ann.pos = Vector2(0, 120)
+	ann.pos = w.map.test_ground + Vector2(0, 120)
 	w._on_cmd(1, "build", 0)
 	await wait(T.TIME_BUILD + 0.3)
 	check(w.S.stashes.size() == 1, "stash built")
@@ -121,7 +121,7 @@ func _run() -> void:
 	await wait(T.TIME_STORE + 0.3)
 	check(w.S.stashes[0].items.size() == 1 and ann.slots[1] == null, "item stored in stash")
 
-	bob.pos = Vector2(10, 120)
+	bob.pos = w.map.test_ground + Vector2(10, 120)
 	w._on_cmd(99, "interact", 0)
 	await wait(T.TIME_TAKE + 0.3)
 	check(bob.slots[0] != null and w.S.stashes[0].items.is_empty(), "Bob can steal from Ann's stash")
@@ -134,7 +134,7 @@ func _run() -> void:
 		rocks += int(g.item.type == "rock")
 	check(sticks == 2 and rocks == 2, "two sticks and two rocks lie near the start")
 
-	ann.pos = T.SPRING_POS + Vector2(0, 20)
+	ann.pos = w.map.spring + Vector2(0, 20)
 	bob.pos = ann.pos + Vector2(20, 0)
 	w._on_cmd(1, "interact", 0)
 	await wait(0.5)
@@ -303,7 +303,7 @@ func _run() -> void:
 	w.respawn_at.clear()
 	w._join_player(1, "Ann")
 	ann = w.S.players["Ann"]
-	check(ann.hp == 100.0 and ann.slots[0] == null and ann.pos.distance_to(T.SPAWN_POS) > 100.0, "new survivor: full health, empty hands, random beach")
+	check(ann.hp == 100.0 and ann.slots[0] == null and ann.pos.distance_to(w.map.spawns[w.map.nearest_spawn(ann.pos)]) < 450.0, "new survivor: full health, empty hands, on one of the 8 beaches")
 	check(int(ann.xp.get("fishing", 0)) == 25, "new survivor keeps 25% of the old skill XP")
 	ann.xp = {}
 	w._join_player(98, "Cy")
@@ -338,7 +338,7 @@ func _run() -> void:
 	# fishing: stand on the jetty, E casts, fish land in a hand and give Fishing XP
 	ann.slots = [null, null]
 	ann.act = ""
-	ann.pos = T.FISH_SPOT
+	ann.pos = w.map.fish_stand
 	check(w.find_target(ann.pos).get("kind", "") == "fish", "the jetty is a fishing spot")
 	w._on_cmd(1, "interact", 0)
 	check(ann.act == "fish" and is_equal_approx(ann.act_len, T.FISH_TIME), "E on the jetty casts (10 s at Fishing 0)")
@@ -425,6 +425,53 @@ func _run() -> void:
 	w._save()
 	var saved = str_to_var(FileAccess.get_file_as_string(TEST_SAVE))
 	check(saved.keys.get("Cat", "") == "key-cat" and not w.S.has("keys"), "keys are saved but never broadcast")
+
+	# --- the full-size island: scale, speed, passability, test build
+	var m = w.map
+	check(absf(T.MAP_SCALE / m.D.RECOMMENDED_SCALE - 1.0) < 0.001, "map scale matches the plan route (93,600 units for S1 to S4)")
+	check(T.MOVE_SPEED == 130.0, "normal walk speed is 130 units per second")
+	check(m.spawns.size() == 8, "8 beach spawns")
+	var all_walk := true
+	for sp_pos in m.spawns:
+		all_walk = all_walk and m.walkable(sp_pos)
+	check(all_walk, "every spawn is on walkable ground")
+	var route_ok := true
+	var rl := 0.0
+	for i in m.route.size():
+		route_ok = route_ok and m.walkable(m.route[i])
+		if i > 0:
+			rl += m.route[i].distance_to(m.route[i - 1])
+	check(route_ok and absf(rl - 93600.0) < 936.0, "S1 to S4 route is walkable and 93,600 units long (+-1%%): %d" % int(rl))
+	# 60 s of walking on clear ground: 7,800 units straight and diagonal, at speed x1
+	w.S.speed = 1.0
+	ann = w.S.players["Ann"]
+	for dir in [Vector2(1, 0), Vector2(1, 1).normalized()]:
+		fresh(ann, bob)
+		ann.input = dir
+		ann.hunger = 100.0
+		ann.thirst = 100.0
+		var p0: Vector2 = ann.pos
+		var t := 0.0
+		while t < 60.0:
+			ann.hunger = 100.0
+			ann.thirst = 100.0
+			ann.stam = T.STAM_MAX
+			w._simulate(0.02)
+			t += 0.02
+		var d: float = ann.pos.distance_to(p0)
+		check(absf(d - 7800.0) < 80.0, "60 s of walking covers about 7,800 units (%s): %d" % ["straight" if dir.y == 0.0 else "diagonal", int(d)])
+	ann.input = Vector2.ZERO
+	# solid things stop you
+	var lake_c: Vector2 = Vector2(11025.0, 7590.0) * m.scale
+	check(not m.walkable(lake_c), "the Central Lake blocks walking")
+	check(not m.walkable(m.spawns[0] + Vector2(-3000, 0)), "the sea blocks walking")
+	var mv: Vector2 = m.move(m.spawns[0], Vector2(-9000, 0))
+	check(m.walkable(mv), "moving into the sea slides along the shore instead of through it")
+	check(m.area_at(m.spawns[0]) != "", "the test HUD can name where a spawn is")
+	# the test-build jump key (server side)
+	ann.pos = m.test_ground
+	w._on_cmd(1, "tp", 3)
+	check(ann.pos.distance_to(m.spawns[3]) < 1.0, "test build: the jump command puts you at spawn S4")
 
 	print("RESULT: ", "ALL PASS" if fails == 0 else "%d FAILED" % fails)
 	w.queue_free()

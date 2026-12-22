@@ -9,14 +9,10 @@ signal leave(reason: String)
 
 const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
-const Forest = preload("res://scripts/forest.gd")
-const CanopyShader = preload("res://scripts/canopy.gdshader")
+const IslandMap = preload("res://scripts/island_map.gd")
 const SkillTree = preload("res://scripts/skill_tree.gd")
 const Sk = preload("res://scripts/skills.gd")
 
-# Walking under the trees: the leaves fade in a circle around you (your screen only).
-const REVEAL_RADIUS := 100.0      # world units
-const REVEAL_EDGE := 28.0
 const SAVE_PATH := "user://island.save"
 
 var is_host := false
@@ -40,7 +36,7 @@ var disp := {}          # name -> smoothed draw position
 var walk := {}          # name -> walk animation phase
 var bubbles := {}       # name -> {text, until}
 var toasts := []        # [{text, until}]
-var decor := []
+var map                 # the island: where you can walk, what places are called, how they are drawn (scripts/island_map.gd)
 var clock := 0.0
 var help_until := 25.0
 var ips := ""
@@ -58,11 +54,21 @@ var save_timer := 0.0
 var spoil_timer := 0.0
 var bot_timer := 0.0
 var bot_dir := Vector2.ZERO
+# test build (T.TEST_BUILD): the S1 -> S4 walk timer, the spawn-jump key, and the automatic walker used to time the route
+var walk_state := 0          # 0 idle, 1 ready at S1, 2 running, 3 done
+var walk_t := 0.0           # real seconds since leaving S1
+var walk_dist := 0.0        # units walked since leaving S1
+var walk_last := Vector2.ZERO
+var walk_msg := ""
+var walk_test := false      # --walk-test: the local survivor walks the S1 -> S4 route by itself, prints the time, quits
+var wt_i := 1               # next route point the walker heads for
+var wt_ms0 := 0
+var wt_ticks := 0
+var wt_dist := 0.0
+var dbg_done := false
 
 var cam: Camera2D
-var canopy_node: Node2D
 var overlay: Node2D
-var reveal := 0.0     # 0..1, grows while you stand under the leaves
 var hud: Control
 var chat: LineEdit
 var skill_ui: Control
@@ -84,6 +90,7 @@ func setup_server(path: String, speed: float) -> void:
 
 
 func _ready() -> void:
+	map = IslandMap.get_map()
 	if dedicated:
 		_load_or_new()
 		_load_admins()
@@ -93,12 +100,7 @@ func _ready() -> void:
 		print("[mi] island day %d, time speed x%d, %d survivors on file" % [int(S.time / T.DAY) + 1, int(S.speed), S.players.size()])
 		return
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	canopy_node = Node2D.new()
-	canopy_node.z_index = 5
-	canopy_node.material = ShaderMaterial.new()
-	canopy_node.material.shader = CanopyShader
-	canopy_node.draw.connect(func(): Art.canopy(canopy_node))
-	add_child(canopy_node)
+	walk_test = T.TEST_BUILD and OS.get_cmdline_user_args().has("--walk-test")
 	overlay = Node2D.new()
 	overlay.z_index = 6
 	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -131,7 +133,6 @@ func _ready() -> void:
 	skill_ui = SkillTree.new()
 	skill_ui.world = self
 	layer.add_child(skill_ui)
-	decor = Art.make_decor()
 
 	if show_ip:
 		var list := []
@@ -306,7 +307,7 @@ func _send_chat(msg: String) -> void:
 
 func _new_world() -> Dictionary:
 	var palms := []
-	for i in T.PALMS.size():
+	for i in map.palms.size():
 		palms.append(T.PALM_START)
 	return {
 		"version": T.SAVE_VERSION,
@@ -333,7 +334,7 @@ func _load_or_new() -> void:
 		_load_save()
 	if not S.get("weapons_seeded", false):   # new island, or an old one that never had weapons
 		for w in T.WEAPON_SPAWNS:
-			S.ground.append({"id": S.next_id, "pos": w[1], "item": {"type": w[0], "born": 0.0}})
+			S.ground.append({"id": S.next_id, "pos": map.near_walkable(map.spawns[0] + w[1]), "item": {"type": w[0], "born": 0.0}})
 			S.next_id += 1
 		S["weapons_seeded"] = true
 
@@ -403,7 +404,7 @@ func _join_player(peer: int, want: String, key := "") -> String:
 	else:
 		S.players[nm] = {
 			"name": nm,
-			"pos": T.SPAWN_POS + Vector2(randf_range(-40, 40), randf_range(-20, 20)),
+			"pos": _spawn_pos(),
 			"color": T.COLORS[S.players.size() % T.COLORS.size()],
 			"hunger": T.START_FOOD, "thirst": T.START_WATER, "hp": 100.0,
 			"slots": [null, null],
@@ -417,13 +418,17 @@ func _join_player(peer: int, want: String, key := "") -> String:
 		if S.legacy.has(nm):   # a respawn: random beach, a quarter of the old skills
 			np.xp = S.legacy[nm]
 			S.legacy.erase(nm)
-			var a: float = T.RESPAWN_ANGLES.pick_random()
-			np.pos = Vector2.from_angle(a) * (Art.island_r(a) - T.RESPAWN_EDGE)
 			_tell_all("%s washed up on a beach." % nm)
 		else:
 			_tell_all("%s crawled out of the wreck." % nm)
 	peer_names[peer] = nm
 	return nm
+
+
+## A random one of the 8 beach spawns, with a little spread so two arrivals don't stand on each other.
+func _spawn_pos() -> Vector2:
+	var base: Vector2 = map.spawns.pick_random()
+	return map.near_walkable(base + Vector2(randf_range(-120, 120), randf_range(-120, 120)))
 
 
 ## Admins may change the time speed. The local player on your own island always can.
@@ -538,7 +543,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		dir = Vector2.ZERO
 	if dir.length() > 0.1:
 		p.act = ""   # moving cancels whatever you were doing
-		p.pos = _clamp_island(p.pos + dir.normalized() * T.MOVE_SPEED * _move_mult(p) * dt)
+		p.pos = map.move(p.pos, dir.normalized() * T.MOVE_SPEED * _move_mult(p) * dt)
 		if absf(dir.x) > 0.1 and p.cs == "":
 			p.face = signf(dir.x)
 	elif p.act != "":
@@ -559,13 +564,6 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		p.hp = minf(100.0, p.hp + T.REGEN_HP_PER_DAY / T.DAY * gdt)
 	if p.hp <= 0:
 		_die(p, "hunger and thirst")
-
-
-func _clamp_island(pos: Vector2) -> Vector2:
-	var max_r := Art.island_r(pos.angle()) - 26.0
-	if pos.length() > max_r:
-		return pos.normalized() * max_r
-	return pos
 
 
 func _grow(gdt: float) -> void:
@@ -689,20 +687,20 @@ func find_target(pos: Vector2, me_name := "") -> Dictionary:
 		if d < bd:
 			bd = d
 			best = {"kind": "stash", "id": st.id}
-	for i in T.PALMS.size():
-		var d := pos.distance_to(T.PALMS[i])
+	for i in map.palms.size():
+		var d := pos.distance_to(map.palms[i])
 		if d < bd:
 			bd = d
 			best = {"kind": "palm", "id": i}
-	var dw := pos.distance_to(T.WRECK_POS)
+	var dw := pos.distance_to(map.wreck)
 	if dw < bd + 40.0:   # the wreck is big
 		bd = dw - 40.0
 		best = {"kind": "wreck", "id": 0}
-	var ds := pos.distance_to(T.SPRING_POS)
+	var ds := pos.distance_to(map.spring)
 	if ds < bd + 30.0:
 		bd = ds - 30.0
 		best = {"kind": "spring", "id": 0}
-	if pos.distance_to(T.FISH_SPOT) < bd:
+	if pos.distance_to(map.fish_stand) < bd:
 		best = {"kind": "fish", "id": 0}
 	return best
 
@@ -747,9 +745,14 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 		return
 	if p.down:
 		return
-	if p.cs != "" and cmd not in ["strike_down", "strike_up", "guard_down", "guard_up", "step", "speed"]:
+	if p.cs != "" and cmd not in ["strike_down", "strike_up", "guard_down", "guard_up", "step", "speed", "tp"]:
 		return   # busy fighting
 	match cmd:
+		"tp":
+			if T.TEST_BUILD and not map.spawns.is_empty():
+				p.pos = map.spawns[posmod(arg, map.spawns.size())]
+				p.act = ""
+				p.input = Vector2.ZERO
 		"strike_down":
 			_press_strike(p)
 		"strike_up":
@@ -874,9 +877,11 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 
 
 func _clear_spot(pos: Vector2) -> bool:
-	if pos.distance_to(T.WRECK_POS) < T.STASH_GAP + 50 or pos.distance_to(T.SPRING_POS) < T.STASH_GAP + 30:
+	if not map.walkable(pos):
 		return false
-	for q in T.PALMS:
+	if pos.distance_to(map.wreck) < T.STASH_GAP + 50 or pos.distance_to(map.spring) < T.STASH_GAP + 30:
+		return false
+	for q in map.palms:
 		if pos.distance_to(q) < T.STASH_GAP:
 			return false
 	for st in S.stashes:
@@ -1102,7 +1107,7 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 				p.cs = ""
 		"step":
 			p.cs_t += dt
-			p.pos = _clamp_island(p.pos + p.step_dir * (T.STEP_DIST / T.STEP_TIME) * dt)
+			p.pos = map.move(p.pos, p.step_dir * (T.STEP_DIST / T.STEP_TIME) * dt)
 			if p.cs_t >= p.cs_len:
 				_enter(p, "recover", T.STEP_RECOVER)
 		"guard":
@@ -1216,7 +1221,7 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
 			return
 		if not heavy and t.stam > T.BLOCK_COST:
 			_spend(t, T.BLOCK_COST)
-			t.pos = _clamp_island(t.pos - dir * T.BLOCK_PUSH)
+			t.pos = map.move(t.pos, -dir * T.BLOCK_PUSH)
 			_fx("block", spot)
 			return
 		# a heavy strike, or a guard with no stamina left, breaks the guard
@@ -1231,7 +1236,7 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
 	var amount: float = dmg * (T.BACK_MULT if behind else 1.0)
 	t.hp -= amount
 	t.hurt = T.HURT_FLASH
-	t.pos = _clamp_island(t.pos - dir * T.KNOCKBACK * (T.HEAVY_KNOCK_MULT if heavy else 1.0))
+	t.pos = map.move(t.pos, -dir * T.KNOCKBACK * (T.HEAVY_KNOCK_MULT if heavy else 1.0))
 	if t.act != "":
 		_tell(t, "%s hit you! Your %s was interrupted." % [a.name, String(t.act_label).to_lower()])
 		t.act = ""
@@ -1346,7 +1351,9 @@ func _physics_process(dt: float) -> void:
 	if not chat.has_focus() and not skill_ui.visible:
 		dir.x = float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
 		dir.y = float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
-	if bot:
+	if walk_test and is_host:
+		dir = _walk_test_dir(dt)
+	elif bot:
 		dir = _bot_think(dt)
 	elif disp.has(my_name):
 		var v: Vector2 = get_global_mouse_position() - (disp[my_name] + Vector2(0, -18))
@@ -1364,6 +1371,82 @@ func _physics_process(dt: float) -> void:
 			last_dir = dir
 			last_aim = my_aim
 			send_timer = 0.15
+
+
+## TEST BUILD: the S1 -> S4 stopwatch. It arms at the west beach (S1), starts when you walk away from it
+## and stops when you reach the east beach (S4). `walk_t` counts real seconds on the walk.
+func _walk_timer_tick(dt: float, pos: Vector2) -> void:
+	var s1: Vector2 = map.spawns[0]
+	var s4: Vector2 = map.spawns[3]
+	if walk_last.distance_to(pos) > 2500.0:   # a jump (J key, respawn): start over
+		walk_last = pos
+		walk_state = 0
+		walk_msg = ""
+	match walk_state:
+		0:
+			if pos.distance_to(s1) < T.TEST_ZONE:
+				walk_state = 1
+				walk_t = 0.0
+				walk_dist = 0.0
+				walk_msg = "Ready at S1. Walk to S4 (east beach)."
+		1:
+			if pos.distance_to(s1) > T.TEST_ZONE:
+				walk_state = 2
+		2:
+			walk_t += dt
+			walk_dist += walk_last.distance_to(pos)
+			if pos.distance_to(s4) < T.TEST_ZONE:
+				walk_state = 3
+				walk_msg = "S1 to S4: %s  (%d units walked)" % [_mmss(walk_t), int(walk_dist)]
+				_toast(walk_msg)
+	walk_last = pos
+
+
+## `--jump-spawn N` / `--jump-at X,Y` (plan units): a test build starts at that place (used for screenshots).
+func _debug_jump() -> void:
+	if dbg_done or not is_host:
+		return
+	dbg_done = true
+	var me := _player_of(1)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--jump-spawn="):
+			me.pos = map.spawns[int(a.get_slice("=", 1))]
+		elif a.begins_with("--jump-at="):
+			var xy := a.get_slice("=", 1).split(",")
+			me.pos = map.near_walkable(Vector2(float(xy[0]), float(xy[1])) * map.scale)
+	disp[my_name] = me.pos
+
+
+func _mmss(t: float) -> String:
+	return "%d:%04.1f" % [int(t) / 60, fmod(t, 60.0)]
+
+
+## `--walk-test`: the local survivor walks the S1 -> S4 route by itself and prints how long it took.
+func _walk_test_dir(dt: float) -> Vector2:
+	var me := _player_of(1)
+	if me.is_empty():
+		return Vector2.ZERO
+	if wt_ticks == 0:
+		me.pos = map.spawns[0]
+		wt_i = 1
+		wt_ms0 = Time.get_ticks_msec()
+		wt_dist = 0.0
+	wt_ticks += 1
+	me.hunger = T.START_FOOD
+	me.thirst = T.START_WATER
+	me.hp = 100.0
+	var target: Vector2 = map.route[wt_i]
+	while me.pos.distance_to(target) < 25.0:
+		wt_i += 1
+		if wt_i >= map.route.size():
+			var secs := (Time.get_ticks_msec() - wt_ms0) / 1000.0
+			print("[mi] WALK-TEST: %.1f real s, %.1f sim s (%d ticks), %d units, route %d units" % [secs, wt_ticks * dt, wt_ticks, int(wt_dist), int(map.route_len)])
+			get_tree().quit()
+			return Vector2.ZERO
+		target = map.route[wt_i]
+	var d: Vector2 = (target - me.pos).normalized()
+	wt_dist += minf(me.pos.distance_to(target), T.MOVE_SPEED * dt)
+	return d
 
 
 func _bot_think(dt: float) -> Vector2:
@@ -1387,6 +1470,8 @@ func _bot_think(dt: float) -> Vector2:
 func _nearest_other() -> Dictionary:
 	var best := {}
 	var bd := 99999.0
+	if S.is_empty():
+		return best   # not joined yet
 	var me: Dictionary = S.players.get(my_name, {})
 	if me.is_empty():
 		return best
@@ -1445,6 +1530,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_K:
 			_release_combat()
 			skill_ui.toggle()
+		KEY_J:
+			if T.TEST_BUILD and disp.has(my_name):
+				var near_i: int = map.nearest_spawn(disp[my_name])
+				var step := -1 if event.shift_pressed else 1
+				_send_cmd("tp", posmod(near_i + step, map.spawns.size()))
+				walk_state = 0
 		KEY_H: help_until = clock + 25.0 if help_until < clock else 0.0
 		KEY_ENTER, KEY_KP_ENTER:
 			if event.alt_pressed:
@@ -1488,12 +1579,9 @@ func _process(dt: float) -> void:
 			disp[nm] = nxt
 		if disp.has(my_name):
 			cam.position = disp[my_name]
-			var inside := Art.under_canopy(disp[my_name])
-			reveal = move_toward(reveal, 1.0 if inside else 0.0, dt * 3.0)
-			var mat: ShaderMaterial = canopy_node.material
-			mat.set_shader_parameter("player_px", (disp[my_name] + Vector2(0, -16) - Forest.ORIGIN) / Forest.UNIT)
-			mat.set_shader_parameter("radius", REVEAL_RADIUS / Forest.UNIT * reveal)
-			mat.set_shader_parameter("edge", REVEAL_EDGE / Forest.UNIT * reveal + 0.01)
+			if T.TEST_BUILD:
+				_walk_timer_tick(dt, disp[my_name])
+				_debug_jump()
 	_collect_fx()
 	shake = move_toward(shake, 0.0, dt * 22.0)
 	cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
@@ -1545,45 +1633,95 @@ func _collect_fx() -> void:
 func _draw() -> void:
 	if dedicated:
 		return
-	Art.island(self, clock, decor)
+	var view := _view_rect()
+	map.draw(self, view, clock)
 	if S.is_empty():
 		return
-	Art.spring(self, T.SPRING_POS, S.spring, clock)
-	Art.jetty(self, T.FISH_SPOT, T.FISH_WATER, clock)
+	var near := view.grow(400.0)
+	if near.has_point(map.spring):
+		_local(map.spring)
+		Art.spring(self, Vector2.ZERO, S.spring, clock)
+		_local(Vector2.ZERO)
+		Art.text(self, map.spring + Vector2(0, 46), "Great Forest spring", 9, Color("e9eadf"))
+	if near.has_point(map.fish_water):
+		_draw_fish_spot(map.fish_water)
 	for c in S.corpses:
-		Art.survivor(self, c.pos, c.color, 1.0, true, 0.0, 0.0, false, 0.0, clock, true)
-		Art.text(self, c.pos + Vector2(0, -30), c.name + " (died)", 11, Color(1, 1, 1, 0.8))
+		if near.has_point(c.pos):
+			_local(c.pos)
+			Art.survivor(self, Vector2.ZERO, c.color, 1.0, true, 0.0, 0.0, false, 0.0, clock, true)
+			_local(Vector2.ZERO)
+			Art.text(self, c.pos + Vector2(0, -30), c.name + " (died)", 11, Color(1, 1, 1, 0.8))
 	for g in S.ground:
-		Art.ellipse(self, g.pos + Vector2(0, 7), 7, 3, Art.SHADOW)
-		Art.item(self, g.pos, g.item.type)
-	# y-sorted props and survivors
+		if near.has_point(g.pos):
+			_local(g.pos)
+			Art.ellipse(self, Vector2(0, 7), 7, 3, Art.SHADOW)
+			Art.item(self, Vector2.ZERO, g.item.type)
+			_local(Vector2.ZERO)
+	# y-sorted props and survivors (only the ones near the screen)
 	var things := []
-	for i in T.PALMS.size():
-		things.append([T.PALMS[i].y, "palm", i])
-	for i in Forest.TREES.size():
-		things.append([Forest.TREES[i][0].y, "tree", i])
-	things.append([T.WRECK_POS.y + 20, "wreck", 0])
+	for i in map.palms.size():
+		if near.has_point(map.palms[i]):
+			things.append([map.palms[i].y, "palm", i])
+	if near.has_point(map.wreck):
+		things.append([map.wreck.y + 20, "wreck", 0])
 	for st in S.stashes:
-		things.append([st.pos.y, "stash", st])
+		if near.has_point(st.pos):
+			things.append([st.pos.y, "stash", st])
 	for nm in S.players:
-		things.append([disp.get(nm, S.players[nm].pos).y, "player", nm])
+		var at: Vector2 = disp.get(nm, S.players[nm].pos)
+		if near.has_point(at):
+			things.append([at.y, "player", nm])
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for th in things:
 		match th[1]:
-			"palm": Art.palm(self, T.PALMS[th[2]], S.palms[th[2]], clock)
-			"tree":
-				var mine: Vector2 = disp.get(my_name, Vector2(99999, 99999))
-				Art.tree_trunk(self, th[2], Art.trunk_rect(th[2]).grow(4).has_point(mine + Vector2(0, -16)))
-			"wreck": Art.wreck(self, T.WRECK_POS, _wreck_left(), clock)
-			"stash": Art.stash(self, th[2].pos, th[2].owner, th[2].items.size())
+			"palm":
+				_local(map.palms[th[2]])
+				Art.palm(self, Vector2.ZERO, S.palms[th[2]], clock)
+				_local(Vector2.ZERO)
+				Art.text(self, map.palms[th[2]] + Vector2(0, 26), "Coconuts · %s" % map.palm_names[th[2]], 9, Color("e9eadf"))
+			"wreck":
+				_local(map.wreck)
+				Art.wreck(self, Vector2.ZERO, _wreck_left(), clock)
+				_local(Vector2.ZERO)
+				Art.text(self, map.wreck + Vector2(0, 66), "Cockpit (Crash Beach)", 9, Color("e9eadf"))
+			"stash":
+				_local(th[2].pos)
+				Art.stash(self, Vector2.ZERO, th[2].owner, th[2].items.size())
+				_local(Vector2.ZERO)
 			"player":
 				var p: Dictionary = S.players[th[2]]
 				var moving: bool = p.input.length() > 0.1 and not p.asleep
 				var at: Vector2 = disp.get(th[2], p.pos)
-				Art.survivor(self, at, p.color, p.face, p.asleep or p.down, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down)
-				_draw_combat(p, at)
+				_local(at)
+				Art.survivor(self, Vector2.ZERO, p.color, p.face, p.asleep or p.down, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down)
+				_draw_combat(p, Vector2.ZERO)
 				if p.act == "fish":
-					Art.fishing_line(self, disp.get(th[2], p.pos), T.FISH_WATER, p.act_t / p.act_len, clock)
+					Art.fishing_line(self, Vector2.ZERO, map.fish_water - at, p.act_t / p.act_len, clock)
+				_local(Vector2.ZERO)
+
+
+## Draw the next things around `at` instead of around the world origin. The island is huge, and far from (0, 0) the
+## engine's polygon triangulator can reject small shapes (the coordinates lose precision): drawing near the origin is safe.
+func _local(at: Vector2) -> void:
+	draw_set_transform(at)
+
+
+## What the camera sees, in world units (plus a margin).
+func _view_rect() -> Rect2:
+	var c: Vector2 = cam.get_screen_center_position()
+	var half: Vector2 = get_viewport_rect().size / cam.zoom * 0.5
+	return Rect2(c - half, half * 2.0).grow(300.0)
+
+
+## A fishing spot: bubbling water by the shore (no pier), with rings where the fish are.
+func _draw_fish_spot(at: Vector2) -> void:
+	for i in 4:
+		var k := fmod(clock * 0.45 + i / 4.0, 1.0)
+		draw_arc(at, 8.0 + k * 40.0, 0.0, TAU, 24, Color(1, 1, 1, 0.6 * (1.0 - k)), 2.0)
+	for i in 5:
+		var a := clock * 1.7 + i * 1.9
+		draw_circle(at + Vector2(cos(a) * 18.0, sin(a * 1.3) * 11.0), 2.0 + (i % 2), Color(1, 1, 1, 0.55))
+	Art.text(self, at + Vector2(0, 50), "Fishing spot (Central Lake)", 9, Color("e9eadf"))
 
 
 ## Placeholder combat visuals everyone sees: the wind-up wedge, the guard shield, the step streak.
@@ -1636,19 +1774,7 @@ func _draw_combat(p: Dictionary, at: Vector2) -> void:
 		draw_arc(c, w.reach * 0.85, a0 - half, a0 + half, 12, Color(1, 1, 1, p.swing / 0.2 * 0.8), 5.0)
 
 
-## Is this survivor hidden from me by the leaves? Under the trees you only see
-## people inside your own see-through circle.
-func _hidden_from_me(nm: String) -> bool:
-	if nm == my_name:
-		return false
-	var pos: Vector2 = disp.get(nm, S.players[nm].pos)
-	if not Art.under_canopy(pos + Vector2(0, -16)):
-		return false
-	var mine: Vector2 = disp.get(my_name, Vector2(99999, 99999))
-	return mine.distance_to(pos) > REVEAL_RADIUS * reveal + 6.0
-
-
-## Drawn above the leaves: the interact arrow, names, action bars, chat bubbles.
+## Drawn above everything: the interact arrow, names, action bars, chat bubbles.
 func _draw_overlay() -> void:
 	if S.is_empty():
 		return
@@ -1659,14 +1785,17 @@ func _draw_overlay() -> void:
 		var t := find_target(me.pos, my_name)
 		if not t.is_empty():
 			var at := _target_pos(t) + Vector2(0, -8 + sin(clock * 5.0) * 3.0)
-			ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -10), at + Vector2(6, -10), at]), Color(1, 1, 1, 0.9))
+			# drawn around the origin: far from (0, 0) the triangulator loses precision and rejects a 12-unit triangle
+			ci.draw_set_transform(at)
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(-6, -10), Vector2(6, -10), Vector2.ZERO]), Color(1, 1, 1, 0.9))
+			ci.draw_set_transform(Vector2.ZERO)
 	_draw_floats(ci)
 	# labels on top of everything
 	for nm in S.players:
 		var p: Dictionary = S.players[nm]
-		if _hidden_from_me(nm):
-			continue
-		var head: Vector2 = disp.get(nm, p.pos) + Vector2(0, -40)
+		# drawn around the head (see _local): far from (0, 0) the bubble and bar shapes would fail to triangulate
+		ci.draw_set_transform(disp.get(nm, p.pos) + Vector2(0, -40))
+		var head := Vector2.ZERO
 		Art.text(ci, head, nm + (" (asleep)" if p.asleep else "") + (" (DOWN)" if p.down else ""), 10, Color("ff8a80") if p.down else Color.WHITE)
 		if p.down:
 			var bw := 40.0
@@ -1682,15 +1811,12 @@ func _draw_overlay() -> void:
 			Art.text(ci, head + Vector2(0, -26), p.act_label + "...", 9, Color("fff3c4"))
 		if bubbles.has(nm) and bubbles[nm].until > clock:
 			Art.bubble(ci, head + Vector2(0, -12 - (26 if p.act != "" else 0)), bubbles[nm].text)
+		ci.draw_set_transform(Vector2.ZERO)
 
 
-## Rising combat words, drawn above the leaves but only where you could see the fight.
+## Rising combat words.
 func _draw_floats(ci: CanvasItem) -> void:
-	var mine: Vector2 = disp.get(my_name, Vector2(99999, 99999))
 	for f in floats:
-		var under := Art.under_canopy(f.pos + Vector2(0, -16))
-		if under and mine.distance_to(f.pos) > REVEAL_RADIUS * reveal + 6.0:
-			continue
 		var k: float = (clock - f.t0) / 1.0
 		var col: Color = f.color
 		col.a = 1.0 - k * k
@@ -1702,10 +1828,10 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"downed": return disp.get(t.name, S.players[t.name].pos) + Vector2(0, -52)
 		"ground": return _find_by_id(S.ground, t.id).get("pos", Vector2.ZERO)
 		"stash": return _find_by_id(S.stashes, t.id).get("pos", Vector2.ZERO) + Vector2(0, -44)
-		"palm": return T.PALMS[t.id] + Vector2(10, -88)
-		"wreck": return T.WRECK_POS + Vector2(0, -36)
-		"spring": return T.SPRING_POS + Vector2(0, -32)
-		"fish": return T.FISH_SPOT + Vector2(0, -26)
+		"palm": return map.palms[t.id] + Vector2(10, -88)
+		"wreck": return map.wreck + Vector2(0, -36)
+		"spring": return map.spring + Vector2(0, -32)
+		"fish": return map.fish_stand + Vector2(0, -26)
 	return Vector2.ZERO
 
 
@@ -1787,6 +1913,8 @@ func _draw_hud() -> void:
 			if life > 0 and S.time - it.born > life * 0.66:
 				label += " (going off)"
 			Art.text(hud, r.position + Vector2(34, 84), label, 11, Color.WHITE)
+	if T.TEST_BUILD:
+		_draw_test_hud(me, size)
 	Art.text(hud, base + Vector2(74, -12), "[1]/[2] eat/drink   [Q] drop   [G] give   [K] skills", 11, Color(1, 1, 1, 0.75))
 	var wp := _weapon(me)
 	Art.text(hud, base + Vector2(74, 98), "Fighting with: %s (reach %d, wind-up %.2f s, hit %d)" % [wp.label, int(wp.reach), wp.wind, int(wp.damage)], 11, Color(1, 1, 1, 0.75))
@@ -1836,6 +1964,22 @@ func _draw_hud() -> void:
 		Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.55), 10)
 		for i in lines.size():
 			hud.draw_string(ThemeDB.fallback_font, r.position + Vector2(14, 24 + i * 19), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+
+
+## TEST BUILD: area name, S1 -> S4 stopwatch and the spawn-jump hint.
+func _draw_test_hud(me: Dictionary, size: Vector2) -> void:
+	var where: String = map.area_at(me.pos)
+	var near_i: int = map.nearest_spawn(me.pos)
+	var line := "Walk timer: press J to jump to a spawn, start at S1"
+	match walk_state:
+		1: line = "Walk timer ready (S1). Walk to S4."
+		2: line = "Walk timer  %s   %d units" % [_mmss(walk_t), int(walk_dist)]
+		3: line = walk_msg
+	var cx := size.x / 2.0
+	Art.round_rect(hud, Rect2(cx - 190, 8, 380, 66), Color(0.1, 0.15, 0.2, 0.55), 10)
+	Art.text(hud, Vector2(cx, 28), where if where != "" else "Open ground", 16, Color.WHITE)
+	Art.text(hud, Vector2(cx, 48), line, 12, Color("ffe7a3"))
+	Art.text(hud, Vector2(cx, 66), "Nearest spawn S%d   [J] next  [Shift+J] previous" % (near_i + 1), 11, Color(1, 1, 1, 0.75))
 
 
 func _bar(at: Vector2, value: float, col: Color, icon: String) -> void:

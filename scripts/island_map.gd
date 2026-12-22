@@ -1,0 +1,448 @@
+extends RefCounted
+## The island as the game sees it. The shape lives in scripts/map_data.gd (made by tools/gen_island_map.py, in plan
+## units); this turns it into world units with ONE number, T.MAP_SCALE, and answers three questions:
+##   - where may a survivor stand?  (walkable / move: the server uses these for every step, knockback and dodge)
+##   - what is this place called?   (area_at: the label in the test HUD)
+##   - how is it drawn?             (draw: placeholder shapes, only what is near the screen)
+## Mountains, volcano, lake, sea and rivers block walking. Crossings (fords, fallen-tree bridges) cut passable
+## rectangles through the rivers. Islands the mainland does not touch are drawn but cannot be walked to.
+
+const D = preload("res://scripts/map_data.gd")
+const T = preload("res://scripts/tune.gd")
+
+const CHUNK := 12288.0              # world units: terrain is cut into squares this big and only the ones near the screen are drawn
+const STEP_MAX := 6.0               # a move is checked in steps this small, so nothing can be skipped through a wall
+const TRAIL_WIDTH := 90.0
+const CELL := 4096.0                # markers and trees are looked up in squares this big
+
+const SEA := Color("a6d4df")
+const C_HALO := Color("c6e9e7")
+const C_SAND := Color("f7d997")
+const C_EDGE := Color("487f80")
+const C_GRASS := Color("e2eabd")
+const C_MEADOW := Color("c0db85")
+const C_FOREST := Color("85be8d")
+const C_RIDGE := Color("afb4ad")
+const C_VOLCANO := Color("da9473")
+const C_WATER := Color("6bbce0")
+const C_TRAIL := Color("d9bf86")
+const C_REEF := Color("ed8676")
+
+static var _inst = null
+
+var scale := T.MAP_SCALE
+var land: Array = []                # [{poly, rect}] world units
+var blocks: Array = []              # ridges, volcano, lake
+var rivers: Array = []              # river bands (blocked except through a crossing)
+var crossings: Array = []           # [{kind, name, pos, t, n, hw, hl, poly}]
+var spawns: Array = []              # Vector2, S1..S8
+var palms: Array = []
+var palm_names: Array = []
+var wreck := Vector2.ZERO
+var spring := Vector2.ZERO
+var fish_stand := Vector2.ZERO
+var fish_water := Vector2.ZERO
+var route := PackedVector2Array()
+var route_len := 0.0
+var test_ground := Vector2.ZERO     # an open meadow, used by the self-test
+var areas: Array = []               # [{name, poly, rect, size}]
+var area_points: Array = []         # [{name, pos}]
+var sites: Array = []               # [{type, name, pos, cap, unit}]
+var site_cells := {}
+var tree_cells := {}
+var bounds := Rect2()
+var chunks := {}                    # Vector2i -> ArrayMesh (built when first needed)
+var _layers: Array = []             # [{polys, color, edge}] in drawing order (built with the first chunk)
+
+
+static func get_map():
+	if _inst == null:
+		_inst = new()
+	return _inst
+
+
+func _init() -> void:
+	scale = T.MAP_SCALE
+	for p in D.LAND:
+		land.append(_entry(_poly(p)))
+	for p in D.RIDGES:
+		blocks.append(_entry(_poly(p)))
+	blocks.append(_entry(_poly(D.VOLCANO)))
+	blocks.append(_entry(_poly(D.LAKE)))
+	for line in D.RIVERS:
+		var pts := PackedVector2Array()
+		for i in range(0, line.size(), 2):
+			pts.append(Vector2(line[i], line[i + 1]) * scale)
+		for band in Geometry2D.offset_polyline(pts, D.RIVER_WIDTH * scale * 0.5, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND):
+			rivers.append(_entry(band))
+	for c in D.CROSSINGS:
+		var pos := Vector2(c[2], c[3]) * scale
+		var t := Vector2(c[4], c[5])
+		var n := Vector2(-t.y, t.x)
+		var hw: float = c[6]
+		var hl: float = (D.RIVER_WIDTH * 0.5 + D.CROSS_REACH) * scale
+		crossings.append({"kind": c[0], "name": c[1], "pos": pos, "t": t, "n": n, "hw": hw, "hl": hl,
+			"poly": PackedVector2Array([pos - t * hw - n * hl, pos + t * hw - n * hl, pos + t * hw + n * hl, pos - t * hw + n * hl])})
+	for i in range(0, D.SPAWNS.size(), 2):
+		spawns.append(Vector2(D.SPAWNS[i], D.SPAWNS[i + 1]) * scale)
+	for i in range(0, D.PALMS.size(), 2):
+		palms.append(Vector2(D.PALMS[i], D.PALMS[i + 1]) * scale)
+	palm_names = D.PALM_NAMES.duplicate()
+	wreck = D.WRECK * scale
+	spring = D.SPRING * scale
+	fish_stand = D.FISH_SHORE * scale + D.FISH_OUT * 50.0
+	fish_water = D.FISH_SHORE * scale - D.FISH_OUT * 95.0
+	for i in range(0, D.ROUTE.size(), 2):
+		route.append(Vector2(D.ROUTE[i], D.ROUTE[i + 1]) * scale)
+	for i in range(route.size() - 1):
+		route_len += route[i].distance_to(route[i + 1])
+	test_ground = Vector2(15137.0, 7941.0) * scale
+	for i in D.AREA_POLYS.size():
+		var poly := _poly(D.AREA_POLYS[i])
+		var e := _entry(poly)
+		e["name"] = D.AREA_POLY_NAMES[i]
+		e["size"] = e.rect.get_area()
+		areas.append(e)
+	for a in D.AREA_POINTS:
+		area_points.append({"name": a[0], "pos": Vector2(a[1], a[2]) * scale})
+	for s in D.SITES:
+		var e := {"type": s[0], "name": s[1], "pos": Vector2(s[2], s[3]) * scale, "cap": s[4], "unit": s[5]}
+		sites.append(e)
+		_cell_add(site_cells, e.pos, e)
+	for i in range(0, D.TREES.size(), 3):
+		_cell_add(tree_cells, Vector2(D.TREES[i], D.TREES[i + 1]) * scale, Vector3(D.TREES[i] * scale, D.TREES[i + 1] * scale, D.TREES[i + 2]))
+	bounds = Rect2(D.BOUNDS.position * scale, D.BOUNDS.size * scale)
+
+
+func _poly(flat: PackedFloat32Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(0, flat.size(), 2):
+		out.append(Vector2(flat[i], flat[i + 1]) * scale)
+	return out
+
+
+func _entry(poly: PackedVector2Array) -> Dictionary:
+	var r := Rect2(poly[0], Vector2.ZERO)
+	for p in poly:
+		r = r.expand(p)
+	return {"poly": poly, "rect": r}
+
+
+func _cell_add(cells: Dictionary, pos: Vector2, item) -> void:
+	var k := Vector2i((pos / CELL).floor())
+	if not cells.has(k):
+		cells[k] = []
+	cells[k].append(item)
+
+
+func _in(e: Dictionary, p: Vector2) -> bool:
+	return e.rect.has_point(p) and Geometry2D.is_point_in_polygon(p, e.poly)
+
+
+# =====================================================================
+#  Walking
+# =====================================================================
+
+func in_crossing(p: Vector2) -> bool:
+	for c in crossings:
+		var d: Vector2 = p - c.pos
+		if absf(d.dot(c.t)) <= c.hw and absf(d.dot(c.n)) <= c.hl:
+			return true
+	return false
+
+
+## May a survivor stand here? On land, not on a mountain, the volcano or the lake, and not in a river unless on a ford or bridge.
+func walkable(p: Vector2) -> bool:
+	var on_land := false
+	for e in land:
+		if _in(e, p):
+			on_land = true
+			break
+	if not on_land:
+		return false
+	for e in blocks:
+		if _in(e, p):
+			return false
+	for e in rivers:
+		if _in(e, p):
+			return in_crossing(p)
+	return true
+
+
+## Walk from `from` by `delta`, stopping at (or sliding along) anything you can't cross. On clear ground the
+## result is exactly from + delta, so a straight and a diagonal step cover the same distance.
+func move(from: Vector2, delta: Vector2) -> Vector2:
+	if delta == Vector2.ZERO:
+		return from
+	if not walkable(from):          # stuck somewhere odd (a teleport, an old save): let them walk out
+		return from + delta
+	var steps := maxi(1, ceili(delta.length() / STEP_MAX))
+	var step := delta / steps
+	var pos := from
+	for i in steps:
+		var nxt := pos + step
+		if walkable(nxt):
+			pos = nxt
+			continue
+		var along_x := Vector2(nxt.x, pos.y)
+		var along_y := Vector2(pos.x, nxt.y)
+		var first := along_x if absf(step.x) >= absf(step.y) else along_y
+		var second := along_y if absf(step.x) >= absf(step.y) else along_x
+		if first != pos and walkable(first):
+			pos = first
+		elif second != pos and walkable(second):
+			pos = second
+		else:
+			break
+	return pos
+
+
+func nearest_spawn(p: Vector2) -> int:
+	var best := 0
+	for i in spawns.size():
+		if p.distance_to(spawns[i]) < p.distance_to(spawns[best]):
+			best = i
+	return best
+
+
+## A walkable spot near `p` (p itself if it already is one): spirals out.
+func near_walkable(p: Vector2, step := 40.0) -> Vector2:
+	if walkable(p):
+		return p
+	for ring in range(1, 40):
+		for k in 12:
+			var q := p + Vector2.from_angle(TAU * k / 12.0) * step * ring
+			if walkable(q):
+				return q
+	return p
+
+
+func area_at(p: Vector2) -> String:
+	var best := ""
+	var best_size := INF
+	for a in areas:
+		if a.size < best_size and _in(a, p):
+			best = a.name
+			best_size = a.size
+	if best != "":
+		return best
+	var bd := INF
+	for a in area_points:
+		var d: float = p.distance_squared_to(a.pos)
+		if d < bd:
+			bd = d
+			best = a.name
+	return best
+
+
+# =====================================================================
+#  Drawing: placeholder shapes, only what is near the screen
+# =====================================================================
+
+## Everything that is the ground, bottom to top, as world-unit polygons.
+func _build_layers() -> void:
+	var halo := []
+	for p in D.HALO:
+		halo.append(_poly(p))
+	var sand := []
+	for p in D.LAND:
+		sand.append(_poly(p))
+	for p in D.ISLETS:
+		sand.append(_poly(p))
+	var grass := []
+	for p in D.GRASS:
+		grass.append(_poly(p))
+	var meadow := []
+	for p in D.MEADOW:
+		meadow.append(_poly(p))
+	var forest := []
+	for p in D.FORESTS:
+		forest.append(_poly(p))
+	var ridge := []
+	for p in D.RIDGES:
+		ridge.append(_poly(p))
+	var volcano := [_poly(D.VOLCANO)]
+	var cr: Rect2 = _entry(volcano[0]).rect
+	var crater := _circle(cr.get_center() + Vector2(0, cr.size.y * 0.02), cr.size.x * 0.11, 20)
+	var crater_in := _circle(cr.get_center() + Vector2(0, cr.size.y * 0.02), cr.size.x * 0.05, 16)
+	var trails := []
+	for t in D.TRAILS:
+		var pts := PackedVector2Array()
+		for i in range(0, t.size(), 2):
+			pts.append(Vector2(t[i], t[i + 1]) * scale)
+		for band in Geometry2D.offset_polyline(pts, TRAIL_WIDTH * 0.5, Geometry2D.JOIN_ROUND, Geometry2D.END_BUTT):
+			trails.append(band)
+	var river_polys := []
+	for e in rivers:
+		river_polys.append(e.poly)
+	var reef := []
+	for p in D.REEF:
+		reef.append(_poly(p))
+	var deck := []
+	var shallow := []
+	var stones := []
+	for c in crossings:
+		if c.kind == "bridge":
+			# a fallen tree: a long deck across the river, wider than a person, with a rail line down the middle
+			var span: float = c.hl
+			deck.append(PackedVector2Array([c.pos - c.t * c.hw * 0.55 - c.n * span, c.pos + c.t * c.hw * 0.55 - c.n * span, c.pos + c.t * c.hw * 0.55 + c.n * span, c.pos - c.t * c.hw * 0.55 + c.n * span]))
+		else:
+			shallow.append(c.poly)
+			for k in range(-4, 5):
+				for side in [-1.0, 1.0]:
+					stones.append(_circle(c.pos + c.n * (k * c.hl / 5.0) + c.t * c.hw * 0.55 * side, 26.0, 8))
+	_layers = [
+		{"polys": halo, "color": C_HALO, "edge": Color(0, 0, 0, 0)},
+		{"polys": sand, "color": C_SAND, "edge": C_EDGE},
+		{"polys": grass, "color": C_GRASS, "edge": Color(0, 0, 0, 0)},
+		{"polys": meadow, "color": C_MEADOW, "edge": Color("7b9c4b")},
+		{"polys": forest, "color": C_FOREST, "edge": Color("428861")},
+		{"polys": trails, "color": C_TRAIL, "edge": Color(0, 0, 0, 0)},
+		{"polys": ridge, "color": C_RIDGE, "edge": Color("657469")},
+		{"polys": volcano, "color": C_VOLCANO, "edge": Color("a75b38")},
+		{"polys": [crater], "color": Color("973f25"), "edge": Color(0, 0, 0, 0)},
+		{"polys": [crater_in], "color": Color("fecb7d"), "edge": Color(0, 0, 0, 0)},
+		{"polys": river_polys, "color": C_WATER, "edge": Color("064a72")},
+		{"polys": [_poly(D.LAKE)], "color": C_WATER, "edge": Color("064a72")},
+		{"polys": [_poly(D.LAKE_ISLET)], "color": C_SAND, "edge": Color("064a72")},
+		{"polys": reef, "color": C_REEF, "edge": Color("ad4f47")},
+		{"polys": shallow, "color": Color("bfe3f0"), "edge": Color(0, 0, 0, 0)},
+		{"polys": stones, "color": Color("8e949a"), "edge": Color(0, 0, 0, 0)},
+		{"polys": deck, "color": Color("8b5a2b"), "edge": Color("4d3118")},
+	]
+
+
+func _circle(c: Vector2, r: float, n: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in n:
+		out.append(c + Vector2.from_angle(TAU * i / n) * r)
+	return out
+
+
+func _chunk_mesh(k: Vector2i) -> ArrayMesh:
+	if _layers.is_empty():
+		_build_layers()
+	var rect := Rect2(Vector2(k) * CHUNK, Vector2(CHUNK, CHUNK)).grow(2.0)
+	var clip := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
+	var verts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	for layer in _layers:
+		for poly in layer.polys:
+			var pr: Rect2 = _entry(poly).rect
+			if not pr.intersects(rect):
+				continue
+			var whole: bool = rect.encloses(pr)
+			if layer.edge.a > 0.0:   # the thin dark edge: the whole shape a touch bigger, underneath (cut to the chunk afterwards,
+				# so the chunk border itself never gets an outline)
+				for big in Geometry2D.offset_polygon(poly, 2.5, Geometry2D.JOIN_MITER):
+					var bigs: Array = [big] if whole else Geometry2D.intersect_polygons(big, clip)
+					for bp in bigs:
+						_add_tris(bp, layer.edge, verts, cols, idx)
+			var pieces: Array = [poly] if whole else Geometry2D.intersect_polygons(poly, clip)
+			for piece in pieces:
+				_add_tris(piece, layer.color, verts, cols, idx)
+	var mesh := ArrayMesh.new()
+	if verts.is_empty():
+		return mesh
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idx
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _add_tris(poly: PackedVector2Array, color: Color, verts: PackedVector2Array, cols: PackedColorArray, idx: PackedInt32Array) -> void:
+	var tri := Geometry2D.triangulate_polygon(poly)
+	if tri.is_empty():
+		return
+	var base := verts.size()
+	verts.append_array(poly)
+	for i in poly.size():
+		cols.append(color)
+	for t in tri:
+		idx.append(base + t)
+
+
+## Draws the ground, trees and planned-spot markers that are inside `view` (world units). Cheap when you stand still
+## and when you walk: at most a few chunks of terrain and a few dozen markers are touched per frame.
+func draw(ci: CanvasItem, view: Rect2, t: float) -> void:
+	ci.draw_rect(view.grow(64.0), SEA)
+	var c0 := Vector2i((view.position / CHUNK).floor())
+	var c1 := Vector2i((view.end / CHUNK).floor())
+	for cy in range(c0.y, c1.y + 1):
+		for cx in range(c0.x, c1.x + 1):
+			var k := Vector2i(cx, cy)
+			if not Rect2(Vector2(k) * CHUNK, Vector2(CHUNK, CHUNK)).intersects(bounds):
+				continue
+			if not chunks.has(k):
+				chunks[k] = _chunk_mesh(k)
+			ci.draw_mesh(chunks[k], null)
+	# trees and markers, from the small squares around the screen
+	var g0 := Vector2i((view.position / CELL).floor())
+	var g1 := Vector2i((view.end / CELL).floor())
+	var fv := view.grow(160.0)
+	for gy in range(g0.y, g1.y + 1):
+		for gx in range(g0.x, g1.x + 1):
+			var k := Vector2i(gx, gy)
+			for tr in tree_cells.get(k, []):
+				if fv.has_point(Vector2(tr.x, tr.y)):
+					_tree(ci, Vector2(tr.x, tr.y), tr.z)
+	for gy in range(g0.y, g1.y + 1):
+		for gx in range(g0.x, g1.x + 1):
+			for s in site_cells.get(Vector2i(gx, gy), []):
+				if fv.has_point(s.pos):
+					_site(ci, s, t)
+	for c in crossings:
+		if fv.has_point(c.pos):
+			_label(ci, c.pos + Vector2(0, -34), "%s (%s)" % [c.name, "fallen tree" if c.kind == "bridge" else "ford"], Color("fff3c4"))
+
+
+func _tree(ci: CanvasItem, p: Vector2, size: float) -> void:
+	ci.draw_circle(p + Vector2(0, 8), 62.0 * size, Color(0, 0, 0, 0.14))
+	ci.draw_circle(p, 58.0 * size, Color("3f8f58"))
+	ci.draw_circle(p + Vector2(-14, -14) * size, 30.0 * size, Color("57a96d"))
+
+
+func _label(ci: CanvasItem, p: Vector2, s: String, col := Color.WHITE) -> void:
+	var f := ThemeDB.fallback_font
+	ci.draw_string_outline(f, p - Vector2(150, 0), s, HORIZONTAL_ALIGNMENT_CENTER, 300.0, 9, 3, Color(0, 0, 0, 0.6))
+	ci.draw_string(f, p - Vector2(150, 0), s, HORIZONTAL_ALIGNMENT_CENTER, 300.0, 9, col)
+
+
+## Planned spots are markers only: nothing happens when you stand on one yet.
+func _site(ci: CanvasItem, s: Dictionary, t: float) -> void:
+	var skip := ["Coconuts", "Beach spawn", "Area reference"]
+	if s.type in skip or s.name in ["Cockpit", "Great Forest spring", "Central Lake spot 4"]:
+		return
+	var p: Vector2 = s.pos
+	var label: String = s.name
+	if s.cap != "":
+		label += " · %s %s" % [s.cap, s.unit]
+	match s.type:
+		"Berries":
+			ci.draw_circle(p, 30.0, Color(0.76, 0.25, 0.36, 0.85))
+			ci.draw_circle(p + Vector2(-9, -6), 6.0, Color("ffd1dc"))
+			ci.draw_circle(p + Vector2(10, 4), 6.0, Color("ffd1dc"))
+		"Crab rocks":
+			ci.draw_circle(p, 26.0, Color(0.55, 0.58, 0.58, 0.9))
+			ci.draw_circle(p + Vector2(8, -6), 8.0, Color("ef8a3c"))
+		"Fishing":
+			for i in 3:
+				var k := fmod(t * 0.4 + i / 3.0, 1.0)
+				ci.draw_arc(p, 10.0 + k * 44.0, 0.0, TAU, 24, Color(1, 1, 1, 0.55 * (1.0 - k)), 2.0)
+		"Drinking water":
+			ci.draw_circle(p + Vector2(0, 6), 18.0, Color("2f80ed"))
+			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-17, 2), p + Vector2(0, -34), p + Vector2(17, 2)]), Color("2f80ed"))
+		"Aircraft":
+			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -34), p + Vector2(32, 24), p + Vector2(-32, 24)]), Color(0.93, 0.93, 0.93, 0.95))
+		"Luggage":
+			ci.draw_rect(Rect2(p + Vector2(-17, -14), Vector2(34, 28)), Color("a0653a"))
+			ci.draw_rect(Rect2(p + Vector2(-17, -14), Vector2(34, 8)), Color("c98550"))
+		"Ruins":
+			ci.draw_rect(Rect2(p + Vector2(-34, -34), Vector2(68, 68)), Color(0.55, 0.38, 0.2, 0.5), false, 5.0)
+		"Wreck":
+			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-50, 0), p + Vector2(-20, -20), p + Vector2(50, -10), p + Vector2(40, 18), p + Vector2(-30, 20)]), Color("7a5230"))
+	_label(ci, p + Vector2(0, 52), label, Color("fff3c4"))
