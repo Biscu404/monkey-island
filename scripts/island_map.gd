@@ -96,7 +96,7 @@ func _init() -> void:
 		route.append(Vector2(D.ROUTE[i], D.ROUTE[i + 1]) * scale)
 	for i in range(route.size() - 1):
 		route_len += route[i].distance_to(route[i + 1])
-	test_ground = Vector2(5000.0, 11000.0) * scale
+	test_ground = Vector2(15137.0, 7941.0) * scale
 	for i in D.AREA_POLYS.size():
 		var poly := _poly(D.AREA_POLYS[i])
 		var e := _entry(poly)

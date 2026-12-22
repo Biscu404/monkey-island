@@ -5,239 +5,106 @@
     python tools/gen_island_map.py --check    # report only (no files), non-zero exit if a rule fails
 
 Inputs
-  docs/maps/map-schematic.svg   Biscu's level-design schematic (coastline, mountains, forests, rivers, trails)
+  docs/maps/map-reef-gulf.png   Biscu's level design (the island's shape; see trace_map.py and the hand traced lists below)
   docs/maps/island-sites.csv    every site (spawns, water, berries, aircraft ...) in plan units
-  the numbers below              what Biscu confirmed on 2026-12-18 (north region, 6 north islands, bigger rounder
-                                 lake moved north, wide beaches, 3 southern water spots) and the scale rule of
-                                 docs/map-scale-handoff.md
+  the scale rule of docs/map-scale-handoff.md
 
 Units: everything here is in PLAN units (1 grid square = 1,500). The game multiplies them by ONE number,
 MAP_SCALE in scripts/tune.gd, which this script recommends (route of 93,600 world units = 12 min at 130 u/s).
 Needs: shapely (pip install shapely), Pillow.
 """
-import csv, json, math, os, re, sys
+import csv, json, math, os, sys
 from shapely.geometry import Polygon, LineString, Point, box, MultiPolygon
 from shapely.ops import unary_union
 from shapely import affinity
+from trace_map import trace
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SVG = os.path.join(ROOT, "docs", "maps", "map-schematic.svg")
 CSV = os.path.join(ROOT, "docs", "maps", "island-sites.csv")
 OUT_GD = os.path.join(ROOT, "scripts", "map_data.gd")
 OUT_PNG = os.path.join(ROOT, "docs", "maps", "walkable-map.png")
 
-K = 15.0                      # svg units -> plan units (100 svg = one 1,500 grid square)
+# the level design picture: image pixels -> plan units (column A starts at x=40, row 1 at y=222; a square is ~71.4 px)
+def P1(px, py):
+    return ((px - 40.0) / 71.35 * 1500.0, (py - 222.0) / 71.4 * 1500.0)
+
+
+def P(pts):
+    return [P1(x, y) for x, y in pts]
+
+
 H = 104.0 / 3.0               # one survivor height in world units
 ROUTE_WORLD_LEN = 93600.0     # S1 -> S4 walk: 130 u/s * 720 s
 BODY_R = 10.0                 # player collision radius (world units)
 MIN_PASSAGE = 3.0 * H         # every passage must be at least this wide (world units): about 3 survivors abreast
-GRID_W, GRID_H = 24000.0, 16500.0
 
 # ----------------------------------------------------------------------------------------------
-#  SVG helpers
+#  The plan: coast, lake islet rim, ridges and beaches are read from the picture by colour (trace_map.py); the things
+#  that colour cannot tell apart are traced by hand below, in IMAGE pixels of docs/maps/map-reef-gulf.png.
 # ----------------------------------------------------------------------------------------------
 
-def read_svg():
-    return open(SVG, encoding="utf8").read()
+LAKE_PX = [(537, 511), (553, 509), (573, 512), (593, 515), (610, 500), (633, 490), (647, 473), (663, 457), (687, 452), (713, 457),
+           (728, 473), (732, 498), (723, 517), (710, 530), (700, 543), (673, 550), (657, 558), (648, 568), (647, 590), (660, 603),
+           (677, 613), (680, 620), (663, 625), (643, 615), (620, 613), (610, 627), (603, 650), (593, 673), (577, 687), (553, 690),
+           (527, 693), (503, 690), (483, 680), (473, 660), (470, 633), (457, 617), (440, 610), (427, 590), (413, 583), (420, 567),
+           (447, 563), (460, 553), (463, 533), (480, 517), (507, 517)]
+LAKE_ISLET_PX = [(511, 660), (522, 645), (540, 640), (560, 643), (573, 656), (570, 668), (556, 677), (534, 682), (519, 675)]
+RIVERS_PX = {   # centre lines: waterfall stream (source to lake), west outlet and east outlet (lake to sea)
+    "stream": [(568, 323), (553, 333), (547, 350), (555, 364), (567, 374), (567, 396), (572, 417), (590, 440), (593, 453),
+               (580, 467), (562, 480), (560, 493), (573, 508), (580, 525)],
+    "west": [(440, 590), (415, 577), (393, 585), (375, 598), (355, 617), (335, 622), (320, 632), (305, 648), (290, 660), (278, 664)],
+    "east": [(660, 607), (690, 601), (713, 599), (733, 600), (745, 614), (759, 622), (767, 627), (783, 640), (797, 658), (808, 676), (813, 688)],
+}
+RIVER_PX = 19.0
+FOREST_PX = {
+    "Great Forest": [(253, 427), (293, 423), (308, 402), (352, 403), (363, 423), (403, 418), (380, 450), (390, 473), (377, 510), (352, 543),
+                     (317, 540), (295, 565), (267, 562), (258, 540), (230, 527), (220, 503), (193, 498), (230, 453)],
+    "East Wood": [(863, 500), (900, 510), (917, 500), (943, 500), (950, 520), (983, 527), (997, 547), (1010, 567), (1008, 587), (983, 613),
+                  (980, 627), (937, 630), (917, 617), (897, 637), (890, 637), (863, 608), (847, 607), (860, 580), (833, 560), (850, 527)],
+    "Small Grove": [(328, 822), (358, 808), (357, 800), (382, 783), (417, 793), (420, 815), (448, 830), (432, 865), (403, 860), (387, 878),
+                    (365, 863), (360, 850), (327, 852)],
+}
+MEADOW_PX = [(380, 753), (393, 740), (423, 720), (468, 727), (505, 755), (497, 778), (470, 805), (450, 793), (420, 793), (393, 775), (380, 760)]
+VOLCANO_PX = [(759, 451), (777, 412), (810, 386), (887, 402), (914, 449), (897, 482), (850, 489), (823, 476), (797, 482)]
+REEF_PX = [[(737, 761), (760, 741), (775, 748), (805, 736), (827, 742), (850, 731), (877, 749), (858, 760), (833, 755), (807, 768), (790, 763), (762, 774)],
+           [(895, 716), (913, 727), (908, 745), (899, 752), (885, 738)]]
+# trails (drawn only). The first one is the S1 -> S4 trail over the Falls Bridge and is also the timed route.
+ROUTE_PX = [(101, 561), (170, 552), (218, 541), (270, 522), (330, 507), (380, 503), (415, 462), (455, 417), (475, 390), (523, 372),
+            (545, 384), (567, 384), (590, 384), (620, 385), (673, 405), (723, 440), (755, 487), (800, 505), (850, 527), (917, 538),
+            (967, 567), (1010, 592), (1038, 614), (1083, 608)]
+TRAILS_PX = [
+    ROUTE_PX,
+    [(202, 427), (245, 431), (282, 413), (313, 424), (330, 440), (336, 470), (340, 503), (362, 510)],            # S2, pirate camp, spring
+    [(380, 503), (372, 440), (385, 418), (430, 400), (455, 417)],
+    [(467, 362), (467, 385)], [(455, 417), (432, 395)],
+    [(687, 308), (686, 345), (673, 381), (673, 405)],                                                             # North Pass
+    [(755, 487), (762, 530), (752, 590), (745, 613), (720, 650), (690, 690), (660, 700), (610, 705), (545, 705), (522, 718)],
+    [(380, 503), (390, 560), (398, 600), (410, 640), (450, 690), (522, 718)],
+    [(218, 541), (240, 578), (268, 590), (305, 593), (340, 593), (355, 617), (362, 665), (402, 705), (450, 690)],
+    [(305, 593), (315, 665), (328, 700), (310, 750), (270, 775), (247, 785), (165, 778)],
+    [(367, 664), (330, 700)], [(402, 705), (347, 765), (310, 815), (260, 870), (228, 895), (190, 906)],
+    [(260, 863), (264, 890)], [(310, 815), (377, 823), (432, 857), (500, 875), (565, 918)],
+    [(432, 857), (447, 790)], [(447, 763), (483, 757), (522, 718)], [(483, 757), (525, 775), (568, 820), (562, 918)],
+    [(522, 718), (592, 706)], [(592, 706), (594, 760), (575, 825)], [(575, 825), (640, 831)],
+    [(40 + 530, 920), (640, 831), (712, 853), (760, 840), (806, 802), (868, 803)],                                # Gulf beach, S6
+    [(752, 590), (795, 650), (850, 640), (893, 640)], [(893, 640), (937, 658), (990, 650), (1038, 614)],
+    [(937, 658), (990, 648), (1022, 686), (1022, 758)],                                                           # S5
+    [(850, 527), (835, 560), (815, 610), (782, 640)], [(917, 538), (921, 575), (921, 605), (893, 640)],
+    [(1083, 608), (1055, 575), (1075, 540), (1100, 505), (1068, 463)],                                           # Windward Steps
+    [(550, 217), (575, 232), (597, 240)],                                                                          # North Reach debris
+]
+CRASH_PX = [(467, 362), (470, 420), (482, 473), (497, 560), (519, 706), (528, 775), (547, 835), (562, 918)]
 
-
-def flatten_path(d, steps=10):
-    """SVG path data (M L Q C H V Z, abs and rel) -> list of subpaths, each a list of (x, y) in svg units."""
-    toks = re.findall(r"[MmLlHhVvQqCcZz]|-?\d*\.?\d+(?:e-?\d+)?", d)
-    subs, cur, i, cmd = [], [], 0, None
-    x = y = sx = sy = 0.0
-    def num():
-        nonlocal i
-        v = float(toks[i]); i += 1
-        return v
-    while i < len(toks):
-        t = toks[i]
-        if re.match(r"[A-Za-z]", t):
-            cmd = t; i += 1
-            if cmd in "Zz":
-                if cur: subs.append(cur); cur = []
-                x, y = sx, sy
-                continue
-        rel = cmd.islower()
-        c = cmd.upper()
-        if c == "M":
-            nx, ny = num(), num()
-            if rel: nx += x; ny += y
-            if cur: subs.append(cur)
-            cur = [(nx, ny)]; x, y = nx, ny; sx, sy = nx, ny
-            cmd = "l" if rel else "L"
-        elif c == "L":
-            nx, ny = num(), num()
-            if rel: nx += x; ny += y
-            cur.append((nx, ny)); x, y = nx, ny
-        elif c == "H":
-            nx = num()
-            if rel: nx += x
-            cur.append((nx, y)); x = nx
-        elif c == "V":
-            ny = num()
-            if rel: ny += y
-            cur.append((x, ny)); y = ny
-        elif c == "Q":
-            x1, y1, nx, ny = num(), num(), num(), num()
-            if rel: x1 += x; y1 += y; nx += x; ny += y
-            for k in range(1, steps + 1):
-                u = k / steps
-                cur.append(((1-u)**2*x + 2*(1-u)*u*x1 + u*u*nx, (1-u)**2*y + 2*(1-u)*u*y1 + u*u*ny))
-            x, y = nx, ny
-        elif c == "C":
-            x1, y1, x2, y2, nx, ny = num(), num(), num(), num(), num(), num()
-            if rel: x1 += x; y1 += y; x2 += x; y2 += y; nx += x; ny += y
-            for k in range(1, steps + 1):
-                u = k / steps
-                cur.append(((1-u)**3*x + 3*(1-u)**2*u*x1 + 3*(1-u)*u*u*x2 + u**3*nx,
-                            (1-u)**3*y + 3*(1-u)**2*u*y1 + 3*(1-u)*u*u*y2 + u**3*ny))
-            x, y = nx, ny
-    if cur: subs.append(cur)
-    return subs
-
-
-def P(pts):
-    """svg-unit points -> plan-unit points."""
-    return [(a * K, b * K) for a, b in pts]
-
-
-def svg_elements(svg):
-    out = {}
-    for gid, body in re.findall(r'<g id="([^"]+)"[^>]*>(.*?)(?=<g id=|</svg>)', svg, re.S):
-        out[gid] = body
-    return out
-
-
-def paths_in(body):
-    res = []
-    for m in re.finditer(r'<path d="([^"]+)"([^>]*)>', body):
-        res.append((m.group(1), m.group(2)))
-    return res
-
-
-# ----------------------------------------------------------------------------------------------
-#  The plan
-# ----------------------------------------------------------------------------------------------
-
-def jpg(px, py):
-    """map-requested.jpg pixel -> plan units (the jpg's grid frame starts at 17,300 and is 117.06 px a square)."""
-    return ((px - 17.0) / 117.06 * 1500.0, (py - 300.0) / 117.06 * 1500.0)
-
-
-def blob(cx, cy, rx, ry, seed, n=28, wob=0.08):
-    """A rounded irregular island or lake outline."""
-    import random
-    rng = random.Random(seed)
-    ph = [rng.uniform(0, math.tau) for _ in range(3)]
-    pts = []
-    for i in range(n):
-        a = math.tau * i / n
-        r = 1.0 + wob * (math.sin(2 * a + ph[0]) * 0.6 + math.sin(3 * a + ph[1]) * 0.3 + math.sin(5 * a + ph[2]) * 0.2)
-        pts.append((cx + math.cos(a) * rx * r, cy + math.sin(a) * ry * r))
-    return pts
+# crossings: (kind, name, river, image x, image y). Half width along the river is in WORLD units.
+BRIDGE_HALF_W = 140.0       # a fallen tree: about 8 survivors across
+FORD_HALF_W = 320.0         # a ford: a wide shallow
+CROSSINGS_PX = [("bridge", "Falls Bridge", "stream", 567, 384), ("bridge", "West Bridge", "west", 355, 617),
+                ("bridge", "Gulf Bridge", "east", 746, 614), ("ford", "Ford 1", "west", 315, 645),
+                ("ford", "Ford 2", "west", 398, 593), ("ford", "Ford 3", "east", 782, 640)]
 
 
 class Plan:
     pass
-
-
-def build():
-    svg = read_svg()
-    g = svg_elements(svg)
-    pl = Plan()
-    # --- mainland coastline (the schematic's #main path)
-    d_main = re.search(r'<path id="main" d="([^"]+)"', svg).group(1)
-    main = Polygon(P(flatten_path(d_main, 12)[0])).buffer(0)
-    # --- north region (Biscu's red outline on map-requested.jpg) and the north archipelago
-    nr_px = [(825, 383), (835, 195), (975, 102), (1163, 66), (1385, 83), (1550, 124), (1678, 230), (1692, 370), (1575, 430), (1380, 395), (1240, 372)]
-    north_region = Polygon([jpg(*p) for p in nr_px]).buffer(0)
-    pl.north_region_raw = north_region
-    # smooth the hand drawn outline a little so it reads as a coast
-    north_region = north_region.buffer(250).buffer(-250).buffer(-120).buffer(120)
-    islet_px = [(1702, 67, 40, 28), (1760, 160, 52, 36), (1830, 252, 36, 25), (1737, 325, 40, 30), (1818, 406, 32, 22)]
-    pl.north_islands = []
-    for i, (px, py, rx, ry) in enumerate(islet_px):
-        cx, cy = jpg(px, py)
-        pl.north_islands.append(Polygon(blob(cx, cy, rx / 117.06 * 1500.0 * 0.82, ry / 117.06 * 1500.0 * 0.82, 40 + i, 18, 0.12)))
-    # --- small islands from the schematic (north pair, reef islet, south pair) and the lake islet
-    coast_body = g["Coast-and-beaches"]
-    islands = []
-    for d, attrs in paths_in(coast_body):
-        if "F7D997" in attrs and "487F80" in attrs and 'stroke-width="1.7"' in attrs:
-            for sub in flatten_path(d):
-                if len(sub) >= 3:
-                    islands.append(Polygon(P(sub)).buffer(0))
-    pl.svg_islands = islands          # 2 north + 1 reef + 2 south ... (some sub shapes)
-    hyd = paths_in(g["Hydrology"])
-    pl.lake_islet = None
-    for d, a in hyd:
-        if 'fill="#F7D997"' in a and "064A72" in a:
-            pl.lake_islet = Polygon(P(flatten_path(d)[0]))
-    # --- lake: bigger, rounder, moved north (centre and radius are the dials)
-    pl.lake_c = (11950.0, 6800.0)
-    pl.lake_r = 2700.0
-    lake = Polygon(blob(pl.lake_c[0], pl.lake_c[1], pl.lake_r, pl.lake_r, 11, 64, 0.035))
-    pool = [flatten_path(d)[0] for d, a in hyd if 'fill="#6BBCE0"' in a and "1.7" in a and "stroke-width=\"1.7\"" in a]
-    pool_poly = Polygon(P(pool[0])) if pool else None
-    pl.lake = unary_union([lake, pool_poly.buffer(0)]) if pool_poly is not None else lake
-    # --- terrain polygons
-    terr = paths_in(g["Terrain"])
-    fills = {}
-    for d, a in terr:
-        m = re.search(r'fill="(#[0-9A-Fa-f]{6})"', a)
-        if m and 'fill="none"' not in a:
-            fills.setdefault(m.group(1).upper(), []).append(Polygon(P(flatten_path(d)[0])).buffer(0))
-    forests = fills["#85BE8D"]          # Great Forest, East Wood, Small Grove (in file order)
-    meadow = fills["#C0DB85"][0]
-    ridges = fills["#AFB4AD"]            # Northern Ridge, East Ridge
-    volcano = fills["#DA9473"][0]
-    pl.forests = {"Great Forest": forests[0], "East Wood": forests[1], "Small Grove": forests[2]}
-    pl.meadow = meadow
-    pl.ridges = {"Northern Ridge": ridges[0], "East Ridge": ridges[1]}
-    pl.volcano = volcano
-    # --- rivers (centre lines, svg -> plan). west outlet, east outlet, waterfall stream
-    rv = [flatten_path(d)[0] for d, a in hyd if 'stroke="#6BBCE0"' in a and 'stroke-width="17"' in a]
-    pl.river_stream, pl.river_west, pl.river_east = [P(r) for r in rv]
-    pl.river_w = 17.0 * K
-    # --- reef
-    reef = paths_in(g["Reef-and-hazards"])
-    pl.reef = [Polygon(P(flatten_path(d)[0])) for d, a in reef if "ED8676" in a]
-    # --- trails (all of them are decor; the first is the S1 -> S4 trail over the Falls Bridge)
-    trails = [flatten_path(d)[0:] for d, a in paths_in(g["Pirate-trails"]) if 'stroke-dasharray' in a]
-    pl.trails_raw = []
-    for subs in trails:
-        for sub in subs:
-            pl.trails_raw.append(P(sub))
-    pl.main_trail_raw = pl.trails_raw[0]
-    pl.crash = [P(flatten_path(d)[0]) for d, a in paths_in(g["Crash-trajectory"]) if "AB2D6B" in a and "stroke-dasharray" in a][0]
-    pl.land_main = main
-    pl.land_north = north_region
-    return pl, g
-
-
-
-
-# ----------------------------------------------------------------------------------------------
-#  Design decisions on top of the schematic (all in plan units / svg units noted)
-# ----------------------------------------------------------------------------------------------
-
-# S1 -> S4 route (svg units): the schematic's trail over the Falls Bridge, bent north around the new, bigger lake.
-ROUTE_SVG = [(89, 475), (164, 465), (251, 450), (327, 433), (412, 400), (480, 393), (566, 378), (600, 340), (640, 298), (690, 274),
-             (708, 253), (741, 251), (772, 251), (800, 254), (850, 262), (905, 278), (949, 322), (1012, 393), (1075, 398), (1141, 429), (1232, 442),
-             (1292, 476), (1350, 512), (1405, 551), (1467, 542)]
-
-# wide beaches (svg boxes): south-west hook, and the land south of the Reef Gulf
-WIDE_BEACH_SVG = [(90, 735, 340, 995), (880, 790, 1260, 995)]
-BEACH_THIN = 17.5 * K
-BEACH_WIDE = 70.0 * K
-
-# crossings: (kind, name, river, plan x, plan y, half width along the river in WORLD units)
-BRIDGE_HALF_W = 140.0       # a fallen tree: about 8 survivors across
-FORD_HALF_W = 320.0         # a ford: a wide shallow
-SOUTH_WATER = [("Small Grove spring", 6750.0, 12750.0, 4, "sips", "Steady refill."),
-               ("Crash Beach rock pool", 11250.0, 14250.0, 6, "sips", "Rain refill."),
-               ("Reef Gulf south spring", 15750.0, 12750.0, 4, "sips", "Steady refill.")]
 
 
 def read_sites():
@@ -267,69 +134,50 @@ def simplify(g, tol=18.0):
 
 
 def compute():
-    pl, g = build()
-    sites = read_sites()
-    # --- land (mainland + north region). holes (sea pockets) become water.
-    # the North Pass leads north between the two ridges; the isthmus carries it across the strait into the north region
-    isthmus = Polygon([(13650.0, 800.0), (14550.0, 800.0), (14650.0, 1900.0), (13500.0, 1900.0)])
-    land = unary_union([pl.land_main, pl.land_north, isthmus]).buffer(0)
-    pl.land = land
-    pl.isthmus = isthmus
-    nfx, nfy = 17400.0, -1300.0
-    pl.forests["North Forest"] = Polygon(blob(nfx, nfy, 2600.0, 1500.0, 77, 26, 0.12))
-    land_polys = polys_of(land)
-    holes = [Polygon(h) for p in land_polys for h in p.interiors]
-    # --- beaches: the green inner polygon is the land pulled in by a thin strip, or a wide one inside the wide-beach boxes
-    thin = land.buffer(-BEACH_THIN)
-    zone = unary_union([box(a * K, b * K, c * K, d * K) for a, b, c, d in WIDE_BEACH_SVG]).buffer(-700).buffer(700)
-    grass = thin
-    steps = 6
-    for k in range(1, steps + 1):          # the beach widens in steps inside the zones, so the edge is not a straight cut
-        zk = zone.buffer((steps - k) * 330.0)
-        inner_k = land.buffer(-(BEACH_THIN + (BEACH_WIDE - BEACH_THIN) * k / steps))
-        grass = grass.difference(zk.difference(inner_k))
-    grass = grass.buffer(150).buffer(-150).buffer(0)
-    pl.grass = grass
-    # --- rivers: the west and east outlets start at the lake shore; the waterfall stream is as drawn
-    lake = pl.lake
-    cx, cy = pl.lake_c
-    def to_lake(pts, first=True):
-        pts = list(pts)
-        p0 = pts[0]
-        a = math.atan2(p0[1] - cy, p0[0] - cx)
-        edge = (cx + math.cos(a) * pl.lake_r * 0.97, cy + math.sin(a) * pl.lake_r * 0.97)
-        return [edge] + pts
-    rw = to_lake(pl.river_west)
-    # the east outlet: drop the part that is inside the lake now
-    east_line = LineString(pl.river_east)
-    east_out = east_line.difference(lake)
-    east_pts = list(east_out.geoms[-1].coords) if hasattr(east_out, "geoms") else list(east_out.coords)
-    re_ = to_lake(east_pts)
-    pl.rivers = {"stream": pl.river_stream, "west": rw, "east": re_}
+    t = trace()
+    pl = Plan()
+    conv = lambda g: Polygon(P(g.exterior.coords)).buffer(0)
+    lake = Polygon(P(LAKE_PX)).buffer(250).buffer(-250)
+    land = [conv(g) for g in t["land"]]
+    pl.land = unary_union([land[0], lake.buffer(100)])
+    pl.land = max(polys_of(pl.land), key=lambda p: p.area)
+    pl.islands = [i for i in land[1:] if not i.intersects(pl.land)]
+    pl.lake = lake.difference(Polygon(P(LAKE_ISLET_PX))) if False else lake
+    pl.lake_islet = Polygon(P(LAKE_ISLET_PX))
+    c = lake.centroid
+    pl.lake_c = (c.x, c.y)
+    beach = unary_union([conv(g) for g in t["beach"]]).buffer(30)
+    pl.grass = unary_union([pl.land] + pl.islands).difference(beach).buffer(-20).buffer(20)
+    ridges = {}
+    for g in t["ridge"]:
+        rp = conv(g)
+        x = rp.centroid.x
+        name = "Northern Ridge" if x < P1(640, 0)[0] else ("Windward Steps" if rp.centroid.y > P1(0, 520)[1] else "East Ridge")
+        k, n = name, 2
+        while k in ridges:
+            k, n = "%s %d" % (name, n), n + 1
+        ridges[k] = rp
+    pl.ridges = ridges
+    pl.forests = {n: Polygon(P(v)) for n, v in FOREST_PX.items()}
+    pl.meadow = Polygon(P(MEADOW_PX))
+    pl.volcano = Polygon(P(VOLCANO_PX))
+    pl.reef = [Polygon(P(v)) for v in REEF_PX]
+    pl.trails_raw = [P(v) for v in TRAILS_PX]
+    pl.crash = P(CRASH_PX)
+    pl.rivers = {k: P(v) for k, v in RIVERS_PX.items()}
+    pl.river_w = pl_river_w
     pl.river_polys = {k: river_poly(v, pl.river_w) for k, v in pl.rivers.items()}
-    # --- crossings
-    def snap_on(river, x, y):
+    cross = []
+    for kind, name, river, ix, iy in CROSSINGS_PX:
         ln = LineString(pl.rivers[river])
-        d = ln.project(Point(x, y))
+        d = ln.project(Point(P1(ix, iy)))
         p = ln.interpolate(d)
-        q = ln.interpolate(min(d + 60.0, ln.length))
-        q0 = ln.interpolate(max(d - 60.0, 0))
+        q, q0 = ln.interpolate(min(d + 60.0, ln.length)), ln.interpolate(max(d - 60.0, 0))
         tx, ty = q.x - q0.x, q.y - q0.y
         n = math.hypot(tx, ty) or 1.0
-        return p.x, p.y, tx / n, ty / n
-    S = {s["name"]: s for s in sites}
-    fall_x, fall_y = 741 * K, 251 * K      # the Falls Bridge sits on the route where it crosses the stream
-    cross = []
-    for kind, name, river, sx, sy in [("bridge", "Falls Bridge", "stream", fall_x, fall_y),
-                                      ("bridge", "West Bridge", "west", S["West Bridge"]["x"], S["West Bridge"]["y"]),
-                                      ("bridge", "Gulf Bridge", "east", S["Gulf Bridge"]["x"], S["Gulf Bridge"]["y"]),
-                                      ("ford", "Ford 1", "west", S["Ford 1"]["x"], S["Ford 1"]["y"]),
-                                      ("ford", "Ford 2", "west", S["Ford 2"]["x"], S["Ford 2"]["y"]),
-                                      ("ford", "Ford 3", "east", S["Ford 3"]["x"], S["Ford 3"]["y"])]:
-        px, py, tx, ty = snap_on(river, sx, sy)
-        cross.append(dict(kind=kind, name=name, x=px, y=py, tx=tx, ty=ty, half_w=BRIDGE_HALF_W if kind == "bridge" else FORD_HALF_W))
+        cross.append(dict(kind=kind, name=name, x=p.x, y=p.y, tx=tx / n, ty=ty / n, half_w=BRIDGE_HALF_W if kind == "bridge" else FORD_HALF_W))
     pl.cross = cross
-    return pl, g, sites
+    return pl, None, read_sites()
 
 
 def crossing_rect(c, scale, extra=0.0):
@@ -343,8 +191,10 @@ def crossing_rect(c, scale, extra=0.0):
         pts.append((c["x"] + tx * hw * sx + nx * hl * sy, c["y"] + ty * hw * sx + ny * hl * sy))
     return Polygon(pts)
 
-pl_river_w = 17.0 * K
 
+
+
+pl_river_w = RIVER_PX / 71.35 * 1500.0
 
 
 # ----------------------------------------------------------------------------------------------
@@ -363,7 +213,7 @@ ROUTE_ENDS = {}      # filled in by compute_route(): the snapped S1 and S4 spawn
 
 
 def route_plan(pl):
-    pts = [(x * K, y * K) for x, y in ROUTE_SVG]
+    pts = P(ROUTE_PX)
     if ROUTE_ENDS:
         pts[0] = ROUTE_ENDS["S1"]
         pts[-1] = ROUTE_ENDS["S4"]
@@ -394,7 +244,7 @@ def analyse(pl, sites, scale):
 
 def render(pl, sites, scale, path, extra=None, width=1700):
     from PIL import Image, ImageDraw, ImageFont
-    x0, y0, x1, y1 = -600.0, -4300.0, 24400.0, 16300.0
+    x0, y0, x1, y1 = P1(40, 79) + P1(1182, 1008)
     k = width / (x1 - x0)
     W, Hh = width, int((y1 - y0) * k)
     im = Image.new("RGB", (W, Hh), "#a6d4df")
@@ -409,7 +259,7 @@ def render(pl, sites, scale, path, extra=None, width=1700):
     def line(pts, col, w=2):
         d.line([tp(*p) for p in pts], fill=col, width=w, joint="curve")
     fill(pl.land.buffer(450), "#c6e9e7")
-    for isl in pl.svg_islands + pl.north_islands:
+    for isl in pl.islands:
         fill(isl.buffer(260), "#c6e9e7"); fill(isl, "#f7d997", "#487f80")
     fill(pl.land, "#f7d997", "#487f80")
     fill(pl.grass, "#e2eabd")
@@ -462,23 +312,10 @@ def inside_point(land, x, y, depth):
 
 
 def shore_point(land, x, y, depth):
-    """Nearest shoreline point to (x, y), moved `depth` towards the land."""
+    """The spot nearest to (x, y) that is at least `depth` in from the shoreline."""
     from shapely.ops import nearest_points
-    p = Point(x, y)
-    bd = land.boundary
-    q = nearest_points(bd, p)[0]
-    # inward direction: try both sides of the boundary
-    for dx, dy in [(1, 0), (-1, 0), (0, 1), (0, -1), (0.7, 0.7), (-0.7, 0.7), (0.7, -0.7), (-0.7, -0.7)]:
-        pass
-    best = None
-    for ang in range(0, 360, 15):
-        a = math.radians(ang)
-        c = (q.x + math.cos(a) * depth, q.y + math.sin(a) * depth)
-        if land.contains(Point(c)) and land.boundary.distance(Point(c)) > depth * 0.9:
-            dd = math.dist(c, (x, y))
-            if best is None or dd < best[0]:
-                best = (dd, c)
-    return best[1] if best else (q.x, q.y)
+    q = nearest_points(land.buffer(-depth), Point(x, y))[0]
+    return (q.x, q.y)
 
 
 def place(pl, sites, scale):
@@ -502,10 +339,9 @@ def place(pl, sites, scale):
     f4 = S["Central Lake spot 4"]
     from shapely.ops import nearest_points
     q = nearest_points(pl.lake.exterior, Point(f4["x"], f4["y"]))[0]
-    cx, cy = pl.lake_c
-    ux, uy = q.x - cx, q.y - cy
-    n = math.hypot(ux, uy)
-    ux, uy = ux / n, uy / n
+    ux, uy = max(((math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(0, 360, 10)),
+                 key=lambda u: (not pl.lake.contains(Point(q.x + u[0] * 120, q.y + u[1] * 120)),
+                                Point(q.x + u[0] * 200, q.y + u[1] * 200).distance(pl.lake)))
     out["fish_shore"] = (q.x, q.y)
     out["fish_out"] = (ux, uy)          # unit vector pointing away from the lake centre
     return out
@@ -513,19 +349,13 @@ def place(pl, sites, scale):
 
 def regions(pl):
     """Named areas for the on-screen label: polygons first, then the nearest labelled point."""
-    polys = []
-    for n, f in pl.forests.items():
-        polys.append((n, f))
-    polys += [("Big Berry Meadow", pl.meadow), ("Northern Ridge", pl.ridges["Northern Ridge"]), ("East Ridge", pl.ridges["East Ridge"]),
-              ("Volcano", pl.volcano), ("Central Lake", pl.lake), ("North Region", pl.land_north), ("North Pass", pl.isthmus.union(Point(13335, 3075).buffer(900)))]
+    polys = [(n, f) for n, f in pl.forests.items()]
+    polys += [("Big Berry Meadow", pl.meadow)] + [(n.rstrip(" 0123456789"), r) for n, r in pl.ridges.items()]
+    polys += [("Volcano", pl.volcano), ("Central Lake", pl.lake)]
     return polys
 
 
-AREA_POINTS = [("Great Forest", 5535, 4635), ("East Wood", 18000, 7155), ("Small Grove", 7290, 12945), ("Crash Beach", 11400, 14760), ("West Notch", 3030, 5000),
-               ("West Bay", 3165, 9525), ("Southwest Hook", 3000, 14300), ("Hook Bay", 5500, 14400), ("Reef Gulf", 16320, 10095), ("Gulf Shore", 14500, 12200),
-               ("East Coast", 21500, 9200), ("North Pass", 13335, 3075), ("Pirate camp", 4935, 3960), ("Lakeside", 13680, 6165), ("Waterfall", 11100, 3795),
-               ("Big Berry Meadow", 8685, 11355), ("South Beach", 7245, 14820), ("Central Plain", 8000, 8000), ("South Meadows", 12000, 12000),
-               ("North Archipelago", 22000, 0), ("North Region", 17000, -1000), ("North Bay", 12000, 500), ("Volcano", 16755, 4230), ("Open sea", 12000, 20000)]
+AREA_POINTS = [(n,) + tuple(round(v) for v in P1(x, y)) for n, x, y in [('Great Forest', 307, 480), ('East Wood', 915, 560), ('Small Grove', 385, 835), ('Crash Beach', 555, 945), ('West Notch', 150, 470), ('West Bay', 190, 690), ('Southwest Hook', 170, 900), ('Hook Bay', 305, 930), ('Reef Gulf', 810, 710), ('Gulf Beach', 745, 860), ('East Coast', 1050, 660), ('North Pass', 685, 365), ('Pirate camp', 282, 412), ('Lakeside', 700, 590), ('Waterfall', 585, 400), ('Big Berry Meadow', 440, 760), ('South Beach', 450, 935), ('Central Plain', 430, 660), ('South Meadows', 620, 780), ('Whistling Keys', 950, 160), ('North Reach', 625, 225), ('Windward Steps', 1100, 510), ('Volcano', 835, 440), ('Open sea', 600, 1100)]]
 
 
 def trees_in(poly, spacing, seed):
@@ -578,10 +408,10 @@ def checks(pl, sites, scale, spots):
         lines.append(("PASS  " if good else "FAIL  ") + name + (("  " + extra) if extra else ""))
     for i, sp in enumerate(spots["spawns"]):
         mark(f"spawn S{i + 1} is on walkable ground, in the main connected area (passages >= {MIN_PASSAGE:.0f} wide)", inw(sp))
-    targets = [("Great Forest", (5535, 4635)), ("East Wood", (18000, 7155)), ("Small Grove", (7290, 12945)), ("Big Berry Meadow", (8685, 11355)),
-               ("Crash Beach", (11400, 14500)), ("West Notch", (3030, 5000)), ("Pirate camp", (4935, 3960)), ("Lakeside", (14900, 6900)),
-               ("North Pass", (13335, 3075)), ("North Region", (17000, -600)), ("North Forest", (17400, -1300)), ("Southwest Hook", (3000, 14300)),
-               ("Gulf shore", (14500, 12200)), ("East coast", (21500, 9200)), ("Volcano foot", (16755, 6200))]
+    targets = [(n, P1(x, y)) for n, x, y in [("Great Forest", 307, 480), ("East Wood", 915, 560), ("Small Grove", 385, 835), ("Big Berry Meadow", 440, 760),
+               ("Crash Beach", 540, 905), ("West Notch", 180, 470), ("Pirate camp", 282, 420), ("Lakeside", 700, 570), ("North Pass", 687, 340),
+               ("North Reach", 625, 225), ("Crash path coast", 330, 325), ("Southwest Hook", 170, 778), ("Gulf beach", 745, 840),
+               ("East coast", 1050, 660), ("Volcano foot", 835, 510), ("Windward Steps", 1090, 570)]]
     for n, pt in targets:
         mark(f"area reachable on foot: {n}", inw(pt))
     for i, pt in enumerate(spots["palms"]):
@@ -611,7 +441,7 @@ def checks(pl, sites, scale, spots):
 def report(pl, sites, scale, spots, wk):
     mainland = affinity.scale(pl.land, xfact=scale, yfact=scale, origin=(0, 0))
     b = mainland.bounds
-    allb = unary_union([pl.land] + pl.svg_islands + pl.north_islands).bounds
+    allb = unary_union([pl.land] + pl.islands).bounds
     return {
         "scale": scale,
         "route_len_plan": route_len(route_plan(pl)),
@@ -632,21 +462,21 @@ def emit(pl, sites, scale, spots):
             line = "static var " + line[6:]
         out.append(line)
     w("extends RefCounted")
-    w("## Made by tools/gen_island_map.py from docs/maps/map-schematic.svg + island-sites.csv. Do not edit by hand:")
+    w("## Made by tools/gen_island_map.py from docs/maps/map-reef-gulf.png + island-sites.csv. Do not edit by hand:")
     w("## change the script (or the plan files) and run it again. All coordinates are PLAN units (1,500 = one grid square);")
     w("## the game multiplies them by T.MAP_SCALE (one number) to get world units. Polygons are flat [x, y, x, y ...] lists.")
     w("")
     L = route_len(route_plan(pl))
     w(f"const ROUTE_PLAN_LEN := {L:.1f}          # S1 to S4 along the trail over the Falls Bridge, in plan units")
     w(f"const RECOMMENDED_SCALE := {scale:.6f}   # 93,600 world units / ROUTE_PLAN_LEN (= 12 minutes at 130 units/s)")
-    allg = unary_union([pl.land.buffer(700)] + [i.buffer(700) for i in pl.svg_islands + pl.north_islands])
+    allg = unary_union([pl.land.buffer(700)] + [i.buffer(700) for i in pl.islands])
     b = allg.bounds
     w(f"const BOUNDS := Rect2({b[0]:.0f}, {b[1]:.0f}, {b[2] - b[0]:.0f}, {b[3] - b[1]:.0f})")
     w("")
     w("# --- ground (drawn bottom to top) ---")
-    w("const HALO := " + fmt_list(clean(unary_union([pl.land.buffer(520)] + [i.buffer(300) for i in pl.svg_islands + pl.north_islands]), 30)))
+    w("const HALO := " + fmt_list(clean(unary_union([pl.land.buffer(520)] + [i.buffer(300) for i in pl.islands]), 30)))
     w("const LAND := " + fmt_list(clean(pl.land, 10)))
-    w("const ISLETS := " + fmt_list([simplify(i, 6) for i in pl.svg_islands + pl.north_islands]))
+    w("const ISLETS := " + fmt_list([simplify(i, 6) for i in pl.islands]))
     w("const GRASS := " + fmt_list(clean(pl.grass, 14)))
     w("const MEADOW := " + fmt_list(clean(pl.meadow, 8)))
     names = list(pl.forests.keys())
@@ -693,7 +523,7 @@ def emit(pl, sites, scale, spots):
     w("")
     tr = []
     for i, (n, f) in enumerate(pl.forests.items()):
-        tr += trees_in(f, 330.0 if n != "North Forest" else 380.0, 100 + i)
+        tr += trees_in(f, 330.0, 100 + i)
     w("# placeholder trees inside the forests: x, y, size")
     w("const TREES := PackedFloat32Array([" + ",".join(f"{x:.0f},{y:.0f},{z}" for x, y, z in tr) + "])")
     return "\n".join(out) + "\n"
@@ -720,8 +550,6 @@ def all_sites(pl, sites, spots):
             n = math.hypot(ux, uy)
             x, y = q.x + ux / n * 380.0, q.y + uy / n * 380.0
         out.append((s_["type"], s_["name"], x, y, s_["cap"], s_["unit"]))
-    for n, x, y, cap, unit, note in SOUTH_WATER:
-        out.append(("Drinking water", n, x, y, str(cap), unit))
     return out
 
 

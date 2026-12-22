@@ -1,11 +1,11 @@
 # The full-size walkable island (test build)
 
-Built from `maps/map-schematic.svg`, `maps/island-sites.csv` and Biscu's confirmed changes (north region, ~6 northern islets, bigger rounder Central Lake moved north, wide beaches at the SW hook and south of Reef Gulf, 3 southern water spots). Placeholder art only.
+Built from Biscu's Reef Gulf level design, `maps/map-reef-gulf.png` (16 x 13 grid, rows -1 to 11), which is the authoritative layout. `maps/map-schematic.svg` and the files in the map pack's "Earlier layout" folder are older drafts and are not used for the shape. Site coordinates are in `maps/island-sites.csv` (the 18 December updated list, which matches the picture). Placeholder art only.
 
 ## The one number
-- `T.MAP_SCALE` (scripts/tune.gd) = **4.10767** world units per plan unit. Everything in the map is stored in plan units (1 grid square = 1,500) and scaled at load, so resizing the island = changing this one number.
-- Chosen so that the trail S1 (west beach) to S4 (east beach) over the Falls Bridge is **93,600 units = 12 minutes at 130 u/s**. The route on the plan is 22,786.6 plan units long.
-- Final island size (mainland + north region): about **87,250 x 75,650 units**; with the six northern islets about 92,500 x 76,830. Land about 4,191 M units squared, walkable about 3,238 M.
+- `T.MAP_SCALE` (scripts/tune.gd) = **3.984802** world units per plan unit. Everything in the map is stored in plan units (1 grid square = 1,500) and scaled at load, so resizing the island = changing this one number.
+- Chosen so that the trail S1 (west beach) to S4 (east beach) over the Falls Bridge is **93,600 units = 12 minutes at 130 u/s**. The route on the plan is 23,489 plan units (the picture itself says 23,601) long.
+- Final island size (mainland, including North Reach): about **89,220 x 72,500 units**; with the islets about 90,220 x 72,500. Land about 3,656 M units squared, walkable about 2,996 M.
 
 ## Walking speed 150 -> 130 u/s: what it touches
 - Changes only trip time and chase time (everyone is slower in real time).
@@ -27,6 +27,6 @@ Mountains, volcano, lake, sea and rivers block. Fords (320 wide) and bridges (14
 - `--jump-spawn=N` / `--jump-at=X,Y` (plan units) start a test run at that place (screenshots).
 
 ## How it is made
-- `tools/gen_island_map.py` reads the plan files and writes `scripts/map_data.gd` and `maps/walkable-map.png` (overview). Run `python tools/gen_island_map.py` (writes) or `--check` (only checks). Do not hand-edit map_data.gd.
+- `tools/trace_map.py` reads coast, ridges and beaches from the picture by colour; lake, rivers, forests, volcano, reef and trails are hand traced in `gen_island_map.py` (image pixels). `tools/gen_island_map.py` combines them with the site list and writes `scripts/map_data.gd` and `maps/walkable-map.png` (overview). Run `python tools/gen_island_map.py` (writes) or `--check` (only checks). Do not hand-edit map_data.gd.
 - `scripts/island_map.gd` scales the data, does collision (`walkable`, `move`), area names, and draws only what is near the screen (terrain baked per 12,288-unit chunk when first seen).
 - Protocol is now 6 and the save version 2: old servers and old saves do not match. Use the "Host a test island on this PC" button; the server is not redeployed in this step.

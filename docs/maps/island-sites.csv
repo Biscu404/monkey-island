@@ -12,10 +12,10 @@ Drinking water,Ford 2,F6,7650,7965,6,sips,,Shallow crossing. Rain refill.
 Drinking water,Ford 3,K6,15645,8790,6,sips,,Shallow crossing. Rain refill.
 Drinking water,Great Forest spring,D4,5565,5265,5,sips,,Steady refill.
 Drinking water,East Wood spring,M6,18585,7830,4,sips,,Steady refill.
-Drinking water,Waterfall pool,H3,11070,4260,20,sips,,Rain refill.
+Drinking water,Waterfall pool,H3,11070,4260,20,sips,,Falls inlet at the lake edge. Direct waterfall inflow. Existing 20-sip rain reserve retained.
 Drinking water,Central Lake,H6,11835,8505,20,sips,,Rain refill.
 Berries,Big Berry Meadow,F8,8685,11355,12,bushes,,
-Berries,Lakeside,J5,13680,6165,5,bushes,,
+Berries,Lakeside,K5,15030,6225,5,bushes,,
 Berries,West arm,B5,2640,6375,3,bushes,,
 Berries,North cliffs,G3,9945,3570,2,bushes,,
 Coconuts,Southwest hook,C10,3405,14505,7,fruiting palms,,
@@ -28,10 +28,10 @@ Crab rocks,South beach,E10,7245,14820,3,crabs,,
 Crab rocks,Southwest hook,B10,2670,14490,3,crabs,,
 Crab rocks,East coast,O7,21615,9780,2,crabs,,
 Crab rocks,West Notch,B4,2775,4635,2,crabs,,
-Fishing,Central Lake spot 1,F5,8880,7260,24,fish,Central Lake,Shared stock. Capacity listed once per area.
-Fishing,Central Lake spot 2,I5,12345,6525,,fish,Central Lake,Shared stock. Capacity listed once per area.
-Fishing,Central Lake spot 3,I6,12570,8265,,fish,Central Lake,Shared stock. Capacity listed once per area.
-Fishing,Central Lake spot 4,H7,11130,9255,,fish,Central Lake,Shared stock. Capacity listed once per area.
+Fishing,Central Lake spot 1,G5,9090,7260,24,fish,Central Lake,Shared stock. Capacity listed once per area.
+Fishing,Central Lake spot 2,I3,12960,4440,,fish,Central Lake,Shared stock. Capacity listed once per area.
+Fishing,Central Lake spot 3,I6,13365,8355,,fish,Central Lake,Shared stock. Capacity listed once per area.
+Fishing,Central Lake spot 4,H6,11130,8985,,fish,Central Lake,Shared stock. Capacity listed once per area.
 Fishing,Reef Gulf spot 1,J8,14640,10650,18,big fish,Reef Gulf,Shared stock. Capacity listed once per area.
 Fishing,Reef Gulf spot 2,L7,17100,10440,,big fish,Reef Gulf,Shared stock. Capacity listed once per area.
 Fishing,Reef Gulf spot 3,M8,18690,11340,,big fish,Reef Gulf,Shared stock. Capacity listed once per area.
@@ -52,12 +52,10 @@ Luggage,Bag 5,G7,10095,10140,,,,
 Luggage,Bag 6,H8,11475,10980,,,,
 Luggage,Bag 7,H9,10725,12870,,,,
 Luggage,Bag 8,G10,9975,13950,,,,
-Bridge,Falls Bridge,H4,11115,5175,,,,Pirate ruins. Choke point.
-Bridge,West Bridge,E6,6645,8310,,,,Pirate ruins. Choke point.
-Bridge,Gulf Bridge,J6,14895,8220,,,,Pirate ruins. Choke point.
+Bridge,Falls Bridge,H3,11100,3300,,,,Natural rock steps above the waterfall. Choke point.
+Bridge,West Bridge,E6,6645,8310,,,,Natural fallen log. Choke point.
+Bridge,Gulf Bridge,J6,14895,8220,,,,Natural rock steps. Choke point.
 Pass,North Pass,I3,13335,3075,,,,Choke point.
-Pier,North Pier,M7,18810,9870,,,,Pirate ruins.
-Pier,South Pier,L9,16875,12090,,,,Pirate ruins.
 Ruins,Pirate camp,D3,4935,3960,,,,
 Wreck,Sunken pirate ship,B2,2970,2925,,,,
 Area reference,Volcano,L3,16755,4230,,,,Reference point only.
@@ -65,7 +63,6 @@ Area reference,River source,H2,10905,2130,,,,Reference point only.
 Area reference,Waterfall,H3,11100,3795,,,,Reference point only.
 Area reference,Lake Islet,H5,11085,7035,,,,Reference point only.
 Area reference,Reef Islet,M9,19065,12345,,,,Reference point only.
-Area reference,North Islets,P2,22665,2715,,,,Reference point only.
 Area reference,South Islets,O10,21630,14325,,,,Reference point only.
 Area reference,Coral reef,K8,16140,11160,,,,Reference point only.
 Area reference,Sharks,N9,20355,12570,,,,Reference point only.
@@ -75,3 +72,46 @@ Area reference,Small Grove,E9,7290,12945,,,,Reference point only.
 Area reference,Crash Beach,H10,11400,14760,,,,Reference point only.
 Area reference,West Bay,C7,3165,9525,,,,Reference point only.
 Area reference,Reef Gulf,K7,16320,10095,,,,Reference point only.
+Drinking water,North spring,L1,17565,555,5,sips,,North Reach. Steady refill. Proposed capacity.
+Drinking water,Grove spring,E9,6990,12390,4,sips,,Small Grove. Steady refill.
+Drinking water,Crash Beach rain pool,H10,11730,14085,6,sips,,Behind Crash Beach. Rain refill.
+Drinking water,Gulf spring,K9,15945,13215,4,sips,,Gulf Beach. Steady refill.
+Berries,North Reach,I-1,13185,-1665,6,bushes,,Proposed capacity.
+Crab rocks,Isle 3,P0,22890,-135,3,crabs,,North Archipelago. Proposed capacity.
+Debris,North Reach plane debris,I0,12255,-885,1,pickups,,One-time plane scrap. Proposed capacity.
+Cover rock,North Reach rock 1,H0,11265,-330,0,pickups,,Cover only.
+Cover rock,North Reach rock 2,I0,13020,-1110,0,pickups,,Cover only.
+Cover rock,North Reach rock 3,J0,14610,-240,0,pickups,,Cover only.
+Cover rock,North Reach rock 4,L1,17055,855,0,pickups,,Cover only.
+Cover rock,North Reach rock 5,M0,18105,-915,0,pickups,,Cover only.
+Cover rock,North Reach rock 6,M1,19230,1275,0,pickups,,Cover only.
+Palm,North Reach palm 1,H0,11145,-780,0,pickups,,Non-fruiting palm.
+Palm,North Reach palm 2,H0,11880,-1485,0,pickups,,Non-fruiting palm.
+Palm,North Reach palm 3,I-1,12660,-1650,0,pickups,,Non-fruiting palm.
+Palm,North Reach palm 4,I0,13320,-840,0,pickups,,Non-fruiting palm.
+Palm,North Reach palm 5,J0,14325,-990,0,pickups,,Non-fruiting palm.
+Palm,North Reach palm 6,J0,14970,-240,0,pickups,,Non-fruiting palm.
+Palm,North Reach palm 7,K0,16335,-705,0,pickups,,Non-fruiting palm.
+Palm,North Reach palm 8,L0,17010,-960,0,pickups,,Non-fruiting palm.
+Palm,North Reach palm 9,L1,17805,1395,0,pickups,,Non-fruiting palm.
+Palm,North Reach palm 10,M0,18630,-1215,0,pickups,,Non-fruiting palm.
+Palm,North Reach palm 11,M1,19275,135,0,pickups,,Non-fruiting palm.
+Palm,North Reach palm 12,N1,19740,1140,0,pickups,,Non-fruiting palm.
+Area reference,North Reach,K1,16035,90,0,pickups,,Reference point only.
+Area reference,Gulf Beach,J9,14760,13440,0,pickups,,Reference point only.
+Area reference,North Archipelago,P2,22665,2715,0,pickups,,Reference point only.
+Island,Isle 1,N-1,20415,-2055,0,pickups,,North Archipelago. 2 non-fruiting palms.
+Palm,Isle 1 palm 1,N-1,20265,-2100,0,pickups,,Non-fruiting palm.
+Palm,Isle 1 palm 2,N-1,20550,-2100,0,pickups,,Non-fruiting palm.
+Island,Isle 2,O0,21645,-1260,0,pickups,,North Archipelago. 1 non-fruiting palm.
+Palm,Isle 2 palm 1,O0,21645,-1305,0,pickups,,Non-fruiting palm.
+Island,Isle 3,P0,22740,-315,0,pickups,,North Archipelago. 2 non-fruiting palms. Crab pile listed separately.
+Palm,Isle 3 palm 1,P0,22590,-435,0,pickups,,Non-fruiting palm.
+Palm,Isle 3 palm 2,P0,22875,-435,0,pickups,,Non-fruiting palm.
+Island,Isle 4,O1,21930,885,0,pickups,,North Archipelago. 1 non-fruiting palm.
+Palm,Isle 4 palm 1,O1,21930,840,0,pickups,,Non-fruiting palm.
+Island,Isle 5,P2,22665,2715,0,pickups,,North Archipelago. 2 non-fruiting palms.
+Palm,Isle 5 palm 1,P2,22515,2670,0,pickups,,Non-fruiting palm.
+Palm,Isle 5 palm 2,P2,22800,2670,0,pickups,,Non-fruiting palm.
+Island,Isle 6,O3,21810,3990,0,pickups,,North Archipelago. 1 non-fruiting palm.
+Palm,Isle 6 palm 1,O3,21810,3945,0,pickups,,Non-fruiting palm.

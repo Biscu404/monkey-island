@@ -462,7 +462,7 @@ func _run() -> void:
 		check(absf(d - 7800.0) < 80.0, "60 s of walking covers about 7,800 units (%s): %d" % ["straight" if dir.y == 0.0 else "diagonal", int(d)])
 	ann.input = Vector2.ZERO
 	# solid things stop you
-	var lake_c: Vector2 = Vector2(11950.0, 6800.0) * m.scale
+	var lake_c: Vector2 = Vector2(11025.0, 7590.0) * m.scale
 	check(not m.walkable(lake_c), "the Central Lake blocks walking")
 	check(not m.walkable(m.spawns[0] + Vector2(-3000, 0)), "the sea blocks walking")
 	var mv: Vector2 = m.move(m.spawns[0], Vector2(-9000, 0))

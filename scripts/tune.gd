@@ -142,9 +142,9 @@ const FX_TTL := 0.8                 # how long a hit/miss/block/parry marker sta
 
 # --- Map ------------------------------------------------------------------------
 # The island is data (scripts/map_data.gd, made by tools/gen_island_map.py). This ONE number turns the plan's
-# units into world units: change it and the whole island grows or shrinks. 4.10767 = 93,600 world units
-# (12 minutes at MOVE_SPEED) divided by the S1 -> S4 route length on the plan (22,786.6).
-const MAP_SCALE := 4.10767
+# units into world units: change it and the whole island grows or shrinks. 3.984802 = 93,600 world units
+# (12 minutes at MOVE_SPEED) divided by the S1 -> S4 route length on the plan (23,489).
+const MAP_SCALE := 3.984802
 const WALK_MINUTES := 12.0          # the target for the S1 -> S4 walk
 # After dying you wait, then start a new survivor at one of the 8 beach spawns.
 const RESPAWN_COOLDOWN := 120.0     # real seconds

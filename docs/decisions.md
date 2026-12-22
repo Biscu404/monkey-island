@@ -40,4 +40,5 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Crafting: a dedicated crafting table. Building: open the crafting wheel, pick a blueprint, place the outline on the ground, bring materials into it. The materials list "looks good for now"; to be discussed separately.
 
 ## Full-size island test build (2026-12-22; details in full-island.md)
-- Normal walk speed is 130 u/s (was 150). The map scale is one number, `T.MAP_SCALE` = 4.10767, so S1 to S4 along the trail is 93,600 units = 12 minutes. Biscu judges the size by walking it in the test build.
+- Normal walk speed is 130 u/s (was 150). The map scale is one number, `T.MAP_SCALE` = 3.984802, so S1 to S4 along the trail is 93,600 units = 12 minutes. Biscu judges the size by walking it in the test build.
+- 2026-12-22, Biscu: the authoritative layout is the Reef Gulf level design, `maps/map-reef-gulf.png` (16x13 grid). The 16x11 schematic is an older draft.

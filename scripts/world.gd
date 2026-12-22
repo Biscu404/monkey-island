@@ -1470,6 +1470,8 @@ func _bot_think(dt: float) -> Vector2:
 func _nearest_other() -> Dictionary:
 	var best := {}
 	var bd := 99999.0
+	if S.is_empty():
+		return best   # not joined yet
 	var me: Dictionary = S.players.get(my_name, {})
 	if me.is_empty():
 		return best
@@ -1791,7 +1793,9 @@ func _draw_overlay() -> void:
 	# labels on top of everything
 	for nm in S.players:
 		var p: Dictionary = S.players[nm]
-		var head: Vector2 = disp.get(nm, p.pos) + Vector2(0, -40)
+		# drawn around the head (see _local): far from (0, 0) the bubble and bar shapes would fail to triangulate
+		ci.draw_set_transform(disp.get(nm, p.pos) + Vector2(0, -40))
+		var head := Vector2.ZERO
 		Art.text(ci, head, nm + (" (asleep)" if p.asleep else "") + (" (DOWN)" if p.down else ""), 10, Color("ff8a80") if p.down else Color.WHITE)
 		if p.down:
 			var bw := 40.0
@@ -1807,6 +1811,7 @@ func _draw_overlay() -> void:
 			Art.text(ci, head + Vector2(0, -26), p.act_label + "...", 9, Color("fff3c4"))
 		if bubbles.has(nm) and bubbles[nm].until > clock:
 			Art.bubble(ci, head + Vector2(0, -12 - (26 if p.act != "" else 0)), bubbles[nm].text)
+		ci.draw_set_transform(Vector2.ZERO)
 
 
 ## Rising combat words.
