@@ -18,6 +18,10 @@ A plane has crashed; survivors wash up on one persistent island with too little 
 | `skills-design.md` | The 8 skills, 20 levels, milestones, perks |
 | `combat.md` | Strike, guard, step combat |
 | `art-direction.md` + `art/` | Pixel-art style, art kit, art to-dos |
+| [Art handoff](art-handoff.md) | Start here for art work. Responsibilities, approved colour direction and next review |
+| [Pixel art production plan](pixel-art-production-plan.md) | Approved workflow, proposed survivor scale trials and production checks |
+| [Vegetation guide](vegetation-art-guide.md) | Visual reference notes, modular trees and open palm review |
+| [Palm study 01](prompts/palm-trees-01.md) | Approved historical prompt for the first three crowns |
 | `critique-verdicts.md` | Biscu's yes/no on the 118 critique proposals |
 | `playbook.md` | Sourced game-design playbook (read before design or tech decisions) |
 | `hosting.md` | How the server is hosted |
