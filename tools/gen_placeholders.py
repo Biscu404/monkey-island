@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Paints the placeholder art for materials, cooked fish and builds, one PNG each, in the island's muted colours.
+A file that already exists is left alone, so an artist's replacement is never painted over (--force repaints all).
+
+    python tools/gen_placeholders.py
+"""
+import os, random, sys
+from PIL import Image, ImageDraw
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+INK = (34, 30, 26, 255)
+WOOD, WOOD_D, WOOD_L = (122, 92, 62), (84, 64, 42), (150, 118, 80)
+STONE, STONE_D, STONE_L = (132, 132, 126), (96, 96, 92), (170, 168, 156)
+LEAF, LEAF_D, LEAF_L = (96, 126, 66), (62, 88, 48), (134, 160, 84)
+MOSS, MOSS_L = (110, 138, 62), (150, 170, 86)
+DRY, DRY_D, DRY_L = (188, 160, 96), (146, 120, 70), (214, 192, 128)
+FISH, FISH_D = (176, 126, 74), (122, 82, 50)
+FLAME, FLAME_M, FLAME_L = (206, 92, 46), (232, 142, 58), (250, 208, 110)
+ASH, CHAR = (150, 146, 138), (52, 44, 38)
+
+
+def outline(img):
+    """A one-pixel dark edge round whatever was drawn, so it reads on any ground."""
+    px = img.load()
+    w, h = img.size
+    edge = []
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] == 0 and any(0 <= x + i < w and 0 <= y + j < h and px[x + i, y + j][3] > 0 and px[x + i, y + j] != INK
+                                        for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                edge.append((x, y))
+    for p in edge:
+        px[p] = INK
+    return img
+
+
+def canvas(w, h):
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    return img, ImageDraw.Draw(img)
+
+
+def branch():
+    img, d = canvas(16, 16)
+    d.line((2, 12, 13, 4), fill=WOOD, width=2)
+    d.line((6, 9, 5, 4), fill=WOOD_D, width=1)
+    d.line((9, 7, 13, 9), fill=WOOD_D, width=1)
+    d.line((3, 11, 12, 4), fill=WOOD_L, width=1)
+    return outline(img)
+
+
+def stone():
+    img, d = canvas(16, 16)
+    d.polygon([(3, 12), (2, 8), (5, 5), (10, 4), (13, 7), (13, 12), (9, 13)], fill=STONE)
+    d.polygon([(5, 6), (9, 5), (10, 8), (6, 9)], fill=STONE_L)
+    d.line((5, 12, 12, 11), fill=STONE_D)
+    return outline(img)
+
+
+def palm_leaf():
+    img, d = canvas(16, 16)
+    d.polygon([(2, 14), (3, 8), (7, 3), (13, 2), (12, 7), (8, 12)], fill=LEAF)
+    d.line((2, 14, 12, 3), fill=LEAF_L)
+    for x, y in ((4, 9), (6, 7), (8, 5), (7, 11), (9, 9), (11, 6)):
+        d.point((x, y), fill=LEAF_D)
+    return outline(img)
+
+
+def vine():
+    img, d = canvas(16, 16)
+    d.line([(5, 1), (7, 4), (5, 7), (8, 10), (6, 14)], fill=LEAF_D, width=1)
+    d.line([(10, 1), (9, 5), (11, 8), (10, 12)], fill=LEAF_D, width=1)
+    for x, y in ((3, 4), (8, 6), (3, 9), (9, 12), (11, 3), (12, 10)):
+        d.ellipse((x, y, x + 2, y + 1), fill=LEAF_L)
+    return outline(img)
+
+
+def moss():
+    img, d = canvas(16, 16)
+    r = random.Random(4)
+    for x, y, s in ((3, 8, 3), (6, 6, 4), (9, 9, 3), (5, 10, 3), (10, 7, 2)):
+        d.ellipse((x, y, x + s, y + s - 1), fill=MOSS)
+    for _ in range(12):
+        d.point((r.randint(4, 12), r.randint(7, 11)), fill=MOSS_L)
+    return outline(img)
+
+
+def dry_grass():
+    img, d = canvas(16, 16)
+    for x0, x1, y1, c in ((7, 2, 5, DRY_D), (8, 4, 2, DRY), (8, 8, 1, DRY_L), (9, 12, 3, DRY), (9, 14, 7, DRY_D), (7, 5, 6, DRY_L), (9, 10, 6, DRY_L)):
+        d.line((x0, 13, x1, y1), fill=c)
+    d.line((6, 11, 10, 11), fill=WOOD_D)
+    return outline(img)
+
+
+def cooked(big):
+    img, d = canvas(16, 16)
+    x0, x1 = (1, 12) if big else (3, 11)
+    d.ellipse((x0, 5 if big else 6, x1, 11 if big else 10), fill=FISH)
+    d.polygon([(x1 - 1, 8), (x1 + 3, 5), (x1 + 3, 11)], fill=FISH_D)
+    for x in range(x0 + 3, x1 - 1, 2):
+        d.line((x, 7, x - 1, 9), fill=FISH_D)
+    d.point((x0 + 2, 7), fill=INK)
+    return outline(img)
+
+
+def fire(lit):
+    img, d = canvas(24, 24)
+    for x, y in ((3, 17), (7, 20), (12, 21), (17, 20), (19, 17), (6, 15), (16, 15)):   # ring of stones
+        d.ellipse((x - 2, y - 2, x + 3, y + 1), fill=STONE if (x + y) % 2 else STONE_D)
+    d.line((6, 19, 17, 15), fill=WOOD_D, width=2)
+    d.line((6, 15, 17, 19), fill=WOOD, width=2)
+    if lit:
+        d.polygon([(7, 16), (8, 9), (10, 12), (12, 3), (14, 11), (16, 8), (17, 16), (12, 18)], fill=FLAME)
+        d.polygon([(9, 16), (10, 11), (12, 8), (14, 13), (15, 16), (12, 17)], fill=FLAME_M)
+        d.polygon([(11, 16), (12, 12), (13, 16)], fill=FLAME_L)
+    else:
+        d.ellipse((7, 14, 17, 19), fill=ASH)
+        for x, y in ((9, 16), (12, 15), (14, 17), (11, 17)):
+            d.rectangle((x, y, x + 1, y), fill=CHAR)
+    return outline(img)
+
+
+def stash():
+    img, d = canvas(24, 20)
+    d.rectangle((3, 8, 20, 17), fill=WOOD_D)
+    d.rectangle((4, 9, 19, 16), fill=WOOD)
+    d.polygon([(1, 9), (6, 3), (13, 6), (18, 2), (22, 9), (12, 11)], fill=LEAF)
+    d.line((2, 9, 8, 5), fill=LEAF_L)
+    d.line((13, 9, 19, 4), fill=LEAF_L)
+    d.line((8, 8, 12, 10), fill=LEAF_D)
+    d.line((4, 13, 19, 13), fill=WOOD_D)
+    return outline(img)
+
+
+def wall():
+    img, d = canvas(16, 24)
+    d.rectangle((0, 7, 15, 22), fill=LEAF_D)
+    r = random.Random(9)
+    for _ in range(26):
+        x, y = r.randint(0, 13), r.randint(5, 19)
+        d.ellipse((x, y, x + 3, y + 2), fill=r.choice((LEAF, LEAF, LEAF_L, MOSS)))
+    for x in (2, 13):   # the two branch posts
+        d.line((x, 5, x, 22), fill=WOOD, width=2)
+    d.line((0, 14, 15, 13), fill=WOOD_D)   # the vine that ties it
+    return outline(img)
+
+
+ART = {
+    "materials/branch": branch, "materials/stone": stone, "materials/palm_leaf": palm_leaf, "materials/vine": vine,
+    "materials/moss": moss, "materials/dry_grass": dry_grass,
+    "items/cooked_fish": lambda: cooked(False), "items/cooked_big_fish": lambda: cooked(True),
+    "builds/campfire_lit": lambda: fire(True), "builds/campfire_out": lambda: fire(False),
+    "builds/leaf_stash": stash, "builds/leaf_wall": wall,
+}
+
+if __name__ == "__main__":
+    for name, paint in ART.items():
+        out = os.path.join(ROOT, "art", name + ".png")
+        if os.path.exists(out) and "--force" not in sys.argv:
+            print("kept ", out)
+            continue
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        paint().save(out)
+        print("wrote", out)

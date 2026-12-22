@@ -4,7 +4,8 @@ extends RefCounted
 ## it in an island's object list (islands/*.gd). Every kind must also be on the small test island (self-test).
 ##
 ##   look       how it is drawn: tree, palm, roof, flat (grown or placed scenery) | grove_palm, spring, fishing,
-##              wreck, item, stash (things with a state) | marker (a planned spot) | none
+##              wreck, item, stash (things with a state) | material (a spot to pick up from) |
+##              build (made by survivors) | marker (a planned spot) | none
 ##   block      radius around its foot that stops you walking (0 = walk through)
 ##   clear      no trunk or leaves grow this close to a placed one
 ##   use        what E does there (the world.gd action); reach = extra reach for big things
@@ -31,6 +32,16 @@ const KINDS := {
 	"loose_stick": {"look": "item", "item": "stick"},
 	"loose_rock": {"look": "item", "item": "rock"},
 	"stash": {"look": "stash", "use": "stash", "built": true},   # built by survivors, never placed
+	"campfire": {"look": "build", "built": true},
+	"leaf_wall": {"look": "build", "built": true},
+
+	# --- material spots: where they are is in tune.gd (MAT_RULES) -------------
+	"branch_spot": {"look": "material", "item": "branch"},
+	"stone_spot": {"look": "material", "item": "stone"},
+	"palm_leaf_spot": {"look": "material", "item": "palm_leaf"},
+	"vine_spot": {"look": "material", "item": "vine"},
+	"moss_spot": {"look": "material", "item": "moss"},
+	"dry_grass_spot": {"look": "material", "item": "dry_grass"},
 
 	# --- planned spots: a mark and a name, nothing happens there yet ---------
 	"berry_bush": {"look": "marker", "shape": "berries", "clear": 90.0},

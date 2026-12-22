@@ -7,6 +7,7 @@ extends RefCounted
 
 const A = preload("res://scripts/decor_art.gd")
 const O = preload("res://scripts/objects.gd")
+const T = preload("res://scripts/tune.gd")
 
 const SEED := 20261222
 const CELL := 1024.0
@@ -20,7 +21,7 @@ const SPAWN_CLEAR := 230.0
 var map                             # island_map.gd
 var rules: Dictionary               # islands/rules.gd, or the island's own
 var solid := true                   # off only in the self-test, to time walking in a straight line
-var cells := {}                     # Vector2i -> {solids, roof, bits}
+var cells := {}                     # Vector2i -> {solids, roof, bits, mats}
 var _tasks := {}                    # Vector2i -> task id: squares being worked out in the background
 var _done := {}                     # their results, until the game takes them
 var _lock := Mutex.new()
@@ -30,6 +31,10 @@ var _placed := {}                   # Vector2i -> the island's hand-placed scene
 var _keep_clear: Array = []         # [[pos, radius]]: no trunks or roof
 var _bare: Array = []               # [[pos, radius]]: nothing grows at all
 var _forest: Array = []
+var _water: Array = []              # lake and rivers, for material spots
+var _volcano: Array = []
+var _mountains: Array = []          # ridges and the volcano
+var _use_at: Array = []             # where you use a placed thing: material spots keep away
 var _grass: Array = []
 var _ridge: Array = []
 var _land: Array = []
@@ -52,7 +57,15 @@ func _init(m) -> void:
 			_grass.append(map._entry(map._poly(p)))
 	for p in map.D.RIDGES:
 		_ridge.append(map._entry(map._poly(p)))
+	_mountains = _ridge + _volcano
 	_land = map.land
+	_water = map.rivers.duplicate()
+	if not map.D.LAKE.is_empty():
+		_water.append(map._entry(map._poly(map.D.LAKE)))
+	if not map.D.VOLCANO.is_empty():
+		_volcano.append(map._entry(map._poly(map.D.VOLCANO)))
+	for th in map.usable:
+		_use_at.append(th.stand)
 	_bare = map.D.bare
 	for s in map.spawns:
 		_keep_clear.append([s, SPAWN_CLEAR])
@@ -278,7 +291,7 @@ func _build_task(k: Vector2i) -> void:
 ## Reads the map and nothing that changes, so it is safe on any thread.
 func _build(k: Vector2i) -> Dictionary:
 	var rect := Rect2(Vector2(k) * CELL, Vector2(CELL, CELL))
-	var d := {"solids": [], "roof": [], "bits": []}
+	var d := {"solids": [], "roof": [], "bits": [], "mats": []}
 	if not rect.intersects(map.bounds):
 		return d
 	var memo := {}
@@ -293,6 +306,7 @@ func _build(k: Vector2i) -> Dictionary:
 	_scatter(d, rect)
 	for th in _placed.get(k, []):
 		_add_placed(d, th)
+	_materials(d, rect)
 	d.bits.sort_custom(func(a, b): return a[0].y < b[0].y)
 	return d
 
@@ -417,6 +431,93 @@ func _add_placed(d: Dictionary, th: Dictionary) -> void:
 			d.bits.append([p, def.sprites[int(_rand(h.x, h.y, 40) * def.sprites.size())], th.kind])
 
 
+# --- material spots: [pos, item, rank]. Which are picked is the world's business. ---
+
+func _materials(d: Dictionary, rect: Rect2) -> void:
+	for rule in T.MAT_RULES:
+		if rule.get("at", "") == "rock":
+			for b in d.bits:
+				if b[2] == "rock" and _rand(int(b[0].x), int(b[0].y), rule.salt) < rule.chance:
+					_add_spot(d, rule, b[0] + Vector2(0, -6))
+		elif rule.has("at"):
+			if rule.at == "palm":
+				_coconut_palm_leaves(d, rect, rule)
+			for t in d.solids:
+				if O.KINDS[t[1]].look != rule.at:
+					continue
+				var h := Vector2i(t[0])
+				if _rand(h.x, h.y, rule.salt) >= rule.chance:
+					continue
+				var far: float = lerpf(rule.ring[0], rule.ring[1], _rand(h.x, h.y, rule.salt + 100))
+				# to the front of the trunk, where it can be seen and reached
+				var at: Vector2 = t[0] + Vector2.from_angle(PI * (0.08 + 0.84 * _rand(h.x, h.y, rule.salt + 200))) * far
+				_add_spot(d, rule, at)
+		else:
+			var grid: float = rule.grid
+			var salt: int = rule.salt
+			for y in range(floori(rect.position.y / grid), ceili(rect.end.y / grid)):
+				for x in range(floori(rect.position.x / grid), ceili(rect.end.x / grid)):
+					if _rand(x, y, salt + 2) >= rule.chance:
+						continue
+					var p := (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * grid
+					if rect.has_point(p):
+						_add_spot(d, rule, p)
+
+
+## Every coconut palm has a frond to pull, to one side of its trunk, so E at the trunk still climbs.
+func _coconut_palm_leaves(d: Dictionary, rect: Rect2, rule: Dictionary) -> void:
+	for th in map.usable:
+		if th.use != "palm":
+			continue
+		var side := 1.0 if _rand(int(th.pos.x), int(th.pos.y), rule.salt) < 0.5 else -1.0
+		for at in [th.pos + Vector2(46.0 * side, 12.0), th.pos + Vector2(-46.0 * side, 12.0)]:
+			at = at.round()
+			if map.walkable_ground(at):
+				if rect.has_point(at):
+					d.mats.append([at, rule.item, _rand(int(at.x), int(at.y), 80)])
+				break
+
+
+func _add_spot(d: Dictionary, rule: Dictionary, p: Vector2) -> void:
+	p = p.round()
+	if rule.has("ground") and not ground_at(p) in rule.ground:
+		return
+	if rule.has("near") and not _near(p, rule.near, rule.within):
+		return
+	if near_crossing(p, 40.0) or _is_bare(p) or not map.walkable_ground(p):
+		return
+	for at in _use_at:
+		if p.distance_squared_to(at) < T.MAT_CLEAR * T.MAT_CLEAR:
+			return
+	for t in d.solids:
+		var block: float = O.KINDS[t[1]].block + 3.0
+		if p.distance_squared_to(t[0]) < block * block:
+			return
+	for m in d.mats:
+		if p.distance_squared_to(m[0]) < 24.0 * 24.0:
+			return
+	var h := Vector2i(p)
+	d.mats.append([p, rule.item, _rand(h.x, h.y, 80)])
+
+
+## Is there `what` within `r` of `p`?
+func _near(p: Vector2, what: String, r: float) -> bool:
+	if what == "inland":
+		for i in 8:
+			if ground_at(p + Vector2.from_angle(TAU * i / 8.0) * r) in ["grass", "forest"]:
+				return true
+		return false
+	var set_of: Array = _water if what == "water" else (_volcano if what == "volcano" else _mountains)
+	for e in set_of:
+		if not e.rect.grow(r).has_point(p):
+			continue
+		var poly: PackedVector2Array = e.poly
+		for i in poly.size():
+			if Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()]).distance_squared_to(p) < r * r:
+				return true
+	return false
+
+
 ## Square `k` as plain lines, to compare two builds of an island object by object.
 func describe(k: Vector2i) -> PackedStringArray:
 	var out := PackedStringArray()
@@ -479,6 +580,16 @@ func draw_ground(ci: CanvasItem, view: Rect2) -> void:
 			if wide.has_point(b[0]):
 				var r: Rect2 = b[1]
 				ci.draw_texture_rect_region(A.ATLAS, Rect2((b[0] - Vector2(r.size.x * 0.5, r.size.y) * U).round(), r.size * U), r)
+
+
+## The material spots inside `rect`: [pos, item, rank].
+func mats_in(rect: Rect2) -> Array:
+	var out: Array = []
+	for d in _cells_in(rect):
+		for m in d.mats:
+			if rect.has_point(m[0]):
+				out.append(m)
+	return out
 
 
 ## Trunks and palms, to be sorted with the survivors: adds [y, "trunk" or "decor_palm", record].

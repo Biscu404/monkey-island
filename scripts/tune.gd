@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 9                 # 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 10                # 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -41,12 +41,72 @@ const ITEMS := {
 	"coconut": {"label": "Coconut", "food": 20.0, "water": 5.0, "spoil_days": 3.0},
 	"can": {"label": "Canned beans", "food": 35.0, "water": 0.0, "spoil_days": 0.0},
 	"bottle": {"label": "Water bottle", "food": 0.0, "water": 35.0, "spoil_days": 0.0},
-	"fish": {"label": "Raw fish", "food": 25.0, "water": 0.0, "spoil_days": 1.0},
-	"big_fish": {"label": "Big fish", "food": 50.0, "water": 0.0, "spoil_days": 1.0},
+	"fish": {"label": "Raw fish", "food": 17.5, "water": 0.0, "spoil_days": 1.0},
+	"big_fish": {"label": "Big fish", "food": 35.0, "water": 0.0, "spoil_days": 1.0},
+	# cooked on a campfire. A raw fish feeds 70% of a cooked one.
+	"cooked_fish": {"label": "Cooked fish", "food": 25.0, "water": 0.0, "spoil_days": 1.0},
+	"cooked_big_fish": {"label": "Cooked big fish", "food": 50.0, "water": 0.0, "spoil_days": 1.0},
 	# Test weapons: not food. Any other held item fights like a fist (see WEAPONS / FIST).
 	"stick": {"label": "Stick", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"rock": {"label": "Rock", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	# Building materials (see MATERIALS below).
+	"branch": {"label": "Branch", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"stone": {"label": "Stone", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"palm_leaf": {"label": "Palm leaf", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"vine": {"label": "Vine", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"moss": {"label": "Moss", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"dry_grass": {"label": "Dry grass", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
+const COOKS_INTO := {"fish": "cooked_fish", "big_fish": "cooked_big_fish"}
+
+# --- Materials: picked up by hand, free of action points, one per slot ---------
+# secs = real seconds to pick one up.
+const MATERIALS := {
+	"branch": {"secs": 2.0}, "stone": {"secs": 3.0}, "palm_leaf": {"secs": 3.0},
+	"vine": {"secs": 4.0}, "moss": {"secs": 2.5}, "dry_grass": {"secs": 2.0},
+}
+const MAT_REGROW_DAYS := 0.5        # a picked spot grows back after this much game time
+# Share of the spots that have something on them: BASE with one survivor awake, +PER for each other one.
+const MAT_SHARE_BASE := 0.6
+const MAT_SHARE_PER_PLAYER := 0.08
+const MAT_CLEAR := 70.0             # no spot this close to where you use something else (spring, wreck, palm...)
+# Where spots are. Each rule tries either every tree of a kind ("at": "tree" / "palm", `ring` units from its foot)
+# or one place per `grid` square. `ground` limits the ground, `near` asks for something within `within` units:
+# "inland" (grass or forest: the top of a beach), "mountain", "volcano", "water" (lake or river).
+const MAT_RULES := [
+	{"item": "branch", "salt": 60, "at": "tree", "ground": ["forest"], "chance": 0.25, "ring": [32.0, 62.0]},
+	{"item": "branch", "salt": 72, "at": "tree", "ground": ["grass", "sand"], "chance": 0.9, "ring": [32.0, 62.0]},   # lone trees and groves
+	{"item": "branch", "salt": 61, "grid": 200.0, "ground": ["forest"], "chance": 0.22},
+	{"item": "stone", "salt": 62, "grid": 190.0, "ground": ["sand"], "chance": 0.1},
+	{"item": "stone", "salt": 63, "grid": 160.0, "ground": ["grass", "sand", "forest"], "near": "mountain", "within": 260.0, "chance": 0.5},
+	{"item": "stone", "salt": 64, "grid": 180.0, "ground": ["grass", "sand", "forest"], "near": "volcano", "within": 260.0, "chance": 0.4},
+	{"item": "palm_leaf", "salt": 65, "at": "palm", "chance": 0.3, "ring": [30.0, 42.0]},
+	{"item": "vine", "salt": 66, "at": "tree", "ground": ["forest"], "chance": 0.3, "ring": [30.0, 40.0]},
+	{"item": "moss", "salt": 67, "at": "tree", "ground": ["forest"], "chance": 0.26, "ring": [30.0, 40.0]},
+	{"item": "moss", "salt": 68, "grid": 150.0, "ground": ["grass", "forest", "sand"], "near": "water", "within": 180.0, "chance": 0.18},
+	{"item": "moss", "salt": 71, "at": "rock", "near": "water", "within": 320.0, "chance": 0.6},
+	{"item": "dry_grass", "salt": 69, "grid": 160.0, "ground": ["sand"], "near": "inland", "within": 150.0, "chance": 0.4},
+	{"item": "dry_grass", "salt": 70, "grid": 180.0, "ground": ["grass", "sand"], "near": "volcano", "within": 500.0, "chance": 0.4},
+]
+
+# --- Building -------------------------------------------------------------------
+# Choose, place the outline, then bring the materials. Whoever places the outline pays the points.
+const BUILDS := {
+	"campfire": {"label": "Campfire", "points": 2, "cost": {"branch": 2, "stone": 2, "dry_grass": 1}, "gap": 44.0, "breakable": true},
+	"leaf_stash": {"label": "Leaf stash", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false},
+	"leaf_wall": {"label": "Leaf wall", "points": 1, "cost": {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1}, "gap": 16.0, "breakable": true},
+}
+const BUILD_REACH := 90.0           # how far from your feet an outline can be placed
+const WALL_SIZE := 32.0             # walls snap to squares this big, so a line has no gaps
+const WALL_BLOCK := 18.0            # half the side of what a wall blocks
+const TIME_ADD := 0.8               # putting one material into an outline, or a branch on a fire
+const TIME_BREAK := 8.0             # breaking a campfire or a wall by hand
+const BREAK_NOISE_EVERY := 1.5      # a crack everyone nearby sees
+const BREAK_NOISE_RANGE := 700.0
+const FIRE_BRANCH_HOURS := 6.0      # game hours one branch burns
+const FIRE_MAX_BRANCHES := 8        # most that can be waiting on a fire
+const FIRE_LIGHT := 210.0           # radius of the glow
+const TIME_COOK := 5.0
 
 # --- Action points ------------------------------------------------------------
 # A host picks "Action points" or "Real time" in the menu. The server keeps every balance.
@@ -58,7 +118,7 @@ const AP_REFILL := 5                # added at every refill, no upper limit
 const AP_AFTER_DEATH := 10          # a new survivor keeps the player's points, but never fewer than this
 const AP_TEST_GRANT := 10           # the host/admin test key
 # What each action costs, by its name in world.gd. An action not listed here is free.
-# Add "build", "craft" or "chop" here when they should cost points. Fighting never does.
+# Building costs are in BUILDS. Add "craft" or "chop" here when they should cost points. Fighting never does.
 const AP_COSTS := {"fish": 1}
 
 # --- Actions (real seconds) ------------------------------------------------
@@ -69,7 +129,6 @@ const TIME_EAT := 2.0
 const TIME_TAKE := 1.0
 const TIME_STORE := 1.0
 const TIME_GROUND := 0.6
-const TIME_BUILD := 3.0
 const TIME_GIVE := 1.5
 
 # --- Fishing (level perks are in scripts/skills.gd) -----------------------------

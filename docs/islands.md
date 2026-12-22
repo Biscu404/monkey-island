@@ -14,6 +14,11 @@ Both islands are built from the same pieces.
 2. Scenery: add it to an area rule in `rules.gd` (a new `salt` for a new solid rule; a new entry in a `mix` for a small thing). No map editing.
 3. Place one on the small island (`small_island.gd`). The self-test fails until every kind is there.
 
+## Materials and builds
+- **Material spots** are grown like scenery, from `MAT_RULES` in `scripts/tune.gd`, so both islands get them with no map editing. Nothing is stored except which spots were picked and when.
+- **A new material:** add it to `ITEMS`, `MATERIALS` and `MAT_RULES` (tune.gd), a `<name>_spot` kind (objects.gd) and its picture (`ITEM_ART` in art.gd).
+- **A new build:** add it to `BUILDS` (tune.gd), `objects.gd`, `BUILD_ART` (art.gd) and `BUILD_ORDER` (world.gd). Only something that does more than stand or block needs more code.
+
 A new kind that does something new on E, or that looks like nothing existing, also needs that code in `world.gd`.
 
 Adding an entry inside a `mix` takes its share from the empty rolls (or from the entries after it), so put it last to leave everything else where it is.

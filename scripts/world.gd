@@ -91,6 +91,10 @@ const ZOOM_PLAY := 1.5       # the normal view, and as close as it goes
 const ZOOM_SIMPLE := 0.7     # further out than this, the island is drawn as a plain map
 const ZOOM_STEP := 1.35      # one notch of the wheel
 var hud: Control
+var build_mode := ""     # client: the kind whose outline follows the mouse, "" = not building
+var glow_node: Node2D    # warm light round lit fires
+var glow_tex: GradientTexture2D
+const BUILD_ORDER := ["campfire", "leaf_stash", "leaf_wall"]
 var chat: LineEdit
 var skill_ui: Control
 
@@ -134,6 +138,20 @@ func _ready() -> void:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--fps-test="):
 				fps_test = float(a.get_slice("=", 1))
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1.0, 0.62, 0.26, 1.0))
+	fade.set_color(1, Color(1.0, 0.45, 0.15, 0.0))
+	glow_tex = GradientTexture2D.new()
+	glow_tex.gradient = fade
+	glow_tex.fill = GradientTexture2D.FILL_RADIAL
+	glow_tex.fill_from = Vector2(0.5, 0.5)
+	glow_tex.fill_to = Vector2(0.5, 0.0)
+	glow_node = Node2D.new()
+	glow_node.z_index = 4   # over the ground and people, under the leaf roof
+	glow_node.material = CanvasItemMaterial.new()
+	glow_node.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow_node.draw.connect(_draw_glow)
+	add_child(glow_node)
 	overlay = Node2D.new()
 	overlay.z_index = 6
 	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -149,6 +167,7 @@ func _ready() -> void:
 	hud = Control.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	hud.draw.connect(_draw_hud)
 	layer.add_child(hud)
 	chat = LineEdit.new()
@@ -407,6 +426,8 @@ func _new_world() -> Dictionary:
 		"food_acc": 0.0,
 		"water_acc": 0.0,
 		"fx": [],
+		"builds": [],         # outlines, campfires and walls (finished stashes are in "stashes")
+		"picked": {},         # material spot (Vector2i) -> world time it was picked
 		"ap_on": T.AP_DEFAULT_ON,
 		"ap_hours": T.AP_REFILL_HOURS,
 		"ap_clock": 0.0,      # seconds counted towards the next refill
@@ -427,6 +448,7 @@ func _load_or_new() -> void:
 		S["weapons_seeded"] = true
 	if not ap_choice.is_empty():
 		set_ap(ap_choice.on, ap_choice.hours)
+	_index_walls()
 
 
 func _load_save() -> void:
@@ -453,7 +475,7 @@ func _load_save() -> void:
 		points = S.get("points", {})
 		S.erase("points")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		for nm in S.players:
@@ -632,7 +654,9 @@ func _advance_points(secs: float) -> void:
 
 
 func ap_cost(kind: String) -> int:
-	return int(T.AP_COSTS.get(kind, 0)) if S.ap_on else 0
+	if not S.ap_on:
+		return 0
+	return int(T.BUILDS[kind].points) if T.BUILDS.has(kind) else int(T.AP_COSTS.get(kind, 0))
 
 
 func _can_pay(p: Dictionary, kind: String) -> bool:
@@ -682,6 +706,7 @@ func _simulate(dt: float) -> void:
 		f.ttl -= dt
 	S.fx = S.fx.filter(func(f): return f.ttl > 0.0)
 	_grow(gdt)
+	_burn(gdt)
 	spoil_timer -= dt
 	if spoil_timer <= 0:
 		spoil_timer = 1.0
@@ -720,6 +745,8 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		if absf(dir.x) > 0.1 and p.cs == "":
 			p.face = signf(dir.x)
 	elif p.act != "":
+		if p.act == "break":
+			_break_noise(p, dt)
 		p.act_t += dt
 		if p.act_t >= p.act_len:
 			_finish(p)
@@ -783,6 +810,9 @@ func _spoil() -> void:
 		st.items = st.items.filter(func(it): return not _rotten(it))
 	S.ground = S.ground.filter(func(g): return not _rotten(g.item))
 	S.corpses = S.corpses.filter(func(c): return S.time - c.died < T.CORPSE_DAYS * T.DAY)
+	for k in S.picked.keys():
+		if S.time - S.picked[k] >= T.MAT_REGROW_DAYS * T.DAY:
+			S.picked.erase(k)
 
 
 func _new_item(kind: String) -> Dictionary:
@@ -894,6 +924,16 @@ func find_target(pos: Vector2, me_name := "") -> Dictionary:
 		if d < bd:
 			bd = d
 			best = {"kind": "stash", "id": st.id}
+	for b in S.builds:   # an outline to fill, or a campfire (a finished wall has nothing to use)
+		var d := pos.distance_to(b.pos)
+		if d < bd and (not b.done or b.kind == "campfire"):
+			bd = d
+			best = {"kind": "build", "id": b.id}
+	for s in spots_near(pos, minf(bd, T.INTERACT_RANGE)):
+		var d := pos.distance_to(s.pos)
+		if s.ready and d < bd:
+			bd = d
+			best = {"kind": "spot", "id": 0, "key": s.key, "item": s.item, "pos": s.pos}
 	for th in map.usable:    # palms, the wreck, the spring, the fishing spot (objects.gd: reach)
 		var d: float = pos.distance_to(th.stand) - th.reach
 		if d < bd:
@@ -969,7 +1009,11 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 		"revive", "finish":
 			var q := downed_near(p)
 			if q.is_empty():
-				_tell(p, "Nobody downed within reach.")
+				var b := break_target(p) if cmd == "finish" else {}
+				if not b.is_empty():
+					_start(p, "break", T.TIME_BREAK if b.done else T.TIME_ADD, "Breaking" if b.done else "Removing", {"id": b.id})
+				else:
+					_tell(p, "Nobody downed within reach.")
 			elif cmd == "revive":
 				_start(p, "revive", T.REVIVE_TIME, "Reviving %s" % q.name, {"name": q.name})
 			else:
@@ -990,6 +1034,8 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 			var it = p.slots[arg]
 			if it == null:
 				_tell(p, "Slot %d is empty." % (arg + 1))
+			elif T.MATERIALS.has(it.type):
+				_tell(p, "%s is for building: press B." % T.ITEMS[it.type].label)
 			elif not _usable(it):
 				_tell(p, "You can't eat a %s. Hit someone with it instead." % T.ITEMS[it.type].label.to_lower())
 			else:
@@ -998,7 +1044,7 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 			var t := find_target(p.pos, p.name)
 			if t.is_empty():
 				return
-			if t.kind != "spring" and _free_slot(p) < 0:
+			if t.kind not in ["spring", "build"] and _free_slot(p) < 0:
 				_tell(p, "Your hands are full! (%d slots) Eat something, drop (Q) or store (R)." % p.slots.size())
 				return
 			match t.kind:
@@ -1009,6 +1055,8 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 					else:
 						_start(p, "rob", T.TIME_ROB, "Robbing %s" % t.name, {"name": t.name})
 				"ground": _start(p, "ground", T.TIME_GROUND, "Picking up", t)
+				"spot": _start(p, "gather", T.MATERIALS[t.item].secs, "Picking up %s" % T.ITEMS[t.item].label.to_lower(), t)
+				"build": _use_build(p, _find_by_id(S.builds, t.id))
 				"palm":
 					if S.palms[t.id] <= 0:
 						_tell(p, "No coconuts on this palm right now.")
@@ -1059,14 +1107,6 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 				return
 			_start(p, "give", T.TIME_GIVE, "Giving to %s" % q.name, {"to": q.name, "slot": i})
 			_tell(q, "%s is handing you %s..." % [p.name, _a(p.slots[i].type)])
-		"build":
-			if not _find_by_id(S.stashes, p.stash).is_empty():
-				_tell(p, "You already have a stash. (One each for now.)")
-				return
-			if not _clear_spot(p.pos):
-				_tell(p, "Too close to something. Find an open spot.")
-				return
-			_start(p, "build", T.TIME_BUILD, "Building stash")
 		"ap_give", "ap_zero":
 			if not _is_admin(p.name, peer):
 				_tell(p, "Only an island admin can change points.")
@@ -1086,16 +1126,276 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 			print("[mi] speed x%d set by %s" % [int(S.speed), p.name])
 
 
-func _clear_spot(pos: Vector2) -> bool:
-	if not map.walkable(pos):
-		return false
+# =====================================================================
+#  Materials and building. The host decides; clients use the same checks to draw outlines and hints.
+# =====================================================================
+
+## The material spots within `radius` of `pos`: [{key, item, pos, ready}]. Where they are never changes
+## (island_decor.gd grows them); the world only remembers which were picked, and when.
+func spots_near(pos: Vector2, radius: float) -> Array:
+	var out: Array = []
+	for m in map.decor.mats_in(Rect2(pos - Vector2(radius, radius), Vector2(radius, radius) * 2.0)):
+		if pos.distance_to(m[0]) <= radius:
+			var key := Vector2i(m[0])
+			out.append({"key": key, "item": m[1], "pos": m[0], "ready": _spot_ready(key, m[2], _mat_share())})
+	return out
+
+
+## How many of the spots have something on them: more survivors awake, more to find.
+func _mat_share() -> float:
+	var awake := 0
+	for p in S.players.values():
+		if not p.asleep:
+			awake += 1
+	return minf(1.0, T.MAT_SHARE_BASE + T.MAT_SHARE_PER_PLAYER * maxi(0, awake - 1))
+
+
+func _spot_ready(key: Vector2i, rank: float, share: float) -> bool:
+	return rank < share and S.time - S.picked.get(key, -INF) >= T.MAT_REGROW_DAYS * T.DAY
+
+
+## Where an outline really goes: walls snap to squares so they line up.
+func snap_build(kind: String, at: Vector2) -> Vector2:
+	if kind != "leaf_wall":
+		return at.round()
+	return (at / T.WALL_SIZE).floor() * T.WALL_SIZE + Vector2.ONE * T.WALL_SIZE * 0.5
+
+
+## Why `p` can't put an outline of `kind` at `at`, or "" if they can (points aside).
+func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
+	if p.pos.distance_to(at) > T.BUILD_REACH:
+		return "Too far away: place it closer to you."
+	if kind == "leaf_stash":
+		var mine := _find_by_id(S.builds, p.stash)
+		if not _find_by_id(S.stashes, p.stash).is_empty() or mine.get("kind", "") == "leaf_stash":
+			return "You already have a stash. (One each for now.)"
+	if not map.walkable(at):
+		return "Nothing can stand there."
+	var gap: float = T.BUILDS[kind].gap
 	for th in map.things:
-		if pos.distance_to(th.pos) < th.def.get("build_gap", 0.0):
-			return false
+		if at.distance_to(th.pos) < th.def.get("build_gap", 0.0):
+			return "Too close to something. Find an open spot."
 	for st in S.stashes:
-		if pos.distance_to(st.pos) < T.STASH_GAP:
-			return false
-	return true
+		if at.distance_to(st.pos) < maxf(gap, T.BUILDS.leaf_stash.gap):
+			return "Too close to a stash."
+	for b in S.builds:
+		if at.distance_to(b.pos) < maxf(gap, T.BUILDS[b.kind].gap):
+			return "Too close to something already there."
+	return ""
+
+
+func _send_build(kind: String, at: Vector2) -> void:
+	if is_host:
+		_on_build(1, kind, at)
+	else:
+		srv_build.rpc_id(1, kind, at)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_build(kind: String, at: Vector2) -> void:
+	if is_host:
+		_on_build(multiplayer.get_remote_sender_id(), kind, at)
+
+
+## Puts an outline on the ground. Whoever places it pays the points; anyone can then fill it.
+func _on_build(peer: int, kind: String, at: Vector2) -> void:
+	var p := _player_of(peer)
+	if p.is_empty() or p.asleep or p.down or p.cs != "" or not T.BUILDS.has(kind) or not at.is_finite():
+		return
+	at = snap_build(kind, at)
+	var why := place_error(p, kind, at)
+	if why != "":
+		_tell(p, why)
+		return
+	if not _can_pay(p, kind):
+		return
+	points[p.name] = int(points.get(p.name, 0)) - ap_cost(kind)
+	var b := {"id": S.next_id, "kind": kind, "pos": at, "owner": p.name, "need": T.BUILDS[kind].cost.duplicate(), "done": false, "fuel": 0.0, "out": false}
+	S.next_id += 1
+	S.builds.append(b)
+	if kind == "leaf_stash":
+		p.stash = b.id
+	_tell(p, "Outline placed. Bring %s to it (E)." % need_text(b))
+
+
+## "2 branches, 1 dry grass"
+func need_text(b: Dictionary) -> String:
+	var out: Array = []
+	for k in b.need:
+		var n: int = b.need[k]
+		if n > 0:
+			var word: String = T.ITEMS[k].label.to_lower()
+			if n > 1:
+				word = {"branch": "branches", "palm_leaf": "palm leaves"}.get(k, word if k in ["moss", "dry_grass"] else word + "s")
+			out.append("%d %s" % [n, word])
+	return ", ".join(out)
+
+
+## The slot holding a kind of item that passes `wanted`: the selected one first. -1 if none.
+func _slot_with(p: Dictionary, wanted: Callable) -> int:
+	var order: Array = [_sel(p)] + range(p.slots.size())
+	for i in order:
+		if p.slots[i] != null and wanted.call(p.slots[i].type):
+			return i
+	return -1
+
+
+func fire_lit(b: Dictionary) -> bool:
+	return b.kind == "campfire" and b.done and not b.out
+
+
+func _fire_has_room(b: Dictionary) -> bool:
+	return b.fuel <= (T.FIRE_MAX_BRANCHES - 1) * T.FIRE_BRANCH_HOURS * 3600.0
+
+
+## What E would do at this outline or campfire with what you carry: {act, slot}, or {} for nothing.
+func build_use(p: Dictionary, b: Dictionary) -> Dictionary:
+	if not b.done:
+		var i := _slot_with(p, func(k): return b.need.get(k, 0) > 0)
+		return {} if i < 0 else {"act": "add", "slot": i}
+	var fits := func(k: String) -> bool:
+		if k == "branch":
+			return _fire_has_room(b)
+		if k == "dry_grass":
+			return b.out and b.fuel > 0.0
+		return T.COOKS_INTO.has(k) and not b.out
+	var i := _slot_with(p, fits)
+	if i < 0:
+		return {}
+	var k: String = p.slots[i].type
+	return {"act": "feed" if k == "branch" else ("light" if k == "dry_grass" else "cook"), "slot": i}
+
+
+func _use_build(p: Dictionary, b: Dictionary) -> void:
+	var use := build_use(p, b)
+	if use.is_empty():
+		if not b.done:
+			_tell(p, "%s needs %s." % [T.BUILDS[b.kind].label, need_text(b)])
+		elif b.out:
+			_tell(p, "The fire is out. Add a branch, then light it with dry grass." if b.fuel <= 0.0 else "Light it with dry grass.")
+		else:
+			_tell(p, "Hold a raw fish to cook it, or a branch to feed the fire.")
+		return
+	var secs: float = T.TIME_COOK if use.act == "cook" else T.TIME_ADD
+	var label: String = {"add": "Adding", "cook": "Cooking", "feed": "Adding a branch", "light": "Lighting the fire"}[use.act]
+	_start(p, use.act, secs, label, {"id": b.id})
+
+
+## An add, cook, feed, light or break that ran its full time. Checked again: things change while you work.
+func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
+	if b.is_empty():
+		_tell(p, "It's gone.")
+		return
+	if kind == "break":
+		_break(p, b)
+		return
+	var use := build_use(p, b)
+	if use.get("act", "") != kind:
+		_tell(p, "Not needed any more." if kind == "add" else "That doesn't work now.")
+		return
+	var i: int = use.slot
+	var item: String = p.slots[i].type
+	match kind:
+		"add":
+			var left := 0
+			for k in b.need:
+				left += b.need[k]
+			if left == 1 and b.kind == "leaf_wall" and _someone_in(b.pos):
+				_tell(p, "Someone is standing there.")
+				return
+			p.slots[i] = null
+			b.need[item] -= 1
+			if left == 1:
+				_complete(b)
+		"cook":
+			p.slots[i].type = T.COOKS_INTO[item]   # same age: cooking doesn't make it keep longer
+			_tell(p, "Cooked!")
+		"feed":
+			p.slots[i] = null
+			b.fuel += T.FIRE_BRANCH_HOURS * 3600.0
+		"light":
+			p.slots[i] = null
+			b.out = false
+
+
+func _someone_in(at: Vector2) -> bool:
+	for q in S.players.values():
+		var d: Vector2 = (q.pos - at).abs()
+		if d.x < T.WALL_BLOCK and d.y < T.WALL_BLOCK:
+			return true
+	return false
+
+
+func _complete(b: Dictionary) -> void:
+	b.done = true
+	_tell_all("%s's %s is finished." % [b.owner, T.BUILDS[b.kind].label.to_lower()])
+	match b.kind:
+		"campfire":
+			b.fuel = T.BUILDS.campfire.cost.branch * T.FIRE_BRANCH_HOURS * 3600.0
+		"leaf_stash":   # from here on it is a stash like any other
+			S.builds.erase(b)
+			S.stashes.append({"id": b.id, "pos": b.pos, "owner": b.owner, "items": []})
+		"leaf_wall":
+			_index_walls()
+
+
+## Tells the island which squares have a finished wall on them.
+func _index_walls() -> void:
+	map.walls.clear()
+	for b in S.builds:
+		if b.kind == "leaf_wall" and b.done:
+			map.walls[Vector2i((b.pos / T.WALL_SIZE).floor())] = true
+
+
+## What X would break: a campfire or wall within reach, or your own outline while it is still empty.
+func break_target(p: Dictionary) -> Dictionary:
+	var best := {}
+	var bd: float = T.INTERACT_RANGE
+	for b in S.builds:
+		var may: bool = T.BUILDS[b.kind].breakable if b.done else (b.owner == p.name and b.need == T.BUILDS[b.kind].cost)
+		var d: float = p.pos.distance_to(b.pos)
+		if may and d < bd:
+			bd = d
+			best = b
+	return best
+
+
+func _break(p: Dictionary, b: Dictionary) -> void:
+	if break_target(p).get("id", -1) != b.id:
+		return
+	S.builds.erase(b)
+	if not b.done:
+		return
+	var used: Array = []
+	for k in T.BUILDS[b.kind].cost:
+		for n in T.BUILDS[b.kind].cost[k]:
+			used.append(k)
+	for n in used.size() / 2:   # every other one of what went in
+		_drop_at(b.pos, _new_item(used[n * 2]))
+	_index_walls()
+	_tell_near(p, "%s broke a %s." % [p.name, T.BUILDS[b.kind].label.to_lower()])
+
+
+## Breaking is loud: a crack everyone around sees, and a warning when it starts.
+func _break_noise(p: Dictionary, dt: float) -> void:
+	var b := _find_by_id(S.builds, p.act_target.id)
+	if b.is_empty() or not b.done:
+		return
+	if p.act_t == 0.0:
+		for q in S.players.values():
+			if q.name != p.name and q.pos.distance_to(b.pos) <= T.BREAK_NOISE_RANGE:
+				_tell(q, "You hear something being broken nearby...")
+	if int(p.act_t / T.BREAK_NOISE_EVERY) != int((p.act_t - dt) / T.BREAK_NOISE_EVERY) or p.act_t == 0.0:
+		_fx("crack", b.pos)
+
+
+## Campfires burn their wood on world time.
+func _burn(secs: float) -> void:
+	for b in S.builds:
+		if fire_lit(b):
+			b.fuel = maxf(0.0, b.fuel - secs)
+			if b.fuel <= 0.0:
+				b.out = true
 
 
 func _wreck_left() -> int:
@@ -1113,6 +1413,15 @@ func _finish(p: Dictionary) -> void:
 		return
 	var slot := _free_slot(p)
 	match kind:
+		"gather":
+			var there := spots_near(t.pos, 1.0).filter(func(s): return s.key == t.key and s.ready)
+			if there.is_empty() or slot < 0:
+				_tell(p, "Someone got there first.")
+				return
+			p.slots[slot] = _new_item(t.item)
+			S.picked[t.key] = S.time
+		"add", "cook", "feed", "light", "break":
+			_finish_build(p, kind, _find_by_id(S.builds, t.id))
 		"ground":
 			var g := _find_by_id(S.ground, t.id)
 			if g.is_empty() or slot < 0:
@@ -1189,12 +1498,6 @@ func _finish(p: Dictionary) -> void:
 			p.slots[t.slot] = null
 		"rob", "revive", "finish":
 			_finish_downed(p, kind, t, slot)
-		"build":
-			var st := {"id": S.next_id, "pos": p.pos, "owner": p.name, "items": []}
-			S.next_id += 1
-			S.stashes.append(st)
-			p.stash = st.id
-			_tell(p, "Stash built. Press R next to it to store. Anyone can open it...")
 	if ap_cost(kind) > 0:   # reached only if it happened: an interrupted or failed action costs nothing
 		points[p.name] -= ap_cost(kind)
 
@@ -1744,6 +2047,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			zoom_now = ZOOM_PLAY
 			get_viewport().set_input_as_handled()
 			return
+		if build_mode != "" and event.pressed and not skill_ui.visible and not chat.visible:
+			if event.button_index == MOUSE_BUTTON_LEFT:
+				_send_build(build_mode, make_input_local(event).position)
+				if build_mode != "leaf_wall":   # walls come in lines: keep placing
+					build_mode = ""
+				get_viewport().set_input_as_handled()
+				return
+			if event.button_index == MOUSE_BUTTON_RIGHT:
+				build_mode = ""
+				get_viewport().set_input_as_handled()
+				return
 		if event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT:
 			if event.pressed and (skill_ui.visible or chat.visible):
 				return
@@ -1760,6 +2074,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var k: Key = event.physical_keycode
+	if build_mode != "" and k >= KEY_1 and k < KEY_1 + BUILD_ORDER.size():
+		build_mode = BUILD_ORDER[k - KEY_1]
+		get_viewport().set_input_as_handled()
+		return
+	if build_mode != "" and k == KEY_ESCAPE:
+		build_mode = ""
+		get_viewport().set_input_as_handled()
+		return
 	if k >= KEY_1 and k < KEY_1 + T.HAND_SLOTS:
 		_send_cmd("slot", k - KEY_1)
 		get_viewport().set_input_as_handled()
@@ -1768,7 +2090,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_E: _send_cmd("interact")
 		KEY_R: _send_cmd("store")
 		KEY_Q: _send_cmd("drop")
-		KEY_B: _send_cmd("build")
+		KEY_B:
+			build_mode = "" if build_mode != "" else BUILD_ORDER[0]
+			if build_mode != "":
+				_release_combat()
 		KEY_G: _send_cmd("give")
 		KEY_F: _send_cmd("strike_down")
 		KEY_V: _send_cmd("guard_down")
@@ -1794,6 +2119,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_send_cmd("ap_give" if k == KEY_P else "ap_zero")
 		KEY_K:
 			_release_combat()
+			build_mode = ""
 			skill_ui.toggle()
 		KEY_J:
 			if T.TEST_BUILD and disp.has(my_name):
@@ -1865,6 +2191,8 @@ func _process(dt: float) -> void:
 	overlay.queue_redraw()
 	overlay.visible = zoom_now >= ZOOM_SIMPLE
 	canopy_node.visible = overlay.visible
+	glow_node.visible = overlay.visible
+	glow_node.queue_redraw()
 	if overlay.visible:
 		map.decor.prefetch(_view_rect())
 	canopy_node.queue_redraw()
@@ -1895,13 +2223,14 @@ func _collect_fx() -> void:
 			"dodge": text = "dodge"; col = Color.WHITE
 			"immune": text = "immune"; col = Color("b8f0ff")
 			"down": text = "DOWN!"; col = Color("ff3b30")
+			"crack": text = "CRACK!"; col = Color("e0b072")
 		var near_me: bool = disp.has(my_name) and disp[my_name].distance_to(f.pos) < 320.0
 		if near_me:
 			match f.kind:
 				"hit": shake = maxf(shake, 3.0)
 				"heavy", "back", "guardbreak": shake = maxf(shake, 7.0)
 				"parry": shake = maxf(shake, 4.0)
-				"charge": shake = maxf(shake, 2.0)
+				"charge", "crack": shake = maxf(shake, 2.0)
 		if text != "":
 			floats.append({"text": text, "pos": f.pos, "color": col, "t0": clock})
 	fx_ready = true
@@ -1933,6 +2262,12 @@ func _draw() -> void:
 				Art.text(self, th.pos + Vector2(0, 46), th.name, 9, Color("e9eadf"))
 			"fishing":
 				_draw_fish_spot(th.pos, th.name)
+	var share := _mat_share()
+	for m in map.decor.mats_in(view):   # materials to pick up
+		if _spot_ready(Vector2i(m[0]), m[2], share):
+			_local(m[0])
+			Art.spot(self, Vector2.ZERO, m[1])
+			_local(Vector2.ZERO)
 	for c in S.corpses:
 		if near.has_point(c.pos):
 			_local(c.pos)
@@ -1956,6 +2291,9 @@ func _draw() -> void:
 	for st in S.stashes:
 		if near.has_point(st.pos):
 			things.append([st.pos.y, "stash", st])
+	for b in S.builds:
+		if near.has_point(b.pos):
+			things.append([b.pos.y, "build", b])
 	for nm in S.players:
 		var at: Vector2 = disp.get(nm, S.players[nm].pos)
 		if near.has_point(at):
@@ -1979,6 +2317,8 @@ func _draw() -> void:
 				_local(th[2].pos)
 				Art.stash(self, Vector2.ZERO, th[2].owner, th[2].items.size())
 				_local(Vector2.ZERO)
+			"build":
+				_draw_build(th[2])
 			"player":
 				if _hidden_from_me(th[2]):
 					continue
@@ -1991,6 +2331,51 @@ func _draw() -> void:
 				if p.act == "fish":
 					Art.fishing_line(self, Vector2.ZERO, map.fish_water - at, p.act_t / p.act_len, clock)
 				_local(Vector2.ZERO)
+	if build_mode != "":
+		_draw_ghost()
+
+
+func _build_art(b: Dictionary) -> String:
+	return "campfire_out" if b.kind == "campfire" and b.done and b.out else b.kind
+
+
+## A finished campfire or wall, or an outline: faded, ringed, with what it still needs.
+func _draw_build(b: Dictionary) -> void:
+	_local(b.pos)
+	if b.done:
+		Art.build(self, Vector2.ZERO, _build_art(b))
+	else:
+		if b.kind == "leaf_wall":
+			draw_rect(Rect2(Vector2.ONE * -T.WALL_SIZE / 2.0, Vector2.ONE * T.WALL_SIZE), Color(1, 0.95, 0.7, 0.9), false, 2.0)
+		else:
+			draw_arc(Vector2.ZERO, 24.0, 0.0, TAU, 24, Color(1, 0.95, 0.7, 0.9), 2.0)
+		Art.build(self, Vector2.ZERO, b.kind, Color(1, 1, 1, 0.35))
+	_local(Vector2.ZERO)
+
+
+## The outline under the mouse while building: green where it can go, red where it can't.
+func _draw_ghost() -> void:
+	var me: Dictionary = S.players.get(my_name, {})
+	if me.is_empty():
+		return
+	var at := snap_build(build_mode, get_global_mouse_position())
+	var ok := place_error(me, build_mode, at) == "" and ap_cost(build_mode) <= maxi(0, shown_points())
+	_local(at)
+	Art.build(self, Vector2.ZERO, build_mode, Color(0.6, 1.0, 0.6, 0.7) if ok else Color(1.0, 0.4, 0.4, 0.55))
+	_local(Vector2.ZERO)
+
+
+## Firelight. Faint by day, strong at night (there is no night darkness yet).
+func _draw_glow() -> void:
+	if S.is_empty():
+		return
+	var hour := fmod(S.time, T.DAY) / 3600.0
+	var night := clampf(0.5 + 0.8 * cos(hour / 24.0 * TAU), 0.0, 1.0)
+	var near := _view_rect().grow(T.FIRE_LIGHT)
+	for b in S.builds:
+		if fire_lit(b) and near.has_point(b.pos):
+			var r: float = T.FIRE_LIGHT * (1.0 + 0.04 * sin(clock * 9.0 + b.id) + 0.025 * sin(clock * 23.0))
+			glow_node.draw_texture_rect(glow_tex, Rect2(b.pos + Vector2(0, -8) - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, lerpf(0.16, 0.5, night)))
 
 
 ## Zoomed out: the plain map, and only you on it.
@@ -2181,6 +2566,8 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"downed": return disp.get(t.name, S.players[t.name].pos) + Vector2(0, -52)
 		"ground": return _find_by_id(S.ground, t.id).get("pos", Vector2.ZERO)
 		"stash": return _find_by_id(S.stashes, t.id).get("pos", Vector2.ZERO) + Vector2(0, -44)
+		"build": return _find_by_id(S.builds, t.id).get("pos", Vector2.ZERO) + Vector2(0, -40)
+		"spot": return t.pos + Vector2(0, -16)
 		"palm": return map.palms[t.id] + Vector2(10, -88)
 		"wreck": return map.wreck + Vector2(0, -36)
 		"spring": return map.spring + Vector2(0, -32)
@@ -2206,10 +2593,13 @@ func _hint(me: Dictionary) -> String:
 func _target_hint(me: Dictionary) -> String:
 	var t := find_target(me.pos, my_name)
 	if t.is_empty():
-		if _clear_spot(me.pos) and _find_by_id(S.stashes, me.stash).is_empty():
-			return "[B] Build your stash here" + _cost_note("build")
-		return ""
+		var b := break_target(me)
+		if b.is_empty():
+			return ""
+		return "[X] Break the %s" % T.BUILDS[b.kind].label.to_lower() if b.done else "[X] Remove your empty outline"
 	match t.kind:
+		"spot": return "[E] Pick up %s" % T.ITEMS[t.item].label.to_lower()
+		"build": return _build_hint(me, _find_by_id(S.builds, t.id))
 		"downed": return "%s is down.   [E] Rob   [C] Revive (4 s)   [X] Finish off (permanent death)" % t.name
 		"ground": return "[E] Pick up %s" % T.ITEMS[_find_by_id(S.ground, t.id).item.type].label
 		"palm": return "[E] Pick a coconut (%d up there)" % S.palms[t.id] if S.palms[t.id] > 0 else "No coconuts yet. They regrow over time."
@@ -2220,6 +2610,20 @@ func _target_hint(me: Dictionary) -> String:
 			var lv := level(me, "fishing")
 			return "[E] Fish%s   (Fishing %d: %d s a cast, %d%% catch)" % [_cost_note("fish"), lv, roundi(Sk.fish_time(T.FISH_TIME, lv)), roundi(Sk.fish_chance(T.FISH_CHANCE, lv) * 100)]
 	return ""
+
+
+func _build_hint(me: Dictionary, b: Dictionary) -> String:
+	var use := build_use(me, b)
+	var e := ""
+	if not use.is_empty():
+		var item: String = T.ITEMS[me.slots[use.slot].type].label.to_lower()
+		e = "   [E] " + {"add": "Add the %s" % item, "cook": "Cook the %s" % item, "feed": "Add a branch", "light": "Light it"}[use.act]
+	var x := "   [X] %s" % ("Break" if b.done else "Remove") if break_target(me).get("id", -1) == b.id else ""
+	if not b.done:
+		return "%s: needs %s%s%s" % [T.BUILDS[b.kind].label, need_text(b), e, x]
+	if b.out:
+		return "Fire is out: add a branch, then light it with dry grass%s%s" % [e, x]
+	return "Campfire (wood for %d more game hours)%s%s" % [ceili(b.fuel / 3600.0), e, x]
 
 
 ## " (1 point)" next to an action that costs something, nothing next to a free one.
@@ -2324,9 +2728,12 @@ func _draw_hud() -> void:
 		Art.text(hud, at + Vector2(0, 3), use_hint, 11, Color.WHITE, Color(0, 0, 0, 0))
 	if T.TEST_BUILD:
 		_draw_test_hud(me, size)
-	Art.text(hud, Vector2(mid, base.y - 24), "%s select, again to use   [Q] drop   [G] give   [K] skills" % "/".join(range(1, count + 1).map(func(n): return "[%d]" % n)), 11, Color(1, 1, 1, 0.75))
+	Art.text(hud, Vector2(mid, base.y - 24), "%s select, again to use   [Q] drop   [G] give   [B] build   [K] skills" % "/".join(range(1, count + 1).map(func(n): return "[%d]" % n)), 11, Color(1, 1, 1, 0.75))
 	var wp := _weapon(me)
 	Art.text(hud, Vector2(mid, base.y + 98), "Fighting with: %s (reach %d, wind-up %.2f s, hit %d)" % [wp.label, int(wp.reach), wp.wind, int(wp.damage)], 11, Color(1, 1, 1, 0.75))
+
+	if build_mode != "":
+		_draw_build_menu(size)
 
 	# context hint
 	var hint := _hint(me)
@@ -2358,13 +2765,14 @@ func _draw_hud() -> void:
 			"WASD / arrows  move",
 			"E  interact (pick, search, drink, take, fish)",
 			"1 / 2  select a slot; press it again to eat or drink",
-			"R  store in stash     B  build your stash",
+			"R  store in stash     B  build (campfire, leaf stash, leaf wall)",
 			"Q  drop     G  give to the nearest survivor",
 			"Left mouse  strike (tap = light, hold = heavy: breaks guard)",
 			"Right mouse / V  guard (slow; raise it as a hit lands = parry)",
 			"Space  step (quick dodge, costs stamina)",
 			"Aim with the mouse. Hits from behind hurt more.",
 			"Downed survivor: E rob, C revive, X finish off",
+		"X beside a campfire or wall: break it",
 			"Enter  talk (only people nearby hear you)",
 			"K  skills",
 			"T  time speed (admins)     H  this help     Esc  menu",
@@ -2372,13 +2780,25 @@ func _draw_hud() -> void:
 		if can_zoom():
 			lines.append("M  map (click it to teleport)   wheel or - =  zoom (admins)")
 		if S.ap_on:
-			lines.insert(2, "Fishing costs points. Everything else, fighting too, is free.")
+			lines.insert(2, "Fishing and building cost points. The rest, fighting too, is free.")
 			if can_zoom():
 				lines.append("P  +%d points     O  points to 0   (testing, admins)" % T.AP_TEST_GRANT)
 		var r := Rect2(14, 214 if S.ap_on else 144, 430, 22 + lines.size() * 19)
 		Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.55), 10)
 		for i in lines.size():
 			hud.draw_string(ThemeDB.fallback_font, r.position + Vector2(14, 24 + i * 19), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+
+
+## What you can build, what it takes, and which one is under the mouse.
+func _draw_build_menu(size: Vector2) -> void:
+	var r := Rect2(size.x / 2.0 - 250, size.y - 290, 500, 100)
+	Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.85), 10, SLOT_BORDER, 2)
+	for i in BUILD_ORDER.size():
+		var kind: String = BUILD_ORDER[i]
+		var full := {"need": T.BUILDS[kind].cost}
+		var line := "[%d] %s: %s%s" % [i + 1, T.BUILDS[kind].label, need_text(full), _cost_note(kind)]
+		Art.text(hud, Vector2(size.x / 2.0, r.position.y + 22 + i * 20), line, 14, SLOT_BORDER_SEL if kind == build_mode else Color(1, 1, 1, 0.75))
+	Art.text(hud, Vector2(size.x / 2.0, r.position.y + 88), "Left click: place     Right click, B or Esc: cancel", 11, Color("b8f0ff"))
 
 
 ## My action points and the wait for the next refill, under the needs bars.

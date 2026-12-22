@@ -14,6 +14,19 @@ const MAP_SIZE := Vector2(1600, 1600)
 
 static var _canopy_img: Image
 
+# One image file per thing, so new art only means replacing the file (docs/art-list.md). 1 art pixel = 2 world units.
+const ITEM_ART := {
+	"branch": preload("res://art/materials/branch.png"), "stone": preload("res://art/materials/stone.png"),
+	"palm_leaf": preload("res://art/materials/palm_leaf.png"), "vine": preload("res://art/materials/vine.png"),
+	"moss": preload("res://art/materials/moss.png"), "dry_grass": preload("res://art/materials/dry_grass.png"),
+	"cooked_fish": preload("res://art/items/cooked_fish.png"), "cooked_big_fish": preload("res://art/items/cooked_big_fish.png"),
+}
+const BUILD_ART := {
+	"campfire": preload("res://art/builds/campfire_lit.png"), "campfire_out": preload("res://art/builds/campfire_out.png"),
+	"leaf_stash": preload("res://art/builds/leaf_stash.png"), "leaf_wall": preload("res://art/builds/leaf_wall.png"),
+}
+const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0}   # how far below its spot the image ends
+
 const SHADOW := Color(0, 0, 0, 0.16)
 const INK := Color("3b2f2f")
 
@@ -28,7 +41,7 @@ static func ellipse(ci: CanvasItem, c: Vector2, rx: float, ry: float, col: Color
 
 static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, col := Color.WHITE, outline := Color(0, 0, 0, 0.55)) -> void:
 	var f := ThemeDB.fallback_font
-	var w := 600.0
+	var w := 1200.0
 	var at := pos - Vector2(w / 2.0, 0)
 	if outline.a > 0:
 		ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_CENTER, w, size, 4, outline)
@@ -223,17 +236,32 @@ static func fishing_line(ci: CanvasItem, p: Vector2, water: Vector2, k: float, t
 	ci.draw_arc(float_at + Vector2(0, 2), 5 + sin(t * 2.0), 0, TAU, 16, Color(0.8, 0.86, 0.8, 0.35), 1.0)
 
 
+## A build standing on `p`. `tint` fades an outline that is still being filled.
+static func build(ci: CanvasItem, p: Vector2, art: String, tint := Color.WHITE) -> void:
+	var tex: Texture2D = BUILD_ART[art]
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2((p + Vector2(-size.x / 2.0, BUILD_FOOT[art] - size.y)).round(), size), false, tint)
+
+
+## A material lying (or growing) at its spot.
+static func spot(ci: CanvasItem, p: Vector2, kind: String) -> void:
+	var tex: Texture2D = ITEM_ART[kind]
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2((p - size / 2.0).round(), size), false)
+
+
 static func stash(ci: CanvasItem, p: Vector2, owner_name: String, count: int) -> void:
 	ellipse(ci, p + Vector2(0, 4), 22, 7, SHADOW)
-	ci.draw_rect(Rect2(p + Vector2(-18, -22), Vector2(36, 24)), Color8(70, 54, 38))
-	ci.draw_rect(Rect2(p + Vector2(-16, -20), Vector2(32, 20)), Color8(110, 86, 58))
-	ci.draw_rect(Rect2(p + Vector2(-18, -28), Vector2(36, 9)), Color8(90, 70, 48))
-	ci.draw_rect(Rect2(p + Vector2(-18, -12), Vector2(36, 3)), Color8(70, 54, 38))
-	ci.draw_rect(Rect2(p + Vector2(-3, -16), Vector2(6, 7)), Color8(150, 130, 80))
+	build(ci, p, "leaf_stash")
 	text(ci, p + Vector2(0, -34), "%s's stash (%d/%d)" % [owner_name, count, T.STASH_SLOTS], 9, Color("fff7e6"))
 
 
 static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
+	if ITEM_ART.has(kind):
+		var tex: Texture2D = ITEM_ART[kind]
+		var size := tex.get_size() * 1.15 * s
+		ci.draw_texture_rect(tex, Rect2(p - size / 2.0, size), false)
+		return
 	match kind:
 		"coconut":
 			ci.draw_circle(p, 7 * s, Color("6e4320"))

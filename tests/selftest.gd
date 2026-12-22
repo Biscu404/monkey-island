@@ -185,8 +185,13 @@ func _run() -> void:
 	check(ann.hunger > before and ann.slots[0] == null, "eating the coconut fills hunger and empties the slot")
 
 	ann.pos = w.map.test_ground + Vector2(0, 120)
-	w._on_cmd(1, "build", 0)
-	await wait(T.TIME_BUILD + 0.3)
+	var held: Array = ann.slots.duplicate()
+	w._on_build(1, "leaf_stash", ann.pos)
+	for i in 2:
+		ann.slots = [{"type": "palm_leaf", "born": 0.0}, null]
+		w._on_cmd(1, "interact", 0)
+		await wait(T.TIME_ADD + 0.3)
+	ann.slots = held
 	check(w.S.stashes.size() == 1, "stash built")
 	w._on_cmd(1, "store", 0)
 	check(ann.act == "", "an empty selected slot has nothing to store")
@@ -577,6 +582,7 @@ func _run() -> void:
 	print("RESULT: ", "ALL PASS" if fails == 0 else "%d FAILED" % fails)
 	w.queue_free()
 	await process_frame
+	await load("res://tests/materials_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 
@@ -723,6 +729,8 @@ func _check_islands() -> void:
 				note.call(t[1], t[0])
 			for t in d.bits:
 				note.call(t[2], t[0])
+			for t in d.mats:
+				note.call(t[1] + "_spot", t[0])
 	var missing: Array = []
 	for kind in World.IslandMap.O.KINDS:
 		if not World.IslandMap.O.KINDS[kind].get("built", false) and nearest.get(kind, INF) > 1300.0:
