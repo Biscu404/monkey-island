@@ -493,12 +493,124 @@ func _run() -> void:
 	check(bob.pos == m.test_ground, "someone who is not an admin cannot teleport")
 
 	_check_decor(m)
+	_check_points()
 
 	print("RESULT: ", "ALL PASS" if fails == 0 else "%d FAILED" % fails)
 	w.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
+
+
+## Action points: refills, costs, death and the two modes.
+func _check_points() -> void:
+	var hour := 3600.0
+	w._join_player(70, "Pip")
+	w._join_player(71, "Rex")
+	var pip: Dictionary = w.S.players["Pip"]
+	var rex: Dictionary = w.S.players["Rex"]
+	pip.peer = 0
+	rex.peer = 0
+	check(w.points["Pip"] == 40 and w.S.ap_on and w.S.ap_hours == 6, "new player: 40 points, action points mode, refill every 6 hours")
+
+	w.set_ap(true, 6)
+	w.S.ap_clock = 0.0
+	w.S.speed = 1.0
+	w._advance_points(6.0 * hour - 10.0)
+	check(w.points["Pip"] == 40, "no refill before the time is up")
+	w._advance_points(20.0)
+	check(w.points["Pip"] == 45, "+5 at the refill")
+	w._advance_points(18.0 * hour)
+	check(w.points["Pip"] == 60, "three refills add 15, with no limit on saving")
+	w.S.ap_clock = 6.0 * hour - 1.0
+	w.S.speed = 600.0
+	w._simulate(0.02)
+	check(w.points["Pip"] == 65, "the admin time speed brings refills sooner")
+	w.S.speed = 1.0
+	pip.asleep = true
+	w._advance_points(6.0 * hour)
+	check(w.points["Pip"] == 70, "a sleeping player is refilled too")
+	pip.asleep = false
+
+	# fishing costs a point per try; you are told when you can't pay
+	pip.slots = [null, null]
+	pip.pos = w.map.fish_stand
+	w.points["Pip"] = 0
+	w._on_cmd(70, "interact", 0)
+	check(pip.act == "", "no points, no fishing")
+	check(w._cost_note("fish") == " (1 point)" and w._cost_note("palm") == "", "the cost shows next to fishing, nothing next to free actions")
+	w.points["Pip"] = 2
+	w._on_cmd(70, "interact", 0)
+	check(pip.act == "fish" and w.points["Pip"] == 2, "casting starts, not yet charged")
+	pip.act = ""
+	check(w.points["Pip"] == 2, "a cast you walk away from costs nothing")
+	w._on_cmd(70, "interact", 0)
+	w._finish(pip)
+	check(w.points["Pip"] == 1, "a finished cast costs 1 point, fish or no fish")
+
+	# free things stay free, and fighting works with 0 points
+	w.points["Pip"] = 0
+	pip.slots = [{"type": "coconut", "born": w.S.time}, null]
+	w._on_cmd(70, "use", 0)
+	check(pip.act == "eat", "eating is free")
+	pip.act = ""
+	fresh(pip, rex)
+	w._on_cmd(70, "strike_down", 0)
+	w._on_cmd(70, "strike_up", 0)
+	sim(T.FIST.wind + 0.05)
+	check(rex.hp < 100.0 and w.points["Pip"] == 0, "attacking with 0 points works and costs nothing")
+
+	# death keeps the points, with a floor of 10
+	w.points["Pip"] = 3
+	w.points["Rex"] = 33
+	w._die(pip, "test")
+	w._die(rex, "test")
+	check(w.points["Pip"] == 10 and w.points["Rex"] == 33, "after dying: keep your points, never fewer than 10")
+	w.respawn_at.clear()
+	w._join_player(70, "Pip")
+	w.S.players["Pip"].peer = 0
+	check(w.points["Pip"] == 10, "the new survivor does not get a fresh 40")
+
+	# points are private, saved with the world, and refill while the island is closed
+	w.S.ap_clock = 0.0
+	w._save()
+	var on_disk: Dictionary = str_to_var(FileAccess.get_file_as_string(TEST_SAVE))
+	check(on_disk.points["Rex"] == 33 and not w.S.has("points"), "balances are saved but never broadcast")
+	on_disk.ap_real -= 13.0 * hour
+	var f := FileAccess.open(TEST_SAVE, FileAccess.WRITE)
+	f.store_string(var_to_str(on_disk))
+	f.close()
+	w.points = {}
+	w._load_or_new()
+	check(w.points["Rex"] == 43 and w.points["Pip"] == 20, "13 hours closed = two refills, offline and dead players included")
+
+	# the other mode: real time
+	w.set_ap(false, 24)
+	check(not w.S.ap_on and w.S.ap_clock < 24.0 * hour, "the host can switch to real time")
+	w._join_player(72, "Sol")
+	var sol: Dictionary = w.S.players["Sol"]
+	sol.peer = 0
+	sol.slots = [null, null]
+	sol.pos = w.map.fish_stand
+	w.points["Sol"] = 0
+	w._on_cmd(72, "interact", 0)
+	check(sol.act == "fish" and w._cost_note("fish") == "", "real time: fishing needs no points and shows no cost")
+	w._finish(sol)
+	check(w.points["Sol"] == 0, "real time: nothing is charged")
+
+	# the test keys are for the host and admins only
+	w.set_ap(true, 12)
+	w.admins = []
+	w._on_cmd(72, "ap_give", 0)
+	check(w.points["Sol"] == 0, "a normal player can't give themselves points")
+	w._join_player(1, "Hal")
+	w.my_name = "Hal"
+	w._on_cmd(1, "ap_give", 0)
+	var had: int = w.points[w.my_name]
+	w._on_cmd(1, "ap_give", 0)
+	check(w.points[w.my_name] == had + 10, "the host's test key adds 10")
+	w._on_cmd(1, "ap_zero", 0)
+	check(w.points[w.my_name] == 0, "the host's test key sets 0")
 
 
 ## Trees and palms: the same island every time, trails and spawns clear, nothing sealed in.

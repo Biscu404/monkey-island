@@ -17,6 +17,8 @@ var name_edit: LineEdit
 var play_btn: Button
 var ip_edit: LineEdit
 var status: Label
+var mode_box: OptionButton
+var refill_box: OptionButton
 var world: Node
 var server_addr := ""
 var player_key := ""
@@ -101,9 +103,24 @@ func _save_name(nm: String) -> void:
 
 
 func _saved_name() -> String:
+	return _saved("player", "name", "")
+
+
+func _saved(section: String, key: String, fallback: Variant) -> Variant:
 	var cf := ConfigFile.new()
 	cf.load(SETTINGS_PATH)
-	return cf.get_value("player", "name", "")
+	return cf.get_value(section, key, fallback)
+
+
+## The mode and refill time picked in the menu, remembered for next time.
+func _island_choice() -> Dictionary:
+	var choice := {"on": mode_box.selected == 0, "hours": refill_box.get_selected_id()}
+	var cf := ConfigFile.new()
+	cf.load(SETTINGS_PATH)
+	cf.set_value("island", "ap_on", choice.on)
+	cf.set_value("island", "ap_hours", choice.hours)
+	cf.save(SETTINGS_PATH)
+	return choice
 
 
 func _configured_server() -> String:
@@ -206,6 +223,18 @@ func _build_menu() -> void:
 	test_lbl.add_theme_color_override("font_color", Color("9a8466"))
 	test_lbl.add_theme_font_size_override("font_size", 12)
 	box.add_child(test_lbl)
+	mode_box = OptionButton.new()
+	mode_box.add_item("Action points")
+	mode_box.add_item("Real time")
+	mode_box.selected = 0 if _saved("island", "ap_on", T.AP_DEFAULT_ON) else 1
+	box.add_child(_labeled("Your island's mode (hosting or practising)", mode_box))
+	refill_box = OptionButton.new()
+	for h in T.AP_REFILL_CHOICES:
+		refill_box.add_item("Every %d hours" % h, h)
+	refill_box.selected = maxi(0, T.AP_REFILL_CHOICES.find(int(_saved("island", "ap_hours", T.AP_REFILL_HOURS))))
+	box.add_child(_labeled("Points refill", refill_box))
+	refill_box.disabled = mode_box.selected == 1
+	mode_box.item_selected.connect(func(i): refill_box.disabled = i == 1)
 	var host_btn := _button("Host a test island on this PC", func(): _start("host", ""))
 	box.add_child(host_btn)
 	ip_edit = LineEdit.new()
@@ -268,6 +297,8 @@ func _start(mode: String, addr: String, as_bot := false) -> void:
 	world.name = "World"
 	world.setup(mode != "join", nm, networked, as_bot)
 	world.player_key = player_key
+	if mode != "join":
+		world.ap_choice = _island_choice()
 	world.leave.connect(_on_leave)
 	add_child(world)
 	menu.hide()

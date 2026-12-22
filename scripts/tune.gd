@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 6                 # 6: the full-size island (the old server runs the tiny one)
+const PROTOCOL := 7                 # 7: action points (6 was the full-size island)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -48,6 +48,19 @@ const ITEMS := {
 	"rock": {"label": "Rock", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
 # Loose weapons lying near the starting beach in a fresh (or old) island, once.
+
+# --- Action points ------------------------------------------------------------
+# A host picks "Action points" or "Real time" in the menu. The server keeps every balance.
+const AP_DEFAULT_ON := true
+const AP_REFILL_CHOICES := [6, 12, 24]   # hours between refills, offered in the menu
+const AP_REFILL_HOURS := 6
+const AP_START := 40                # a brand new player
+const AP_REFILL := 5                # added at every refill, no upper limit
+const AP_AFTER_DEATH := 10          # a new survivor keeps the player's points, but never fewer than this
+const AP_TEST_GRANT := 10           # the host/admin test key
+# What each action costs, by its name in world.gd. An action not listed here is free.
+# Add "build", "craft" or "chop" here when they should cost points. Fighting never does.
+const AP_COSTS := {"fish": 1}
 
 # --- Actions (real seconds) ------------------------------------------------
 const TIME_PICK := 3.0

@@ -31,6 +31,10 @@ var S := {}             # the whole game state (host: authoritative, client: las
 var peer_names := {}    # host only: peer id -> player name
 var respawn_at := {}    # host only: player name -> real ms when they may start a new survivor
 var keys := {}          # host only: player name -> secret key (kept out of the snapshots)
+var points := {}        # host only: player name -> action points (private: never in the snapshots)
+var points_sent := {}   # host only: peer id -> the balance that peer was last told
+var my_points := -1     # client: my own balance, -1 until the server says
+var ap_choice := {}     # host only: {on, hours} picked in the menu, empty = keep what the save says
 
 # presentation only
 var disp := {}          # name -> smoothed draw position
@@ -224,6 +228,7 @@ func _on_peer_disconnected(id: int) -> void:
 	_tell_all("%s fell asleep." % p.name)
 	print("[mi] ", p.name, " left")
 	peer_names.erase(id)
+	points_sent.erase(id)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -245,6 +250,7 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 		cl_kick.rpc_id(id, "You died. You can start a new survivor in %d s." % maxi(left, 1))
 		return
 	cl_welcome.rpc_id(id, nm, _is_admin(nm))
+	points_sent.erase(id)   # tell them their balance with the next snapshot
 	print("[mi] ", nm, " joined (peer ", id, ")")
 
 
@@ -306,6 +312,11 @@ func cl_died(msg: String) -> void:
 @rpc("authority", "call_remote", "reliable")
 func cl_toast(msg: String) -> void:
 	_toast(msg)
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_points(n: int) -> void:
+	my_points = n
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -382,6 +393,10 @@ func _new_world() -> Dictionary:
 		"food_acc": 0.0,
 		"water_acc": 0.0,
 		"fx": [],
+		"ap_on": T.AP_DEFAULT_ON,
+		"ap_hours": T.AP_REFILL_HOURS,
+		"ap_clock": 0.0,      # seconds counted towards the next refill
+		"ap_real": 0.0,       # wall-clock time of the last save, so refills count while the island is closed
 	}
 
 
@@ -394,6 +409,8 @@ func _load_or_new() -> void:
 			S.ground.append({"id": S.next_id, "pos": map.near_walkable(map.spawns[0] + w[1]), "item": {"type": w[0], "born": 0.0}})
 			S.next_id += 1
 		S["weapons_seeded"] = true
+	if not ap_choice.is_empty():
+		set_ap(ap_choice.on, ap_choice.hours)
 
 
 func _load_save() -> void:
@@ -417,6 +434,16 @@ func _load_save() -> void:
 			S["legacy"] = {}
 		keys = S.get("keys", {})
 		S.erase("keys")
+		points = S.get("points", {})
+		S.erase("points")
+		var blank := _new_world()   # saves from before action points
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real"]:
+			if not S.has(k):
+				S[k] = blank[k]
+		for nm in S.players:
+			_points_init(nm)
+		if S.ap_real > 0.0:   # the time the island was closed (a clock set backwards counts as nothing)
+			_advance_points(maxf(0.0, Time.get_unix_time_from_system() - S.ap_real))
 		print("[mi] loaded island, day ", int(S.time / T.DAY) + 1)
 
 
@@ -424,8 +451,10 @@ func _save() -> void:
 	if S.is_empty():
 		return
 	# keys live in the save file but never in the snapshots sent to players
+	S.ap_real = Time.get_unix_time_from_system()
 	var out := S.duplicate()
 	out["keys"] = keys
+	out["points"] = points
 	var real := ProjectSettings.globalize_path(save_path)
 	DirAccess.make_dir_recursive_absolute(real.get_base_dir())
 	var f := FileAccess.open(real + ".tmp", FileAccess.WRITE)
@@ -449,6 +478,7 @@ func _join_player(peer: int, want: String, key := "") -> String:
 		return ""   # still in the respawn cooldown: the caller turns this into a message
 	if keys.get(nm, "") == "":
 		keys[nm] = key
+	_points_init(nm)
 	if S.players.has(nm):
 		var p: Dictionary = S.players[nm]
 		if not p.asleep and p.peer != peer:
@@ -555,12 +585,81 @@ func _a(kind: String) -> String:
 
 
 # =====================================================================
+#  Action points: the host keeps every balance; a player only ever learns their own
+# =====================================================================
+
+## Picked in the menu by whoever hosts.
+func set_ap(on: bool, hours: int) -> void:
+	S.ap_on = on
+	S.ap_hours = hours
+	S.ap_clock = fmod(S.ap_clock, _refill_secs())   # a shorter refill time must not pay out at once
+
+
+func _refill_secs() -> float:
+	return S.ap_hours * 3600.0
+
+
+func _points_init(nm: String) -> void:
+	if not points.has(nm):
+		points[nm] = T.AP_START
+
+
+## Counts `secs` towards the next refill and pays everyone, awake or not, for each one passed.
+func _advance_points(secs: float) -> void:
+	S.ap_clock += secs
+	var n := int(S.ap_clock / _refill_secs())
+	if n <= 0:
+		return
+	S.ap_clock -= n * _refill_secs()
+	for nm in points:
+		points[nm] += n * T.AP_REFILL
+
+
+func ap_cost(kind: String) -> int:
+	return int(T.AP_COSTS.get(kind, 0)) if S.ap_on else 0
+
+
+func _can_pay(p: Dictionary, kind: String) -> bool:
+	var cost := ap_cost(kind)
+	if cost <= int(points.get(p.name, 0)):
+		return true
+	_tell(p, "Not enough points: that costs %d, you have %d. Next refill in %s." % [cost, int(points.get(p.name, 0)), _refill_in()])
+	return false
+
+
+func _send_points() -> void:
+	for peer in peer_names:
+		if peer == 1:
+			continue
+		var n := int(points.get(peer_names[peer], 0))
+		if points_sent.get(peer) != n and peer in multiplayer.get_peers():
+			points_sent[peer] = n
+			cl_points.rpc_id(peer, n)
+
+
+## My own balance, on any screen.
+func shown_points() -> int:
+	return int(points.get(my_name, 0)) if is_host else my_points
+
+
+## Real time left until the next refill, at the current time speed.
+func _refill_in() -> String:
+	var s := int(ceil((_refill_secs() - S.ap_clock) / S.speed))
+	if s >= 3600:
+		return "%d h %02d min" % [s / 3600, s % 3600 / 60]
+	if s >= 60:
+		return "%d min %02d s" % [s / 60, s % 60]
+	return "%d s" % s
+
+
+# =====================================================================
 #  Host: simulation
 # =====================================================================
 
 func _simulate(dt: float) -> void:
 	var gdt: float = dt * S.speed
 	S.time += gdt
+	_advance_points(gdt)   # refills follow the time speed, like everything else
 	for p in S.players.values():
 		_tick_player(p, dt, gdt)
 	for f in S.fx:
@@ -576,6 +675,7 @@ func _simulate(dt: float) -> void:
 		snap_timer = 1.0 / T.SNAPSHOT_HZ
 		if multiplayer.get_peers().size() > 0:
 			cl_state.rpc(var_to_bytes(S).compress(FileAccess.COMPRESSION_DEFLATE))
+		_send_points()
 	save_timer += dt
 	if save_timer > T.SAVE_EVERY:
 		save_timer = 0
@@ -717,6 +817,7 @@ func _die(p: Dictionary, cause: String) -> void:
 		if v > 0:
 			kept[id] = v
 	S.legacy[p.name] = kept
+	points[p.name] = maxi(int(points.get(p.name, 0)), T.AP_AFTER_DEATH)
 	respawn_at[p.name] = Time.get_ticks_msec() + int(T.RESPAWN_COOLDOWN * 1000.0)
 	S.players.erase(p.name)   # keys[p.name] stays, so only the same player can reuse the name
 	_tell_all("%s died (%s)." % [p.name, cause])
@@ -789,6 +890,8 @@ func _find_by_id(list: Array, id: int) -> Dictionary:
 
 
 func _start(p: Dictionary, kind: String, secs: float, label: String, target := {}) -> void:
+	if not _can_pay(p, kind):
+		return
 	p.act = kind
 	p.act_t = 0.0
 	p.act_len = secs
@@ -802,7 +905,7 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 		return
 	if p.down:
 		return
-	if p.cs != "" and cmd not in ["strike_down", "strike_up", "guard_down", "guard_up", "step", "speed", "tp"]:
+	if p.cs != "" and cmd not in ["strike_down", "strike_up", "guard_down", "guard_up", "step", "speed", "tp", "ap_give", "ap_zero"]:
 		return   # busy fighting
 	match cmd:
 		"tp":
@@ -920,6 +1023,12 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 				_tell(p, "Too close to something. Find an open spot.")
 				return
 			_start(p, "build", T.TIME_BUILD, "Building stash")
+		"ap_give", "ap_zero":
+			if not _is_admin(p.name, peer):
+				_tell(p, "Only an island admin can change points.")
+				return
+			points[p.name] = int(points.get(p.name, 0)) + T.AP_TEST_GRANT if cmd == "ap_give" else 0
+			_tell(p, "Test: you now have %d points." % points[p.name])
 		"speed":
 			if not _is_admin(p.name, peer):
 				_tell(p, "Only an island admin can change the time speed.")
@@ -958,6 +1067,8 @@ func _finish(p: Dictionary) -> void:
 	var kind: String = p.act
 	var t: Dictionary = p.act_target
 	p.act = ""
+	if not _can_pay(p, kind):
+		return
 	var slot := _free_slot(p)
 	match kind:
 		"ground":
@@ -990,24 +1101,7 @@ func _finish(p: Dictionary) -> void:
 			if slot < 0:
 				_tell(p, "Your hands are full.")
 				return
-			var lv := level(p, "fishing")
-			if randf() >= Sk.fish_chance(T.FISH_CHANCE, lv):
-				_tell(p, "Nothing bit. Press E to cast again.")
-				return
-			var fish_kind := "big_fish" if randf() < Sk.big_fish_chance(lv) else "fish"
-			var it := _new_item(fish_kind)
-			if Sk.fish_keep(lv) != 1.0:
-				it["keep"] = Sk.fish_keep(lv)
-			p.slots[slot] = it
-			if not p.has("xp"):
-				p["xp"] = {}
-			var lv_change := Sk.add_xp(p.xp, "fishing", T.FISH_XP)
-			_tell(p, "%s! +%d Fishing XP" % ["A big fish" if fish_kind == "big_fish" else "Caught a fish", T.FISH_XP])
-			if lv_change[1] > lv_change[0]:
-				var d: Array = Sk.SKILLS.fishing.levels[lv_change[1] - 1]
-				_tell(p, "Fishing level %d!  %s: %s" % [lv_change[1], d[1], d[2]])
-				_tell_near(p, "%s reached Fishing %d." % [p.name, lv_change[1]])
-			print("[mi] fish %s %s (Fishing %d)" % [p.name, fish_kind, lv_change[1]])
+			_land_fish(p, slot)
 		"give":
 			var q: Dictionary = S.players.get(t.to, {})
 			var it = p.slots[t.slot]
@@ -1059,6 +1153,30 @@ func _finish(p: Dictionary) -> void:
 			S.stashes.append(st)
 			p.stash = st.id
 			_tell(p, "Stash built. Press R next to it to store. Anyone can open it...")
+	if ap_cost(kind) > 0:   # reached only if it happened: an interrupted or failed action costs nothing
+		points[p.name] -= ap_cost(kind)
+
+
+## One cast that ran its full time: a fish, or nothing.
+func _land_fish(p: Dictionary, slot: int) -> void:
+	var lv := level(p, "fishing")
+	if randf() >= Sk.fish_chance(T.FISH_CHANCE, lv):
+		_tell(p, "Nothing bit. Press E to cast again.")
+		return
+	var fish_kind := "big_fish" if randf() < Sk.big_fish_chance(lv) else "fish"
+	var it := _new_item(fish_kind)
+	if Sk.fish_keep(lv) != 1.0:
+		it["keep"] = Sk.fish_keep(lv)
+	p.slots[slot] = it
+	if not p.has("xp"):
+		p["xp"] = {}
+	var lv_change := Sk.add_xp(p.xp, "fishing", T.FISH_XP)
+	_tell(p, "%s! +%d Fishing XP" % ["A big fish" if fish_kind == "big_fish" else "Caught a fish", T.FISH_XP])
+	if lv_change[1] > lv_change[0]:
+		var d: Array = Sk.SKILLS.fishing.levels[lv_change[1] - 1]
+		_tell(p, "Fishing level %d!  %s: %s" % [lv_change[1], d[1], d[2]])
+		_tell_near(p, "%s reached Fishing %d." % [p.name, lv_change[1]])
+	print("[mi] fish %s %s (Fishing %d)" % [p.name, fish_kind, lv_change[1]])
 
 
 # =====================================================================
@@ -1629,6 +1747,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_EQUAL, KEY_KP_ADD:
 			if can_zoom():
 				_set_zoom(zoom_target * ZOOM_STEP)
+		KEY_P, KEY_O:
+			if can_zoom() and S.get("ap_on", false):
+				_send_cmd("ap_give" if k == KEY_P else "ap_zero")
 		KEY_K:
 			_release_combat()
 			skill_ui.toggle()
@@ -2023,6 +2144,9 @@ func _hint(me: Dictionary) -> String:
 	if me.act != "":
 		return "Move to cancel"
 	var h := _target_hint(me)
+	var kind: String = find_target(me.pos, my_name).get("kind", "")
+	if h != "" and kind != "" and kind != "fish":   # fishing and building name their cost in their own line
+		h += _cost_note("take" if kind == "stash" else kind)
 	var held := _held_slot(me)
 	var q := give_target(me)
 	if held >= 0 and not q.is_empty():
@@ -2035,7 +2159,7 @@ func _target_hint(me: Dictionary) -> String:
 	var t := find_target(me.pos, my_name)
 	if t.is_empty():
 		if _clear_spot(me.pos) and _find_by_id(S.stashes, me.stash).is_empty():
-			return "[B] Build your stash here"
+			return "[B] Build your stash here" + _cost_note("build")
 		return ""
 	match t.kind:
 		"downed": return "%s is down.   [E] Rob   [C] Revive (4 s)   [X] Finish off (permanent death)" % t.name
@@ -2046,8 +2170,14 @@ func _target_hint(me: Dictionary) -> String:
 		"stash": return "[E] Take   [R] Store"
 		"fish":
 			var lv := level(me, "fishing")
-			return "[E] Fish   (Fishing %d: %d s a cast, %d%% catch)" % [lv, roundi(Sk.fish_time(T.FISH_TIME, lv)), roundi(Sk.fish_chance(T.FISH_CHANCE, lv) * 100)]
+			return "[E] Fish%s   (Fishing %d: %d s a cast, %d%% catch)" % [_cost_note("fish"), lv, roundi(Sk.fish_time(T.FISH_TIME, lv)), roundi(Sk.fish_chance(T.FISH_CHANCE, lv) * 100)]
 	return ""
+
+
+## " (1 point)" next to an action that costs something, nothing next to a free one.
+func _cost_note(kind: String) -> String:
+	var cost := ap_cost(kind)
+	return "" if cost == 0 else " (%d point%s)" % [cost, "" if cost == 1 else "s"]
 
 
 # =====================================================================
@@ -2060,6 +2190,8 @@ func _draw_hud() -> void:
 		Art.text(hud, size / 2.0, "Paddling to the island...", 22, Color.WHITE)
 		return
 	var me: Dictionary = S.players[my_name]
+	if S.ap_on:
+		_draw_points()
 
 	if zoom_now < ZOOM_SIMPLE:   # the map view: nothing in the way but how to get back
 		Art.text(hud, Vector2(size.x / 2.0, size.y - 16), "Click to teleport     M  back to your survivor     mouse wheel or - =  zoom", 13, Color.WHITE)
@@ -2150,10 +2282,22 @@ func _draw_hud() -> void:
 		]
 		if can_zoom():
 			lines.append("M  map (click it to teleport)   wheel or - =  zoom (admins)")
-		var r := Rect2(14, 144, 430, 22 + lines.size() * 19)
+		if S.ap_on:
+			lines.insert(2, "Fishing costs points. Everything else, fighting too, is free.")
+			if can_zoom():
+				lines.append("P  +%d points     O  points to 0   (testing, admins)" % T.AP_TEST_GRANT)
+		var r := Rect2(14, 214 if S.ap_on else 144, 430, 22 + lines.size() * 19)
 		Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.55), 10)
 		for i in lines.size():
 			hud.draw_string(ThemeDB.fallback_font, r.position + Vector2(14, 24 + i * 19), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+
+
+## My action points and the wait for the next refill, under the needs bars.
+func _draw_points() -> void:
+	var n := shown_points()
+	Art.round_rect(hud, Rect2(14, 140, 250, 64), Color(0.1, 0.15, 0.2, 0.7), 10)
+	Art.text(hud, Vector2(139, 168), "Points: %s" % (str(n) if n >= 0 else "..."), 26, Color("ff8a80") if n == 0 else Color.WHITE)
+	Art.text(hud, Vector2(139, 192), "+%d in %s" % [T.AP_REFILL, _refill_in()], 16, Color("ffe7a3"))
 
 
 ## TEST BUILD: area name, S1 -> S4 stopwatch and the spawn-jump hint.
