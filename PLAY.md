@@ -20,8 +20,11 @@ The real island server is explained in `server/README.md`.
 | E / C / X | next to a downed survivor: rob / revive (4 s) / finish off (3 s, permanent death) |
 | Enter | talk (only people nearby see the bubble) |
 | T / Shift+T | time speed x1 / x10 / x60 / x600 (island admins and offline practice only) |
+| P / O | testing, host and admins only: +10 action points / points to 0 |
 | K | skills: all 8 skills and what every level gives. Fishing levels 1-4 work now; the rest is the plan |
 | H | show controls, Esc back to menu |
+
+**Action points:** whoever hosts picks "Action points" or "Real time" in the menu, and a refill time of 6, 12 or 24 hours. A new player has 40 points and gets 5 at each refill, also while asleep or while the island is closed. Fishing costs 1 point per finished cast. Fighting and everything else is free. After dying you keep your points, with at least 10. Refills follow the time speed, so at x60 a 6 hour refill takes 6 minutes. Costs are in `AP_COSTS` in `scripts/tune.gd`.
 
 **Fishing:** walk to the jetty on the south-east beach and press E. A cast takes about 10 s and half come up empty. Each fish gives 10 Fishing XP. Raw fish rots in about a day.
 
