@@ -57,6 +57,7 @@ var sites: Array = []               # [{type, name, pos, cap, unit}]
 var site_cells := {}
 var bounds := Rect2()
 var chunks := {}                    # Vector2i -> ArrayMesh (built when first needed)
+var _overview: ArrayMesh = null    # the whole island in one mesh, for zoomed-out views
 var decor                           # island_decor.gd: trees, palms, bushes, rocks, grass
 var _layers: Array = []             # [{polys, color, edge}] in drawing order (built with the first chunk)
 
@@ -322,6 +323,37 @@ func _build_layers() -> void:
 	]
 
 
+## Made while the game loads, so the first zoom out does not stutter.
+func build_overview() -> void:
+	if _overview == null:
+		_overview = _mesh(bounds.grow(2000.0), Vector2.ZERO, false)
+
+
+## The whole island seen from far away: plain shapes, trails and names, no trees. `zoom` is the camera's, so that
+## lines and text keep the same size on screen however far out you are.
+func draw_overview(ci: CanvasItem, view: Rect2, zoom: float) -> void:
+	build_overview()
+	ci.draw_rect(view.grow(64.0), SEA)
+	ci.draw_mesh(_overview, null)
+	for t in D.TRAILS:
+		var pts := PackedVector2Array()
+		for i in range(0, t.size(), 2):
+			pts.append(Vector2(t[i], t[i + 1]) * scale)
+		ci.draw_polyline(pts, C_TRAIL, maxf(TRAIL_WIDTH, 1.5 / zoom))
+	for a in area_points:
+		_map_text(ci, a.pos, a.name, zoom, 11, Color(1, 1, 1, 0.85))
+	for i in spawns.size():
+		_map_text(ci, spawns[i], "S%d" % (i + 1), zoom, 15, Color("fff3c4"))
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+func _map_text(ci: CanvasItem, at: Vector2, s: String, zoom: float, size: int, col: Color) -> void:
+	var f := ThemeDB.fallback_font
+	ci.draw_set_transform(at, 0.0, Vector2.ONE / zoom)
+	ci.draw_string_outline(f, Vector2(-150, 0), s, HORIZONTAL_ALIGNMENT_CENTER, 300.0, size, 4, Color(0, 0, 0, 0.7))
+	ci.draw_string(f, Vector2(-150, 0), s, HORIZONTAL_ALIGNMENT_CENTER, 300.0, size, col)
+
+
 func _circle(c: Vector2, r: float, n: int) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for i in n:
@@ -330,9 +362,12 @@ func _circle(c: Vector2, r: float, n: int) -> PackedVector2Array:
 
 
 func _chunk_mesh(k: Vector2i) -> ArrayMesh:
+	return _mesh(Rect2(Vector2(k) * CHUNK, Vector2(CHUNK, CHUNK)).grow(2.0), Vector2(k) * CHUNK, true)
+
+
+func _mesh(rect: Rect2, origin: Vector2, edges: bool) -> ArrayMesh:
 	if _layers.is_empty():
 		_build_layers()
-	var rect := Rect2(Vector2(k) * CHUNK, Vector2(CHUNK, CHUNK)).grow(2.0)
 	var clip := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
 	var verts := PackedVector2Array()
 	var cols := PackedColorArray()
@@ -343,7 +378,7 @@ func _chunk_mesh(k: Vector2i) -> ArrayMesh:
 			if not pr.intersects(rect):
 				continue
 			var whole: bool = rect.encloses(pr)
-			if layer.edge.a > 0.0:   # the thin dark edge: the whole shape a touch bigger, underneath (cut to the chunk afterwards,
+			if edges and layer.edge.a > 0.0:   # the thin dark edge: the whole shape a touch bigger, underneath (cut to the chunk afterwards,
 				# so the chunk border itself never gets an outline)
 				for big in Geometry2D.offset_polygon(poly, 2.5, Geometry2D.JOIN_MITER):
 					var bigs: Array = [big] if whole else Geometry2D.intersect_polygons(big, clip)
@@ -362,7 +397,6 @@ func _chunk_mesh(k: Vector2i) -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = idx
 	var uvs := PackedVector2Array()
 	uvs.resize(verts.size())
-	var origin := Vector2(k) * CHUNK
 	for i in verts.size():
 		uvs[i] = (verts[i] - origin) / TILE
 	arrays[Mesh.ARRAY_TEX_UV] = uvs

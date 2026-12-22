@@ -78,6 +78,11 @@ var cam: Camera2D
 var overlay: Node2D
 var canopy_node: Node2D      # the leaf roof, above everyone
 var reveal := 0.0            # 0..1, how open the see-through circle is
+var zoom_target := ZOOM_PLAY # admins and the host may zoom out to see the island
+var zoom_now := ZOOM_PLAY
+const ZOOM_PLAY := 1.5       # the normal view, and as close as it goes
+const ZOOM_SIMPLE := 0.7     # further out than this, the island is drawn as a plain map
+const ZOOM_STEP := 1.35      # one notch of the wheel
 var hud: Control
 var chat: LineEdit
 var skill_ui: Control
@@ -109,6 +114,7 @@ func _ready() -> void:
 		print("[mi] island day %d, time speed x%d, %d survivors on file" % [int(S.time / T.DAY) + 1, int(S.speed), S.players.size()])
 		return
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	map.build_overview()
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED   # the ground grain and the sea tile
 	canopy_node = Node2D.new()
 	canopy_node.z_index = 5
@@ -127,7 +133,7 @@ func _ready() -> void:
 	overlay.draw.connect(_draw_overlay)
 	add_child(overlay)
 	cam = Camera2D.new()
-	cam.zoom = Vector2(1.5, 1.5)
+	cam.zoom = Vector2(ZOOM_PLAY, ZOOM_PLAY)
 	cam.position_smoothing_enabled = true
 	cam.position_smoothing_speed = 6.0
 	add_child(cam)
@@ -1458,6 +1464,8 @@ func _debug_jump() -> void:
 			var xy := a.get_slice("=", 1).split(",")
 			me.pos = map.near_walkable(Vector2(float(xy[0]), float(xy[1])) * map.scale)
 	disp[my_name] = me.pos
+	if OS.get_cmdline_user_args().has("--map-view"):
+		_set_zoom(_zoom_whole())
 
 
 func _mmss(t: float) -> String:
@@ -1536,6 +1544,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if dedicated:
 		return
 	if event is InputEventMouseButton:
+		if event.pressed and can_zoom() and not skill_ui.visible and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			_set_zoom(zoom_target * (ZOOM_STEP if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / ZOOM_STEP))
+			get_viewport().set_input_as_handled()
+			return
 		if event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT:
 			if event.pressed and (skill_ui.visible or chat.visible):
 				return
@@ -1570,6 +1582,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				_send_cmd("speed", -1 if event.shift_pressed else 1)
 			else:
 				_toast("Only island admins can change the time speed.")
+		KEY_M:
+			if can_zoom():
+				_set_zoom(_zoom_whole() if zoom_target > _zoom_whole() * 1.01 else ZOOM_PLAY)
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			if can_zoom():
+				_set_zoom(zoom_target / ZOOM_STEP)
+		KEY_EQUAL, KEY_KP_ADD:
+			if can_zoom():
+				_set_zoom(zoom_target * ZOOM_STEP)
 		KEY_K:
 			_release_combat()
 			skill_ui.toggle()
@@ -1623,7 +1644,7 @@ func _process(dt: float) -> void:
 			walk[nm] = walk.get(nm, 0.0) + (cur.distance_to(nxt) * 0.25)
 			disp[nm] = nxt
 		if disp.has(my_name):
-			cam.position = disp[my_name]
+			_zoom_tick(dt, disp[my_name])
 			reveal = move_toward(reveal, 1.0 if map.decor.under_canopy(disp[my_name] + Vector2(0, -16)) else 0.0, dt * 3.0)
 			var mat: ShaderMaterial = canopy_node.material
 			mat.set_shader_parameter("player_pos", disp[my_name] + Vector2(0, -16))
@@ -1639,7 +1660,10 @@ func _process(dt: float) -> void:
 	floats = floats.filter(func(f): return clock - f.t0 < 1.0)
 	queue_redraw()
 	overlay.queue_redraw()
-	map.decor.prefetch(_view_rect())
+	overlay.visible = zoom_now >= ZOOM_SIMPLE
+	canopy_node.visible = overlay.visible
+	if overlay.visible:
+		map.decor.prefetch(_view_rect())
 	canopy_node.queue_redraw()
 	hud.queue_redraw()
 
@@ -1686,6 +1710,9 @@ func _draw() -> void:
 	if dedicated:
 		return
 	var view := _view_rect()
+	if zoom_now < ZOOM_SIMPLE:
+		_draw_far(view)
+		return
 	map.draw(self, view, clock)
 	if S.is_empty():
 		return
@@ -1756,6 +1783,45 @@ func _draw() -> void:
 				if p.act == "fish":
 					Art.fishing_line(self, Vector2.ZERO, map.fish_water - at, p.act_t / p.act_len, clock)
 				_local(Vector2.ZERO)
+
+
+## Zoomed out: the plain map, and only you on it.
+func _draw_far(view: Rect2) -> void:
+	map.draw_overview(self, view, zoom_now)
+	if disp.has(my_name):
+		draw_set_transform(disp[my_name], 0.0, Vector2.ONE / zoom_now)
+		draw_circle(Vector2.ZERO, 7.0, Color.BLACK)
+		draw_circle(Vector2.ZERO, 5.0, Color("ff5d73"))
+		draw_set_transform(Vector2.ZERO)
+
+
+## Zooming out is for admins (and whoever hosts), like the time speed.
+func can_zoom() -> bool:
+	return is_host or is_admin
+
+
+## The zoom at which the whole island fits on the screen.
+func _zoom_whole() -> float:
+	var room: Vector2 = get_viewport_rect().size / (map.bounds.size * 1.08)
+	return minf(room.x, room.y)
+
+
+func _set_zoom(z: float) -> void:
+	zoom_target = clampf(z, _zoom_whole(), ZOOM_PLAY)
+
+
+## Glide to the wanted zoom. The camera slides from you towards the middle of the island as you zoom out, so the
+## whole of it fits at the far end while you never leave the screen.
+func _zoom_tick(dt: float, me: Vector2) -> void:
+	if not can_zoom():
+		zoom_target = ZOOM_PLAY
+	zoom_now = exp(lerpf(log(zoom_now), log(zoom_target), 1.0 - exp(-12.0 * dt)))
+	if absf(zoom_now - zoom_target) < zoom_target * 0.002:
+		zoom_now = zoom_target
+	cam.zoom = Vector2(zoom_now, zoom_now)
+	var f := clampf((1.0 / zoom_now - 1.0 / ZOOM_PLAY) / (1.0 / _zoom_whole() - 1.0 / ZOOM_PLAY), 0.0, 1.0)
+	cam.position_smoothing_enabled = zoom_now == ZOOM_PLAY
+	cam.position = me.lerp(map.bounds.get_center(), f)
 
 
 ## One of the five coconut groves: a big palm with its coconuts.
@@ -1957,6 +2023,10 @@ func _draw_hud() -> void:
 		return
 	var me: Dictionary = S.players[my_name]
 
+	if zoom_now < ZOOM_SIMPLE:   # the map view: nothing in the way but how to get back
+		Art.text(hud, Vector2(size.x / 2.0, size.y - 16), "M  back to your survivor     mouse wheel or - =  zoom", 13, Color.WHITE)
+		return
+
 	# needs
 	Art.round_rect(hud, Rect2(14, 14, 250, 118), Color(0.1, 0.15, 0.2, 0.55), 10)
 	_bar(Vector2(30, 34), me.hunger, Color("f0a23b"), "food")
@@ -2040,6 +2110,8 @@ func _draw_hud() -> void:
 			"K  skills",
 			"T  time speed (admins)     H  this help     Esc  menu",
 		]
+		if can_zoom():
+			lines.append("M  whole map     mouse wheel or - =  zoom (admins)")
 		var r := Rect2(14, 144, 430, 22 + lines.size() * 19)
 		Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.55), 10)
 		for i in lines.size():

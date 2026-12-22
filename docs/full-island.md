@@ -28,6 +28,7 @@ Mountains, volcano, lake, sea and rivers block. Fords (320 wide) and bridges (14
 - Planned resource spots, volcano, plane parts and the pirate camp are placeholder markers only.
 
 ## Test build (T.TEST_BUILD, tune.gd)
+- Admins and whoever hosts can zoom out: **M** shows the whole island and goes back, the mouse wheel or **- =** zoom in steps. Past 0.7 zoom the island is drawn as a plain map with only your own dot. `--map-view` starts a test run like that.
 - Top-centre box: area name, the S1 to S4 stopwatch, nearest spawn.
 - **J** jumps to the next spawn, **Shift+J** to the previous one. The timer arms when you stand at S1, starts when you walk away, and stops at S4.
 - `--walk-test` (command line, after `--`): the survivor walks the S1 to S4 route by itself and prints `[mi] WALK-TEST: <real s>, <sim s>, ...`.
