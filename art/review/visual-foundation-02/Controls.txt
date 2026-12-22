@@ -1,0 +1,31 @@
+VISUAL FOUNDATION 02    /    REEF GULF
+Survivor studies for Biscu   |   22 December 2026
+
+Launch MonkeyIsland.exe. Start at 1920 x 1080 with Z off. Look for the resting hand, then the satchel. Switch poses and repeat in shade before inspecting details.
+
+Space / Backspace     Next / previous study
+V                     Switch between current study and VF01
+Z                     Enlarged original on left, candidate on right
+WASD / arrows         Walk
+F                     Clay fishing / both idle / teal fishing
+G                     Sun / shaded surroundings
+Tab                   Height and speed
+H                     Hide interface
+R                     Reset position, facing and pose
+F11 / Esc             Fullscreen / exit
+
+ID    Key    Study
+00     1     VF01 control
+01     2     Subtle taper
+02     3     Organic taper
+03     4     Satchel colour
+04     5     Satchel shape
+05     6     Combined satchel
+06     7     Minimal eyes
+07     8     Defined eyes
+08     9     Natural eyes
+09     0     Organic + combined satchel + minimal eyes
+10     -     Organic + combined satchel + defined eyes
+11     =     Organic + combined satchel + natural eyes
+
+Both detail panels show teal standing, teal fishing, clay standing and clay fishing. The detail crop is for comparing the body. See the beach for full fishing lines. This offline study uses static poses and staged actions. Shade changes the surroundings as in VF01.
