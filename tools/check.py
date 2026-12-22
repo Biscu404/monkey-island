@@ -7,8 +7,11 @@ Steps: import project, load every script/scene, rules self-test, boot a headless
 server, connect a headless client to it, boot the offline client. Needs Godot 4.8:
 uses $GODOT, then PATH, then the winget install on Windows, then (Linux only) downloads
 the official 4.8 build into ~/.cache after checking its SHA-512.
+
+Godot runs with a throwaway user folder inside .godot, so a check never reads or changes your
+real saves and settings, and works in a sandbox that can only write to the project.
 """
-import threading, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request, zipfile, hashlib
+import threading, os, re, shutil, socket, subprocess, sys, time, urllib.request, uuid, zipfile, hashlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VER = "4.8-stable"
@@ -18,6 +21,10 @@ URL = f"https://github.com/godotengine/godot-builds/releases/download/{VER}/{LIN
 # Lines in Godot's output that mean something is broken.
 BAD = re.compile(r"SCRIPT ERROR|Parse Error|^ERROR:|Failed to load|Cannot (call|infer|get|set)|Invalid (call|access|assignment|get|set)|Identifier .* not declared|BAD (SCRIPT|SCENE)|FAIL |Segmentation|CRASH|Condition .* is true", re.M)
 NOISE = re.compile(r"ObjectDB instances leaked|resources still in use|leaked at exit|Pages in use|WARNING:", re.I)
+# A sandboxed Windows account can't open the system certificate store. The game makes no HTTPS calls,
+# so exactly this line is reported as a note instead of a failure.
+CERT = "ERROR: Failed to read the root certificate store."
+notes = set()
 
 
 def find_godot():
@@ -50,47 +57,69 @@ def find_godot():
     sys.exit("FAIL: Godot not found. Set GODOT to the path of the Godot 4.8 console exe.")
 
 
-def run(godot, args, timeout, user=()):
+def run(godot, args, timeout, env, log, user=()):
+    """Returns (exit code, output). The exit code is None if it hung and was killed."""
     cmd = [godot, "--headless", "--path", ROOT] + args + (["--"] + list(user) if user else [])
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, errors="replace")
-    return p.returncode, p.stdout + p.stderr
+    # Output goes to a file, not a pipe, so what was printed before a hang is still there.
+    with open(log, "wb") as f:
+        try:
+            rc = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, env=env, timeout=timeout).returncode
+        except subprocess.TimeoutExpired:
+            rc = None
+    with open(log, encoding="utf-8", errors="replace") as f:
+        return rc, f.read()
 
 
 def errors(out):
-    return [l.strip() for l in out.splitlines() if BAD.search(l) and not NOISE.search(l)]
+    found = []
+    for l in (l.strip() for l in out.splitlines()):
+        if l == CERT:
+            notes.add("this account can't read the Windows certificate store (ignored: the game makes no HTTPS calls)")
+        elif BAD.search(l) and not NOISE.search(l):
+            found.append(l)
+    return found
 
 
 def main():
     godot = find_godot()
     fails = []  # (step, lines)
-    tmp = tempfile.mkdtemp()
+    # Not tempfile.mkdtemp: on Windows it makes a folder that only its owner can use, which locks out sandbox accounts.
+    tmp = os.path.join(ROOT, ".godot", "check-" + uuid.uuid4().hex[:8])
+    user_dir = os.path.join(tmp, "user")
+    os.makedirs(user_dir)
+    # Where Godot puts user:// (saves, logs, settings): APPDATA on Windows, XDG_* on Linux.
+    env = dict(os.environ, APPDATA=user_dir, XDG_DATA_HOME=user_dir, XDG_CONFIG_HOME=user_dir, XDG_CACHE_HOME=user_dir)
+    log = os.path.join(tmp, "step.log")
     srv = None
 
     def step(name, rc, out, ok_rc=0, only=None):
         errs = [l for l in errors(out) if only is None or only.search(l)]
         if rc != ok_rc or errs:
-            tail = errs or out.strip().splitlines()[-5:]
-            fails.append((name, [f"exit code {rc}"] + tail[:6]))
+            last = out.strip().splitlines()[-5:]
+            if rc is None:
+                fails.append((name, ["hung and was stopped"] + errs[:6] + ["last output:"] + last))
+            else:
+                fails.append((name, [f"exit code {rc}"] + (errs or last)[:6]))
         print(("ok   " if not (rc != ok_rc or errs) else "FAIL ") + name)
 
     try:
-        rc, out = run(godot, ["--import"], 300)
+        rc, out = run(godot, ["--import"], 300, env, log)
         step("import project", rc, out)
-        rc, out = run(godot, ["-s", "res://tests/check_scripts.gd"], 120)
+        rc, out = run(godot, ["-s", "res://tests/check_scripts.gd"], 120, env, log)
         step("load all scripts and scenes", rc, out)
-        rc, out = run(godot, ["-s", "res://tests/selftest.gd"], 180)
-        step("rules self-test", rc, out, only=re.compile(r"^FAIL |SCRIPT ERROR|Parse Error"))  # fake peers make harmless RPC ERRORs
+        rc, out = run(godot, ["-s", "res://tests/selftest.gd"], 180, env, log)
+        step("rules self-test", rc, out, only=re.compile(r"^FAIL |SCRIPT ERROR|Parse Error|couldn't save the island"))  # fake peers make harmless RPC ERRORs
 
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
         save = os.path.join(tmp, "check.save")
         srv = subprocess.Popen([godot, "--headless", "--path", ROOT, "--", "--server", "--port", str(port), "--save", save],
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=env)
         lines = []
         # Read the server's output as it arrives: on Windows terminate() is a hard kill and would lose buffered output.
         threading.Thread(target=lambda: [lines.append(l) for l in srv.stdout], daemon=True).start()
         time.sleep(3)
-        rc, cout = run(godot, [], 60, ["--connect", f"127.0.0.1:{port}", "--name", "CheckBot", "--bot", "--quit-after", "6"])
+        rc, cout = run(godot, [], 60, env, log, ["--connect", f"127.0.0.1:{port}", "--name", "CheckBot", "--bot", "--quit-after", "6"])
         step("client joins server", rc, cout)
         alive = srv.poll() is None
         if alive:
@@ -106,14 +135,15 @@ def main():
             fails.append(("server boot", [("server exited early" if not alive else "no startup line")] + (errors(sout) or sout.strip().splitlines()[-5:])[:6]))
         print(("FAIL " if bad_srv else "ok   ") + "server boots and stays up")
 
-        rc, out = run(godot, [], 60, ["--solo", "--bot", "--quit-after", "5"])
+        rc, out = run(godot, [], 60, env, log, ["--solo", "--bot", "--quit-after", "5"])
         step("offline client boots", rc, out)
-    except subprocess.TimeoutExpired as e:
-        fails.append(("timeout", [f"hung: {' '.join(map(str, e.cmd[-4:]))}"]))
     finally:
         if srv is not None and srv.poll() is None:
             srv.kill()
         shutil.rmtree(tmp, ignore_errors=True)
+
+    for n in sorted(notes):
+        print("note: " + n)
 
     if fails:
         print("\nFAIL")

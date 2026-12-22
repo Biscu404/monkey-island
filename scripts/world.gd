@@ -458,10 +458,14 @@ func _save() -> void:
 	var real := ProjectSettings.globalize_path(save_path)
 	DirAccess.make_dir_recursive_absolute(real.get_base_dir())
 	var f := FileAccess.open(real + ".tmp", FileAccess.WRITE)
-	if f:
-		f.store_string(var_to_str(out))
-		f.close()
-		DirAccess.rename_absolute(real + ".tmp", real)   # never leaves a half-written save
+	if not f:
+		push_error("[mi] couldn't save the island to %s: %s" % [real, error_string(FileAccess.get_open_error())])
+		return
+	f.store_string(var_to_str(out))
+	f.close()
+	var err := DirAccess.rename_absolute(real + ".tmp", real)   # never leaves a half-written save
+	if err != OK:
+		push_error("[mi] couldn't save the island to %s: %s" % [real, error_string(err)])
 
 
 func _join_player(peer: int, want: String, key := "") -> String:
