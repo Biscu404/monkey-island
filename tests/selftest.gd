@@ -26,6 +26,74 @@ func sim(sec: float) -> void:
 		t += 0.02
 
 
+## Selecting a slot, using it, fighting with it, and switching in the middle of a swing.
+func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
+	fresh(ann, bob)
+	check(w._sel(bob) == 0 and bob.slots.size() == T.HAND_SLOTS, "slot 1 is selected at the start")
+	bob.slots = [{"type": "coconut", "born": w.S.time}, {"type": "coconut", "born": w.S.time}]
+	bob.hunger = 40.0
+	w._on_cmd(99, "slot", 1)
+	check(bob.sel == 1 and bob.act == "" and bob.slots[1] != null, "the first press only selects, it eats nothing")
+	w._on_cmd(99, "slot", 1)
+	check(bob.act == "eat" and bob.act_target.slot == 1, "pressing the selected number again eats that slot's item")
+	w._on_cmd(99, "slot", 0)
+	await wait(T.TIME_EAT + 0.3)
+	check(bob.slots[1] == null and bob.slots[0] != null and bob.hunger > 40.0, "selecting mid-meal doesn't change what is eaten")
+	bob.slots = [null, null]
+	w._on_cmd(99, "slot", 1)
+	check(bob.sel == 1 and bob.act == "", "an empty slot can be selected")
+	w._on_cmd(99, "slot", 7)
+	check(bob.sel == 1, "a slot that doesn't exist is ignored")
+
+	# fighting: stick selected, stick carried but not selected, something that is no weapon, empty slot
+	fresh(ann, bob)
+	ann.pos = bob.pos + Vector2(-70, 0)
+	bob.aim = Vector2(-1, 0)
+	bob.slots = [{"type": "coconut", "born": w.S.time}, {"type": "stick", "born": 0.0}]
+	check(w._weapon(bob).label == "Fists", "a stick in the other slot doesn't count")
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(T.FIST.wind + 0.05)
+	check(ann.hp == 100.0, "with a coconut selected you can't reach like a stick")
+	sim(1.0)
+	w._on_cmd(99, "slot", 1)
+	check(w._weapon(bob).label == "Stick" and w._fight_item(bob) == "stick", "selecting the stick fights with it")
+	bob.sel = 0
+	bob.slots[0] = null
+	check(w._weapon(bob).label == "Fists" and w._fight_item(bob) == "", "an empty slot is bare hands")
+
+	# switching during a swing only counts from the next one
+	w._on_cmd(99, "slot", 1)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(0.1)
+	w._on_cmd(99, "slot", 0)
+	check(bob.sel == 0 and w._fight_item(bob) == "stick", "switching mid-swing keeps the stick in this swing")
+	sim(T.WEAPONS.stick.wind)
+	check(near(ann.hp, 100.0 - T.WEAPONS.stick.damage), "that swing still hits like a stick")
+	sim(1.0)
+	check(w._fight_item(bob) == "" and w._weapon(bob).label == "Fists", "afterwards you are bare handed")
+	ann.hp = 100.0
+	ann.pos = bob.pos + Vector2(-70, 0)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(0.1)
+	w._on_cmd(99, "slot", 1)
+	sim(T.FIST.wind)
+	check(ann.hp == 100.0, "drawing the stick mid-punch doesn't lengthen that punch")
+
+	# drop and give act on the selected slot only
+	fresh(ann, bob)
+	bob.slots = [{"type": "can", "born": 0.0}, {"type": "rock", "born": 0.0}]
+	bob.sel = 1
+	var on_ground: int = w.S.ground.size()
+	w._on_cmd(99, "drop", 0)
+	check(bob.slots[1] == null and bob.slots[0] != null and w.S.ground.size() == on_ground + 1, "Q drops the selected item")
+	w._on_cmd(99, "give", 0)
+	check(bob.act == "", "an empty selected slot has nothing to give")
+	w.S.ground.pop_back()
+
+
 ## Both fighters ready: side by side 30 units apart (a faces b), full health and stamina, empty hands, nothing pending.
 func fresh(a: Dictionary, b: Dictionary, keep_pos := false) -> void:
 	for p in [a, b]:
@@ -47,6 +115,8 @@ func fresh(a: Dictionary, b: Dictionary, keep_pos := false) -> void:
 		p.input = Vector2.ZERO
 		p.asleep = false
 		p.slots = [null, null]
+		p.sel = 0
+		p.swing = 0.0
 	w.S.fx.clear()
 	if not keep_pos:
 		a.pos = w.map.test_ground
@@ -110,7 +180,7 @@ func _run() -> void:
 	check(ann.act == "", "hands full blocks a third item")
 
 	var before: float = ann.hunger
-	w._on_cmd(1, "use", 0)
+	w._on_cmd(1, "slot", 0)   # slot 1 is selected, so this eats
 	await wait(T.TIME_EAT + 0.3)
 	check(ann.hunger > before and ann.slots[0] == null, "eating the coconut fills hunger and empties the slot")
 
@@ -118,6 +188,9 @@ func _run() -> void:
 	w._on_cmd(1, "build", 0)
 	await wait(T.TIME_BUILD + 0.3)
 	check(w.S.stashes.size() == 1, "stash built")
+	w._on_cmd(1, "store", 0)
+	check(ann.act == "", "an empty selected slot has nothing to store")
+	w._on_cmd(1, "slot", 1)
 	w._on_cmd(1, "store", 0)
 	await wait(T.TIME_STORE + 0.3)
 	check(w.S.stashes[0].items.size() == 1 and ann.slots[1] == null, "item stored in stash")
@@ -235,16 +308,20 @@ func _run() -> void:
 	check(ann.hp == 100.0, "fists can't reach 70 units")
 	sim(1.0)
 	bob.slots[1] = {"type": "stick", "born": 0.0}
+	w._on_cmd(99, "slot", 1)
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
 	sim(T.WEAPONS.stick.wind + 0.05)
 	check(near(ann.hp, 100.0 - T.WEAPONS.stick.damage), "a stick reaches further and hits harder")
+	sim(1.0)   # let the swing finish
 	bob.slots[1] = null
+	bob.sel = 0
 	bob.slots[0] = {"type": "can", "born": 0.0}
 	check(w._weapon(bob).label == "Fists", "any other held item fights like a fist")
 	bob.slots[0] = {"type": "rock", "born": 0.0}
-	w._on_cmd(99, "use", 0)
+	w._on_cmd(99, "slot", 0)
 	check(bob.act == "", "a rock can't be eaten")
+	await _slot_checks(ann, bob)
 
 	fresh(ann, bob)   # stamina: a hungry fighter has less of it, and an empty one can't strike
 	ann.hunger = 0.0
@@ -553,7 +630,7 @@ func _check_points() -> void:
 	# free things stay free, and fighting works with 0 points
 	w.points["Pip"] = 0
 	pip.slots = [{"type": "coconut", "born": w.S.time}, null]
-	w._on_cmd(70, "use", 0)
+	w._on_cmd(70, "slot", 0)
 	check(pip.act == "eat", "eating is free")
 	pip.act = ""
 	fresh(pip, rex)

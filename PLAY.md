@@ -9,11 +9,11 @@ The real island server is explained in `server/README.md`.
 |---|---|
 | WASD / arrows | move |
 | E | pick coconut, search wreck, drink at spring, take from stash, pick up, fish (on the jetty) |
-| 1 / 2 | eat or drink what's in that hand |
-| R | store a held item in the stash you're next to |
+| 1 / 2 | select that slot; press the selected slot's number again to eat or drink it |
+| R | store the selected item in the stash you're next to |
 | B | build your stash (one each) |
-| Q | drop |
-| G | give what you hold to the nearest survivor (1.5 s, they see it coming) |
+| Q | drop the selected item |
+| G | give the selected item to the nearest survivor (1.5 s, they see it coming) |
 | Left mouse (or F) | strike where you aim: tap = light; keep holding ~0.6 s and it charges into a heavy (red wedge, "HEAVY!" pop), let go to swing it; breaks guard |
 | Right mouse (or V) | guard (hold): you walk slowly; raise it just as a hit lands = parry |
 | Space | step: quick dodge in your move direction (backwards if you stand still), costs stamina |
@@ -32,4 +32,4 @@ The island server runs all the time and saves by itself. When you quit, your sur
 All numbers (drain rates, loot, timings) are in `scripts/tune.gd`.
 Rules self-test: `Godot_v4.8-stable_win64_console.exe --headless --path "D:\Monkey Island" -s res://tests/selftest.gd`
 
-**Fighting:** aim with the mouse. A strike shows a wedge for about half a second before it lands, so you can see it coming. Guard beats strike, heavy beats guard, step beats heavy. Stamina (green bar) pays for strikes, blocks and steps, and its cap shrinks when you are hungry or thirsty. Any item in your hands fights like a fist; a stick (long reach) and a rock (slow, hard) lie near the starting beach. At 0 HP you are downed, not dead: you bleed out in 90 s unless someone revives, robs or finishes you. All combat numbers are in `scripts/tune.gd`.
+**Fighting:** aim with the mouse. A strike shows a wedge for about half a second before it lands, so you can see it coming. Guard beats strike, heavy beats guard, step beats heavy. Stamina (green bar) pays for strikes, blocks and steps, and its cap shrinks when you are hungry or thirsty. You fight with the selected item: anything that isn't a weapon (or an empty slot) fights like a fist; a stick (long reach) and a rock (slow, hard) lie near the starting beach. At 0 HP you are downed, not dead: you bleed out in 90 s unless someone revives, robs or finishes you. All combat numbers are in `scripts/tune.gd`.
