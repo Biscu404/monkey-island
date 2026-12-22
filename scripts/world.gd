@@ -510,7 +510,7 @@ func _join_player(peer: int, want: String, key := "") -> String:
 			"pos": _spawn_pos(),
 			"color": T.COLORS[S.players.size() % T.COLORS.size()],
 			"hunger": T.START_FOOD, "thirst": T.START_WATER, "hp": 100.0,
-			"slots": [null, null],
+			"slots": _empty_hands(),
 			"asleep": false, "peer": peer, "input": Vector2.ZERO, "face": 1.0,
 			"act": "", "act_t": 0.0, "act_len": 0.0, "act_label": "", "act_target": {},
 			"hurt": 0.0, "swing": 0.0, "stash": 0,
@@ -775,7 +775,7 @@ func _rotten(it) -> bool:
 
 func _spoil() -> void:
 	for p in S.players.values():
-		for i in 2:
+		for i in p.slots.size():
 			if _rotten(p.slots[i]):
 				_tell(p, "Your %s went rotten. Yuck." % T.ITEMS[p.slots[i].type].label.to_lower())
 				p.slots[i] = null
@@ -789,15 +789,48 @@ func _new_item(kind: String) -> Dictionary:
 	return {"type": kind, "born": S.time}
 
 
+func _empty_hands() -> Array:
+	var a := []
+	a.resize(T.HAND_SLOTS)
+	return a
+
+
+## The selected slot. One is always selected, and it may be empty (bare hands).
+func _sel(p: Dictionary) -> int:
+	return clampi(int(p.get("sel", 0)), 0, p.slots.size() - 1)
+
+
+## What is in the selected slot, "" for bare hands.
+func _held_type(p: Dictionary) -> String:
+	var it = p.slots[_sel(p)]
+	return "" if it == null else it.type
+
+
+## What `p` fights with. A swing under way keeps the item it started with.
+func _fight_item(p: Dictionary) -> String:
+	if p.get("cs", "") == "wind" or p.get("swing", 0.0) > 0.0:
+		return p.get("swing_item", "")
+	return _held_type(p)
+
+
+static func _usable(it) -> bool:
+	return it != null and (T.ITEMS[it.type].food > 0.0 or T.ITEMS[it.type].water > 0.0)
+
+
+static func _is_drink(it) -> bool:
+	return T.ITEMS[it.type].water > T.ITEMS[it.type].food
+
+
 func _free_slot(p: Dictionary) -> int:
-	for i in 2:
+	for i in p.slots.size():
 		if p.slots[i] == null:
 			return i
 	return -1
 
 
-func _held_slot(p: Dictionary) -> int:
-	for i in 2:
+## The first slot with something in it (what a robber takes).
+func _first_filled(p: Dictionary) -> int:
+	for i in p.slots.size():
 		if p.slots[i] != null:
 			return i
 	return -1
@@ -812,7 +845,7 @@ func _drop_at(pos: Vector2, it: Dictionary) -> void:
 ## deleted. Their items drop where they fell and a corpse marks the spot (others can loot).
 ## The player has to start a new survivor from the menu.
 func _die(p: Dictionary, cause: String) -> void:
-	for i in 2:
+	for i in p.slots.size():
 		if p.slots[i] != null:
 			_drop_at(p.pos, p.slots[i])
 			p.slots[i] = null
@@ -911,7 +944,7 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 		return
 	if p.down:
 		return
-	if p.cs != "" and cmd not in ["strike_down", "strike_up", "guard_down", "guard_up", "step", "speed", "tp", "ap_give", "ap_zero"]:
+	if p.cs != "" and cmd not in ["strike_down", "strike_up", "guard_down", "guard_up", "step", "slot", "speed", "tp", "ap_give", "ap_zero"]:
 		return   # busy fighting
 	match cmd:
 		"tp":
@@ -942,31 +975,36 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 			else:
 				_start(p, "finish", T.FINISH_TIME, "Finishing off %s" % q.name, {"name": q.name})
 		"drop":
-			var i := _held_slot(p)
-			if i >= 0:
+			var i := _sel(p)
+			if p.slots[i] != null:
 				_drop_at(p.pos, p.slots[i])
 				p.slots[i] = null
-		"use":
-			var i := clampi(arg, 0, 1)
-			var it = p.slots[i]
+		"slot":   # a number key: select that slot, or use it if it already is the selected one
+			if arg < 0 or arg >= p.slots.size():
+				return
+			if arg != _sel(p):
+				p.sel = arg
+				return
+			if p.cs != "":
+				return   # busy fighting
+			var it = p.slots[arg]
 			if it == null:
-				_tell(p, "Slot %d is empty." % (i + 1))
-			elif T.ITEMS[it.type].food <= 0.0 and T.ITEMS[it.type].water <= 0.0:
+				_tell(p, "Slot %d is empty." % (arg + 1))
+			elif not _usable(it):
 				_tell(p, "You can't eat a %s. Hit someone with it instead." % T.ITEMS[it.type].label.to_lower())
 			else:
-				var drink: bool = T.ITEMS[it.type].water > T.ITEMS[it.type].food
-				_start(p, "eat", T.TIME_EAT, "Drinking" if drink else "Eating", {"slot": i})
+				_start(p, "eat", T.TIME_EAT, "Drinking" if _is_drink(it) else "Eating", {"slot": arg})
 		"interact":
 			var t := find_target(p.pos, p.name)
 			if t.is_empty():
 				return
 			if t.kind != "spring" and _free_slot(p) < 0:
-				_tell(p, "Your hands are full! (2 slots) Eat something, drop (Q) or store (R).")
+				_tell(p, "Your hands are full! (%d slots) Eat something, drop (Q) or store (R)." % p.slots.size())
 				return
 			match t.kind:
 				"downed":
 					var q: Dictionary = S.players.get(t.name, {})
-					if q.is_empty() or (q.slots[0] == null and q.slots[1] == null):
+					if q.is_empty() or _first_filled(q) < 0:
 						_tell(p, "%s has nothing on them." % t.name)
 					else:
 						_start(p, "rob", T.TIME_ROB, "Robbing %s" % t.name, {"name": t.name})
@@ -999,18 +1037,18 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 			if t.get("kind", "") != "stash":
 				_tell(p, "Stand next to a stash to store things.")
 				return
-			if _held_slot(p) < 0:
-				_tell(p, "You're not holding anything.")
+			if p.slots[_sel(p)] == null:
+				_tell(p, "Your selected slot is empty.")
 				return
 			var st := _find_by_id(S.stashes, t.id)
 			if st.items.size() >= T.STASH_SLOTS:
 				_tell(p, "That stash is full.")
 				return
-			_start(p, "store", T.TIME_STORE, "Storing", t)
+			_start(p, "store", T.TIME_STORE, "Storing", {"id": t.id, "slot": _sel(p)})
 		"give":
-			var i := _held_slot(p)
-			if i < 0:
-				_tell(p, "You're not holding anything to give.")
+			var i := _sel(p)
+			if p.slots[i] == null:
+				_tell(p, "Your selected slot is empty.")
 				return
 			var q := give_target(p)
 			if q.is_empty():
@@ -1137,8 +1175,8 @@ func _finish(p: Dictionary) -> void:
 			p.slots[slot] = st.items.pop_front()
 		"store":
 			var st := _find_by_id(S.stashes, t.id)
-			var i := _held_slot(p)
-			if st.is_empty() or i < 0 or st.items.size() >= T.STASH_SLOTS:
+			var i: int = t.slot
+			if st.is_empty() or p.slots[i] == null or st.items.size() >= T.STASH_SLOTS:
 				return
 			st.items.append(p.slots[i])
 			p.slots[i] = null
@@ -1194,6 +1232,7 @@ func _combat_defaults() -> Dictionary:
 		"want_strike": false, "want_guard": false, "guard_t": 0.0, "guard_cd": 0.0,
 		"stam": T.STAM_MAX, "stam_wait": 0.0, "aim": Vector2(1, 0), "step_dir": Vector2.ZERO,
 		"buf": "", "buf_t": 0.0,
+		"sel": 0, "swing_item": "",
 		"down": false, "down_t": 0.0, "down_by": "", "immune_from": "", "immune_t": 0.0,
 	}
 
@@ -1206,13 +1245,9 @@ func _combat_init(p: Dictionary) -> void:
 			p[k] = d[k]
 
 
-## The weapon you'd fight with: the first held item that is a weapon, else your fists.
+## The weapon you'd fight with: the selected item if it is one, else your fists.
 func _weapon(p: Dictionary) -> Dictionary:
-	for i in 2:
-		var it = p.slots[i]
-		if it != null and T.WEAPONS.has(it.type):
-			return T.WEAPONS[it.type]
-	return T.FIST
+	return T.WEAPONS.get(_fight_item(p), T.FIST)
 
 
 ## 1.0 when well fed and watered, down to 0 when starving or parched.
@@ -1330,7 +1365,8 @@ func _begin_strike(p: Dictionary) -> void:
 	_spend(p, T.STRIKE_COST)
 	p.act = ""
 	p.heavy = false
-	_enter(p, "wind", _weapon(p).wind)
+	p.swing_item = _held_type(p)   # changing slot mid-swing only counts from the next one
+	_enter(p, "wind", T.WEAPONS.get(p.swing_item, T.FIST).wind)
 
 
 func _press_step(p: Dictionary) -> void:
@@ -1468,8 +1504,8 @@ func _finish_downed(p: Dictionary, kind: String, t: Dictionary, slot: int) -> vo
 		return
 	match kind:
 		"rob":
-			var i := 0 if q.slots[0] != null else 1
-			if q.slots[i] == null:
+			var i := _first_filled(q)
+			if i < 0:
 				_tell(p, "%s has nothing on them." % q.name)
 			elif slot < 0:
 				_tell(p, "Your hands are full.")
@@ -1724,11 +1760,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var k: Key = event.physical_keycode
+	if k >= KEY_1 and k < KEY_1 + T.HAND_SLOTS:
+		_send_cmd("slot", k - KEY_1)
+		get_viewport().set_input_as_handled()
+		return
 	match k:
 		KEY_E: _send_cmd("interact")
 		KEY_R: _send_cmd("store")
-		KEY_1: _send_cmd("use", 0)
-		KEY_2: _send_cmd("use", 1)
 		KEY_Q: _send_cmd("drop")
 		KEY_B: _send_cmd("build")
 		KEY_G: _send_cmd("give")
@@ -1796,6 +1834,7 @@ func _process(dt: float) -> void:
 	clock += dt
 	if dedicated:
 		return
+	_animate_slots(dt)
 	if fps_test > 0.0:
 		_fps_tick()
 	if not S.is_empty():
@@ -2041,6 +2080,9 @@ func _draw_fish_spot(at: Vector2, where: String) -> void:
 func _draw_combat(p: Dictionary, at: Vector2) -> void:
 	if p.asleep or p.down:
 		return
+	var held := _fight_item(p)   # everyone sees what you have in your hand
+	if held != "":
+		Art.item(self, at + Vector2(14.0 * p.face, -12), held, 1.0)
 	var c := at + Vector2(0, -18)
 	var aim: Vector2 = p.aim
 	var a0 := aim.angle()
@@ -2061,12 +2103,8 @@ func _draw_combat(p: Dictionary, at: Vector2) -> void:
 			draw_arc(c, w.reach, a0 - half, a0 + half, 12, Color(col.r, col.g, col.b, 0.5 + 0.4 * pulse), 3.0 if p.heavy else 2.0)
 			draw_line(c, c + Vector2.from_angle(a0 - half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
 			draw_line(c, c + Vector2.from_angle(a0 + half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
-			var hold_item := ""
-			for i in 2:
-				if p.slots[i] != null and T.WEAPONS.has(p.slots[i].type):
-					hold_item = p.slots[i].type
-					break
-			if hold_item != "":
+			var hold_item := _fight_item(p)
+			if T.WEAPONS.has(hold_item):
 				Art.item(self, c + aim * (w.reach * 0.6) - Vector2(0, 2), hold_item, 1.1)
 			else:
 				draw_circle(c + aim * (w.reach * 0.6), 5.0, Color(1, 0.85, 0.7))
@@ -2157,10 +2195,10 @@ func _hint(me: Dictionary) -> String:
 	var kind: String = find_target(me.pos, my_name).get("kind", "")
 	if h != "" and kind != "" and kind != "fish":   # fishing and building name their cost in their own line
 		h += _cost_note("take" if kind == "stash" else kind)
-	var held := _held_slot(me)
+	var held := _held_type(me)
 	var q := give_target(me)
-	if held >= 0 and not q.is_empty():
-		var g := "[G] Give %s to %s" % [_a(me.slots[held].type), q.name]
+	if held != "" and not q.is_empty():
+		var g := "[G] Give %s to %s" % [_a(held), q.name]
 		h = g if h == "" else h + "      " + g
 	return h
 
@@ -2193,6 +2231,37 @@ func _cost_note(kind: String) -> String:
 # =====================================================================
 #  HUD
 # =====================================================================
+
+const SLOT_GROW := 5.0
+const SLOT_BORDER := Color("c9a46b")
+const SLOT_BORDER_SEL := Color("ffd884")   # the same tan, brighter
+const SLOT_ANIM := 0.12                    # seconds to grow or shrink
+
+var slot_glow: Array[float] = []           # per slot, 0 = plain, 1 = selected
+
+
+func _animate_slots(dt: float) -> void:
+	var me: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
+	if me.is_empty():
+		return
+	if slot_glow.size() != me.slots.size():
+		slot_glow.resize(me.slots.size())
+		for i in slot_glow.size():
+			slot_glow[i] = 1.0 if i == _sel(me) else 0.0
+	for i in slot_glow.size():
+		slot_glow[i] = move_toward(slot_glow[i], 1.0 if i == _sel(me) else 0.0, dt / SLOT_ANIM)
+
+
+func _slot_glow(i: int) -> float:
+	return smoothstep(0.0, 1.0, slot_glow[i]) if i < slot_glow.size() else 0.0
+
+
+## "1 again: eat", only when pressing the selected slot's number would do something.
+func _use_hint(me: Dictionary) -> String:
+	var it = me.slots[_sel(me)]
+	if not _usable(it) or me.act != "" or me.cs != "" or me.down:
+		return ""
+	return "%d again: %s" % [_sel(me) + 1, "drink" if _is_drink(it) else "eat"]
 
 func _draw_hud() -> void:
 	var size := hud.size
@@ -2229,37 +2298,47 @@ func _draw_hud() -> void:
 	if show_ip:
 		Art.text(hud, Vector2(size.x - 129, 82), "Friends join: " + (ips if ips != "" else "your IP"), 12, Color("b8f0ff"))
 
-	# hands
-	var base := Vector2(size.x / 2.0 - 74, size.y - 92)
-	for i in 2:
-		var r := Rect2(base + Vector2(i * 80, 0), Vector2(68, 68))
-		Art.round_rect(hud, r, Color(1, 0.97, 0.9, 0.9), 12, Color("c9a46b"), 3)
-		Art.text(hud, r.position + Vector2(10, 16), str(i + 1), 13, Color("8a6a3a"), Color(0, 0, 0, 0))
+	# hands: the selected slot is a bit bigger, with a brighter border
+	var count: int = me.slots.size()
+	var base := Vector2(size.x / 2.0 - (80 * count - 12) / 2.0, size.y - 106)
+	var mid := base.x + (80 * count - 12) / 2.0
+	for i in count:
+		var k := _slot_glow(i)
+		var r := Rect2(base + Vector2(i * 80, 0), Vector2(68, 68)).grow(SLOT_GROW * k)
+		Art.round_rect(hud, r, Color(1, 0.97, 0.9, 0.9), 12, SLOT_BORDER.lerp(SLOT_BORDER_SEL, k), roundi(lerpf(3.0, 5.0, k)))
+		var c := r.get_center()
+		Art.text(hud, c + Vector2(-24, -18), str(i + 1), 13, Color("8a6a3a"), Color(0, 0, 0, 0))
 		var it = me.slots[i]
 		if it != null:
-			Art.item(hud, r.get_center() + Vector2(0, -2), it.type, 2.6)
+			Art.item(hud, c + Vector2(0, -2), it.type, lerpf(2.6, 2.9, k))
 			var label: String = T.ITEMS[it.type].label
 			var life := _shelf_life(it)
 			if life > 0 and S.time - it.born > life * 0.66:
 				label += " (going off)"
-			Art.text(hud, r.position + Vector2(34, 84), label, 11, Color.WHITE)
+			Art.text(hud, Vector2(c.x, base.y + 84), label, 11, Color.WHITE)
+	var use_hint := _use_hint(me)
+	if use_hint != "":
+		var at := base + Vector2(_sel(me) * 80 + 34, -SLOT_GROW)
+		var half := Art.text_width(use_hint, 11) / 2.0 + 7.0
+		Art.round_rect(hud, Rect2(at + Vector2(-half, -9), Vector2(half * 2.0, 17)), Color(0.1, 0.15, 0.2, 0.92), 8, SLOT_BORDER_SEL, 1)
+		Art.text(hud, at + Vector2(0, 3), use_hint, 11, Color.WHITE, Color(0, 0, 0, 0))
 	if T.TEST_BUILD:
 		_draw_test_hud(me, size)
-	Art.text(hud, base + Vector2(74, -12), "[1]/[2] eat/drink   [Q] drop   [G] give   [K] skills", 11, Color(1, 1, 1, 0.75))
+	Art.text(hud, Vector2(mid, base.y - 24), "%s select, again to use   [Q] drop   [G] give   [K] skills" % "/".join(range(1, count + 1).map(func(n): return "[%d]" % n)), 11, Color(1, 1, 1, 0.75))
 	var wp := _weapon(me)
-	Art.text(hud, base + Vector2(74, 98), "Fighting with: %s (reach %d, wind-up %.2f s, hit %d)" % [wp.label, int(wp.reach), wp.wind, int(wp.damage)], 11, Color(1, 1, 1, 0.75))
+	Art.text(hud, Vector2(mid, base.y + 98), "Fighting with: %s (reach %d, wind-up %.2f s, hit %d)" % [wp.label, int(wp.reach), wp.wind, int(wp.damage)], 11, Color(1, 1, 1, 0.75))
 
 	# context hint
 	var hint := _hint(me)
 	if hint != "":
-		Art.text(hud, Vector2(size.x / 2.0, size.y - 130), hint, 17, Color("fff3c4"))
+		Art.text(hud, Vector2(size.x / 2.0, size.y - 146), hint, 17, Color("fff3c4"))
 
 	# stash contents when standing next to one
 	var t := find_target(me.pos, my_name)
 	if t.get("kind", "") == "stash":
 		var st := _find_by_id(S.stashes, t.id)
 		var w := 30.0 * T.STASH_SLOTS + 16
-		var r := Rect2(Vector2(size.x / 2.0 - w / 2, size.y - 196), Vector2(w, 44))
+		var r := Rect2(Vector2(size.x / 2.0 - w / 2, size.y - 212), Vector2(w, 44))
 		Art.round_rect(hud, r, Color(0.35, 0.22, 0.1, 0.8), 8)
 		for i in T.STASH_SLOTS:
 			var c := r.position + Vector2(23 + i * 30, 22)
@@ -2278,7 +2357,7 @@ func _draw_hud() -> void:
 		var lines := [
 			"WASD / arrows  move",
 			"E  interact (pick, search, drink, take, fish)",
-			"1 / 2  eat or drink what's in that hand",
+			"1 / 2  select a slot; press it again to eat or drink",
 			"R  store in stash     B  build your stash",
 			"Q  drop     G  give to the nearest survivor",
 			"Left mouse  strike (tap = light, hold = heavy: breaks guard)",
