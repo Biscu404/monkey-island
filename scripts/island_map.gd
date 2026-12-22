@@ -63,6 +63,7 @@ var bounds := Rect2()
 var chunks := {}                    # Vector2i -> ArrayMesh (built when first needed)
 var _overview: ArrayMesh = null    # the whole island in one mesh, for zoomed-out views
 var decor                           # island_decor.gd: trees, palms, bushes, rocks, grass
+var stocks := {}                    # "res:group" -> {res, portions}: what each food or water place holds when full
 var walls := {}                     # square (Vector2i of T.WALL_SIZE) -> true: finished walls, set by the world
 var _layers: Array = []             # [{polys, color, edge}] in drawing order (built with the first chunk)
 
@@ -130,6 +131,8 @@ func _place(objects: Array) -> void:
 		if not th.has("stand"):
 			th["stand"] = th.pos
 		things.append(th)
+		if def.has("res"):
+			_stock(th, def.res)
 		if def.has("use"):
 			th["use"] = def.use
 			th["id"] = counts.get(def.use, 0)
@@ -143,9 +146,38 @@ func _place(objects: Array) -> void:
 			"wreck": wreck = th.pos
 			"spring": spring = th.pos
 			"fishing":
-				fish_water = th.pos
-				fish_stand = th.stand
+				if fish_stand == Vector2.ZERO:   # the first one (Central Lake); the others are found through `usable`
+					fish_water = th.pos
+					fish_stand = th.stand
 			"marker": _cell_add(mark_cells, th.pos, th)
+
+
+## Gives a food or water spot its stock key, and puts it where a survivor can use it.
+func _stock(th: Dictionary, res: String) -> void:
+	var key := "%s:%s" % [res, th.get("group", th.name)]
+	th["key"] = key
+	if not stocks.has(key):
+		stocks[key] = {"res": res, "portions": 0.0}
+	stocks[key].portions = maxf(stocks[key].portions, float(th.get("cap", "0")) * T.PORTIONS[res])
+	if walkable_ground(th.stand):
+		return
+	# A planned spot out on the water: you stand on the nearest shore, and the bubbles or the pool are just off it.
+	var shore := near_ground(th.stand)
+	th.stand = shore + (shore - th.stand).normalized() * 12.0
+	if not walkable_ground(th.stand):
+		th.stand = shore
+	th.pos = th.stand if res == "berries" else th.stand.move_toward(th.pos, 90.0)
+
+
+## The nearest ground to `p` that a survivor can stand on (trees aside).
+func near_ground(p: Vector2) -> Vector2:
+	for ring in range(1, 400):
+		var steps := mini(12 + ring, 180)
+		for k in steps:
+			var q := p + Vector2.from_angle(TAU * k / steps) * 30.0 * ring
+			if walkable_ground(q):
+				return q
+	return p
 
 
 ## The `n`th usable thing of a use ("palm", "wreck" ...), or {}.

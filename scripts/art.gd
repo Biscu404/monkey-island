@@ -19,7 +19,13 @@ const ITEM_ART := {
 	"branch": preload("res://art/materials/branch.png"), "stone": preload("res://art/materials/stone.png"),
 	"palm_leaf": preload("res://art/materials/palm_leaf.png"), "vine": preload("res://art/materials/vine.png"),
 	"moss": preload("res://art/materials/moss.png"), "dry_grass": preload("res://art/materials/dry_grass.png"),
+	"berries": preload("res://art/items/berries.png"),
 	"cooked_fish": preload("res://art/items/cooked_fish.png"), "cooked_big_fish": preload("res://art/items/cooked_big_fish.png"),
+}
+const PLACE_ART := {
+	"berry_bush": preload("res://art/spots/berry_bush.png"), "berry_bush_empty": preload("res://art/spots/berry_bush_empty.png"),
+	"water_pool": preload("res://art/spots/water_pool.png"), "water_pool_empty": preload("res://art/spots/water_pool_empty.png"),
+	"fish_empty": preload("res://art/spots/fish_empty.png"),
 }
 const BUILD_ART := {
 	"campfire": preload("res://art/builds/campfire_lit.png"), "campfire_out": preload("res://art/builds/campfire_out.png"),
@@ -171,10 +177,10 @@ static func wreck(ci: CanvasItem, p: Vector2, remaining: int, t: float) -> void:
 			ci.draw_circle(p + Vector2(-66 + sin(k * 6.0 + i) * 6.0, -30 - k * 60.0), 6 + k * 10, Color(0.6, 0.6, 0.65, 0.35 * (1.0 - k)))
 
 
-static func spring(ci: CanvasItem, p: Vector2, charges: int, t: float) -> void:
+static func spring(ci: CanvasItem, p: Vector2, charges: int, full: int, t: float) -> void:
 	ellipse(ci, p, 50, 30, Color8(78, 84, 70))
 	ellipse(ci, p, 46, 27, Color8(46, 80, 88))
-	var fill := clampf(charges / float(T.SPRING_MAX), 0.0, 1.0)
+	var fill := clampf(charges / float(maxi(1, full)), 0.0, 1.0)
 	ellipse(ci, p + Vector2(0, 2), 40 * (0.35 + 0.65 * fill), 22 * (0.35 + 0.65 * fill), Color8(78, 120, 120))
 	for i in 6:
 		var a := TAU * i / 6.0 + 0.3
@@ -241,6 +247,13 @@ static func build(ci: CanvasItem, p: Vector2, art: String, tint := Color.WHITE) 
 	var tex: Texture2D = BUILD_ART[art]
 	var size := tex.get_size() * 2.0
 	ci.draw_texture_rect(tex, Rect2((p + Vector2(-size.x / 2.0, BUILD_FOOT[art] - size.y)).round(), size), false, tint)
+
+
+## A food or water place, centred on its spot.
+static func place(ci: CanvasItem, p: Vector2, art: String) -> void:
+	var tex: Texture2D = PLACE_ART[art]
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2((p - size / 2.0).round(), size), false)
 
 
 ## A material lying (or growing) at its spot.

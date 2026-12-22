@@ -20,7 +20,7 @@ const ORDER := ["fishing", "gathering", "scavenging", "hunting", "fighting", "me
 const SKILLS := {
 	"fishing": {
 		"name": "Fishing", "color": Color("6f97ab"), "badge": "Fisher", "title": "Old Salt",
-		"blurb": "Fish never run out, but raw fish rots in about a day.",
+		"blurb": "A spot can be fished empty for a while, and raw fish rots in about a day.",
 		"start": "Stand at the shore and press E. About 10 s a cast, half come up empty.",
 		"levels": [
 			["step", "Quicker casts", "Casts 10% faster."],

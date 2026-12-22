@@ -145,7 +145,59 @@ def wall():
     return outline(img)
 
 
+BERRY, BERRY_L = (162, 58, 84), (208, 108, 128)
+WATER, WATER_D, WATER_L = (78, 120, 120), (46, 80, 88), (150, 186, 180)
+MUD, MUD_D = (128, 108, 84), (98, 82, 64)
+
+
+def berries():
+    img, d = canvas(16, 16)
+    d.line((8, 3, 8, 7), fill=LEAF_D)
+    d.ellipse((8, 2, 12, 5), fill=LEAF)
+    for x, y in ((3, 7), (8, 6), (6, 10), (10, 9)):
+        d.ellipse((x, y, x + 4, y + 4), fill=BERRY)
+        d.point((x + 1, y + 1), fill=BERRY_L)
+    return outline(img)
+
+
+def bush(full):
+    img, d = canvas(32, 24)
+    for box, col in (((2, 8, 18, 22), LEAF_D), ((13, 7, 30, 22), LEAF_D), ((7, 3, 24, 19), LEAF), ((10, 4, 18, 11), LEAF_L)):
+        d.ellipse(box, fill=col)
+    if full:
+        for x, y in ((6, 12), (11, 7), (15, 14), (19, 8), (23, 14), (9, 17), (20, 18), (26, 11)):
+            d.ellipse((x, y, x + 2, y + 2), fill=BERRY)
+            d.point((x, y), fill=BERRY_L)
+    return outline(img)
+
+
+def pool(full):
+    img, d = canvas(32, 20)
+    d.ellipse((2, 3, 29, 17), fill=STONE_D)
+    d.ellipse((4, 5, 27, 15), fill=WATER_D if full else MUD_D)
+    d.ellipse((7, 7, 24, 14), fill=WATER if full else MUD)
+    if full:
+        d.line((10, 9, 15, 9), fill=WATER_L)
+        d.line((17, 12, 21, 12), fill=WATER_L)
+    else:
+        d.line((11, 9, 15, 12), fill=MUD_D)
+        d.line((15, 12, 20, 10), fill=MUD_D)
+    for x, y in ((2, 8), (8, 2), (22, 2), (28, 9), (20, 16), (8, 15)):
+        d.ellipse((x, y, x + 3, y + 2), fill=STONE)
+    return outline(img)
+
+
+def fished_out():
+    """Calm water with one dull ring: no bubbles, no fish."""
+    img, d = canvas(32, 16)
+    d.ellipse((2, 2, 29, 13), outline=(96, 128, 134, 150))
+    d.line((11, 8, 20, 8), fill=(96, 128, 134, 150))
+    return img
+
+
 ART = {
+    "items/berries": berries, "spots/berry_bush": lambda: bush(True), "spots/berry_bush_empty": lambda: bush(False),
+    "spots/water_pool": lambda: pool(True), "spots/water_pool_empty": lambda: pool(False), "spots/fish_empty": fished_out,
     "materials/branch": branch, "materials/stone": stone, "materials/palm_leaf": palm_leaf, "materials/vine": vine,
     "materials/moss": moss, "materials/dry_grass": dry_grass,
     "items/cooked_fish": lambda: cooked(False), "items/cooked_big_fish": lambda: cooked(True),

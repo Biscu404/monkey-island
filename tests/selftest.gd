@@ -218,7 +218,7 @@ func _run() -> void:
 	w._on_cmd(1, "interact", 0)
 	await wait(0.5)
 	fresh(ann, bob, true)
-	ann.act = "spring"
+	ann.act = "water"
 	ann.act_len = 3.0
 	bob.aim = Vector2(-1, 0)
 	w._on_cmd(99, "strike_down", 0)
@@ -407,21 +407,19 @@ func _run() -> void:
 	sim(0.1)
 	check(not w.S.players.has("Dee") and w.S.corpses.size() == 1, "a downed survivor nobody helps bleeds out and dies for good")
 
-	var food0: float = w.S.food_acc
-	var palms0 := 0
-	for n in w.S.palms:
-		palms0 += n
+	for k in w.S.stock:
+		w.S.stock[k] = 0.0
 	w.S.speed = 600.0
 	await wait(1.0)
-	var palms1 := 0
-	for n in w.S.palms:
-		palms1 += n
-	check(palms1 > palms0 or w.S.food_acc > food0, "coconuts regrow on world time")
+	check(w.food_held() > 0.0, "food grows back on world time")
+	for k in w.S.stock:
+		w.S.stock[k] = w.stock_cap(k)
 
 	# fishing: stand on the jetty, E casts, fish land in a hand and give Fishing XP
 	ann.slots = [null, null]
 	ann.act = ""
 	ann.pos = w.map.fish_stand
+	w.S.stock[w.map.thing("fish", 0).key] = 200.0   # plenty: what a spot holds is checked in food_checks.gd
 	check(w.find_target(ann.pos).get("kind", "") == "fish", "the jetty is a fishing spot")
 	w._on_cmd(1, "interact", 0)
 	check(ann.act == "fish" and is_equal_approx(ann.act_len, T.FISH_TIME), "E on the jetty casts (10 s at Fishing 0)")
@@ -583,6 +581,7 @@ func _run() -> void:
 	w.queue_free()
 	await process_frame
 	await load("res://tests/materials_checks.gd").new().run(self)
+	load("res://tests/food_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 
@@ -620,6 +619,7 @@ func _check_points() -> void:
 	# fishing costs a point per try; you are told when you can't pay
 	pip.slots = [null, null]
 	pip.pos = w.map.fish_stand
+	w.S.stock[w.map.thing("fish", 0).key] = 200.0
 	w.points["Pip"] = 0
 	w._on_cmd(70, "interact", 0)
 	check(pip.act == "", "no points, no fishing")
@@ -756,11 +756,11 @@ func _check_islands() -> void:
 	w2.save_path = "user://selftest_small.save"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(w2.save_path))
 	root.add_child(w2)
-	check(w2.S.island == "small" and w2.S.palms.size() == 3 and w2.S.ground.size() == 2, "hosting the small island: its palms and loose weapons")
+	check(w2.S.island == "small" and w2.map.palms.size() == 3 and w2.S.ground.size() == 2, "hosting the small island: its palms and loose weapons")
 	var uses := {}
 	for th in m.usable:
 		uses[w2.find_target(th.stand).get("kind", "")] = true
-	check(uses.has("palm") and uses.has("wreck") and uses.has("spring") and uses.has("fish"), "palm, wreck, spring and fishing spot can all be used")
+	check(uses.has("palm") and uses.has("wreck") and uses.has("water") and uses.has("fish"), "palm, wreck, spring and fishing spot can all be used")
 	check(World.SAVE_PATHS.big != World.SAVE_PATHS.small, "each island keeps its own save")
 	w2.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://selftest_small.save"))

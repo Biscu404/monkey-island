@@ -407,24 +407,18 @@ func _on_teleport(peer: int, at: Vector2) -> void:
 # =====================================================================
 
 func _new_world() -> Dictionary:
-	var palms := []
-	for i in map.palms.size():
-		palms.append(T.PALM_START)
 	return {
 		"version": T.SAVE_VERSION,
 		"time": T.START_HOUR * 3600.0,
 		"speed": T.DEFAULT_SPEED,
 		"players": {},
-		"palms": palms,
-		"spring": T.SPRING_START,
+		"stock": {},          # what is at each food and water place (map.stocks), shared by all its spots
 		"wreck": T.WRECK_LOOT.duplicate(),
 		"stashes": [],
 		"corpses": [],
 		"legacy": {},
 		"ground": [],
 		"next_id": 1,
-		"food_acc": 0.0,
-		"water_acc": 0.0,
 		"fx": [],
 		"builds": [],         # outlines, campfires and walls (finished stashes are in "stashes")
 		"picked": {},         # material spot (Vector2i) -> world time it was picked
@@ -440,6 +434,7 @@ func _load_or_new() -> void:
 	if FileAccess.file_exists(save_path):
 		_load_save()
 	S["island"] = island_id
+	_fill_new_spots()
 	if not S.get("weapons_seeded", false):   # new island, or an old one that never had weapons
 		for th in map.things:
 			if th.def.look == "item":
@@ -456,7 +451,10 @@ func _load_save() -> void:
 	if v is Dictionary and v.get("version", 0) == T.SAVE_VERSION:
 		S = v
 		S["fx"] = []
+		for k in ["palms", "spring", "food_acc", "water_acc"]:   # from before the food and water spots
+			S.erase(k)
 		for p in S.players.values():
+			p["seen"] = p.get("seen", S.time)
 			p.asleep = true
 			p.peer = 0
 			p.input = Vector2.ZERO
@@ -475,7 +473,7 @@ func _load_save() -> void:
 		points = S.get("points", {})
 		S.erase("points")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "stock"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		for nm in S.players:
@@ -522,6 +520,7 @@ func _join_player(peer: int, want: String, key := "") -> String:
 		if not p.asleep and p.peer != peer:
 			peer_names.erase(p.peer)   # same owner reconnecting before the old link timed out
 		p.asleep = false
+		p["seen"] = S.time
 		p.peer = peer
 		p.input = Vector2.ZERO
 		_combat_init(p)
@@ -533,7 +532,7 @@ func _join_player(peer: int, want: String, key := "") -> String:
 			"color": T.COLORS[S.players.size() % T.COLORS.size()],
 			"hunger": T.START_FOOD, "thirst": T.START_WATER, "hp": 100.0,
 			"slots": _empty_hands(),
-			"asleep": false, "peer": peer, "input": Vector2.ZERO, "face": 1.0,
+			"asleep": false, "seen": S.time, "peer": peer, "input": Vector2.ZERO, "face": 1.0,
 			"act": "", "act_t": 0.0, "act_len": 0.0, "act_label": "", "act_target": {},
 			"hurt": 0.0, "swing": 0.0, "stash": 0,
 			"xp": {},
@@ -731,7 +730,10 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		if p.down_t >= T.BLEED_OUT:
 			_die(p, "bled out")
 			return
-	if p.asleep:
+	if p.asleep:   # offline: hungry and thirsty at a third of the speed, never below the floor, never fatal
+		var k := T.OFFLINE_RATE / T.DAY * gdt
+		p.hunger = maxf(minf(p.hunger, T.OFFLINE_FLOOR), p.hunger - T.HUNGER_PER_DAY * k)
+		p.thirst = maxf(minf(p.thirst, T.OFFLINE_FLOOR), p.thirst - T.THIRST_PER_DAY * k)
 		return
 	p.hurt = maxf(0.0, p.hurt - dt)
 	p.swing = maxf(0.0, p.swing - dt)
@@ -767,25 +769,106 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 
 
 func _grow(gdt: float) -> void:
-	var awake := 0
+	var burn := 0.0   # food points a day that the survivors who count are burning right now
 	for p in S.players.values():
 		if not p.asleep:
-			awake += 1
-	# supply formula: per day = awake players * daily need * season multiplier
-	S.food_acc += awake * T.HUNGER_PER_DAY * T.SEASON_MULT / T.DAY * gdt
-	var per_nut: float = T.ITEMS.coconut.food
-	while S.food_acc >= per_nut:
-		S.food_acc -= per_nut
-		var open := []
-		for i in S.palms.size():
-			if S.palms[i] < T.PALM_MAX:
-				open.append(i)
-		if not open.is_empty():
-			S.palms[open.pick_random()] += 1
-	S.water_acc += awake * T.THIRST_PER_DAY * T.SEASON_MULT / T.DAY * gdt
-	while S.water_acc >= T.SPRING_SIP:
-		S.water_acc -= T.SPRING_SIP
-		S.spring = mini(T.SPRING_MAX, S.spring + 1)
+			p["seen"] = S.time
+		if _counts(p):
+			burn += T.HUNGER_PER_DAY * (T.OFFLINE_RATE if p.asleep else 1.0)
+	var people := supply_people()
+	var food: Array = []
+	for key in map.stocks:
+		if map.stocks[key].res == "water":   # outside the food supply: every spot refills on its own
+			var cap: float = map.stocks[key].portions
+			S.stock[key] = minf(cap, S.stock[key] + cap * gdt / (T.WATER_REFILL_HOURS * 3600.0))
+		else:
+			food.append(key)
+	# one budget for all food spots, shared by how big each spot is, until the island holds its limit
+	var budget := minf(burn * T.SUPPLY_SHARE / T.DAY * gdt, food_limit(people) - food_held())
+	if budget <= 0.0:
+		return
+	var limit := food_limit(people)
+	var open: Array = []   # [key, weight, cap, food points a portion]
+	var total := 0.0
+	for key in food:
+		var cap := stock_cap(key, limit)
+		if S.stock[key] < cap:
+			var val := portion_food(key)
+			open.append([key, cap * val, cap, val])
+			total += cap * val
+	for o in open:
+		S.stock[o[0]] = minf(o[2], S.stock[o[0]] + budget * o[1] / total / o[3])
+
+
+## Survivors the supply is grown for: everyone who played within the last few days.
+func _counts(p: Dictionary) -> bool:
+	return not p.asleep or S.time - p.get("seen", S.time) <= T.SUPPLY_FORGET_DAYS * T.DAY
+
+
+func supply_people() -> int:
+	return S.players.values().filter(_counts).size()
+
+
+## Food points in one portion at a food spot.
+func portion_food(key: String) -> float:
+	match map.stocks[key].res:
+		"coconut": return T.ITEMS.coconut.food
+		"berries": return T.ITEMS.berries.food
+	return T.ITEMS.cooked_fish.food   # a fish counts as the meal it becomes on a fire
+
+
+## Food points lying at all the spots.
+func food_held() -> float:
+	var out := 0.0
+	for key in map.stocks:
+		if map.stocks[key].res != "water":
+			out += S.stock.get(key, 0.0) * portion_food(key)
+	return out
+
+
+## The most the food spots hold together: about a day and a half of growth, and room for one portion at each.
+func food_limit(people := -1) -> float:
+	if people < 0:
+		people = supply_people()
+	var day := T.HUNGER_PER_DAY * (T.SUPPLY_PLAY_SHARE + (1.0 - T.SUPPLY_PLAY_SHARE) * T.OFFLINE_RATE)
+	var one_each := 0.0
+	for key in map.stocks:
+		if map.stocks[key].res != "water":
+			one_each += portion_food(key)
+	return maxf(T.SUPPLY_HOLD_DAYS * T.SUPPLY_SHARE * people * day, one_each)
+
+
+## Portions a place holds when full. A food spot holds one portion plus its share of what is left of the island's
+## limit, up to its planned size, so all the caps together come to the limit.
+func stock_cap(key: String, limit := -1.0) -> float:
+	var full: float = map.stocks[key].portions
+	if map.stocks[key].res == "water":
+		return full
+	if limit < 0.0:
+		limit = food_limit()
+	var one_each := 0.0
+	var planned := 0.0
+	for k in map.stocks:
+		if map.stocks[k].res != "water":
+			one_each += portion_food(k)
+			planned += map.stocks[k].portions * portion_food(k)
+	return 1.0 + (full - 1.0) * clampf((limit - one_each) / (planned - one_each), 0.0, 1.0)
+
+
+## New island, or one saved before a spot existed: it starts full.
+func _fill_new_spots() -> void:
+	for key in map.stocks:
+		if not S.stock.has(key):
+			S.stock[key] = stock_cap(key)
+
+
+## Whole portions there to take.
+func stock_left(key: String) -> int:
+	return int(S.stock.get(key, 0.0) + 0.0001)
+
+
+func _take_stock(key: String, n := 1) -> void:
+	S.stock[key] = maxf(0.0, S.stock[key] - n)
 
 
 ## World seconds this item keeps before it rots (0 = never).
@@ -1044,7 +1127,7 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 			var t := find_target(p.pos, p.name)
 			if t.is_empty():
 				return
-			if t.kind not in ["spring", "build"] and _free_slot(p) < 0:
+			if t.kind not in ["water", "build"] and _free_slot(p) < 0:
 				_tell(p, "Your hands are full! (%d slots) Eat something, drop (Q) or store (R)." % p.slots.size())
 				return
 			match t.kind:
@@ -1058,22 +1141,30 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 				"spot": _start(p, "gather", T.MATERIALS[t.item].secs, "Picking up %s" % T.ITEMS[t.item].label.to_lower(), t)
 				"build": _use_build(p, _find_by_id(S.builds, t.id))
 				"palm":
-					if S.palms[t.id] <= 0:
+					if stock_left(map.thing("palm", t.id).key) <= 0:
 						_tell(p, "No coconuts on this palm right now.")
 					else:
 						_start(p, "palm", T.TIME_PICK, "Climbing palm", t)
+				"berries":
+					if stock_left(map.thing("berries", t.id).key) <= 0:
+						_tell(p, "These bushes are picked bare. Berries grow back over time.")
+					else:
+						_start(p, "berries", T.TIME_PICK, "Picking berries", t)
 				"wreck":
 					if _wreck_left() <= 0:
 						_tell(p, "The wreck has been picked clean.")
 					else:
 						_start(p, "wreck", T.TIME_SEARCH, "Searching wreck", t)
-				"spring":
-					if S.spring <= 0:
-						_tell(p, "The spring is just mud right now. It refills slowly.")
+				"water":
+					if stock_left(map.thing("water", t.id).key) <= 0:
+						_tell(p, "It's just mud right now. It fills up again in a few hours.")
 					else:
-						_start(p, "spring", T.TIME_SPRING, "Drinking", t)
+						_start(p, "water", T.TIME_SPRING, "Drinking", t)
 				"fish":
-					_start(p, "fish", Sk.fish_time(T.FISH_TIME, level(p, "fishing")), "Fishing", t)
+					if stock_left(map.thing("fish", t.id).key) <= 0:
+						_tell(p, "This water is fished out. The fish come back over time.")
+					else:
+						_start(p, "fish", Sk.fish_time(T.FISH_TIME, level(p, "fishing")), "Fishing", t)
 				"stash":
 					var st := _find_by_id(S.stashes, t.id)
 					if st.items.is_empty():
@@ -1429,13 +1520,14 @@ func _finish(p: Dictionary) -> void:
 				return
 			p.slots[slot] = g.item
 			S.ground.erase(g)
-		"palm":
-			if S.palms[t.id] <= 0 or slot < 0:
-				_tell(p, "No coconuts left up there.")
+		"palm", "berries":
+			var key: String = map.thing(kind, t.id).key
+			if stock_left(key) <= 0 or slot < 0:
+				_tell(p, "Someone got there first.")
 				return
-			S.palms[t.id] -= 1
-			p.slots[slot] = _new_item("coconut")
-			_tell(p, "Got a coconut!")
+			_take_stock(key)
+			p.slots[slot] = _new_item("coconut" if kind == "palm" else "berries")
+			_tell(p, "Got a coconut!" if kind == "palm" else "Got a handful of berries!")
 		"wreck":
 			var kinds := []
 			for k in S.wreck:
@@ -1452,7 +1544,11 @@ func _finish(p: Dictionary) -> void:
 			if slot < 0:
 				_tell(p, "Your hands are full.")
 				return
-			_land_fish(p, slot)
+			var key: String = map.thing("fish", t.id).key
+			if stock_left(key) <= 0:
+				_tell(p, "Someone fished it out before you.")
+				return
+			_land_fish(p, slot, key)
 		"give":
 			var q: Dictionary = S.players.get(t.to, {})
 			var it = p.slots[t.slot]
@@ -1470,11 +1566,12 @@ func _finish(p: Dictionary) -> void:
 			_tell(p, "You gave %s %s." % [q.name, _a(it.type)])
 			_tell(q, "%s gave you %s." % [p.name, _a(it.type)])
 			print("[mi] give %s -> %s %s" % [p.name, q.name, it.type])
-		"spring":
-			if S.spring <= 0:
-				_tell(p, "The spring ran dry.")
+		"water":
+			var key: String = map.thing("water", t.id).key
+			if stock_left(key) <= 0:
+				_tell(p, "It ran dry.")
 				return
-			S.spring -= 1
+			_take_stock(key)
 			p.thirst = minf(100.0, p.thirst + T.SPRING_SIP)
 		"take":
 			var st := _find_by_id(S.stashes, t.id)
@@ -1503,13 +1600,14 @@ func _finish(p: Dictionary) -> void:
 
 
 ## One cast that ran its full time: a fish, or nothing.
-func _land_fish(p: Dictionary, slot: int) -> void:
+func _land_fish(p: Dictionary, slot: int, key: String) -> void:
 	var lv := level(p, "fishing")
 	if randf() >= Sk.fish_chance(T.FISH_CHANCE, lv):
 		_tell(p, "Nothing bit. Press E to cast again.")
 		return
 	var fish_kind := "big_fish" if randf() < Sk.big_fish_chance(lv) else "fish"
 	var it := _new_item(fish_kind)
+	_take_stock(key, 2 if fish_kind == "big_fish" else 1)   # a big fish is two meals
 	if Sk.fish_keep(lv) != 1.0:
 		it["keep"] = Sk.fish_keep(lv)
 	p.slots[slot] = it
@@ -2257,11 +2355,18 @@ func _draw() -> void:
 		match th.def.look:
 			"spring":
 				_local(th.pos)
-				Art.spring(self, Vector2.ZERO, S.spring, clock)
+				Art.spring(self, Vector2.ZERO, stock_left(th.key), int(map.stocks[th.key].portions), clock)
 				_local(Vector2.ZERO)
-				Art.text(self, th.pos + Vector2(0, 46), th.name, 9, Color("e9eadf"))
+				Art.text(self, th.pos + Vector2(0, 46), "%s · %d sips" % [th.name, stock_left(th.key)], 9, Color("e9eadf"))
+			"water":
+				_draw_place(th, "water_pool", "%s · %d sips" % [th.name, stock_left(th.key)], "%s · dry" % th.name)
+			"berries":
+				_draw_place(th, "berry_bush", "Berries · %s · %d" % [th.name, stock_left(th.key)], "Berries · %s · picked bare" % th.name)
 			"fishing":
-				_draw_fish_spot(th.pos, th.name)
+				if stock_left(th.key) > 0:
+					_draw_fish_spot(th.pos, th.name)
+				else:
+					_draw_place(th, "fish", "", "Fished out (%s)" % th.name)
 	var share := _mat_share()
 	for m in map.decor.mats_in(view):   # materials to pick up
 		if _spot_ready(Vector2i(m[0]), m[2], share):
@@ -2306,8 +2411,8 @@ func _draw() -> void:
 			"decor_palm":
 				map.decor.draw_palm(self, th[2][0], th[2][2], th[2][3], clock, mine)
 			"palm":
-				_grove_palm(th[2].pos, S.palms[th[2].id], th[2].id)
-				Art.text(self, th[2].pos + Vector2(0, 26), "Coconuts · %s" % th[2].name, 9, Color("e9eadf"))
+				_grove_palm(th[2].pos, stock_left(th[2].key), th[2].id)
+				Art.text(self, th[2].pos + Vector2(0, 26), "Coconuts · %s · %d" % [th[2].name, stock_left(th[2].key)], 9, Color("e9eadf"))
 			"wreck":
 				_local(th[2].pos)
 				Art.wreck(self, Vector2.ZERO, _wreck_left(), clock)
@@ -2329,7 +2434,7 @@ func _draw() -> void:
 				Art.survivor(self, Vector2.ZERO, p.color, p.face, p.asleep or p.down, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down)
 				_draw_combat(p, Vector2.ZERO)
 				if p.act == "fish":
-					Art.fishing_line(self, Vector2.ZERO, map.fish_water - at, p.act_t / p.act_len, clock)
+					Art.fishing_line(self, Vector2.ZERO, map.thing("fish", p.act_target.id).pos - at, p.act_t / p.act_len, clock)
 				_local(Vector2.ZERO)
 	if build_mode != "":
 		_draw_ghost()
@@ -2420,8 +2525,8 @@ func _zoom_tick(dt: float, me: Vector2) -> void:
 ## One of the five coconut groves: a big palm with its coconuts.
 func _grove_palm(at: Vector2, coconuts: int, i: int) -> void:
 	map.decor.draw_palm(self, at, 2 + i % 2, float(i) * 1.7, clock, disp.get(my_name, Vector2.INF))
-	for n in coconuts:
-		var c := at + Vector2(-8 + n * 8, -100 + (n % 2) * 6)
+	for n in mini(coconuts, 8):   # the label has the full count
+		var c := at + Vector2(-16 + (n % 4) * 8, -100 + (n % 2) * 6 + (n / 4) * 9)
 		draw_rect(Rect2(c, Vector2(6, 6)), Color8(72, 54, 36))
 		draw_rect(Rect2(c, Vector2(3, 3)), Color8(104, 80, 54))
 
@@ -2448,6 +2553,15 @@ func _view_rect() -> Rect2:
 	var c: Vector2 = cam.get_screen_center_position()
 	var half: Vector2 = get_viewport_rect().size / cam.zoom * 0.5
 	return Rect2(c - half, half * 2.0).grow(300.0)
+
+
+## A berry patch, a drinking pool or a fished-out spot: one picture when there is something, another when not.
+func _draw_place(th: Dictionary, art: String, label: String, empty_label: String) -> void:
+	var has := stock_left(th.key) > 0
+	_local(th.pos)
+	Art.place(self, Vector2.ZERO, art if has else art + "_empty")
+	_local(Vector2.ZERO)
+	Art.text(self, th.pos + Vector2(0, 36), label if has else empty_label, 9, Color("e9eadf"))
 
 
 ## A fishing spot: bubbling water by the shore (no pier), with rings where the fish are.
@@ -2569,9 +2683,9 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"build": return _find_by_id(S.builds, t.id).get("pos", Vector2.ZERO) + Vector2(0, -40)
 		"spot": return t.pos + Vector2(0, -16)
 		"palm": return map.palms[t.id] + Vector2(10, -88)
+		"berries", "water": return map.thing(t.kind, t.id).stand + Vector2(0, -32)
 		"wreck": return map.wreck + Vector2(0, -36)
-		"spring": return map.spring + Vector2(0, -32)
-		"fish": return map.fish_stand + Vector2(0, -26)
+		"fish": return map.thing("fish", t.id).stand + Vector2(0, -26)
 	return Vector2.ZERO
 
 
@@ -2602,11 +2716,20 @@ func _target_hint(me: Dictionary) -> String:
 		"build": return _build_hint(me, _find_by_id(S.builds, t.id))
 		"downed": return "%s is down.   [E] Rob   [C] Revive (4 s)   [X] Finish off (permanent death)" % t.name
 		"ground": return "[E] Pick up %s" % T.ITEMS[_find_by_id(S.ground, t.id).item.type].label
-		"palm": return "[E] Pick a coconut (%d up there)" % S.palms[t.id] if S.palms[t.id] > 0 else "No coconuts yet. They regrow over time."
+		"palm":
+			var n := stock_left(map.thing("palm", t.id).key)
+			return "[E] Pick a coconut (%d up there)" % n if n > 0 else "No coconuts yet. They regrow over time."
+		"berries":
+			var n := stock_left(map.thing("berries", t.id).key)
+			return "[E] Pick berries (%d handful%s)" % [n, "" if n == 1 else "s"] if n > 0 else "Picked bare. Berries grow back over time."
 		"wreck": return "[E] Search the wreck (%d things left)" % _wreck_left() if _wreck_left() > 0 else "The wreck is empty."
-		"spring": return "[E] Drink from the spring (%d sips)" % S.spring if S.spring > 0 else "The spring is dry. It refills slowly."
+		"water":
+			var n := stock_left(map.thing("water", t.id).key)
+			return "[E] Drink (%d sips)" % n if n > 0 else "Dry. It fills up again in a few hours."
 		"stash": return "[E] Take   [R] Store"
 		"fish":
+			if stock_left(map.thing("fish", t.id).key) <= 0:
+				return "Fished out. The fish come back over time."
 			var lv := level(me, "fishing")
 			return "[E] Fish%s   (Fishing %d: %d s a cast, %d%% catch)" % [_cost_note("fish"), lv, roundi(Sk.fish_time(T.FISH_TIME, lv)), roundi(Sk.fish_chance(T.FISH_CHANCE, lv) * 100)]
 	return ""

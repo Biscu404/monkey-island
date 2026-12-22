@@ -9,6 +9,7 @@ extends RefCounted
 ##   block      radius around its foot that stops you walking (0 = walk through)
 ##   clear      no trunk or leaves grow this close to a placed one
 ##   use        what E does there (the world.gd action); reach = extra reach for big things
+##   res        what it holds: coconut, berries, fish or water (the stock is shared by every spot of one `group`)
 ##   build_gap  no stash may be built this close
 
 const A = preload("res://scripts/decor_art.gd")
@@ -25,9 +26,12 @@ const KINDS := {
 	"grass_tuft": {"look": "flat", "sprites": A.TUFTS},
 
 	# --- things you can use --------------------------------------------------
-	"coconut_palm": {"look": "grove_palm", "use": "palm", "clear": 140.0, "build_gap": T.STASH_GAP},
-	"spring": {"look": "spring", "use": "spring", "reach": 30.0, "clear": 190.0, "build_gap": T.STASH_GAP + 30.0},
-	"fishing_spot": {"look": "fishing", "use": "fish", "clear": 190.0},
+	"coconut_palm": {"look": "grove_palm", "use": "palm", "res": "coconut", "clear": 140.0, "build_gap": T.STASH_GAP},
+	"spring": {"look": "spring", "use": "water", "res": "water", "reach": 30.0, "clear": 190.0, "build_gap": T.STASH_GAP + 30.0},
+	"fishing_spot": {"look": "fishing", "use": "fish", "res": "fish", "clear": 190.0},
+	"fishing_mark": {"look": "fishing", "use": "fish", "res": "fish", "clear": 90.0},     # the other planned fishing spots
+	"water_mark": {"look": "water", "use": "water", "res": "water", "clear": 90.0},       # the other planned drinking spots
+	"berry_bush": {"look": "berries", "use": "berries", "res": "berries", "clear": 90.0},
 	"wreck": {"look": "wreck", "use": "wreck", "reach": 40.0, "clear": 280.0, "build_gap": T.STASH_GAP + 50.0},
 	"loose_stick": {"look": "item", "item": "stick"},
 	"loose_rock": {"look": "item", "item": "rock"},
@@ -44,10 +48,7 @@ const KINDS := {
 	"dry_grass_spot": {"look": "material", "item": "dry_grass"},
 
 	# --- planned spots: a mark and a name, nothing happens there yet ---------
-	"berry_bush": {"look": "marker", "shape": "berries", "clear": 90.0},
 	"crab_rocks": {"look": "marker", "shape": "crabs", "clear": 90.0},
-	"fishing_mark": {"look": "marker", "shape": "ripples", "clear": 90.0},
-	"water_mark": {"look": "marker", "shape": "drop", "clear": 90.0},
 	"aircraft_part": {"look": "marker", "shape": "plane", "clear": 90.0},
 	"luggage": {"look": "marker", "shape": "case", "clear": 90.0},
 	"ruins": {"look": "marker", "shape": "ruin", "clear": 90.0},

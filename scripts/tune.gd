@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 10                # 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 11                # 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -28,17 +28,23 @@ const START_FOOD := 70.0
 const START_WATER := 70.0
 const CORPSE_DAYS := 2.0            # a body stays this many world days (its items stay until picked up or rotten)
 
-# --- Supply formula: spawned per day = awake players * daily need * season --
-const SEASON_MULT := 0.85
-const PALM_MAX := 3
-const PALM_START := 2
-const SPRING_MAX := 8
-const SPRING_START := 5
+# --- Food supply: all food spots (coconuts, berries, fish) share one budget --
+const SUPPLY_SHARE := 1.1           # THE number: the island grows this much of the food its survivors burn (1.1 = 110%)
+const SUPPLY_HOLD_DAYS := 1.5       # the spots together hold at most this many days of that growth
+const SUPPLY_PLAY_SHARE := 0.04     # guess of a survivor's time spent playing, only used to size what the spots hold
+const SUPPLY_FORGET_DAYS := 3.0     # game days: survivors who haven't played this long stop counting
+const PORTIONS := {"coconut": 2, "berries": 3, "fish": 1, "water": 1}   # per planned palm, bush, fish and sip
+# --- Water spots: outside the food supply ------------------------------------
+const WATER_REFILL_HOURS := 6.0     # game hours for an empty spot to fill again
 const SPRING_SIP := 25.0            # thirst points per sip
+# --- While offline (asleep) --------------------------------------------------
+const OFFLINE_RATE := 1.0 / 3.0     # hunger and thirst drop at this share of the normal speed
+const OFFLINE_FLOOR := 10.0         # and stop here
 const WRECK_LOOT := {"can": 8, "bottle": 8}
 
 const ITEMS := {
 	"coconut": {"label": "Coconut", "food": 20.0, "water": 5.0, "spoil_days": 3.0},
+	"berries": {"label": "Berries", "food": 10.0, "water": 0.0, "spoil_days": 2.0},
 	"can": {"label": "Canned beans", "food": 35.0, "water": 0.0, "spoil_days": 0.0},
 	"bottle": {"label": "Water bottle", "food": 0.0, "water": 35.0, "spoil_days": 0.0},
 	"fish": {"label": "Raw fish", "food": 17.5, "water": 0.0, "spoil_days": 1.0},

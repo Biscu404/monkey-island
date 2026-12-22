@@ -127,7 +127,7 @@ func _picking() -> void:
 		check(w.map.walkable(s.pos), "you can stand where the %s is" % k)
 		ann.pos = s.pos
 		ann.slots = [null, null]
-		var palms: Array = w.S.palms.duplicate()
+		var stock: Dictionary = w.S.stock.duplicate()
 		w._on_cmd(1, "interact", 0)
 		check(ann.act == "gather" and ann.act_len >= 2.0 and ann.act_len <= 4.0, "picking up %s takes 2 to 4 s, with a bar (%s)" % [k, ann.act])
 		if ann.act != "gather":
@@ -137,7 +137,7 @@ func _picking() -> void:
 		check(w.points["Ann"] == 40, "picking up %s costs no action points" % k)
 		check(w.spots_near(s.pos, 5.0).all(func(x): return not x.ready), "a picked %s spot is empty" % k)
 		if k == "palm_leaf":
-			check(w.S.palms == palms, "pulling a palm leaf leaves the coconuts")
+			check(w.S.stock == stock, "pulling a palm leaf leaves the coconuts")
 
 	# two players at one spot: only one gets it
 	_reset()

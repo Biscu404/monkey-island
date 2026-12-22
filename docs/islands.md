@@ -14,6 +14,9 @@ Both islands are built from the same pieces.
 2. Scenery: add it to an area rule in `rules.gd` (a new `salt` for a new solid rule; a new entry in a `mix` for a small thing). No map editing.
 3. Place one on the small island (`small_island.gd`). The self-test fails until every kind is there.
 
+## Food and water spots
+A kind with `res` in `objects.gd` holds stock. Give the placed object a `cap` (planned palms, bushes, fish or sips) and, if several spots share one stock, a `group`. The supply and water numbers are in `tune.gd`; the rules are `_grow` in `world.gd`.
+
 ## Materials and builds
 - **Material spots** are grown like scenery, from `MAT_RULES` in `scripts/tune.gd`, so both islands get them with no map editing. Nothing is stored except which spots were picked and when.
 - **A new material:** add it to `ITEMS`, `MATERIALS` and `MAT_RULES` (tune.gd), a `<name>_spot` kind (objects.gd) and its picture (`ITEM_ART` in art.gd).
