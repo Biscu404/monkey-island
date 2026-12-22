@@ -10,6 +10,7 @@ signal leave(reason: String)
 const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
 const IslandMap = preload("res://scripts/island_map.gd")
+const CanopyShader = preload("res://scripts/canopy.gdshader")
 const SkillTree = preload("res://scripts/skill_tree.gd")
 const Sk = preload("res://scripts/skills.gd")
 
@@ -66,9 +67,17 @@ var wt_ms0 := 0
 var wt_ticks := 0
 var wt_dist := 0.0
 var dbg_done := false
+const REVEAL_RADIUS := 100.0   # world units: the see-through circle in the leaves
+const REVEAL_EDGE := 28.0
+var fps_test := 0.0         # --fps-test=S: measure the frame rate for S seconds, print it, quit
+var fps_times := PackedFloat32Array()
+var fps_last := 0
+var fps_t := 0.0
 
 var cam: Camera2D
 var overlay: Node2D
+var canopy_node: Node2D      # the leaf roof, above everyone
+var reveal := 0.0            # 0..1, how open the see-through circle is
 var hud: Control
 var chat: LineEdit
 var skill_ui: Control
@@ -100,7 +109,18 @@ func _ready() -> void:
 		print("[mi] island day %d, time speed x%d, %d survivors on file" % [int(S.time / T.DAY) + 1, int(S.speed), S.players.size()])
 		return
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED   # the ground grain and the sea tile
+	canopy_node = Node2D.new()
+	canopy_node.z_index = 5
+	canopy_node.material = ShaderMaterial.new()
+	canopy_node.material.shader = CanopyShader
+	canopy_node.draw.connect(func(): map.decor.draw_canopy(canopy_node, _view_rect()))
+	add_child(canopy_node)
 	walk_test = T.TEST_BUILD and OS.get_cmdline_user_args().has("--walk-test")
+	if T.TEST_BUILD:
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--fps-test="):
+				fps_test = float(a.get_slice("=", 1))
 	overlay = Node2D.new()
 	overlay.z_index = 6
 	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -153,6 +173,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	map.decor.finish()   # background tree work ends before the game does
 	if is_host:
 		_save()
 
@@ -1402,6 +1423,28 @@ func _walk_timer_tick(dt: float, pos: Vector2) -> void:
 	walk_last = pos
 
 
+## `--fps-test=S`: after a 3 s warm-up, time every frame for S seconds, print the result and quit.
+func _fps_tick() -> void:
+	var now := Time.get_ticks_usec()
+	var ms := (now - fps_last) / 1000.0
+	fps_last = now
+	if clock < 3.0:
+		return
+	fps_times.append(ms)
+	fps_t += ms / 1000.0
+	if fps_t >= fps_test:
+		var sorted := fps_times.duplicate()
+		sorted.sort()
+		var sum := 0.0
+		for v in sorted:
+			sum += v
+		print("[mi] FPS-TEST: %.1f fps avg, %.2f ms avg, %.2f ms 99th percentile, %.2f ms worst, %d frames, %d draw calls" % [
+			1000.0 * sorted.size() / sum, sum / sorted.size(), sorted[int(sorted.size() * 0.99)], sorted[-1], sorted.size(),
+			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+		fps_test = 0.0
+		get_tree().quit()
+
+
 ## `--jump-spawn N` / `--jump-at X,Y` (plan units): a test build starts at that place (used for screenshots).
 func _debug_jump() -> void:
 	if dbg_done or not is_host:
@@ -1569,6 +1612,8 @@ func _process(dt: float) -> void:
 	clock += dt
 	if dedicated:
 		return
+	if fps_test > 0.0:
+		_fps_tick()
 	if not S.is_empty():
 		var k := 1.0 - exp(-14.0 * dt)
 		for nm in S.players:
@@ -1579,6 +1624,11 @@ func _process(dt: float) -> void:
 			disp[nm] = nxt
 		if disp.has(my_name):
 			cam.position = disp[my_name]
+			reveal = move_toward(reveal, 1.0 if map.decor.under_canopy(disp[my_name] + Vector2(0, -16)) else 0.0, dt * 3.0)
+			var mat: ShaderMaterial = canopy_node.material
+			mat.set_shader_parameter("player_pos", disp[my_name] + Vector2(0, -16))
+			mat.set_shader_parameter("radius", REVEAL_RADIUS * reveal)
+			mat.set_shader_parameter("edge", REVEAL_EDGE * reveal + 0.5)
 			if T.TEST_BUILD:
 				_walk_timer_tick(dt, disp[my_name])
 				_debug_jump()
@@ -1589,6 +1639,8 @@ func _process(dt: float) -> void:
 	floats = floats.filter(func(f): return clock - f.t0 < 1.0)
 	queue_redraw()
 	overlay.queue_redraw()
+	map.decor.prefetch(_view_rect())
+	canopy_node.queue_redraw()
 	hud.queue_redraw()
 
 
@@ -1659,6 +1711,8 @@ func _draw() -> void:
 			_local(Vector2.ZERO)
 	# y-sorted props and survivors (only the ones near the screen)
 	var things := []
+	var mine: Vector2 = disp.get(my_name, Vector2.INF)
+	map.decor.gather(view, things)
 	for i in map.palms.size():
 		if near.has_point(map.palms[i]):
 			things.append([map.palms[i].y, "palm", i])
@@ -1674,10 +1728,12 @@ func _draw() -> void:
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for th in things:
 		match th[1]:
+			"trunk":
+				map.decor.draw_trunk(self, th[2], mine)
+			"decor_palm":
+				map.decor.draw_palm(self, th[2][0], th[2][1], th[2][2], clock, mine)
 			"palm":
-				_local(map.palms[th[2]])
-				Art.palm(self, Vector2.ZERO, S.palms[th[2]], clock)
-				_local(Vector2.ZERO)
+				_grove_palm(map.palms[th[2]], S.palms[th[2]], th[2])
 				Art.text(self, map.palms[th[2]] + Vector2(0, 26), "Coconuts · %s" % map.palm_names[th[2]], 9, Color("e9eadf"))
 			"wreck":
 				_local(map.wreck)
@@ -1689,6 +1745,8 @@ func _draw() -> void:
 				Art.stash(self, Vector2.ZERO, th[2].owner, th[2].items.size())
 				_local(Vector2.ZERO)
 			"player":
+				if _hidden_from_me(th[2]):
+					continue
 				var p: Dictionary = S.players[th[2]]
 				var moving: bool = p.input.length() > 0.1 and not p.asleep
 				var at: Vector2 = disp.get(th[2], p.pos)
@@ -1698,6 +1756,26 @@ func _draw() -> void:
 				if p.act == "fish":
 					Art.fishing_line(self, Vector2.ZERO, map.fish_water - at, p.act_t / p.act_len, clock)
 				_local(Vector2.ZERO)
+
+
+## One of the five coconut groves: a big palm with its coconuts.
+func _grove_palm(at: Vector2, coconuts: int, i: int) -> void:
+	map.decor.draw_palm(self, at, 2 + i % 2, float(i) * 1.7, clock, disp.get(my_name, Vector2.INF))
+	for n in coconuts:
+		var c := at + Vector2(-8 + n * 8, -100 + (n % 2) * 6)
+		draw_rect(Rect2(c, Vector2(6, 6)), Color8(72, 54, 36))
+		draw_rect(Rect2(c, Vector2(3, 3)), Color8(104, 80, 54))
+
+
+## Is this survivor hidden from me by the leaves? Under the trees you only see people inside your own circle.
+func _hidden_from_me(nm: String) -> bool:
+	if nm == my_name:
+		return false
+	var pos: Vector2 = disp.get(nm, S.players[nm].pos)
+	if not map.decor.under_canopy(pos + Vector2(0, -16)):
+		return false
+	var mine: Vector2 = disp.get(my_name, Vector2.INF)
+	return mine.distance_to(pos) > REVEAL_RADIUS * reveal + 6.0
 
 
 ## Draw the next things around `at` instead of around the world origin. The island is huge, and far from (0, 0) the
@@ -1792,6 +1870,8 @@ func _draw_overlay() -> void:
 	_draw_floats(ci)
 	# labels on top of everything
 	for nm in S.players:
+		if _hidden_from_me(nm):
+			continue
 		var p: Dictionary = S.players[nm]
 		# drawn around the head (see _local): far from (0, 0) the bubble and bar shapes would fail to triangulate
 		ci.draw_set_transform(disp.get(nm, p.pos) + Vector2(0, -40))

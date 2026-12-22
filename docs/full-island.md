@@ -1,6 +1,6 @@
 # The full-size walkable island (test build)
 
-Built from Biscu's Reef Gulf level design, `maps/map-reef-gulf.png` (16 x 13 grid, rows -1 to 11), which is the authoritative layout. `maps/map-schematic.svg` and the files in the map pack's "Earlier layout" folder are older drafts and are not used for the shape. Site coordinates are in `maps/island-sites.csv` (the 18 December updated list, which matches the picture). Placeholder art only.
+Built from Biscu's Reef Gulf level design, `maps/map-reef-gulf.png` (16 x 13 grid, rows -1 to 11), which is the authoritative layout. `maps/map-schematic.svg` and the files in the map pack's "Earlier layout" folder are older drafts and are not used for the shape. Site coordinates are in `maps/island-sites.csv` (the 18 December updated list, which matches the picture). Ground colours are muted to match the game's art; ridges, volcano, rocks and bridges are still placeholders.
 
 ## The one number
 - `T.MAP_SCALE` (scripts/tune.gd) = **3.984802** world units per plan unit. Everything in the map is stored in plan units (1 grid square = 1,500) and scaled at load, so resizing the island = changing this one number.
@@ -15,10 +15,17 @@ Built from Biscu's Reef Gulf level design, `maps/map-reef-gulf.png` (16 x 13 gri
 ## What blocks and what crosses
 Mountains, volcano, lake, sea and rivers block. Fords (320 wide) and bridges (140 wide, fallen trees and stepping stones, no piers) are crossable. Islets the mainland does not touch are visible only. The generator checks every passage is at least 3H (about 104 units) wide.
 
+## Trees and undergrowth
+- `scripts/island_decor.gd` works it out from the map data and one fixed seed (`SEED`), one 1,024-unit square at a time, ahead of the screen on background threads. Nothing is stored, so a new `MAP_SCALE` or map needs no extra step.
+- Forests: giant trees plus extra leaves so the roof is closed; your circle fades in it. Beaches: palms in groups. Open land: thick, open and clear patches. Beside the S1 to S4 route: something to look at about every 8 seconds.
+- Only trunks block (giant trees 22 units, palms 12). Trees keep 96 units apart, and none stand near a trail, ford, bridge, spawn or marked spot. The self-test checks this.
+- Art: `tools/gen_decor_art.py` packs `art/decor.png` from the old island's canopy and trunks and the PR 11 palms. Rocks and grass tufts are placeholders.
+- `--fps-test=S` (test build) prints the frame rate over S seconds.
+
 ## Spawns, features
 - 8 beach spawns (S1..S8) from the plan; new survivors and respawns pick a random one.
 - 5 coconut groves, the cockpit (wreck, Crash Beach), the Great Forest spring and the Central Lake fishing spot (south shore, no pier) replace the old island's palms, wreck, spring and jetty.
-- Planned resource spots, trails, forests, meadow, volcano, plane parts and the pirate camp are placeholder markers only.
+- Planned resource spots, volcano, plane parts and the pirate camp are placeholder markers only.
 
 ## Test build (T.TEST_BUILD, tune.gd)
 - Top-centre box: area name, the S1 to S4 stopwatch, nearest spawn.
