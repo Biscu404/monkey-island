@@ -6,6 +6,7 @@ extends Node
 ##   --server [--port N] [--save PATH] [--speed N]   run the headless island server
 ##   --connect ADDR[:PORT]   join that server instead of the built-in one
 ##   --solo | --host | --join IP   offline / LAN testing
+##   --island small|big   which island to run (default big; the menu's Host button defaults to small)
 ##   --name N   --bot   --quit-after SEC   --shot file.png
 
 const T = preload("res://scripts/tune.gd")
@@ -19,6 +20,8 @@ var ip_edit: LineEdit
 var status: Label
 var mode_box: OptionButton
 var refill_box: OptionButton
+var island_box: OptionButton
+var island_arg := ""
 var world: Node
 var server_addr := ""
 var player_key := ""
@@ -27,6 +30,7 @@ var player_key := ""
 func _ready() -> void:
 	get_tree().set_auto_accept_quit(true)
 	var args := OS.get_cmdline_user_args()
+	island_arg = _arg(args, "--island", "")
 	if args.has("--server") or OS.has_feature("dedicated_server"):
 		_run_server(args)
 		return
@@ -74,7 +78,8 @@ func _run_server(args: PackedStringArray) -> void:
 	multiplayer.multiplayer_peer = peer
 	world = World.new()
 	world.name = "World"
-	world.setup_server(_arg(args, "--save", World.SAVE_PATH), float(_arg(args, "--speed", "0")))
+	world.island_id = island_arg if World.SAVE_PATHS.has(island_arg) else "big"
+	world.setup_server(_arg(args, "--save", World.SAVE_PATHS[world.island_id]), float(_arg(args, "--speed", "0")))
 	add_child(world)
 	print("[mi] island server running on UDP port %d (protocol %d)" % [port, T.PROTOCOL])
 
@@ -178,7 +183,7 @@ func _build_menu() -> void:
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(360, 0)
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 6)
 	panel.add_child(box)
 
 	var title := Label.new()
@@ -235,7 +240,12 @@ func _build_menu() -> void:
 	box.add_child(_labeled("Points refill", refill_box))
 	refill_box.disabled = mode_box.selected == 1
 	mode_box.item_selected.connect(func(i): refill_box.disabled = i == 1)
-	var host_btn := _button("Host a test island on this PC", func(): _start("host", ""))
+	island_box = OptionButton.new()
+	island_box.add_item("Small test island")
+	island_box.add_item("Big island")
+	island_box.selected = 0
+	box.add_child(_labeled("Island to host", island_box))
+	var host_btn := _button("Host a test island on this PC", func(): _start("host", "", false, "small" if island_box.selected == 0 else "big"))
 	box.add_child(host_btn)
 	ip_edit = LineEdit.new()
 	ip_edit.text = "127.0.0.1"
@@ -266,7 +276,8 @@ func _button(text: String, cb: Callable) -> Button:
 	return b
 
 
-func _start(mode: String, addr: String, as_bot := false) -> void:
+## `island`: what the menu picked. Practice and the command line use the big one unless --island says otherwise.
+func _start(mode: String, addr: String, as_bot := false, island := "big") -> void:
 	status.text = ""
 	var nm := name_edit.text.strip_edges()
 	if nm == "":
@@ -299,6 +310,8 @@ func _start(mode: String, addr: String, as_bot := false) -> void:
 	world.player_key = player_key
 	if mode != "join":
 		world.ap_choice = _island_choice()
+		world.island_id = island_arg if World.SAVE_PATHS.has(island_arg) else island
+		world.save_path = World.SAVE_PATHS[world.island_id]
 	world.leave.connect(_on_leave)
 	add_child(world)
 	menu.hide()

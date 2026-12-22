@@ -15,6 +15,9 @@ const SkillTree = preload("res://scripts/skill_tree.gd")
 const Sk = preload("res://scripts/skills.gd")
 
 const SAVE_PATH := "user://island.save"
+const SAVE_PATHS := {"big": SAVE_PATH, "small": "user://test_island.save"}   # each island keeps its own save
+
+var island_id := "big"   # host: which island this is; a client learns it from the first snapshot
 
 var is_host := false
 var dedicated := false
@@ -108,7 +111,7 @@ func setup_server(path: String, speed: float) -> void:
 
 
 func _ready() -> void:
-	map = IslandMap.get_map()
+	map = IslandMap.get_map(island_id)
 	if dedicated:
 		_load_or_new()
 		_load_admins()
@@ -126,7 +129,7 @@ func _ready() -> void:
 	canopy_node.material.shader = CanopyShader
 	canopy_node.draw.connect(func(): map.decor.draw_canopy(canopy_node, _view_rect()))
 	add_child(canopy_node)
-	walk_test = T.TEST_BUILD and OS.get_cmdline_user_args().has("--walk-test")
+	walk_test = T.TEST_BUILD and map.route.size() > 1 and OS.get_cmdline_user_args().has("--walk-test")
 	if T.TEST_BUILD:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--fps-test="):
@@ -282,7 +285,18 @@ func cl_state(packed: PackedByteArray) -> void:
 	var state: Dictionary = bytes_to_var(packed.decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE))
 	if S.is_empty():
 		print("[mi] got island state: ", state.players.size(), " survivors")
+		_use_island(state.get("island", "big"))
 	S = state
+
+
+## A client draws and names the same island the host is on.
+func _use_island(which: String) -> void:
+	island_id = which
+	if map.id == which:
+		return
+	map.decor.finish()
+	map = IslandMap.get_map(which)
+	map.build_overview()
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -404,10 +418,12 @@ func _load_or_new() -> void:
 	S = _new_world()
 	if FileAccess.file_exists(save_path):
 		_load_save()
+	S["island"] = island_id
 	if not S.get("weapons_seeded", false):   # new island, or an old one that never had weapons
-		for w in T.WEAPON_SPAWNS:
-			S.ground.append({"id": S.next_id, "pos": map.near_walkable(map.spawns[0] + w[1]), "item": {"type": w[0], "born": 0.0}})
-			S.next_id += 1
+		for th in map.things:
+			if th.def.look == "item":
+				S.ground.append({"id": S.next_id, "pos": map.near_walkable(th.pos), "item": {"type": th.def.item, "born": 0.0}})
+				S.next_id += 1
 		S["weapons_seeded"] = true
 	if not ap_choice.is_empty():
 		set_ap(ap_choice.on, ap_choice.hours)
@@ -845,21 +861,11 @@ func find_target(pos: Vector2, me_name := "") -> Dictionary:
 		if d < bd:
 			bd = d
 			best = {"kind": "stash", "id": st.id}
-	for i in map.palms.size():
-		var d := pos.distance_to(map.palms[i])
+	for th in map.usable:    # palms, the wreck, the spring, the fishing spot (objects.gd: reach)
+		var d: float = pos.distance_to(th.stand) - th.reach
 		if d < bd:
 			bd = d
-			best = {"kind": "palm", "id": i}
-	var dw := pos.distance_to(map.wreck)
-	if dw < bd + 40.0:   # the wreck is big
-		bd = dw - 40.0
-		best = {"kind": "wreck", "id": 0}
-	var ds := pos.distance_to(map.spring)
-	if ds < bd + 30.0:
-		bd = ds - 30.0
-		best = {"kind": "spring", "id": 0}
-	if pos.distance_to(map.fish_stand) < bd:
-		best = {"kind": "fish", "id": 0}
+			best = {"kind": th.use, "id": th.id}
 	return best
 
 
@@ -1045,10 +1051,8 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 func _clear_spot(pos: Vector2) -> bool:
 	if not map.walkable(pos):
 		return false
-	if pos.distance_to(map.wreck) < T.STASH_GAP + 50 or pos.distance_to(map.spring) < T.STASH_GAP + 30:
-		return false
-	for q in map.palms:
-		if pos.distance_to(q) < T.STASH_GAP:
+	for th in map.things:
+		if pos.distance_to(th.pos) < th.def.get("build_gap", 0.0):
 			return false
 	for st in S.stashes:
 		if pos.distance_to(st.pos) < T.STASH_GAP:
@@ -1810,7 +1814,8 @@ func _process(dt: float) -> void:
 			mat.set_shader_parameter("radius", REVEAL_RADIUS * reveal)
 			mat.set_shader_parameter("edge", REVEAL_EDGE * reveal + 0.5)
 			if T.TEST_BUILD:
-				_walk_timer_tick(dt, disp[my_name])
+				if map.route.size() > 1:   # only an island with a route has the S1 -> S4 stopwatch
+					_walk_timer_tick(dt, disp[my_name])
 				_debug_jump()
 	_collect_fx()
 	shake = move_toward(shake, 0.0, dt * 22.0)
@@ -1876,13 +1881,19 @@ func _draw() -> void:
 	if S.is_empty():
 		return
 	var near := view.grow(400.0)
-	if near.has_point(map.spring):
-		_local(map.spring)
-		Art.spring(self, Vector2.ZERO, S.spring, clock)
-		_local(Vector2.ZERO)
-		Art.text(self, map.spring + Vector2(0, 46), "Great Forest spring", 9, Color("e9eadf"))
-	if near.has_point(map.fish_water):
-		_draw_fish_spot(map.fish_water)
+	var here: Array = []   # the usable things near the screen
+	for th in map.usable:
+		if near.has_point(th.pos):
+			here.append(th)
+	for th in here:        # flat on the ground, under everyone
+		match th.def.look:
+			"spring":
+				_local(th.pos)
+				Art.spring(self, Vector2.ZERO, S.spring, clock)
+				_local(Vector2.ZERO)
+				Art.text(self, th.pos + Vector2(0, 46), th.name, 9, Color("e9eadf"))
+			"fishing":
+				_draw_fish_spot(th.pos, th.name)
 	for c in S.corpses:
 		if near.has_point(c.pos):
 			_local(c.pos)
@@ -1899,11 +1910,10 @@ func _draw() -> void:
 	var things := []
 	var mine: Vector2 = disp.get(my_name, Vector2.INF)
 	map.decor.gather(view, things)
-	for i in map.palms.size():
-		if near.has_point(map.palms[i]):
-			things.append([map.palms[i].y, "palm", i])
-	if near.has_point(map.wreck):
-		things.append([map.wreck.y + 20, "wreck", 0])
+	for th in here:
+		match th.def.look:
+			"grove_palm": things.append([th.pos.y, "palm", th])
+			"wreck": things.append([th.pos.y + 20, "wreck", th])
 	for st in S.stashes:
 		if near.has_point(st.pos):
 			things.append([st.pos.y, "stash", st])
@@ -1917,15 +1927,15 @@ func _draw() -> void:
 			"trunk":
 				map.decor.draw_trunk(self, th[2], mine)
 			"decor_palm":
-				map.decor.draw_palm(self, th[2][0], th[2][1], th[2][2], clock, mine)
+				map.decor.draw_palm(self, th[2][0], th[2][2], th[2][3], clock, mine)
 			"palm":
-				_grove_palm(map.palms[th[2]], S.palms[th[2]], th[2])
-				Art.text(self, map.palms[th[2]] + Vector2(0, 26), "Coconuts · %s" % map.palm_names[th[2]], 9, Color("e9eadf"))
+				_grove_palm(th[2].pos, S.palms[th[2].id], th[2].id)
+				Art.text(self, th[2].pos + Vector2(0, 26), "Coconuts · %s" % th[2].name, 9, Color("e9eadf"))
 			"wreck":
-				_local(map.wreck)
+				_local(th[2].pos)
 				Art.wreck(self, Vector2.ZERO, _wreck_left(), clock)
 				_local(Vector2.ZERO)
-				Art.text(self, map.wreck + Vector2(0, 66), "Cockpit (Crash Beach)", 9, Color("e9eadf"))
+				Art.text(self, th[2].pos + Vector2(0, 66), th[2].name, 9, Color("e9eadf"))
 			"stash":
 				_local(th[2].pos)
 				Art.stash(self, Vector2.ZERO, th[2].owner, th[2].items.size())
@@ -2017,14 +2027,14 @@ func _view_rect() -> Rect2:
 
 
 ## A fishing spot: bubbling water by the shore (no pier), with rings where the fish are.
-func _draw_fish_spot(at: Vector2) -> void:
+func _draw_fish_spot(at: Vector2, where: String) -> void:
 	for i in 4:
 		var k := fmod(clock * 0.45 + i / 4.0, 1.0)
 		draw_arc(at, 8.0 + k * 40.0, 0.0, TAU, 24, Color(1, 1, 1, 0.6 * (1.0 - k)), 2.0)
 	for i in 5:
 		var a := clock * 1.7 + i * 1.9
 		draw_circle(at + Vector2(cos(a) * 18.0, sin(a * 1.3) * 11.0), 2.0 + (i % 2), Color(1, 1, 1, 0.55))
-	Art.text(self, at + Vector2(0, 50), "Fishing spot (Central Lake)", 9, Color("e9eadf"))
+	Art.text(self, at + Vector2(0, 50), "Fishing spot (%s)" % where, 9, Color("e9eadf"))
 
 
 ## Placeholder combat visuals everyone sees: the wind-up wedge, the guard shield, the step streak.
@@ -2304,7 +2314,7 @@ func _draw_points() -> void:
 func _draw_test_hud(me: Dictionary, size: Vector2) -> void:
 	var where: String = map.area_at(me.pos)
 	var near_i: int = map.nearest_spawn(me.pos)
-	var line := "Walk timer: press J to jump to a spawn, start at S1"
+	var line := "Walk timer: press J to jump to a spawn, start at S1" if map.route.size() > 1 else "Small test island"
 	match walk_state:
 		1: line = "Walk timer ready (S1). Walk to S4."
 		2: line = "Walk timer  %s   %d units" % [_mmss(walk_t), int(walk_dist)]

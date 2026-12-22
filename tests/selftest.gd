@@ -61,8 +61,9 @@ func near(a: float, b: float) -> bool:
 
 
 func wait(sec: float) -> void:
-	var end := Time.get_ticks_msec() + int(sec * 1000)
-	while Time.get_ticks_msec() < end:
+	# counted in game ticks, not wall-clock: a slow first frame makes the game fall behind the real clock
+	var end := Engine.get_physics_frames() + ceili(sec * Engine.physics_ticks_per_second)
+	while Engine.get_physics_frames() < end:
 		await process_frame
 
 
@@ -493,6 +494,7 @@ func _run() -> void:
 	check(bob.pos == m.test_ground, "someone who is not an admin cannot teleport")
 
 	_check_decor(m)
+	_check_islands()
 	_check_points()
 
 	print("RESULT: ", "ALL PASS" if fails == 0 else "%d FAILED" % fails)
@@ -613,6 +615,72 @@ func _check_points() -> void:
 	check(w.points[w.my_name] == 0, "the host's test key sets 0")
 
 
+## Both islands load and come out the same twice; the small one has one of every kind near its spawn.
+func _check_islands() -> void:
+	for id in World.IslandMap.ISLANDS:
+		var a = World.IslandMap.new(id)
+		var b = World.IslandMap.new(id)
+		var same := str(a.things) == str(b.things)
+		var squares: Array = []
+		for p in a.spawns.slice(0, 3):   # a few spawns are enough, a square takes a while to grow
+			for y in range(-1, 2):
+				for x in range(-1, 2):
+					squares.append(Vector2i((p / a.decor.CELL).floor()) + Vector2i(x, y))
+		var grown := 0
+		for k in squares:
+			same = same and str(a.decor.cell(k)) == str(b.decor.cell(k))
+			grown += a.decor.cell(k).solids.size()
+		check(same and grown > 0 and not a.spawns.is_empty() and a.walkable(a.spawns[0]), "the %s island loads and is the same every time (%d trunks near its spawns)" % [id, grown])
+	var m = World.IslandMap.get_map("small")
+	var nearest := {}   # kind -> closest one to the spawn
+	var note := func(kind: String, p: Vector2) -> void:
+		nearest[kind] = minf(nearest.get(kind, INF), p.distance_to(m.spawns[0]))
+	for th in m.things:
+		note.call(th.kind, th.pos)
+	var first := Vector2i((m.bounds.position / m.decor.CELL).floor())
+	var last := Vector2i((m.bounds.end / m.decor.CELL).floor())
+	for y in range(first.y, last.y + 1):
+		for x in range(first.x, last.x + 1):
+			var d: Dictionary = m.decor.cell(Vector2i(x, y))
+			for t in d.solids + d.roof:
+				note.call(t[1], t[0])
+			for t in d.bits:
+				note.call(t[2], t[0])
+	var missing: Array = []
+	for kind in World.IslandMap.O.KINDS:
+		if not World.IslandMap.O.KINDS[kind].get("built", false) and nearest.get(kind, INF) > 1300.0:
+			missing.append(kind)
+	check(missing.is_empty(), "the small island has every kind of object within 10 s of the spawn %s" % ("" if missing.is_empty() else str(missing)))
+	var far := 0.0
+	var blocked := 0
+	for th in m.things:
+		if th.def.get("block", 0.0) == 0.0 and not m.walkable(th.stand):   # trunks block, as they should
+			blocked += 1
+			print("  cannot stand at ", th.kind, " ", th.stand)
+	check(blocked == 0, "you can stand at every object on the small island")
+	var across: float = maxf(m.bounds.size.x, m.bounds.size.y) / T.MOVE_SPEED
+	check(across > 25.0 and across < 36.0, "the small island is about 30 s across (%d s)" % roundi(across))
+	check(m.walkable(m.test_ground) and m.decor.cell(Vector2i((m.test_ground / m.decor.CELL).floor())).solids.all(func(t): return t[0].distance_to(m.test_ground) > 300.0), "the building ground is flat and empty")
+	# a route from the spawn to the lake, over the ford and the log, and to the far shore of the stream
+	for c in m.crossings:
+		check(m.walkable(c.pos), "%s can be crossed" % c.name)
+	# hosting it: its own save, its own weapons, fishing and drinking work
+	var w2 = World.new()
+	w2.setup(true, "Tess", false)
+	w2.island_id = "small"
+	w2.save_path = "user://selftest_small.save"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(w2.save_path))
+	root.add_child(w2)
+	check(w2.S.island == "small" and w2.S.palms.size() == 3 and w2.S.ground.size() == 2, "hosting the small island: its palms and loose weapons")
+	var uses := {}
+	for th in m.usable:
+		uses[w2.find_target(th.stand).get("kind", "")] = true
+	check(uses.has("palm") and uses.has("wreck") and uses.has("spring") and uses.has("fish"), "palm, wreck, spring and fishing spot can all be used")
+	check(World.SAVE_PATHS.big != World.SAVE_PATHS.small, "each island keeps its own save")
+	w2.queue_free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://selftest_small.save"))
+
+
 ## Trees and palms: the same island every time, trails and spawns clear, nothing sealed in.
 func _check_decor(m) -> void:
 	var again = m.Decor.new(m)
@@ -626,16 +694,17 @@ func _check_decor(m) -> void:
 		for x in range(-1, 2):
 			var a: Dictionary = m.decor.cell(k + Vector2i(x, y))
 			var b: Dictionary = again.cell(k + Vector2i(x, y))
-			same = same and str(a.trees) == str(b.trees) and str(a.palms) == str(b.palms) and str(a.roof) == str(b.roof)
-			for t in a.trees:
-				near.append(t[0])
+			same = same and str(a) == str(b)
+			for t in a.solids:
+				if t[1] == "giant_tree":
+					near.append(t[0])
 	trees = near.size()
 	for i in near.size():
 		for j in range(i + 1, near.size()):
 			gap = minf(gap, near[i].distance_to(near[j]))
 	check(same, "trees come out the same every time (map data and a fixed seed)")
 	check(trees > 150, "the Great Forest is dense: %d trunks in 9 squares" % trees)
-	check(gap >= m.Decor.TREE_GAP - 0.5, "trunks keep their distance, so you can walk round each: closest %d" % int(gap))
+	check(gap >= again.rules.spread[0].gap - 0.5, "trunks keep their distance, so you can walk round each: closest %d" % int(gap))
 	var blocked_at := Vector2.INF
 	for flat in m.D.TRAILS + [m.D.ROUTE, m.D.CRASH_PATH]:
 		for i in range(0, flat.size() - 2, 2):

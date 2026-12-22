@@ -1,0 +1,67 @@
+extends RefCounted
+## The small test island: about 30 seconds to walk across, with one of every kind of object close to the spawn.
+## All positions are world units (scale 1), so changing T.MAP_SCALE never changes its size.
+## North: lake and stream (ford + fallen tree). West: forest. East: ridge and flat building ground. South: beach.
+
+const Rules = preload("res://scripts/islands/rules.gd")
+
+const SPAWN := Vector2(2300, 2350)
+const BUILD_GROUND := Vector2(3100, 2300)
+
+
+static func data() -> Dictionary:
+	var land := PackedFloat32Array([520,1900, 640,1250, 1100,760, 1800,520, 2600,480, 3350,620, 3900,1100, 4120,1800,
+		4000,2500, 3600,2990, 2900,3280, 2100,3330, 1300,3180, 750,2700])
+	var grass := PackedFloat32Array([820,1900, 920,1370, 1280,1000, 1880,780, 2600,750, 3250,860, 3680,1250, 3840,1820,
+		3720,2420, 3400,2760, 2820,2940, 2120,2980, 1400,2860, 1000,2500])
+	var halo := PackedFloat32Array([280,1900, 420,1120, 970,560, 1750,280, 2620,240, 3460,400, 4110,960, 4370,1800,
+		4230,2620, 3750,3180, 2950,3520, 2100,3580, 1200,3420, 540,2830])
+	var d := {
+		"scale": 1.0, "rules": Rules.RULES,
+		"bare": [[SPAWN, 520.0], [BUILD_GROUND, 420.0]],    # nothing grows here: the object row and the building ground
+		"test_ground": BUILD_GROUND,
+		"HALO": [halo], "LAND": [land], "ISLETS": [], "GRASS": [grass],
+		"MEADOW": [PackedFloat32Array([2780,2030, 3080,1920, 3420,2020, 3520,2320, 3400,2620, 3080,2720, 2780,2580, 2680,2300])],
+		"FORESTS": [PackedFloat32Array([900,1500, 1350,1150, 1800,1300, 1850,1900, 1750,2600, 1250,2700, 900,2250])],
+		"RIDGES": [PackedFloat32Array([3400,1300, 3640,1420, 3720,1720, 3560,1800, 3340,1580])],
+		"VOLCANO": PackedFloat32Array(), "LAKE_ISLET": PackedFloat32Array(), "REEF": [],
+		"LAKE": PackedFloat32Array([2300,1550, 2450,1380, 2750,1330, 3000,1440, 3050,1640, 2880,1820, 2560,1860, 2340,1760]),
+		"RIVERS": [PackedFloat32Array([2700,1370, 2660,1000, 2700,700, 2680,380])],
+		"RIVER_WIDTH": 110.0, "CROSS_REACH": 70.0,
+		"CROSSINGS": [["ford", "Test ford", 2668, 1040, 0.0, 1.0, 110], ["bridge", "Test log", 2695, 720, 0.0, 1.0, 70]],
+		"TRAILS": [PackedFloat32Array([2300,2350, 2300,3100]), PackedFloat32Array([2300,2350, 2230,1700, 2300,1150, 2550,1040, 2850,1040])],
+		"ROUTE": PackedFloat32Array(), "CRASH_PATH": PackedFloat32Array(),
+		"SPAWNS": PackedFloat32Array([SPAWN.x, SPAWN.y]),
+		"BOUNDS": Rect2(280, 240, 4090, 3340),
+		"AREA_POLYS": [PackedFloat32Array([900,1500, 1350,1150, 1800,1300, 1850,1900, 1750,2600, 1250,2700, 900,2250]),
+			PackedFloat32Array([2680,2000, 3520,2000, 3520,2720, 2680,2720])],
+		"AREA_POLY_NAMES": ["Test forest", "Building ground"],
+		"AREA_POINTS": [["Spawn clearing", SPAWN.x, SPAWN.y], ["Test lake", 2650, 1900], ["Test beach", 2300, 3150], ["North shore", 2300, 700], ["East ridge", 3700, 1800]],
+	}
+	d["objects"] = [
+		# food: three coconut palms and the wreck on the south beach
+		{"kind": "coconut_palm", "pos": Vector2(1750, 3050), "name": "West beach"},
+		{"kind": "coconut_palm", "pos": Vector2(2080, 3130), "name": "South beach"},
+		{"kind": "coconut_palm", "pos": Vector2(2800, 3060), "name": "East beach"},
+		{"kind": "wreck", "pos": Vector2(2450, 3090), "name": "Test wreck"},
+		{"kind": "spring", "pos": Vector2(1930, 2180), "name": "Test spring"},
+		{"kind": "fishing_spot", "pos": Vector2(2580, 1800), "stand": Vector2(2580, 1915), "name": "Test lake"},
+		{"kind": "loose_stick", "pos": SPAWN + Vector2(120, -50)},
+		{"kind": "loose_rock", "pos": SPAWN + Vector2(170, -20)},
+		# one of each piece of scenery, in a row just north of the spawn
+		{"kind": "giant_tree", "pos": Vector2(1960, 2000)},
+		{"kind": "palm", "pos": Vector2(2760, 2130)},
+		{"kind": "leaf_roof", "pos": Vector2(1780, 2420)},
+		{"kind": "bush", "pos": Vector2(2180, 2220)},
+		{"kind": "rock", "pos": Vector2(2250, 2220)},
+		{"kind": "grass_tuft", "pos": Vector2(2420, 2220)},
+	]
+	# every planned-spot mark, in two rows south of the spawn
+	var marks := [["berry_bush", "Berries"], ["crab_rocks", "Crab rocks"], ["fishing_mark", "Fishing mark"], ["water_mark", "Water mark"],
+		["aircraft_part", "Plane part"], ["luggage", "Luggage"], ["ruins", "Ruins"], ["wreck_piece", "Wreck piece"],
+		["cover_rock", "Cover rock"], ["debris", "Debris"], ["palm_mark", "Palm mark"], ["islet_mark", "Islet mark"],
+		["pass_mark", "Pass mark"], ["coconut_mark", "Coconut note"], ["area_mark", "Area note"]]
+	for i in marks.size():
+		var at := Vector2(1900 + (i % 7) * 140 + (i / 7) * 60, 2540 + (i / 7) * 160)
+		d.objects.append({"kind": marks[i][0], "pos": at, "name": marks[i][1], "cap": "", "unit": ""})
+	return d

@@ -1,50 +1,50 @@
 extends RefCounted
-## Trees, palms, bushes, rocks and grass on the island. Nothing is stored: each CELL square is worked out from the
-## map data and one fixed seed when it is first needed, so the server and every player get the same island, and a
-## new T.MAP_SCALE still works. Giant tree trunks and palm trunks block walking (`blocked`); everything else is
-## only looks. Trunks keep TREE_GAP apart, so two can never close a passage and you can always walk round them.
+## Trees, palms, bushes, rocks and grass on an island. Nothing is stored: each CELL square is worked out from the
+## island's area rules (islands/rules.gd) and one fixed seed when it is first needed, plus the pieces the island
+## places by hand, so the server and every player get the same island, and a new T.MAP_SCALE still works.
+## Giant tree trunks and palm trunks block walking (`blocked`); everything else is only looks. Trunks keep their
+## rule's `gap` apart, so two can never close a passage and you can always walk round them.
 
 const A = preload("res://scripts/decor_art.gd")
+const O = preload("res://scripts/objects.gd")
 
 const SEED := 20261222
 const CELL := 1024.0
 const U := 2.0                      # world units per art pixel
 
-const TREE_GRID := 64.0             # one possible trunk per square of this size ...
-const TREE_GAP := 96.0              # ... and two trunks are never closer than this
-const PALM_GRID := 72.0
-const PALM_GAP := 68.0
-const TRUNK_R := 22.0
-const PALM_R := 12.0
 const CANOPY_UP := Vector2(0, -118) # centre of a giant tree's leaves, from the foot of its trunk
 
 const TRAIL_CLEAR := 110.0          # no trunk or palm closer than this to the middle of a trail
 const SPAWN_CLEAR := 230.0
-const FEATURE_EVERY := 1000.0       # on the S1 -> S4 walk, something to look at about every 8 seconds
 
 var map                             # island_map.gd
+var rules: Dictionary               # islands/rules.gd, or the island's own
 var solid := true                   # off only in the self-test, to time walking in a straight line
-var cells := {}                     # Vector2i -> {trees, palms, roof, bits}
+var cells := {}                     # Vector2i -> {solids, roof, bits}
 var _tasks := {}                    # Vector2i -> task id: squares being worked out in the background
 var _done := {}                     # their results, until the game takes them
 var _lock := Mutex.new()
 var _trail_segs := {}               # Vector2i -> [[a, b]]
 var _features := {}                 # Vector2i -> [[kind, pos, variant]]
-var _keep_clear: Array = []         # [[pos, radius]]
+var _placed := {}                   # Vector2i -> the island's hand-placed scenery
+var _keep_clear: Array = []         # [[pos, radius]]: no trunks or roof
+var _bare: Array = []               # [[pos, radius]]: nothing grows at all
 var _forest: Array = []
 var _grass: Array = []
 var _ridge: Array = []
 var _land: Array = []
-var _mood := FastNoiseLite.new()    # open land: thick / open / clear
-var _group := FastNoiseLite.new()   # beaches: groups of palms with open sand between
+var _noise := {"mood": FastNoiseLite.new(), "group": FastNoiseLite.new()}   # mood: thick / open / clear; group: palms in groups
+var _gap := 0.0                     # the widest gap among the rules' trees, for the route features
+var _scatter_most := {}             # ground -> highest roll that grows anything
 
 
 func _init(m) -> void:
 	map = m
-	_mood.seed = SEED
-	_mood.frequency = 1.0 / 1500.0
-	_group.seed = SEED + 1
-	_group.frequency = 1.0 / 520.0
+	rules = map.D.rules
+	_noise.mood.seed = SEED
+	_noise.mood.frequency = 1.0 / 1500.0
+	_noise.group.seed = SEED + 1
+	_noise.group.frequency = 1.0 / 520.0
 	for p in map.D.FORESTS:
 		_forest.append(map._entry(map._poly(p)))
 	for set_of in [map.D.GRASS, map.D.MEADOW]:
@@ -53,16 +53,29 @@ func _init(m) -> void:
 	for p in map.D.RIDGES:
 		_ridge.append(map._entry(map._poly(p)))
 	_land = map.land
+	_bare = map.D.bare
 	for s in map.spawns:
 		_keep_clear.append([s, SPAWN_CLEAR])
-	_keep_clear.append([map.wreck, 280.0])
-	_keep_clear.append([map.spring, 190.0])
-	_keep_clear.append([map.fish_stand, 190.0])
-	_keep_clear.append([map.test_ground, 320.0])
-	for p in map.palms:
-		_keep_clear.append([p, 140.0])
-	for s in map.sites:
-		_keep_clear.append([s.pos, 90.0])
+	if map.test_ground != Vector2.ZERO:
+		_keep_clear.append([map.test_ground, 320.0])
+	for th in map.things:
+		var def: Dictionary = th.def
+		if def.get("clear", 0.0) > 0.0:
+			_keep_clear.append([th.pos, def.clear])
+		if def.look == "fishing":
+			_keep_clear.append([th.stand, def.clear])
+		if def.look in O.SCENERY:
+			var k := _cell_of(th.pos)
+			if not _placed.has(k):
+				_placed[k] = []
+			_placed[k].append(th)
+	for r in rules.spread:
+		_gap = maxf(_gap, r.gap)
+	for g in rules.scatter.ground:
+		var most := 0.0
+		for row in rules.scatter.ground[g].mix:
+			most = maxf(most, row[1][-1][1])
+		_scatter_most[g] = most
 	for t in map.D.TRAILS:
 		_add_trail(t)
 	_add_trail(map.D.ROUTE)
@@ -85,8 +98,9 @@ func _add_trail(flat: PackedFloat32Array) -> void:
 
 ## Points of interest beside the main route, alternating sides at uneven distances.
 func _plan_features() -> void:
+	var every: float = rules.features.every
 	var gone := 0.0
-	var next := 500.0
+	var next := every * 0.5
 	var n := 0
 	var route: PackedVector2Array = map.route
 	for i in range(route.size() - 1):
@@ -102,7 +116,7 @@ func _plan_features() -> void:
 				_features[k] = []
 			_features[k].append([int(_rand(n, 2, 90) * 4.0), pos, n])
 			n += 1
-			next += FEATURE_EVERY * (0.75 + 0.5 * _rand(n, 3, 90))
+			next += every * (0.75 + 0.5 * _rand(n, 3, 90))
 		gone += length
 
 
@@ -169,34 +183,36 @@ func _trunk_ok(p: Vector2) -> bool:
 
 # --- building one square -------------------------------------------------------
 
+## The first [above, value] line the noise beats at `p`, or `none`.
+func _pick(rows: Array, noise: String, p: Vector2, none):
+	for row in rows:
+		if row[0] == -INF or _noise[noise].get_noise_2dv(p) > row[0]:
+			return row[1]
+	return none
+
+
 ## Possible trunk in grid square (x, y): [wanted, pos, priority]. Wanted depends on what the ground is there.
-func _candidate(x: int, y: int, grid: float, salt: int, memo: Dictionary) -> Array:
+func _candidate(x: int, y: int, rule: Dictionary, memo: Dictionary) -> Array:
+	var salt: int = rule.salt
 	var key := Vector3i(x, y, salt)
 	if memo.has(key):
 		return memo[key]
-	var p := (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * grid
-	var chance := 0.0
-	var g := ground_at(p)
-	if salt == 10:                  # giant trees: packed in forests, groves and lone trees in open land
-		if g == "forest":
-			chance = 0.92
-		elif g == "grass":
-			var m := _mood.get_noise_2dv(p)
-			chance = 0.6 if m > 0.28 else (0.035 if m > -0.12 else 0.0)
-	elif g == "sand":               # palms: groups on the beach, the odd one alone
-		chance = 0.75 if _group.get_noise_2dv(p) > 0.22 else 0.012
+	var p: Vector2 = (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * rule.grid
+	var chance: float = _pick(rule.chance.get(ground_at(p), []), rule.noise, p, 0.0)
 	var out := [chance > 0.0 and _rand(x, y, salt + 2) < chance, p, _rand(x, y, salt + 3)]
 	memo[key] = out
 	return out
 
 
 ## Spread without rows or clumps: a candidate stays only if no wanted one within `gap` has a higher priority.
-func _spread(rect: Rect2, grid: float, gap: float, salt: int, memo: Dictionary) -> Array:
+func _spread(rect: Rect2, rule: Dictionary, memo: Dictionary) -> Array:
 	var out: Array = []
+	var grid: float = rule.grid
+	var gap: float = rule.gap
 	var reach := ceili(gap / grid)
 	for y in range(floori(rect.position.y / grid), ceili(rect.end.y / grid)):
 		for x in range(floori(rect.position.x / grid), ceili(rect.end.x / grid)):
-			var c := _candidate(x, y, grid, salt, memo)
+			var c := _candidate(x, y, rule, memo)
 			if not c[0] or not rect.has_point(c[1]):
 				continue
 			var keep := true
@@ -204,7 +220,7 @@ func _spread(rect: Rect2, grid: float, gap: float, salt: int, memo: Dictionary) 
 				for i in range(-reach, reach + 1):
 					if i == 0 and j == 0:
 						continue
-					var o := _candidate(x + i, y + j, grid, salt, memo)
+					var o := _candidate(x + i, y + j, rule, memo)
 					if o[0] and o[2] > c[2] and c[1].distance_squared_to(o[1]) < gap * gap:
 						keep = false
 			if keep:
@@ -262,50 +278,71 @@ func _build_task(k: Vector2i) -> void:
 ## Reads the map and nothing that changes, so it is safe on any thread.
 func _build(k: Vector2i) -> Dictionary:
 	var rect := Rect2(Vector2(k) * CELL, Vector2(CELL, CELL))
-	var d := {"trees": [], "palms": [], "roof": [], "bits": []}
+	var d := {"solids": [], "roof": [], "bits": []}
 	if not rect.intersects(map.bounds):
 		return d
 	var memo := {}
-	for p in _spread(rect, TREE_GRID, TREE_GAP, 10, memo):
-		if _trunk_ok(p):
-			_add_tree(d, p)
-	for p in _spread(rect, PALM_GRID, PALM_GAP, 20, memo):
-		if _trunk_ok(p) and not d.trees.any(func(t): return p.distance_to(t[0]) < 60.0):
-			_add_palm(d, p)
-	_fill_roof(d, rect)
+	for rule in rules.spread:
+		for p in _spread(rect, rule, memo):
+			if _trunk_ok(p) and not _is_bare(p) and not _crowds(d, p, rule.get("avoid", {})):
+				_add_solid(d, rule.kind, p)
+	for rule in rules.roof:
+		_fill_roof(d, rect, rule)
 	for f in _features.get(k, []):
 		_add_feature(d, f)
 	_scatter(d, rect)
+	for th in _placed.get(k, []):
+		_add_placed(d, th)
 	d.bits.sort_custom(func(a, b): return a[0].y < b[0].y)
 	return d
 
 
-func _add_tree(d: Dictionary, p: Vector2) -> void:
-	var h := Vector2i(p)
-	d.trees.append([p, int(_rand(h.x, h.y, 40) * A.BLOBS.size()), int(_rand(h.x, h.y, 41) * A.TRUNKS.size())])
+func _is_bare(p: Vector2) -> bool:
+	for b in _bare:
+		if p.distance_squared_to(b[0]) < b[1] * b[1]:
+			return true
+	return false
 
 
-func _add_palm(d: Dictionary, p: Vector2) -> void:
+## Is something of a kind in `avoid` {kind: distance} too close?
+func _crowds(d: Dictionary, p: Vector2, avoid: Dictionary) -> bool:
+	for t in d.solids:
+		if avoid.has(t[1]) and p.distance_to(t[0]) < avoid[t[1]]:
+			return true
+	return false
+
+
+## A tree or palm: [foot, kind, leaves or palm sprite, trunk or gust phase].
+func _add_solid(d: Dictionary, kind: String, p: Vector2) -> void:
+	var def: Dictionary = O.KINDS[kind]
 	var h := Vector2i(p)
+	if def.look == "tree":
+		d.solids.append([p, kind, int(_rand(h.x, h.y, 40) * def.leaves.size()), int(_rand(h.x, h.y, 41) * def.trunks.size())])
+		return
 	var r := _rand(h.x, h.y, 42)
-	var size := 0 if r < 0.2 else (1 if r < 0.62 else 2)     # small, middle, large
-	d.palms.append([p, size * 2 + int(_rand(h.x, h.y, 43) * 2.0), _rand(h.x, h.y, 44) * TAU])
+	var size := 0
+	while size < def.sizes.size() - 1 and r >= def.sizes[size][0]:
+		size += 1
+	var sprites: Array = def.sizes[size][1]
+	d.solids.append([p, kind, sprites[int(_rand(h.x, h.y, 43) * sprites.size())], _rand(h.x, h.y, 44) * TAU])
 
 
 ## Extra leaves (no trunk) over forests, so the roof is closed.
-func _fill_roof(d: Dictionary, rect: Rect2) -> void:
-	var grid := 150.0
+func _fill_roof(d: Dictionary, rect: Rect2, rule: Dictionary) -> void:
+	var grid: float = rule.grid
+	var salt: int = rule.salt
+	var leaves: int = O.KINDS[rule.kind].leaves.size()
 	for y in range(floori(rect.position.y / grid), ceili(rect.end.y / grid)):
 		for x in range(floori(rect.position.x / grid), ceili(rect.end.x / grid)):
-			var p := (Vector2(x, y) + Vector2(_rand(x, y, 30), _rand(x, y, 31))) * grid
-			if not rect.has_point(p) or ground_at(p) != "forest" or near_crossing(p, 90.0):
+			var p := (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * grid
+			if not rect.has_point(p) or ground_at(p) != rule.ground or near_crossing(p, 90.0) or _is_bare(p):
 				continue
 			var clear := false
 			for k in _keep_clear:
 				if p.distance_squared_to(k[0]) < pow(k[1] + 40.0, 2):
 					clear = true
 			if not clear:
-				d.roof.append([p, int(_rand(x, y, 32) * A.BLOBS.size())])
+				d.roof.append([p, rule.kind, int(_rand(x, y, salt + 2) * leaves)])
 
 
 func _add_feature(d: Dictionary, f: Array) -> void:
@@ -314,59 +351,87 @@ func _add_feature(d: Dictionary, f: Array) -> void:
 	var g := ground_at(p)
 	if g == "":
 		return
+	var fr: Dictionary = rules.features
 	for i in 7:     # a small patch of bushes, rocks and tufts round the spot
 		var q := p + Vector2(_rand(n, i, 91) - 0.5, _rand(n, i, 92) - 0.5) * Vector2(150, 100)
-		if trail_distance(q) < 75.0 or near_crossing(q, 40.0) or not map.walkable_ground(q):
+		if trail_distance(q) < 75.0 or near_crossing(q, 40.0) or not map.walkable_ground(q) or _is_bare(q):
 			continue
-		var list: Array = A.ROCKS if (f[0] == 1 or (g == "sand" and i % 2 == 0)) else (A.BUSHES if i < 4 else A.TUFTS)
-		d.bits.append([q, list[int(_rand(n, i, 93) * list.size())]])
-	if f[0] >= 2 and _trunk_ok(p):    # and a tree to see from further off
+		var kind: String = fr.rocky if (f[0] == 1 or (g == "sand" and i % 2 == 0)) else (fr.front if i < 4 else fr.back)
+		var list: Array = O.KINDS[kind].sprites
+		d.bits.append([q, list[int(_rand(n, i, 93) * list.size())], kind])
+	if f[0] >= 2 and _trunk_ok(p) and not _is_bare(p):    # and a tree to see from further off
 		var near := false
-		for t in d.trees:
-			near = near or p.distance_to(t[0]) < TREE_GAP
-		for t in d.palms:
-			near = near or p.distance_to(t[0]) < PALM_GAP
+		for t in d.solids:
+			near = near or p.distance_to(t[0]) < _rule_gap(t[1])
 		if not near:
-			if g == "sand" or f[0] == 3:
-				_add_palm(d, p)
-			else:
-				_add_tree(d, p)
+			_add_solid(d, fr.beach_tree if g == "sand" or f[0] == 3 else fr.tree, p)
+
+
+func _rule_gap(kind: String) -> float:
+	for r in rules.spread:
+		if r.kind == kind:
+			return r.gap
+	return _gap
 
 
 ## The small things that never block: bushes, rocks, grass tufts. Uneven on purpose.
 func _scatter(d: Dictionary, rect: Rect2) -> void:
-	var grid := 56.0
+	var rule: Dictionary = rules.scatter
+	var grid: float = rule.grid
+	var salt: int = rule.salt
+	var most := 0.0
+	for g in _scatter_most:
+		most = maxf(most, _scatter_most[g])
 	for y in range(floori(rect.position.y / grid), ceili(rect.end.y / grid)):
 		for x in range(floori(rect.position.x / grid), ceili(rect.end.x / grid)):
-			var p := (Vector2(x, y) + Vector2(_rand(x, y, 50), _rand(x, y, 51))) * grid
+			var p := (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * grid
 			if not rect.has_point(p):
 				continue
-			var roll := _rand(x, y, 52)
-			if roll > 0.45:
+			var roll := _rand(x, y, salt + 2)
+			if roll >= most:
 				continue
 			var g := ground_at(p)
-			if g == "" or trail_distance(p) < 70.0 or near_crossing(p, 40.0):
+			if not rule.ground.has(g) or roll >= _scatter_most[g] or trail_distance(p) < 70.0 or near_crossing(p, 40.0) or _is_bare(p):
 				continue
 			if g != "ridge" and not map.walkable_ground(p):
 				continue
-			var m := _mood.get_noise_2dv(p * 1.7)
-			var list: Array = []
-			match g:
-				"forest":
-					list = A.BUSHES if roll < 0.07 else (A.TUFTS if roll < 0.16 else [])
-				"grass":
-					if m > 0.15:
-						list = A.BUSHES if roll < 0.09 else (A.TUFTS if roll < 0.44 else (A.ROCKS if roll < 0.45 else []))
-					elif m > -0.2:
-						list = A.TUFTS if roll < 0.2 else (A.BUSHES if roll < 0.225 else (A.ROCKS if roll < 0.235 else []))
-					else:
-						list = A.TUFTS if roll < 0.07 else []
-				"sand":
-					list = A.ROCKS if roll < 0.008 else (A.TUFTS if roll < 0.02 and _group.get_noise_2dv(p) > 0.2 else [])
-				"ridge":
-					list = A.ROCKS if roll < 0.3 else []
-			if not list.is_empty():
-				d.bits.append([p, list[int(_rand(x, y, 53) * list.size())]])
+			var here: Dictionary = rule.ground[g]
+			for m in _pick(here.mix, here.noise, p * here.zoom, []):
+				if roll < m[1]:
+					var list: Array = O.KINDS[m[0]].sprites
+					d.bits.append([p, list[int(_rand(x, y, salt + 3) * list.size())], m[0]])
+					break
+
+
+## Scenery the island puts in a chosen place.
+func _add_placed(d: Dictionary, th: Dictionary) -> void:
+	var p: Vector2 = th.pos
+	var h := Vector2i(p)
+	var def: Dictionary = th.def
+	match def.look:
+		"tree", "palm":
+			_add_solid(d, th.kind, p)
+		"roof":
+			d.roof.append([p, th.kind, int(_rand(h.x, h.y, 40) * def.leaves.size())])
+		"flat":
+			d.bits.append([p, def.sprites[int(_rand(h.x, h.y, 40) * def.sprites.size())], th.kind])
+
+
+## Square `k` as plain lines, to compare two builds of an island object by object.
+func describe(k: Vector2i) -> PackedStringArray:
+	var out := PackedStringArray()
+	var d := cell(k)
+	for t in d.solids:
+		var def: Dictionary = O.KINDS[t[1]]
+		if def.look == "tree":
+			out.append("tree %s %s %s" % [t[0], def.leaves[t[2]], def.trunks[t[3]]])
+		else:
+			out.append("palm %s %s %.4f" % [t[0], A.PALMS[t[2]][0], t[3]])
+	for t in d.roof:
+		out.append("roof %s %s" % [t[0], O.KINDS[t[1]].leaves[t[2]]])
+	for t in d.bits:
+		out.append("bit %s %s" % [t[0], t[1]])
+	return out
 
 
 # --- what the game asks -----------------------------------------------------
@@ -375,17 +440,15 @@ func _scatter(d: Dictionary, rect: Rect2) -> void:
 func blocked(p: Vector2) -> bool:
 	if not solid:
 		return false
-	var r := TRUNK_R + 1.0
+	var r := 23.0    # the fattest trunk, and a little
 	var c0 := _cell_of(p - Vector2(r, r))
 	var c1 := _cell_of(p + Vector2(r, r))
 	for y in range(c0.y, c1.y + 1):
 		for x in range(c0.x, c1.x + 1):
 			var d := cell(Vector2i(x, y))
-			for t in d.trees:
-				if p.distance_squared_to(t[0]) < TRUNK_R * TRUNK_R:
-					return true
-			for t in d.palms:
-				if p.distance_squared_to(t[0]) < PALM_R * PALM_R:
+			for t in d.solids:
+				var block: float = O.KINDS[t[1]].block
+				if p.distance_squared_to(t[0]) < block * block:
 					return true
 	return false
 
@@ -406,10 +469,10 @@ func draw_ground(ci: CanvasItem, view: Rect2) -> void:
 	var wide := view.grow(160.0)
 	var shade := Color(0, 0, 0, 0.24)
 	for d in near:
-		for list in [d.trees, d.roof]:
+		for list in [d.solids, d.roof]:
 			for t in list:
-				if wide.has_point(t[0]):
-					var r: Rect2 = A.BLOBS[t[1]]
+				if wide.has_point(t[0]) and O.KINDS[t[1]].has("leaves"):
+					var r: Rect2 = O.KINDS[t[1]].leaves[t[2]]
 					ci.draw_texture_rect_region(A.ATLAS, Rect2(t[0] - r.size * U * 0.5 + Vector2(14, -22), r.size * U), r, shade)
 	for d in near:
 		for b in d.bits:
@@ -421,17 +484,14 @@ func draw_ground(ci: CanvasItem, view: Rect2) -> void:
 ## Trunks and palms, to be sorted with the survivors: adds [y, "trunk" or "decor_palm", record].
 func gather(view: Rect2, things: Array) -> void:
 	for d in _cells_in(view):
-		for t in d.trees:
+		for t in d.solids:
 			if view.has_point(t[0]):
-				things.append([t[0].y, "trunk", t])
-		for t in d.palms:
-			if view.has_point(t[0]):
-				things.append([t[0].y, "decor_palm", t])
+				things.append([t[0].y, "trunk" if O.KINDS[t[1]].look == "tree" else "decor_palm", t])
 
 
 ## see_through: you're standing behind it, so draw it faint.
 func draw_trunk(ci: CanvasItem, t: Array, me: Vector2) -> void:
-	var r: Rect2 = A.TRUNKS[t[2]]
+	var r: Rect2 = O.KINDS[t[1]].trunks[t[3]]
 	var dst := Rect2(t[0] - Vector2(r.size.x * 0.5, r.size.y - 4.0) * U, r.size * U)
 	var behind: bool = me.y < t[0].y and dst.has_point(me + Vector2(0, -16))
 	ci.draw_texture_rect_region(A.ATLAS, dst, r, Color(1, 1, 1, 0.45 if behind else 1.0))
@@ -453,15 +513,15 @@ func draw_palm(ci: CanvasItem, p: Vector2, kind: int, phase: float, clock: float
 func draw_canopy(ci: CanvasItem, view: Rect2) -> void:
 	var list: Array = []
 	for d in _cells_in(view):
-		for t in d.trees:
-			if view.has_point(t[0]):
-				list.append([t[0].y + 0.5, t[0] + CANOPY_UP, t[1]])
+		for t in d.solids:
+			if view.has_point(t[0]) and O.KINDS[t[1]].look == "tree":
+				list.append([t[0].y + 0.5, t[0] + CANOPY_UP, O.KINDS[t[1]].leaves[t[2]]])
 		for t in d.roof:
 			if view.has_point(t[0]):
-				list.append([t[0].y, t[0] + CANOPY_UP, t[1]])
+				list.append([t[0].y, t[0] + CANOPY_UP, O.KINDS[t[1]].leaves[t[2]]])
 	list.sort_custom(func(a, b): return a[0] < b[0])
 	for e in list:
-		var r: Rect2 = A.BLOBS[e[2]]
+		var r: Rect2 = e[2]
 		ci.draw_texture_rect_region(A.ATLAS, Rect2((e[1] - r.size * U * 0.5).round(), r.size * U), r)
 
 
@@ -472,9 +532,11 @@ func under_canopy(p: Vector2) -> bool:
 	for y in range(c0.y, c1.y + 1):
 		for x in range(c0.x, c1.x + 1):
 			var d := cell(Vector2i(x, y))
-			for list in [d.trees, d.roof]:
+			for list in [d.solids, d.roof]:
 				for t in list:
-					var half: Vector2 = A.BLOBS[t[1]].size * U * 0.45
+					if not O.KINDS[t[1]].has("leaves"):
+						continue
+					var half: Vector2 = O.KINDS[t[1]].leaves[t[2]].size * U * 0.45
 					if ((p - t[0] - CANOPY_UP) / half).length_squared() < 1.0:
 						return true
 	return false

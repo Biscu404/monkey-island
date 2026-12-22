@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 7                 # 7: action points (6 was the full-size island)
+const PROTOCOL := 8                 # 8: the host may be on the small test island (7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -47,7 +47,6 @@ const ITEMS := {
 	"stick": {"label": "Stick", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"rock": {"label": "Rock", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
-# Loose weapons lying near the starting beach in a fresh (or old) island, once.
 
 # --- Action points ------------------------------------------------------------
 # A host picks "Action points" or "Real time" in the menu. The server keeps every balance.
@@ -162,8 +161,6 @@ const WALK_MINUTES := 12.0          # the target for the S1 -> S4 walk
 # After dying you wait, then start a new survivor at one of the 8 beach spawns.
 const RESPAWN_COOLDOWN := 120.0     # real seconds
 const KEEP_XP := 0.25               # share of each skill's XP a new survivor keeps
-# Loose weapons lying near the first beach (S1) in a fresh island, once: [item, offset from S1].
-const WEAPON_SPAWNS := [["stick", Vector2(170, -60)], ["stick", Vector2(235, -20)], ["rock", Vector2(212, -80)], ["rock", Vector2(148, -10)]]
 
 # --- Test build (turn off for a release): area name, S1 -> S4 walk timer, a key that jumps between the spawns ---
 const TEST_BUILD := true

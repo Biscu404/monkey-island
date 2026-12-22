@@ -1,14 +1,15 @@
 extends RefCounted
-## The island as the game sees it. The shape lives in scripts/map_data.gd (made by tools/gen_island_map.py, in plan
-## units); this turns it into world units with ONE number, T.MAP_SCALE, and answers three questions:
+## An island as the game sees it. Which island comes from scripts/islands/: its shape (in plan units, turned into
+## world units with its `scale`) and the list of what goes where (kinds from objects.gd). This answers three questions:
 ##   - where may a survivor stand?  (walkable / move: the server uses these for every step, knockback and dodge)
 ##   - what is this place called?   (area_at: the label in the test HUD)
 ##   - how is it drawn?             (draw: placeholder shapes, only what is near the screen)
 ## Mountains, volcano, lake, sea and rivers block walking. Crossings (fords, fallen-tree bridges) cut passable
 ## rectangles through the rivers. Islands the mainland does not touch are drawn but cannot be walked to.
 
-const D = preload("res://scripts/map_data.gd")
+const O = preload("res://scripts/objects.gd")
 const T = preload("res://scripts/tune.gd")
+const ISLANDS := {"big": preload("res://scripts/islands/big_island.gd"), "small": preload("res://scripts/islands/small_island.gd")}
 const Decor = preload("res://scripts/island_decor.gd")
 const DecorArt = preload("res://scripts/decor_art.gd")
 
@@ -34,14 +35,18 @@ const C_WATER := Color8(78, 122, 122)
 const C_TRAIL := Color8(178, 156, 112)
 const C_REEF := Color8(156, 108, 98)
 
-static var _inst = null
+static var _made := {}              # id -> island, built once
 
-var scale := T.MAP_SCALE
+var id := "big"
+var D: Dictionary                   # the island's data (islands/*.gd)
+var scale := 1.0
 var land: Array = []                # [{poly, rect}] world units
 var blocks: Array = []              # ridges, volcano, lake
 var rivers: Array = []              # river bands (blocked except through a crossing)
 var crossings: Array = []           # [{kind, name, pos, t, n, hw, hl, poly}]
 var spawns: Array = []              # Vector2, S1..S8
+var things: Array = []              # every placed object: [{kind, def, pos, stand, name, ...}]
+var usable: Array = []              # those E works on, each with `use` and `id` (which one of its use)
 var palms: Array = []
 var palm_names: Array = []
 var wreck := Vector2.ZERO
@@ -53,8 +58,7 @@ var route_len := 0.0
 var test_ground := Vector2.ZERO     # an open meadow, used by the self-test
 var areas: Array = []               # [{name, poly, rect, size}]
 var area_points: Array = []         # [{name, pos}]
-var sites: Array = []               # [{type, name, pos, cap, unit}]
-var site_cells := {}
+var mark_cells := {}                # planned-spot markers by square
 var bounds := Rect2()
 var chunks := {}                    # Vector2i -> ArrayMesh (built when first needed)
 var _overview: ArrayMesh = null    # the whole island in one mesh, for zoomed-out views
@@ -62,20 +66,25 @@ var decor                           # island_decor.gd: trees, palms, bushes, roc
 var _layers: Array = []             # [{polys, color, edge}] in drawing order (built with the first chunk)
 
 
-static func get_map():
-	if _inst == null:
-		_inst = new()
-	return _inst
+static func get_map(which := "big"):
+	if not ISLANDS.has(which):
+		which = "big"
+	if not _made.has(which):
+		_made[which] = new(which)
+	return _made[which]
 
 
-func _init() -> void:
-	scale = T.MAP_SCALE
+func _init(which := "big") -> void:
+	id = which
+	D = ISLANDS[which].data()
+	scale = D.scale
 	for p in D.LAND:
 		land.append(_entry(_poly(p)))
 	for p in D.RIDGES:
 		blocks.append(_entry(_poly(p)))
-	blocks.append(_entry(_poly(D.VOLCANO)))
-	blocks.append(_entry(_poly(D.LAKE)))
+	for p in [D.VOLCANO, D.LAKE]:
+		if not p.is_empty():
+			blocks.append(_entry(_poly(p)))
 	for line in D.RIVERS:
 		var pts := PackedVector2Array()
 		for i in range(0, line.size(), 2):
@@ -92,18 +101,12 @@ func _init() -> void:
 			"poly": PackedVector2Array([pos - t * hw - n * hl, pos + t * hw - n * hl, pos + t * hw + n * hl, pos - t * hw + n * hl])})
 	for i in range(0, D.SPAWNS.size(), 2):
 		spawns.append(Vector2(D.SPAWNS[i], D.SPAWNS[i + 1]) * scale)
-	for i in range(0, D.PALMS.size(), 2):
-		palms.append(Vector2(D.PALMS[i], D.PALMS[i + 1]) * scale)
-	palm_names = D.PALM_NAMES.duplicate()
-	wreck = D.WRECK * scale
-	spring = D.SPRING * scale
-	fish_stand = D.FISH_SHORE * scale + D.FISH_OUT * 50.0
-	fish_water = D.FISH_SHORE * scale - D.FISH_OUT * 95.0
+	_place(D.objects)
 	for i in range(0, D.ROUTE.size(), 2):
 		route.append(Vector2(D.ROUTE[i], D.ROUTE[i + 1]) * scale)
 	for i in range(route.size() - 1):
 		route_len += route[i].distance_to(route[i + 1])
-	test_ground = Vector2(15137.0, 7941.0) * scale
+	test_ground = D.test_ground * scale
 	for i in D.AREA_POLYS.size():
 		var poly := _poly(D.AREA_POLYS[i])
 		var e := _entry(poly)
@@ -112,12 +115,44 @@ func _init() -> void:
 		areas.append(e)
 	for a in D.AREA_POINTS:
 		area_points.append({"name": a[0], "pos": Vector2(a[1], a[2]) * scale})
-	for s in D.SITES:
-		var e := {"type": s[0], "name": s[1], "pos": Vector2(s[2], s[3]) * scale, "cap": s[4], "unit": s[5]}
-		sites.append(e)
-		_cell_add(site_cells, e.pos, e)
 	bounds = Rect2(D.BOUNDS.position * scale, D.BOUNDS.size * scale)
 	decor = Decor.new(self)
+
+
+## Turns the island's object list into what the game looks things up in.
+func _place(objects: Array) -> void:
+	var counts := {}
+	for o in objects:
+		var th: Dictionary = o.duplicate()
+		var def: Dictionary = O.KINDS[th.kind]
+		th["def"] = def
+		if not th.has("stand"):
+			th["stand"] = th.pos
+		things.append(th)
+		if def.has("use"):
+			th["use"] = def.use
+			th["id"] = counts.get(def.use, 0)
+			th["reach"] = def.get("reach", 0.0)
+			counts[def.use] = th.id + 1
+			usable.append(th)
+		match def.look:
+			"grove_palm":
+				palms.append(th.pos)
+				palm_names.append(th.name)
+			"wreck": wreck = th.pos
+			"spring": spring = th.pos
+			"fishing":
+				fish_water = th.pos
+				fish_stand = th.stand
+			"marker": _cell_add(mark_cells, th.pos, th)
+
+
+## The `n`th usable thing of a use ("palm", "wreck" ...), or {}.
+func thing(use: String, n: int) -> Dictionary:
+	for th in usable:
+		if th.use == use and th.id == n:
+			return th
+	return {}
 
 
 func _poly(flat: PackedFloat32Array) -> PackedVector2Array:
@@ -272,10 +307,14 @@ func _build_layers() -> void:
 	var ridge := []
 	for p in D.RIDGES:
 		ridge.append(_poly(p))
-	var volcano := [_poly(D.VOLCANO)]
-	var cr: Rect2 = _entry(volcano[0]).rect
-	var crater := _circle(cr.get_center() + Vector2(0, cr.size.y * 0.02), cr.size.x * 0.11, 20)
-	var crater_in := _circle(cr.get_center() + Vector2(0, cr.size.y * 0.02), cr.size.x * 0.05, 16)
+	var volcano := []
+	var crater := []
+	var crater_in := []
+	if not D.VOLCANO.is_empty():
+		volcano = [_poly(D.VOLCANO)]
+		var cr: Rect2 = _entry(volcano[0]).rect
+		crater = [_circle(cr.get_center() + Vector2(0, cr.size.y * 0.02), cr.size.x * 0.11, 20)]
+		crater_in = [_circle(cr.get_center() + Vector2(0, cr.size.y * 0.02), cr.size.x * 0.05, 16)]
 	var trails := []
 	for t in D.TRAILS:
 		var pts := PackedVector2Array()
@@ -311,16 +350,21 @@ func _build_layers() -> void:
 		{"polys": trails, "color": C_TRAIL, "edge": Color(0, 0, 0, 0)},
 		{"polys": ridge, "color": C_RIDGE, "edge": Color8(78, 76, 68)},
 		{"polys": volcano, "color": C_VOLCANO, "edge": Color8(90, 62, 50)},
-		{"polys": [crater], "color": Color8(96, 52, 40), "edge": Color(0, 0, 0, 0)},
-		{"polys": [crater_in], "color": Color8(176, 120, 76), "edge": Color(0, 0, 0, 0)},
+		{"polys": crater, "color": Color8(96, 52, 40), "edge": Color(0, 0, 0, 0)},
+		{"polys": crater_in, "color": Color8(176, 120, 76), "edge": Color(0, 0, 0, 0)},
 		{"polys": river_polys, "color": C_WATER, "edge": Color8(52, 90, 94)},
-		{"polys": [_poly(D.LAKE)], "color": C_WATER, "edge": Color8(52, 90, 94)},
-		{"polys": [_poly(D.LAKE_ISLET)], "color": C_SAND, "edge": Color8(52, 90, 94)},
+		{"polys": _one(D.LAKE), "color": C_WATER, "edge": Color8(52, 90, 94)},
+		{"polys": _one(D.LAKE_ISLET), "color": C_SAND, "edge": Color8(52, 90, 94)},
 		{"polys": reef, "color": C_REEF, "edge": Color8(112, 74, 70)},
 		{"polys": shallow, "color": Color8(112, 150, 140), "edge": Color(0, 0, 0, 0)},
 		{"polys": stones, "color": Color8(112, 112, 102), "edge": Color(0, 0, 0, 0)},
 		{"polys": deck, "color": Color8(112, 88, 60), "edge": Color8(66, 48, 32)},
 	]
+
+
+## A shape the island may not have: [] or [it].
+func _one(flat: PackedFloat32Array) -> Array:
+	return [] if flat.is_empty() else [_poly(flat)]
 
 
 ## Made while the game loads, so the first zoom out does not stutter.
@@ -441,9 +485,9 @@ func draw(ci: CanvasItem, view: Rect2, t: float) -> void:
 	var fv := view.grow(160.0)
 	for gy in range(g0.y, g1.y + 1):
 		for gx in range(g0.x, g1.x + 1):
-			for s in site_cells.get(Vector2i(gx, gy), []):
+			for s in mark_cells.get(Vector2i(gx, gy), []):
 				if fv.has_point(s.pos):
-					_site(ci, s, t)
+					_mark(ci, s, t)
 	for c in crossings:
 		if c.kind == "bridge":
 			_bark(ci, c, view)
@@ -474,36 +518,35 @@ func _label(ci: CanvasItem, p: Vector2, s: String, col := Color.WHITE) -> void:
 
 
 ## Planned spots are markers only: nothing happens when you stand on one yet.
-func _site(ci: CanvasItem, s: Dictionary, t: float) -> void:
-	var skip := ["Coconuts", "Beach spawn", "Area reference"]
-	if s.type in skip or s.name in ["Cockpit", "Great Forest spring", "Central Lake spot 4"]:
+func _mark(ci: CanvasItem, s: Dictionary, t: float) -> void:
+	if s.get("hidden", false):
 		return
 	var p: Vector2 = s.pos
 	var label: String = s.name
 	if s.cap != "":
 		label += " · %s %s" % [s.cap, s.unit]
-	match s.type:
-		"Berries":
+	match s.def.shape:
+		"berries":
 			ci.draw_circle(p, 30.0, Color(0.76, 0.25, 0.36, 0.85))
 			ci.draw_circle(p + Vector2(-9, -6), 6.0, Color("ffd1dc"))
 			ci.draw_circle(p + Vector2(10, 4), 6.0, Color("ffd1dc"))
-		"Crab rocks":
+		"crabs":
 			ci.draw_circle(p, 26.0, Color(0.55, 0.58, 0.58, 0.9))
 			ci.draw_circle(p + Vector2(8, -6), 8.0, Color("ef8a3c"))
-		"Fishing":
+		"ripples":
 			for i in 3:
 				var k := fmod(t * 0.4 + i / 3.0, 1.0)
 				ci.draw_arc(p, 10.0 + k * 44.0, 0.0, TAU, 24, Color(1, 1, 1, 0.55 * (1.0 - k)), 2.0)
-		"Drinking water":
+		"drop":
 			ci.draw_circle(p + Vector2(0, 6), 18.0, Color("2f80ed"))
 			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-17, 2), p + Vector2(0, -34), p + Vector2(17, 2)]), Color("2f80ed"))
-		"Aircraft":
+		"plane":
 			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -34), p + Vector2(32, 24), p + Vector2(-32, 24)]), Color(0.93, 0.93, 0.93, 0.95))
-		"Luggage":
+		"case":
 			ci.draw_rect(Rect2(p + Vector2(-17, -14), Vector2(34, 28)), Color("a0653a"))
 			ci.draw_rect(Rect2(p + Vector2(-17, -14), Vector2(34, 8)), Color("c98550"))
-		"Ruins":
+		"ruin":
 			ci.draw_rect(Rect2(p + Vector2(-34, -34), Vector2(68, 68)), Color(0.55, 0.38, 0.2, 0.5), false, 5.0)
-		"Wreck":
+		"hull":
 			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-50, 0), p + Vector2(-20, -20), p + Vector2(50, -10), p + Vector2(40, 18), p + Vector2(-30, 20)]), Color("7a5230"))
 	_label(ci, p + Vector2(0, 52), label, Color("fff3c4"))
