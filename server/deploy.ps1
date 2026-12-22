@@ -16,7 +16,7 @@ if (Test-Path $Key) { $sshArgs += @("-i", $Key) }
 
 Write-Host "Packing game code..."
 Push-Location $root
-tar -czf $pkg project.godot main.tscn scripts art server
+tar -czf $pkg --exclude=art/kit --exclude=art/kit-preview.png project.godot main.tscn scripts art server
 Pop-Location
 
 Write-Host "Uploading to $Server..."
