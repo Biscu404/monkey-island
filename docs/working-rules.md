@@ -3,6 +3,8 @@
 These apply to any agent or person working on the game.
 
 ## Process
+- **Do not just agree.** For each idea Biscu brings, give honest pros and cons, then a recommendation.
+- ChatGPT does the art; Claude does the programming.
 - **Discuss first, then build.** For every new thing: 1) discuss it, 2) draft the task prompt and get Biscu's OK or edits, 3) only then build. Never start a build before the prompt is agreed.
 - **One simple mechanic at a time.** Keep the game playable at all times, test a lot, grow only from what proves fun. Prototypes can be ugly.
 - Every feature states its goal and which pillar it serves; otherwise it goes in the parking lot. Offer 2-3 options per mechanic.
@@ -12,10 +14,10 @@ These apply to any agent or person working on the game.
 - Do not size the game around "only ~5 friends": more players are expected later.
 
 ## Models and cost
-- Default model Sonnet 5.5 and low or medium effort for routine work (small fixes, builds, renames, file moves, short lookups). Opus 5.5 only for hard work (core design calls, netcode/multiplayer architecture, tricky bugs), and only when Biscu asks for it. One thread per task; web search only when the task needs it.
+- Default model Sonnet 5.6 and low or medium effort for routine work (small fixes, builds, renames, file moves, short lookups). Opus 5.5 only when Biscu explicitly asks for it; never start it on your own judgement. One thread per task; web search only when the task needs it.
 
 ## Testing and delivery
-- **Biscu tests only through the .exe**, never .bat scripts: any code task must build the Windows exe for him (D:\Monkey Island\build\MonkeyIsland.exe, plus MonkeyIsland-win.zip for friends).
+- **Biscu tests only through the .exe**, never .bat scripts: any code task must **update the existing** Windows exe, D:\Monkey Island\build\MonkeyIsland.exe. Never make a new, separately named exe. (MonkeyIsland-win.zip is currently an old build; do not send it to friends.)
 - **Pass/fail check:** `python tools/check.py` (Windows: `tools\check.bat`), about 45 s, prints PASS or FAIL. Every code change must show PASS before it is called done. Evidence before claims.
 - **No server redeploy** until the big island and its resources are in and the game is playable; Biscu will say when. (The Oracle server still runs the old protocol and engine 4.7.2.)
 - No CLAUDE.md in the repo, on purpose (Biscu's call; this docs/ folder is the shared knowledge instead).

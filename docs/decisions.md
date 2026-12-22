@@ -5,7 +5,7 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 ## Concept and basics (early December)
 - Multiplayer plane-crash survivors on an island; scarce food and water; fights, trades, alliances. Players love spending limited resources.
 - Persistent world: needs tick over hours (also while offline), movement and actions are live. 2D top-down, Godot 4 (GDScript), server-authoritative, PC first (WASD), touch-friendly later.
-- Inventory: exactly 2 plain hand slots, no stacking, nothing more for now. The rest lives in world stashes (always stealable, even of sleepers). Sleeping bodies are protected.
+- Inventory: 2 plain hand slots, no stacking (more can be earned, see 2026-12-22). The rest lives in world stashes (always stealable, even of sleepers). Sleeping bodies are protected.
 - Visible, interruptible timed actions. Proximity text chat bubbles, no voice. Food spoils; spots deplete.
 - Scarcity = players x daily need x season multiplier. Bounty ~120% (start), Normal ~80%, Harsh ~60% in announced bursts. All numbers are test dials; a global time dial exists for tests.
 - Teaching is a timed action. Alliances strong but not dominant.
@@ -42,3 +42,18 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 ## Full-size island test build (2026-12-22; details in full-island.md)
 - Normal walk speed is 130 u/s (was 150). The map scale is one number, `T.MAP_SCALE` = 3.984802, so S1 to S4 along the trail is 93,600 units = 12 minutes. Biscu judges the size by walking it in the test build.
 - 2026-12-22, Biscu: the authoritative layout is the Reef Gulf level design, `maps/map-reef-gulf.png` (16x13 grid). The 16x11 schematic is an older draft.
+
+## 2026-12-22: pace, carrying, materials, anti-snowball
+- Scarcity lives in food; other materials are neither plentiful nor scarce.
+- The island size is approved by walking it (12 minutes across). Drawn paths are only for testing; the real game has none, players use landmarks. The zoom-out map is for the host and admins only.
+- A small test island, and maps made from reusable pieces.
+- Action points as a setting next to real time: 40 to start (30 to 50 was the range), +5 per refill, refill every 6, 12 or 24 hours (testing with 6), no cap on saving. A full day away should bank about 30 minutes of play. Skills, levels and some items add more. No diminishing returns.
+- Free: walking, talking, eating, picking up, defending, and everything between players, including attacking (read to include robbing, finishing off and raiding). Cost points: fishing, building, crafting, tree cutting, each set separately.
+- Everyone starts with 2 slots; more come from gear and skills, up to 4 or 5 in total.
+- Anti-snowball, one at a time: raidable point camps, rest bonus, newcomers start higher in older worlds, upkeep (materials and a bit of time), bully penalty (numbers to be decided, using fight bots and friends). Out: a jury of dead players, money methods, diminishing returns. Later: bounties; themed updates such as alliances.
+- Camps have no protection while the owner sleeps or is away; walls come in material tiers; learn from Unturned and Rust. Sleeping bodies still cannot be hurt.
+- Materials: the trimmed list was approved. Fibre is made from vines and palm leaves. Wood has grades, with hidden ironwood at the top. Each area has a premium material (obsidian at the top of the volcano). Sulphur between volcano and mountains, bamboo in its own area, dry grass at beaches, volcano and a later desert. Coral parked; no bark or seat foam.
+- Giant trees can be felled (tall trees need two players). Finished builds can be broken slowly and loudly, half drops; unfinished: anyone adds, nobody takes.
+- Biscu likes animals, and wants walkable mountains and bases on different heights. The designs for both are still proposals.
+- ChatGPT does the art; Claude does the programming.
+- Build order: the 8 steps in game-doc.md section 14.

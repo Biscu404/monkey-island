@@ -2,6 +2,23 @@
 
 > Source: the roadmap page in the project (last full edit 2026-12-14; statuses may be behind). Status words: done / now / next / later. Step lines: [x] finished, [ ] open. Owners: B=Biscu, C=Claude, F=Friends, A=Art tools, O=Outside help.
 
+## Current build order (2026-12-22)
+
+The live page with every task and step: https://claude.ai/artifact/3Crne8bpiE4e3Lo4u2AouK. The milestone detail further down is from 2026-12-14.
+
+| Step | What | State |
+|---|---|---|
+| 1 | Action points and the Real time setting | On main (PR 16), waiting for Biscu's verdict |
+| 2 | Materials, campfire, leaf stash, leaf wall | Not merged (PR 20), waiting for Biscu's test |
+| 3 | Working food and water spots on the big island | Next |
+| 4 | Crafting table, tool grades, planks, taking things apart | Later |
+| 5 | Camps that give points, log walls, raiding | Later |
+| 6 | Rest bonus and newcomer head start | Later |
+| 7 | Upkeep, stronger walls, metal, extra carry slots | Later |
+| 8 | Fight-only bots, then the bully penalty | Later |
+
+Also built: full-size island with temporary art (on main), small test island and item slot selection (PR 18, not merged).
+
 ## Pillars (draft, not yet approved by Biscu)
 
 - **Too little to share**: Food and water never quite cover everyone. Every item matters, and every choice costs someone something.
