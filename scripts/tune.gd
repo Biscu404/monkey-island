@@ -1,12 +1,12 @@
 extends RefCounted
 ## Every tuning dial in one place. Change a number, restart, play.
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2             # 2: the full-size island (positions in old saves make no sense there)
 # The always-on island server every copy of the game connects to.
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 5
+const PROTOCOL := 6                 # 6: the full-size island (the old server runs the tiny one)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -48,7 +48,6 @@ const ITEMS := {
 	"rock": {"label": "Rock", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
 # Loose weapons lying near the starting beach in a fresh (or old) island, once.
-const WEAPON_SPAWNS := [["stick", Vector2(-170, 275)], ["stick", Vector2(-235, 232)], ["rock", Vector2(-212, 292)], ["rock", Vector2(-148, 238)]]
 
 # --- Actions (real seconds) ------------------------------------------------
 const TIME_PICK := 3.0
@@ -67,7 +66,11 @@ const FISH_CHANCE := 0.5            # chance a cast lands a fish at Fishing 0
 const FISH_XP := 10                 # Fishing XP per fish landed
 
 # --- Movement ------------------------------------------------------------------
-const MOVE_SPEED := 150.0
+# 130 units/s = 3.75 survivor heights a second (1 H = 104/3 units at the 1080p view), so the S1 -> S4 walk of
+# 93,600 units takes 12 minutes. It was 150. What it touches: only how long a trip takes. Fights are not
+# affected (reach, wind-ups, step distance and knock-back are fixed numbers), but stepping is now relatively
+# quicker than walking (320 vs 130 units/s, was vs 150) and a chase is slower in real time for everyone.
+const MOVE_SPEED := 130.0
 const INTERACT_RANGE := 60.0
 const GIVE_RANGE := 60.0
 const CHAT_RANGE := 380.0
@@ -138,17 +141,21 @@ const REVIVE_IMMUNITY := 600.0      # real seconds the revived survivor can't be
 const FX_TTL := 0.8                 # how long a hit/miss/block/parry marker stays in snapshots
 
 # --- Map ------------------------------------------------------------------------
-const ISLAND_RADIUS := 560.0
-const WRECK_POS := Vector2(-290, 190)
-const SPAWN_POS := Vector2(-200, 250)
-# After dying you wait, then start a new survivor at one of these beaches (angles around the island).
+# The island is data (scripts/map_data.gd, made by tools/gen_island_map.py). This ONE number turns the plan's
+# units into world units: change it and the whole island grows or shrinks. 4.10767 = 93,600 world units
+# (12 minutes at MOVE_SPEED) divided by the S1 -> S4 route length on the plan (22,786.6).
+const MAP_SCALE := 4.10767
+const WALK_MINUTES := 12.0          # the target for the S1 -> S4 walk
+# After dying you wait, then start a new survivor at one of the 8 beach spawns.
 const RESPAWN_COOLDOWN := 120.0     # real seconds
-const RESPAWN_ANGLES := [0.3, 1.9, 3.4, 5.0]
-const RESPAWN_EDGE := 45.0          # how far inside the shore
 const KEEP_XP := 0.25               # share of each skill's XP a new survivor keeps
-const SPRING_POS := Vector2(180, -150)
-const FISH_SPOT := Vector2(377, 377)     # where you stand on the jetty (south-east beach)
-const FISH_WATER := Vector2(430, 430)    # where the float lands
-const PALMS := [Vector2(-90, -330), Vector2(250, -320), Vector2(390, 80), Vector2(70, 310), Vector2(-390, -120)]
+# Loose weapons lying near the first beach (S1) in a fresh island, once: [item, offset from S1].
+const WEAPON_SPAWNS := [["stick", Vector2(170, -60)], ["stick", Vector2(235, -20)], ["rock", Vector2(212, -80)], ["rock", Vector2(148, -10)]]
+
+# --- Test build (turn off for a release): area name, S1 -> S4 walk timer, a key that jumps between the spawns ---
+const TEST_BUILD := true
+const TEST_ZONE := 700.0            # world units: inside this distance of S1 or S4 counts as "at" it
+
+const ISLAND_RADIUS := 560.0          # legacy: only the old island art (scripts/art.gd, unused now) reads it
 
 const COLORS := [Color("ff8fa3"), Color("7ec8ff"), Color("ffd166"), Color("9be38c"), Color("c3a6ff"), Color("ffab76"), Color("6ee7d8"), Color("f7a8e0")]
