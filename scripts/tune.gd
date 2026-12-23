@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 14                # 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 15                # 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -23,6 +23,8 @@ const DEBUG_SPEEDS := [1.0, 1.5, 10.0, 60.0, 600.0]
 const DEBUG_WALK := [1, 2, 5, 10]   # walking speed multipliers
 const DEBUG_SLOTS := 10             # item slots with "10 slots" on (keys 1..9 and 0)
 const DEBUG_HOURS := [["Morning", 8], ["Noon", 12], ["Evening", 18], ["Night", 23]]
+const DUMMY_MODES := {"still": "Still", "guard": "Guard", "quick": "Quick", "heavy": "Heavy"}   # the test survivor
+const DUMMY_STRIKE_EVERY := 1.6     # seconds between the test survivor's swings
 const DEBUG_REMOVE_RANGE := 160.0   # "remove closest build" looks this far
 const DEBUG_INFO_RANGE := 500.0     # the info switch lists spots this close
 
@@ -78,22 +80,45 @@ const ITEMS := {
 	"flint_axe": {"label": "Flint axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"fishing_rod": {"label": "Fishing rod", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
+# What the card says an item is for, when you point at it.
+const ITEM_USE := {
+	"coconut": "Food and a little water.", "berries": "A small snack.", "can": "A good meal that never rots.",
+	"bottle": "Water you can carry.", "fish": "Food. Better cooked on a campfire.", "big_fish": "Two meals. Better cooked.",
+	"cooked_fish": "A good meal.", "cooked_big_fish": "A feast.",
+	"branch": "Building, tools and campfire wood. A light weapon.", "stone": "Campfire and stone axe. A weapon.",
+	"palm_leaf": "Stashes, leaf walls and fibre.", "vine": "Leaf walls and fibre.", "moss": "Leaf walls.",
+	"dry_grass": "Starts a campfire.", "flint": "The flint axe.", "log": "Planks, crafting table, log walls.",
+	"resin": "Chests. Burns long on a fire.", "fibre": "Rope, tools and the crafting table.",
+	"rope": "Log walls, chests, the stone axe.", "plank": "Chests.",
+	"stone_axe": "The strong axe: fells small trees fast.", "flint_axe": "A simple axe: fells small trees.",
+	"fishing_rod": "Fishing.",
+}
+const POINT_RANGE := 16.0           # the mouse this close to an item on the ground points at it
 const RENAMED_ITEMS := {"stick": "branch", "rock": "stone"}   # old saves are converted when they load
 const COOKS_INTO := {"fish": "cooked_fish", "big_fish": "cooked_big_fish"}
 
 # --- Materials: picked up by hand, free of action points, one per slot ---------
 # secs = real seconds to pick one up.
+# regrow = game days until a picked spot has something again (MAT_REGROW_DAYS if not given).
 const MATERIALS := {
-	"branch": {"secs": 2.0}, "stone": {"secs": 3.0}, "palm_leaf": {"secs": 3.0},
-	"vine": {"secs": 4.0}, "moss": {"secs": 2.5}, "dry_grass": {"secs": 2.0}, "flint": {"secs": 3.0},
+	"branch": {"secs": 2.0}, "stone": {"secs": 3.0}, "palm_leaf": {"secs": 3.0, "regrow": 0.25},
+	"vine": {"secs": 4.0, "regrow": 0.25}, "moss": {"secs": 2.5}, "dry_grass": {"secs": 2.0}, "flint": {"secs": 3.0},
 }
-const FLINT_SHARE := 1.0 / 7.0      # of the stone spots on beach sand: this share is flint instead (1 flint per 6 stones)
+const FLINT_SHARE := 1.0 / 3.0      # of the stone spots on beach sand: this share is flint instead
+const SPAWN_FLINT := 3              # flint spots on the beach nearest every spawn, which are never left empty
+const SPAWN_FLINT_SPREAD := 250.0   # how far along that beach they lie
+const BRANCH_GROUND_SIZE := 26.0    # world units across, for every branch lying on the ground (a survivor is 34 tall)
+# More of some materials, grown after everything else so that no other spot or tree moves: twice the leaves and vines.
+const MAT_EXTRA_RULES := [
+	{"item": "palm_leaf", "salt": 73, "at": "palm", "chance": 0.36, "ring": [30.0, 42.0]},
+	{"item": "vine", "salt": 74, "at": "tree", "ground": ["forest"], "chance": 0.36, "ring": [30.0, 40.0]},
+]
 
 # --- Tools: take a slot, work while it is selected, wear out ---------------------
 # uses = trees felled (axe) or casts (rod). chop = real seconds to fell a small tree.
 const TOOLS := {
-	"stone_axe": {"uses": 30, "chop": 15.0},
-	"flint_axe": {"uses": 60, "chop": 7.5},
+	"stone_axe": {"uses": 60, "chop": 7.5},      # the strong one
+	"flint_axe": {"uses": 30, "chop": 15.0},     # the simple first axe
 	"fishing_rod": {"uses": 30},
 }
 
@@ -134,20 +159,34 @@ const MAT_RULES := [
 # wall = blocks walking and snaps into lines. stash = holds things (that many slots), one per survivor.
 # break = seconds to break by hand. table = only next to a crafting table.
 const BUILDS := {
-	"campfire": {"label": "Campfire", "points": 2, "cost": {"branch": 2, "stone": 2, "dry_grass": 1}, "gap": 44.0, "breakable": true},
-	"leaf_stash": {"label": "Leaf stash", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false, "stash": STASH_SLOTS},
-	"leaf_wall": {"label": "Leaf wall", "points": 1, "cost": {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1}, "gap": 16.0, "breakable": true, "wall": true},
-	"crafting_table": {"label": "Crafting table", "points": 2, "cost": {"log": 2, "fibre": 1}, "gap": 44.0, "breakable": true},
-	"log_wall": {"label": "Log wall", "points": 2, "cost": {"log": 3, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": TIME_BREAK * 4.0},
-	"chest": {"label": "Chest", "points": 3, "cost": {"plank": 4, "rope": 1, "resin": 1}, "gap": 70.0, "breakable": false, "stash": STASH_SLOTS * 2},
+	"campfire": {"label": "Campfire", "use": "Light and cooking.", "points": 2, "cost": {"branch": 2, "stone": 2, "dry_grass": 1}, "gap": 44.0, "breakable": true},
+	"leaf_stash": {"label": "Leaf stash", "use": "Keeps a few things. One each.", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false, "stash": LEAF_STASH_SLOTS},
+	"leaf_wall": {"label": "Leaf wall", "use": "A weak wall.", "points": 1, "cost": {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1}, "gap": 16.0, "breakable": true, "wall": true},
+	"crafting_table": {"label": "Crafting table", "use": "Planks, rope and the stone axe.", "points": 2, "cost": {"log": 2, "fibre": 1}, "gap": 44.0, "breakable": true},
+	"log_wall": {"label": "Log wall", "use": "A strong wall.", "points": 2, "cost": {"log": 3, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": TIME_BREAK * 4.0},
+	"chest": {"label": "Chest", "use": "Keeps many things. One each.", "points": 3, "cost": {"plank": 4, "rope": 1, "resin": 1}, "gap": 70.0, "breakable": false, "stash": CHEST_SLOTS},
 	"fibre": {"label": "Fibre", "points": 0, "cost": {"vine": 1, "palm_leaf": 1}, "gap": 24.0, "breakable": false, "makes": 1},
-	"rope": {"label": "Rope", "points": 0, "cost": {"fibre": 3}, "gap": 24.0, "breakable": false, "makes": 1},
+	"rope": {"label": "Rope", "points": 0, "cost": {"fibre": 2}, "gap": 24.0, "breakable": false, "makes": 1, "table": true},
 	"plank": {"label": "Planks", "points": 0, "cost": {"log": 1}, "gap": 24.0, "breakable": false, "makes": 2, "table": true},
-	"stone_axe": {"label": "Stone axe", "points": 1, "cost": {"branch": 1, "stone": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
+	"stone_axe": {"label": "Stone axe", "points": 1, "cost": {"branch": 1, "stone": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1, "table": true},
 	"flint_axe": {"label": "Flint axe", "points": 1, "cost": {"branch": 1, "flint": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
 	"fishing_rod": {"label": "Fishing rod", "points": 1, "cost": {"branch": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
 }
-const TABLE_RANGE := 110.0          # planks are made this close to a crafting table
+# Two sets of prices, picked for the whole island in the debug menu. The costs above are A (cheap, the default);
+# B replaces these ones. A blueprint keeps the price it was placed with.
+const PRICES_B := {
+	"rope": {"fibre": 3},
+	"flint_axe": {"branch": 2, "flint": 2, "fibre": 1},
+	"stone_axe": {"branch": 2, "stone": 2, "rope": 1},
+	"crafting_table": {"log": 4, "fibre": 2},
+	"log_wall": {"log": 5, "rope": 2},
+	"chest": {"plank": 8, "rope": 2, "resin": 2},
+}
+const PRICE_SETS := {"A": "A: cheap", "B": "B: expensive"}
+const OLD_COSTS := {"rope": {"fibre": 3}}   # blueprints saved before the two price sets, where they differ from A
+const BLUEPRINT_DAYS := 1.0         # a blueprint nothing was ever put into vanishes after this many game days
+const IDLE_BLUEPRINT := 24.0        # E treats a blueprint you have nothing for as this much farther off
+const TABLE_RANGE := 110.0          # table recipes are made this close to a crafting table
 const FUEL := {"branch": 1.0, "resin": 2.0}   # how many branches' worth of fire each one is
 const BUILD_REACH := 135.0          # how far from your feet an outline can be placed
 const BUILD_COUNT_RANGE := 110.0    # this close to an outline shows what it still needs
@@ -191,6 +230,7 @@ const TIME_GIVE := 1.5
 const FISH_TIME := 10.0             # real seconds per cast at Fishing 0
 const FISH_CHANCE := 0.5            # chance a cast lands a fish at Fishing 0
 const FISH_XP := 10                 # Fishing XP per fish landed
+const FISH_AREA := 110.0            # you can walk around this far from a fishing spot while you fish
 
 # --- Movement ------------------------------------------------------------------
 # 130 units/s = 3.75 survivor heights a second (1 H = 104/3 units at the 1080p view), so the S1 -> S4 walk of
@@ -201,7 +241,8 @@ const MOVE_SPEED := 130.0
 const INTERACT_RANGE := 60.0
 const GIVE_RANGE := 60.0
 const CHAT_RANGE := 380.0
-const STASH_SLOTS := 6
+const LEAF_STASH_SLOTS := 3         # items a leaf stash holds (one stored before it got smaller stays in it)
+const CHEST_SLOTS := 12
 const HAND_SLOTS := 2               # item slots a survivor carries; keys 1..HAND_SLOTS select them
 const STASH_GAP := 70.0             # min distance from other props
 
@@ -210,14 +251,14 @@ const STASH_GAP := 70.0             # min distance from other props
 # (and the player who stepped gets a long free hit on a missed heavy). All times in real seconds.
 # You fight with the selected slot's item if it is listed in WEAPONS, else with your fists. reach = world units from
 # your feet, arc = degrees of the swing (centred on where you aim), wind = visible wind-up before
-# the hit lands, recover = time after the hit before you can act again, damage = HP (bars go 0..100).
-const FIST := {"label": "Fists", "reach": 32.0, "arc": 100.0, "wind": 0.30, "recover": 0.35, "damage": 20.0}
+# the hit lands, recover = time after the hit before you can act again.
+# quick / heavy = the smallest and biggest damage of that hit: every hit rolls a whole number in between (health is 100).
+const FIST := {"label": "Fists", "reach": 32.0, "arc": 100.0, "wind": 0.30, "recover": 0.35, "quick": [2, 5], "heavy": [6, 10]}
 const WEAPONS := {
-	"branch": {"label": "Branch", "reach": 78.0, "arc": 70.0, "wind": 0.40, "recover": 0.40, "damage": 26.0},
-	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.65, "recover": 0.60, "damage": 42.0},
-	# a little better than a branch, and clearly not twice as good
-	"stone_axe": {"label": "Stone axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "damage": 32.0},
-	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "damage": 34.0},
+	"branch": {"label": "Branch", "reach": 66.0, "arc": 70.0, "wind": 0.40, "recover": 0.40, "quick": [4, 6], "heavy": [8, 12]},
+	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.65, "recover": 0.60, "quick": [5, 7], "heavy": [10, 14]},
+	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [8, 11], "heavy": [16, 22]},
+	"stone_axe": {"label": "Stone axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [10, 14], "heavy": [20, 28]},
 }
 # Strike button: tap = light (lands after the weapon's wind-up, or when you let go if you held a bit longer).
 # Hold it HEAVY_HOLD seconds and the strike charges into a heavy (red, "HEAVY!" pop). Let go to swing it
@@ -226,7 +267,6 @@ const HEAVY_HOLD := 0.60
 const HEAVY_RELEASE_WIND := 0.70
 const HEAVY_MAX_HOLD := 1.60
 const HEAVY_RECOVER_MULT := 1.5
-const HEAVY_DAMAGE_MULT := 1.5
 const BACK_MULT := 1.5              # hit from behind (more than ~110 degrees off their aim)
 const BACK_DOT := -0.35
 const KNOCKBACK := 36.0
@@ -235,7 +275,9 @@ const HURT_FLASH := 0.5            # seconds a hit survivor stays red
 const BLOCK_PUSH := 10.0
 const HIT_STUN := 0.30              # a hit interrupts a wind-up and staggers this long
 const HEAVY_HIT_STUN := 0.5
-const GUARD_ARC := 140.0            # guard covers this many degrees in front; hits from the sides/back ignore it
+# The shield. Both are the base numbers a later Defence skill can improve (world.guard_arc / world.guard_turn).
+const GUARD_ARC := 90.0             # guard covers this many degrees in front; hits from the sides/back ignore it
+const GUARD_TURN := 150.0           # degrees a second you can turn while guarding (without it you turn at once)
 const PARRY_WINDOW := 0.45          # guard raised less than this long ago when a light hit lands = parry (the shield is yellow, then blue)
 const GUARD_RELOWER := 0.4          # after lowering the guard you can't raise it again for this long (no parry spam)
 const PARRY_STAGGER := 1.0          # the parried attacker can't act this long
@@ -262,13 +304,13 @@ const STAM_REGEN_DELAY := 0.9
 const STAM_NEED_FULL := 50.0        # food and water at/above this = full stamina
 const STAM_HUNGRY_FLOOR := 0.4      # stamina cap (and regen speed floor of 0.5x) when food or water is at 0
 # Knockout: 0 HP in a fight = downed (not dead).
-const BLEED_OUT := 90.0             # real seconds until a downed survivor dies if nobody acts
+const BLEED_OUT := [90.0, 60.0, 30.0]   # real seconds to be saved: the first time down, the second, the third and later
+const BLEED_CALM := 600.0           # real seconds without a fight and it starts over at the first number
 const REVIVE_TIME := 4.0
 const FINISH_TIME := 3.0
 const TIME_ROB := 1.0
 const REVIVE_HP := 30.0
 const REVIVE_STAM_FRAC := 0.5
-const REVIVE_IMMUNITY := 600.0      # real seconds the revived survivor can't be hurt by whoever downed them
 const FX_TTL := 0.8                 # how long a hit/miss/block/parry marker stays in snapshots
 
 # --- Map ------------------------------------------------------------------------

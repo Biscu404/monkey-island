@@ -26,6 +26,12 @@ func sim(sec: float) -> void:
 		t += 0.02
 
 
+## Did a hit for `range_` (times `mult`) take `p` down from full health?
+func hurt_by(p: Dictionary, range_: Array, mult := 1.0) -> bool:
+	var lost: float = 100.0 - p.hp
+	return lost >= range_[0] * mult - 0.5 and lost <= range_[1] * mult + 0.5
+
+
 ## Selecting a slot, using it, fighting with it, and switching in the middle of a swing.
 func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 	fresh(ann, bob)
@@ -47,7 +53,7 @@ func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 
 	# fighting: branch selected, branch carried but not selected, something that is no weapon, empty slot
 	fresh(ann, bob)
-	ann.pos = bob.pos + Vector2(-70, 0)
+	ann.pos = bob.pos + Vector2(-55, 0)
 	bob.aim = Vector2(-1, 0)
 	bob.slots = [{"type": "coconut", "born": w.S.time}, {"type": "branch", "born": 0.0}]
 	check(w._weapon(bob).label == "Fists", "a branch in the other slot doesn't count")
@@ -70,11 +76,11 @@ func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 	w._on_cmd(99, "slot", 0)
 	check(bob.sel == 0 and w._fight_item(bob) == "branch", "switching mid-swing keeps the branch in this swing")
 	sim(T.WEAPONS.branch.wind)
-	check(near(ann.hp, 100.0 - T.WEAPONS.branch.damage), "that swing still hits like a branch")
+	check(hurt_by(ann, T.WEAPONS.branch.quick), "that swing still hits like a branch")
 	sim(1.0)
 	check(w._fight_item(bob) == "" and w._weapon(bob).label == "Fists", "afterwards you are bare handed")
 	ann.hp = 100.0
-	ann.pos = bob.pos + Vector2(-70, 0)
+	ann.pos = bob.pos + Vector2(-55, 0)
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
 	sim(0.1)
@@ -89,6 +95,7 @@ func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 	var on_ground: int = w.S.ground.size()
 	w._on_cmd(99, "drop", 0)
 	check(bob.slots[1] == null and bob.slots[0] != null and w.S.ground.size() == on_ground + 1, "Q drops the selected item")
+	bob.sel = 1
 	w._on_cmd(99, "give", 0)
 	check(bob.act == "", "an empty selected slot has nothing to give")
 	w.S.ground.pop_back()
@@ -165,7 +172,9 @@ func fresh(a: Dictionary, b: Dictionary, keep_pos := false) -> void:
 		p.guard_cd = 0.0
 		p.buf = ""
 		p.down = false
-		p.immune_t = 0.0
+		p.want_aim = Vector2.ZERO
+		p.downs = 0
+		p.calm_t = 0.0
 		p.act = ""
 		p.input = Vector2.ZERO
 		p.asleep = false
@@ -253,6 +262,7 @@ func _run() -> void:
 		w._on_cmd(1, "interact", 0)
 		await wait(T.TIME_ADD + 0.3)
 	ann.slots = held
+	ann.sel = 0
 	check(w.S.stashes.size() == 1, "stash built")
 	w._on_cmd(1, "store", 0)
 	check(ann.act == "", "an empty selected slot has nothing to store")
@@ -286,7 +296,7 @@ func _run() -> void:
 	w._on_cmd(99, "strike_up", 0)
 	check(bob.cs == "wind" and ann.hp == 100.0, "a strike winds up first: no damage yet")
 	sim(T.FIST.wind + 0.05)
-	check(ann.act == "" and near(ann.hp, 100.0 - T.FIST.damage), "light fist hit: damage, and it interrupts the action")
+	check(ann.act == "" and hurt_by(ann, T.FIST.quick), "light fist hit: damage, and it interrupts the action")
 	check(w.S.fx.size() > 0 and w.S.fx[0].kind == "hit", "a hit marker is sent for everyone nearby to see")
 	sim(1.0)
 	check(bob.cs == "" and is_equal_approx(ann.pos.distance_to(bob.pos), 20.0 + T.KNOCKBACK), "hit pushes the target back")
@@ -338,7 +348,7 @@ func _run() -> void:
 	sim(T.FIST.wind + 0.05)
 	w._on_cmd(99, "strike_up", 0)
 	sim(0.05)
-	check(not bob.heavy and near(ann.hp, 100.0 - T.FIST.damage), "a medium hold is still a light strike")
+	check(not bob.heavy and hurt_by(ann, T.FIST.quick), "a medium hold is still a light strike")
 
 	fresh(ann, bob)   # step beats heavy
 	w._on_cmd(99, "strike_down", 0)
@@ -355,7 +365,7 @@ func _run() -> void:
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
 	sim(T.FIST.wind + 0.05)
-	check(near(ann.hp, 100.0 - T.FIST.damage * T.BACK_MULT), "hit from behind does extra damage")
+	check(hurt_by(ann, T.FIST.quick, T.BACK_MULT), "hit from behind does extra damage")
 
 	fresh(ann, bob)   # a guard doesn't cover your back
 	ann.aim = Vector2(-1, 0)
@@ -367,18 +377,18 @@ func _run() -> void:
 	check(ann.hp < 100.0, "guarding doesn't stop a hit from behind")
 
 	fresh(ann, bob)   # weapons: reach differs, fists are the fallback
-	ann.pos = bob.pos + Vector2(-70, 0)
+	ann.pos = bob.pos + Vector2(-55, 0)
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
 	sim(T.FIST.wind + 0.05)
-	check(ann.hp == 100.0, "fists can't reach 70 units")
+	check(ann.hp == 100.0, "fists can't reach 55 units")
 	sim(1.0)
 	bob.slots[1] = {"type": "branch", "born": 0.0}
 	w._on_cmd(99, "slot", 1)
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
 	sim(T.WEAPONS.branch.wind + 0.05)
-	check(near(ann.hp, 100.0 - T.WEAPONS.branch.damage), "a branch reaches further and hits harder")
+	check(hurt_by(ann, T.WEAPONS.branch.quick), "a branch reaches further")
 	sim(1.0)   # let the swing finish
 	bob.slots[1] = null
 	bob.sel = 0
@@ -400,11 +410,11 @@ func _run() -> void:
 	check(bob.cs == "", "no stamina, no strike")
 	w._on_cmd(99, "strike_up", 0)
 
-	# knockout: downed, not dead. Rob, revive (immune to the attacker), bleed out, finish off.
+	# knockout: downed, not dead. Rob, revive, bleed out, finish off.
 	fresh(ann, bob)
 	ann.slots[0] = {"type": "can", "born": 0.0}
 	bob.slots = [null, null]
-	ann.hp = 10.0
+	ann.hp = 1.0
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
 	sim(T.FIST.wind + 0.05)
@@ -426,11 +436,11 @@ func _run() -> void:
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
 	sim(T.FIST.wind + 0.05)
-	check(near(ann.hp, T.REVIVE_HP) and w.S.fx.back().kind == "immune", "a revived survivor is immune to whoever downed them")
+	check(ann.hp < T.REVIVE_HP and w.S.fx.back().kind == "hit", "a revived survivor can be hurt again at once")
 	sim(1.0)
 	fresh(ann, bob)
 	ann.xp["fishing"] = 100
-	ann.hp = 5
+	ann.hp = 1
 	ann.slots[0] = {"type": "can", "born": 0.0}
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
@@ -465,7 +475,7 @@ func _run() -> void:
 	var dee: Dictionary = w.S.players["Dee"]
 	dee.peer = 0
 	w._down(dee, w.S.players["Bob"])
-	dee.down_t = T.BLEED_OUT - 0.05
+	dee.down_t = T.BLEED_OUT[0] - 0.05
 	sim(0.1)
 	check(not w.S.players.has("Dee") and w.S.corpses.size() == 1, "a downed survivor nobody helps bleeds out and dies for good")
 
@@ -653,6 +663,7 @@ func _run() -> void:
 	load("res://tests/craft_checks.gd").new().run(self)
 	await load("res://tests/feedback_checks.gd").new().run(self)
 	load("res://tests/debug_checks.gd").new().run(self)
+	load("res://tests/playtest_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 

@@ -15,7 +15,7 @@ The same picture is used on the ground, in the survivor's hand and in the item s
 | `art/materials/moss.png` | 16x16 | a soft clump of moss | on rocks and tree roots |
 | `art/materials/dry_grass.png` | 16x16 | a rust-brown tuft with pale seed heads on a dark patch (must stand out from sand and from green tufts) | at the top of beaches, by the volcano |
 
-| `art/materials/flint.png` | 16x16 | a dark, sharp-edged flint | among the stones on beaches |
+| `art/materials/flint.png` | 16x16 | a near-black, sharp shard with a pale tan crust and a white glint; must not be mistaken for the grey stone | about 1 in 3 of the stones on beaches |
 | `art/materials/log.png` | 16x16 | a short log with a pale cut end | where a small tree fell |
 | `art/materials/resin.png` | 16x16 | an orange drop of resin | where a small tree fell |
 | `art/materials/fibre.png` | 16x16 | a tied hank of green fibre | crafted |
@@ -27,8 +27,8 @@ In the hand, in the item slot and on the ground. The wear bar is drawn by the ga
 
 | File | Size (px) | What it shows | How it is seen |
 |---|---|---|---|
-| `art/items/stone_axe.png` | 16x16 | a handle with a grey stone head, tied with fibre | cuts small trees |
-| `art/items/flint_axe.png` | 16x16 | the same with a dark flint head | cuts twice as fast |
+| `art/items/stone_axe.png` | 16x16 | a handle with a grey stone head, tied with fibre | the strong axe: cuts twice as fast |
+| `art/items/flint_axe.png` | 16x16 | the same with a dark flint head | the simple first axe: cuts small trees |
 | `art/items/fishing_rod.png` | 16x16 | a thin pole with a line and hook | needed to fish |
 
 ## Small trees
@@ -66,6 +66,8 @@ The bottom middle of the file is where it stands.
 | `art/builds/campfire_out.png` | 24x24 | the same ring with ash and charred wood | after the wood runs out |
 | `art/builds/leaf_stash.png` | 24x20 | a small box covered with palm leaves | the owner and item count show in the prompt when you stand by it |
 | `art/builds/leaf_wall.png` | 16x24 | one section of woven leaf wall between two branch posts | repeated side by side and one behind another, so its left and right edges must join; it stands on a square 16 px wide |
+
+**Wanted: a leafy, hidden leaf stash.** `art/builds/leaf_stash.png` (with its outline and two part pictures) should look like a heap of palm leaves lying over a hollow, not a box, so that it is easy to walk past. Keep the sizes and file names. It still needs to be findable by someone looking for it.
 
 ## Unfinished builds
 While a build is being filled, the game draws a faint outline and then one picture for each material already put in, stacked in the order below (first is at the back). Each file is the same size as the finished picture and lines up with it.

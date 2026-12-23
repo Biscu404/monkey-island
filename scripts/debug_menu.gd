@@ -13,6 +13,10 @@ var toggles := {}        # p.dbg key -> switch
 var walk_buttons := {}   # multiplier -> Button
 var speed_buttons := {}  # speed -> Button
 var pause_button: Button
+var price_buttons := {}   # price set -> Button
+var dummy_buttons := {}   # test survivor mode -> Button
+var item_rows := {}       # item -> its row in the Items tab
+var search: LineEdit
 var info_button: Button
 var points_buttons: Array = []
 var places_box: VBoxContainer
@@ -135,11 +139,28 @@ func _player_tab(box: VBoxContainer) -> void:
 func _items_tab(box: VBoxContainer) -> void:
 	_cheat(box, "free", "Free building (done when placed)")
 	_button(box, "Remove the build closest to me", world._send_debug.bind("remove_build", null))
+	search = LineEdit.new()
+	search.placeholder_text = "Search items..."
+	search.clear_button_enabled = true
+	search.text_changed.connect(filter_items)
+	search.text_submitted.connect(func(_text): search.release_focus())
+	search.focus_entered.connect(func(): world._release_combat())
+	box.add_child(search)
 	for kind in Debug.item_list():
 		var row := _row(box, T.ITEMS[kind].label)
+		item_rows[kind] = row
 		row.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.get_child(0).mouse_filter = Control.MOUSE_FILTER_PASS   # so its card can show
+		row.get_child(0).tooltip_text = "\n".join(world.item_card(kind))
 		_button(row, "x1", world._send_debug.bind("give", [kind, 1])).size_flags_horizontal = Control.SIZE_FILL
 		_button(row, "x10", world._send_debug.bind("give", [kind, 10])).size_flags_horizontal = Control.SIZE_FILL
+
+
+## Shows the items whose name holds `text`.
+func filter_items(text: String) -> void:
+	var want := text.strip_edges().to_lower()
+	for kind in item_rows:
+		item_rows[kind].visible = want == "" or T.ITEMS[kind].label.to_lower().contains(want)
 
 
 func _world_tab(box: VBoxContainer) -> void:
@@ -154,12 +175,20 @@ func _world_tab(box: VBoxContainer) -> void:
 	var hours := _row(box)
 	for h in T.DEBUG_HOURS:
 		_button(hours, h[0], world._send_debug.bind("hour", h[1]))
+	var prices := _row(box, "Prices")
+	for key in T.PRICE_SETS:
+		price_buttons[key] = _button(prices, T.PRICE_SETS[key], world._send_debug.bind("prices", key))
+		price_buttons[key].toggle_mode = true
 	var spots := _row(box, "All spots")
 	_button(spots, "Refill", world._send_debug.bind("spots", true))
 	_button(spots, "Empty", world._send_debug.bind("spots", false))
 	var dummy := _row(box, "Test survivor")
 	_button(dummy, "Place", world._send_debug.bind("dummy", true))
 	_button(dummy, "Remove", world._send_debug.bind("dummy", false))
+	var modes := _row(box, "It does")
+	for mode in T.DUMMY_MODES:
+		dummy_buttons[mode] = _button(modes, T.DUMMY_MODES[mode], world._send_debug.bind("dummy_mode", mode))
+		dummy_buttons[mode].toggle_mode = true
 	info_button = _switch(box, "Show frame rate, position, spots", func(v): world.dbg_info = v)
 	if not world.is_host:
 		return
@@ -217,6 +246,11 @@ func _process(_dt: float) -> void:
 	for s in speed_buttons:
 		speed_buttons[s].set_pressed_no_signal(world.S.speed == s)
 	_show(pause_button, world.S.get("paused", false))
+	for key in price_buttons:
+		price_buttons[key].set_pressed_no_signal(world.S.get("prices", "A") == key)
 	_show(info_button, world.dbg_info)
+	var doing: String = world.S.players.get(Debug.DUMMY, {}).get("dummy_mode", "")
+	for mode in dummy_buttons:
+		dummy_buttons[mode].set_pressed_no_signal(doing == mode)
 	for b in points_buttons:
 		b.disabled = not world.S.get("ap_on", false)

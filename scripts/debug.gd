@@ -11,7 +11,9 @@ const DUMMY_COLOR := Color("9aa0a6")
 
 ## Every item in the game, straight from the dials, so a new one shows up in the menu by itself.
 static func item_list() -> Array:
-	return T.ITEMS.keys()
+	var out: Array = T.ITEMS.keys()
+	out.sort_custom(func(a, b): return T.ITEMS[a].label.naturalnocasecmp_to(T.ITEMS[b].label) < 0)
+	return out
 
 
 ## Places worth jumping to: [{name, pos}], worked out from the island's own list of things.
@@ -93,6 +95,9 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 			if arg is int and arg >= 0 and arg < 24:
 				var at: float = floorf(w.S.time / T.DAY) * T.DAY + arg * 3600.0
 				w.S.time = at if at > w.S.time else at + T.DAY
+		"prices":
+			if arg is String and T.PRICE_SETS.has(arg):
+				w.S["prices"] = arg
 		"spots":
 			if arg is bool:
 				_spots(w, arg)
@@ -101,6 +106,12 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 				remove_dummies(w)
 				if arg:
 					_dummy(w, p)
+		"dummy_mode":
+			if arg is String and T.DUMMY_MODES.has(arg):
+				if not w.S.players.has(DUMMY):
+					_dummy(w, p)
+				if w.S.players.has(DUMMY) and w.S.players[DUMMY].get("dummy", false):
+					w.S.players[DUMMY]["dummy_mode"] = arg
 		"reset":
 			if w.dedicated:
 				w._tell(p, "Only a test island you host can be reset.")
@@ -148,7 +159,7 @@ static func _ten(w, p: Dictionary, on_now: bool) -> void:
 		if p.slots[i] != null:
 			w._drop_at(p.pos, p.slots[i])
 	p.slots.resize(count)
-	p.sel = clampi(int(p.get("sel", 0)), 0, count - 1)
+	p.sel = clampi(int(p.get("sel", 0)), -1, count - 1)
 
 
 static func _need(p: Dictionary, kind: String, full: bool) -> void:
@@ -200,10 +211,44 @@ static func _dummy(w, p: Dictionary) -> void:
 	var at: Vector2 = w.map.near_walkable(p.pos + aim * 46.0)
 	var d: Dictionary = w._new_survivor(DUMMY, at, 0)
 	d["dummy"] = true
+	d["dummy_mode"] = "still"
 	d.color = DUMMY_COLOR
 	d.aim = -aim
 	d.slots[0] = w._new_item("coconut")   # something to rob
 	w.S.players[DUMMY] = d
+
+
+## The test survivor's turn, every step the host takes: face the nearest awake survivor, then guard or swing.
+static func dummy_tick(w, d: Dictionary, dt: float) -> void:
+	var mode: String = d.get("dummy_mode", "still")
+	if mode != "guard":
+		d.want_guard = false
+		if d.cs == "guard":
+			w._lower_guard(d)
+	if d.cs != "wind" or (mode == "heavy" and d.heavy):
+		d.want_strike = false   # a tap for a quick one; held just until it has charged for a heavy one
+	d["dummy_t"] = maxf(0.0, d.get("dummy_t", 0.0) - dt)
+	if mode == "still" or d.down:
+		return
+	var target := {}
+	var best := INF
+	for q in w.S.players.values():
+		if not q.asleep and not q.down and not q.get("dummy", false) and d.pos.distance_to(q.pos) < best:
+			best = d.pos.distance_to(q.pos)
+			target = q
+	if target.is_empty():
+		return
+	w._set_aim(d, (target.pos - d.pos).normalized())   # behind its guard it turns no faster than anyone
+	if mode == "guard":
+		d.want_guard = true
+		if d.cs == "" and d.guard_cd <= 0.0:
+			w._raise_guard(d)
+	elif d.cs == "" and d.dummy_t <= 0.0 and best <= w._weapon(d).reach:
+		d.stam = T.STAM_MAX
+		d.dummy_t = T.DUMMY_STRIKE_EVERY
+		w._press_strike(d)
+		if mode == "quick":
+			d.want_strike = false
 
 
 ## A new island, with whoever is connected washing up on it as if for the first time.
@@ -214,6 +259,7 @@ static func _reset(w) -> void:
 	w.S.next_id = old.next_id   # markers already seen on other screens keep their own numbers
 	w.S.ap_on = old.ap_on
 	w.S.ap_hours = old.ap_hours
+	w.S.prices = old.get("prices", "A")
 	w.peer_names.clear()
 	w.points.clear()
 	w.points_sent.clear()

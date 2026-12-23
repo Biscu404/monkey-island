@@ -313,9 +313,12 @@ def art(w, h, draw):
 
 
 def flint():
-    return art(16, 16, lambda d: (d.polygon([(3, 12), (6, 4), (10, 3), (13, 9), (9, 13)], fill=FLINT),
-                                    d.polygon([(6, 5), (9, 4), (8, 10), (5, 10)], fill=FLINT_L),
-                                    d.line((9, 12, 12, 9), fill=FLINT_D)))
+    # A glossy black shard with a pale chalky crust and a white glint: nothing like the round grey stone.
+    black, crust = (26, 24, 34), (214, 160, 92)
+    return art(16, 16, lambda d: (d.polygon([(2, 13), (5, 3), (9, 6), (13, 2), (14, 8), (9, 13)], fill=black),
+                                  d.polygon([(2, 13), (9, 13), (14, 8), (9, 11), (4, 11)], fill=crust),
+                                  d.line((5, 9, 6, 5), fill=(255, 255, 255)),
+                                  d.line((11, 6, 13, 4), fill=(178, 196, 255))))
 
 
 def log():
