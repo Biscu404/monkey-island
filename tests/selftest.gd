@@ -61,8 +61,9 @@ func near(a: float, b: float) -> bool:
 
 
 func wait(sec: float) -> void:
-	var end := Time.get_ticks_msec() + int(sec * 1000)
-	while Time.get_ticks_msec() < end:
+	# counted in game ticks, not wall-clock: a slow first frame makes the game fall behind the real clock
+	var end := Engine.get_physics_frames() + ceili(sec * Engine.physics_ticks_per_second)
+	while Engine.get_physics_frames() < end:
 		await process_frame
 
 
@@ -78,6 +79,12 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	# without a writable save the checks further down crash half way and never quit: stop here instead
+	w._save()
+	if not str_to_var(FileAccess.get_file_as_string(TEST_SAVE)) is Dictionary:
+		print("FAIL can't write and read back ", ProjectSettings.globalize_path(TEST_SAVE), " (is the user folder writable?)")
+		quit(1)
+		return
 	# skills: 8 skills, 20 levels each, XP curve 50 + 25 x level
 	check(Sk.ORDER.size() == 8, "there are 8 skills")
 	var full := true
