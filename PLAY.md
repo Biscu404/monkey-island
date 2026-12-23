@@ -39,7 +39,7 @@ The island server runs all the time and saves by itself. When you quit, your sur
 All numbers (drain rates, loot, timings) are in `scripts/tune.gd`.
 Rules self-test: `Godot_v4.8-stable_win64_console.exe --headless --path "D:\Monkey Island" -s res://tests/selftest.gd`
 
-**Fighting:** aim with the mouse. A strike shows a wedge for about half a second before it lands, so you can see it coming. Guard beats strike, heavy beats guard, step beats heavy. Stamina (green bar) pays for strikes, blocks and steps, and its cap shrinks when you are hungry or thirsty. You fight with the selected item: anything that isn't a weapon (or an empty slot) fights like a fist; a branch (long reach) and a stone (slow, hard) are weapons as well as building materials, and two of each lie near the starting beach. At 0 HP you are downed, not dead: you bleed out in 90 s unless someone revives, robs or finishes you. All combat numbers are in `scripts/tune.gd`.
+**Fighting:** aim with the mouse. A quick punch shows a wedge for about a third of a second before it lands, so you can see it coming. Guard beats strike, heavy beats guard, step beats heavy. Stamina (green bar) pays for strikes, blocks and steps, and its cap shrinks when you are hungry or thirsty. You fight with the selected item: anything that isn't a weapon (or an empty slot) fights like a fist; a branch (long reach) and a stone (slow, hard) are weapons as well as building materials, and two of each lie near the starting beach. At 0 HP you are downed, not dead: you bleed out in 90 s unless someone revives, robs or finishes you. All combat numbers are in `scripts/tune.gd`.
 
 ## Tools and crafting
 - **B** opens what you can make: Buildings and Items. Click a picture, then click the ground. **Tab** switches group.

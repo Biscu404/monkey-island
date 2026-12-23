@@ -203,19 +203,19 @@ const STASH_GAP := 70.0             # min distance from other props
 # You fight with the selected slot's item if it is listed in WEAPONS, else with your fists. reach = world units from
 # your feet, arc = degrees of the swing (centred on where you aim), wind = visible wind-up before
 # the hit lands, recover = time after the hit before you can act again, damage = HP (bars go 0..100).
-const FIST := {"label": "Fists", "reach": 46.0, "arc": 100.0, "wind": 0.45, "recover": 0.35, "damage": 20.0}
+const FIST := {"label": "Fists", "reach": 32.0, "arc": 100.0, "wind": 0.30, "recover": 0.35, "damage": 20.0}
 const WEAPONS := {
-	"branch": {"label": "Branch", "reach": 78.0, "arc": 70.0, "wind": 0.55, "recover": 0.40, "damage": 26.0},
-	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.80, "recover": 0.60, "damage": 42.0},
+	"branch": {"label": "Branch", "reach": 78.0, "arc": 70.0, "wind": 0.40, "recover": 0.40, "damage": 26.0},
+	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.65, "recover": 0.60, "damage": 42.0},
 	# a little better than a branch, and clearly not twice as good
-	"stone_axe": {"label": "Stone axe", "reach": 68.0, "arc": 80.0, "wind": 0.60, "recover": 0.45, "damage": 32.0},
-	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.60, "recover": 0.45, "damage": 34.0},
+	"stone_axe": {"label": "Stone axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "damage": 32.0},
+	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "damage": 34.0},
 }
 # Strike button: tap = light (lands after the weapon's wind-up, or when you let go if you held a bit longer).
 # Hold it HEAVY_HOLD seconds and the strike charges into a heavy (red, "HEAVY!" pop). Let go to swing it
 # (HEAVY_RELEASE_WIND later), or it swings by itself after HEAVY_MAX_HOLD.
 const HEAVY_HOLD := 0.60
-const HEAVY_RELEASE_WIND := 0.30
+const HEAVY_RELEASE_WIND := 0.70
 const HEAVY_MAX_HOLD := 1.60
 const HEAVY_RECOVER_MULT := 1.5
 const HEAVY_DAMAGE_MULT := 1.5
@@ -228,7 +228,7 @@ const BLOCK_PUSH := 10.0
 const HIT_STUN := 0.30              # a hit interrupts a wind-up and staggers this long
 const HEAVY_HIT_STUN := 0.5
 const GUARD_ARC := 140.0            # guard covers this many degrees in front; hits from the sides/back ignore it
-const PARRY_WINDOW := 0.25          # guard raised less than this long ago when a light hit lands = parry
+const PARRY_WINDOW := 0.45          # guard raised less than this long ago when a light hit lands = parry (the shield is yellow, then blue)
 const GUARD_RELOWER := 0.4          # after lowering the guard you can't raise it again for this long (no parry spam)
 const PARRY_STAGGER := 1.0          # the parried attacker can't act this long
 const GUARD_BREAK_STAGGER := 1.1    # a guard broken by a heavy hit

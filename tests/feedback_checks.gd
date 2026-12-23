@@ -143,8 +143,8 @@ func _old_save() -> void:
 	check(not T.ITEMS.has("stick") and not T.ITEMS.has("rock") and not T.WEAPONS.has("stick") and not T.WEAPONS.has("rock"), "the old stick and rock are gone")
 	var br: Dictionary = T.WEAPONS.branch
 	var st: Dictionary = T.WEAPONS.stone
-	check([br.reach, br.arc, br.wind, br.recover, br.damage] == [78.0, 70.0, 0.55, 0.40, 26.0], "a branch fights like the old stick")
-	check([st.reach, st.arc, st.wind, st.recover, st.damage] == [40.0, 90.0, 0.80, 0.60, 42.0], "a stone fights like the old rock")
+	check([br.reach, br.arc, br.wind, br.recover, br.damage] == [78.0, 70.0, 0.40, 0.40, 26.0], "a branch fights like the old stick")
+	check([st.reach, st.arc, st.wind, st.recover, st.damage] == [40.0, 90.0, 0.65, 0.60, 42.0], "a stone fights like the old rock")
 
 
 ## Hovering opens a stash only where you could already see into it: standing next to it.
