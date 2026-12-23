@@ -21,6 +21,11 @@ const ITEM_ART := {
 	"moss": preload("res://art/materials/moss.png"), "dry_grass": preload("res://art/materials/dry_grass.png"),
 	"berries": preload("res://art/items/berries.png"),
 	"cooked_fish": preload("res://art/items/cooked_fish.png"), "cooked_big_fish": preload("res://art/items/cooked_big_fish.png"),
+	"flint": preload("res://art/materials/flint.png"), "log": preload("res://art/materials/log.png"),
+	"resin": preload("res://art/materials/resin.png"), "fibre": preload("res://art/materials/fibre.png"),
+	"rope": preload("res://art/materials/rope.png"), "plank": preload("res://art/materials/plank.png"),
+	"stone_axe": preload("res://art/items/stone_axe.png"), "flint_axe": preload("res://art/items/flint_axe.png"),
+	"fishing_rod": preload("res://art/items/fishing_rod.png"),
 }
 const PLACE_ART := {
 	"berry_bush": preload("res://art/spots/berry_bush.png"), "berry_bush_empty": preload("res://art/spots/berry_bush_empty.png"),
@@ -30,6 +35,12 @@ const PLACE_ART := {
 const BUILD_ART := {
 	"campfire": preload("res://art/builds/campfire_lit.png"), "campfire_out": preload("res://art/builds/campfire_out.png"),
 	"leaf_stash": preload("res://art/builds/leaf_stash.png"), "leaf_wall": preload("res://art/builds/leaf_wall.png"),
+	"crafting_table": preload("res://art/builds/crafting_table.png"), "log_wall": preload("res://art/builds/log_wall.png"),
+	"chest": preload("res://art/builds/chest.png"),
+	# item recipes: the blueprint ghost is the item itself
+	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
+	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
+	"flint_axe": preload("res://art/items/flint_axe.png"), "fishing_rod": preload("res://art/items/fishing_rod.png"),
 }
 # An unfinished build: a faint outline, plus one picture per material that has been put in. [material, which one],
 # listed back to front. Files: art/builds/<kind>_part_<material>_<n>.png and <kind>_outline.png.
@@ -37,8 +48,20 @@ const BUILD_PARTS := {
 	"campfire": [["stone", 1], ["stone", 2], ["branch", 1], ["branch", 2], ["dry_grass", 1]],
 	"leaf_stash": [["palm_leaf", 1], ["palm_leaf", 2]],
 	"leaf_wall": [["palm_leaf", 1], ["branch", 1], ["branch", 2], ["vine", 1], ["moss", 1]],
+	"crafting_table": [["log", 1], ["log", 2], ["fibre", 1]],
+	"log_wall": [["log", 1], ["log", 2], ["log", 3], ["rope", 1]],
+	"chest": [["plank", 1], ["plank", 2], ["plank", 3], ["plank", 4], ["rope", 1], ["resin", 1]],
+	"fibre": [["vine", 1], ["palm_leaf", 1]],
+	"rope": [["fibre", 1], ["fibre", 2], ["fibre", 3]],
+	"plank": [["log", 1]],
+	"stone_axe": [["branch", 1], ["stone", 1], ["fibre", 1]],
+	"flint_axe": [["branch", 1], ["flint", 1], ["fibre", 1]],
+	"fishing_rod": [["branch", 1], ["fibre", 1]],
 }
-const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0}   # how far below its spot the image ends
+# how far below its spot the image ends
+const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
+	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0,
+	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0}
 
 const SHADOW := Color(0, 0, 0, 0.16)
 const INK := Color("3b2f2f")
@@ -274,9 +297,9 @@ static func spot(ci: CanvasItem, p: Vector2, kind: String) -> void:
 	ci.draw_texture_rect(tex, Rect2((p - size / 2.0).round(), size), false)
 
 
-static func stash(ci: CanvasItem, p: Vector2) -> void:
+static func stash(ci: CanvasItem, p: Vector2, kind := "leaf_stash") -> void:
 	ellipse(ci, p + Vector2(0, 4), 22, 7, SHADOW)
-	build(ci, p, "leaf_stash")
+	build(ci, p, kind)
 
 
 static var _layers := {}   # file -> texture, for unfinished builds

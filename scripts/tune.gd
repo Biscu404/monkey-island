@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 12                # 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 13                # 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -59,6 +59,16 @@ const ITEMS := {
 	"vine": {"label": "Vine", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"moss": {"label": "Moss", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"dry_grass": {"label": "Dry grass", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"flint": {"label": "Flint", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"log": {"label": "Log", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"resin": {"label": "Resin", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"fibre": {"label": "Fibre", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"rope": {"label": "Rope", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"plank": {"label": "Plank", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	# tools (see TOOLS)
+	"stone_axe": {"label": "Stone axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"flint_axe": {"label": "Flint axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"fishing_rod": {"label": "Fishing rod", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
 const RENAMED_ITEMS := {"stick": "branch", "rock": "stone"}   # old saves are converted when they load
 const COOKS_INTO := {"fish": "cooked_fish", "big_fish": "cooked_big_fish"}
@@ -67,8 +77,25 @@ const COOKS_INTO := {"fish": "cooked_fish", "big_fish": "cooked_big_fish"}
 # secs = real seconds to pick one up.
 const MATERIALS := {
 	"branch": {"secs": 2.0}, "stone": {"secs": 3.0}, "palm_leaf": {"secs": 3.0},
-	"vine": {"secs": 4.0}, "moss": {"secs": 2.5}, "dry_grass": {"secs": 2.0},
+	"vine": {"secs": 4.0}, "moss": {"secs": 2.5}, "dry_grass": {"secs": 2.0}, "flint": {"secs": 3.0},
 }
+const FLINT_SHARE := 1.0 / 7.0      # of the stone spots on beach sand: this share is flint instead (1 flint per 6 stones)
+
+# --- Tools: take a slot, work while it is selected, wear out ---------------------
+# uses = trees felled (axe) or casts (rod). chop = real seconds to fell a small tree.
+const TOOLS := {
+	"stone_axe": {"uses": 30, "chop": 15.0},
+	"flint_axe": {"uses": 60, "chop": 7.5},
+	"fishing_rod": {"uses": 30},
+}
+
+# --- Small trees: cut with an axe (where they grow: islands/rules.gd) ------------
+const TREE_LOGS := 2
+const TREE_RESIN_CHANCE := 1.0 / 3.0
+const TREE_REGROW_DAYS := 3.0       # game days until the stump is a tree again
+const TREE_ROOM := 40.0             # it waits while a survivor or a build is this close to the stump
+const CHOP_NOISE_EVERY := 1.5       # a chop everyone nearby hears
+const CHOP_NOISE_RANGE := 900.0
 const MAT_REGROW_DAYS := 0.5        # a picked spot grows back after this much game time
 # Share of the spots that have something on them: BASE with one survivor awake, +PER for each other one.
 const MAT_SHARE_BASE := 0.6
@@ -95,11 +122,25 @@ const MAT_RULES := [
 
 # --- Building -------------------------------------------------------------------
 # Choose, place the outline, then bring the materials. Whoever places the outline pays the points.
+# "makes" = an item recipe: the finished blueprint becomes that many of the item, lying there to pick up.
+# wall = blocks walking and snaps into lines. stash = holds things (that many slots), one per survivor.
+# break = seconds to break by hand. table = only next to a crafting table.
 const BUILDS := {
 	"campfire": {"label": "Campfire", "points": 2, "cost": {"branch": 2, "stone": 2, "dry_grass": 1}, "gap": 44.0, "breakable": true},
-	"leaf_stash": {"label": "Leaf stash", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false},
-	"leaf_wall": {"label": "Leaf wall", "points": 1, "cost": {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1}, "gap": 16.0, "breakable": true},
+	"leaf_stash": {"label": "Leaf stash", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false, "stash": STASH_SLOTS},
+	"leaf_wall": {"label": "Leaf wall", "points": 1, "cost": {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1}, "gap": 16.0, "breakable": true, "wall": true},
+	"crafting_table": {"label": "Crafting table", "points": 2, "cost": {"log": 2, "fibre": 1}, "gap": 44.0, "breakable": true},
+	"log_wall": {"label": "Log wall", "points": 2, "cost": {"log": 3, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": TIME_BREAK * 4.0},
+	"chest": {"label": "Chest", "points": 3, "cost": {"plank": 4, "rope": 1, "resin": 1}, "gap": 70.0, "breakable": false, "stash": STASH_SLOTS * 2},
+	"fibre": {"label": "Fibre", "points": 0, "cost": {"vine": 1, "palm_leaf": 1}, "gap": 24.0, "breakable": false, "makes": 1},
+	"rope": {"label": "Rope", "points": 0, "cost": {"fibre": 3}, "gap": 24.0, "breakable": false, "makes": 1},
+	"plank": {"label": "Planks", "points": 0, "cost": {"log": 1}, "gap": 24.0, "breakable": false, "makes": 2, "table": true},
+	"stone_axe": {"label": "Stone axe", "points": 1, "cost": {"branch": 1, "stone": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
+	"flint_axe": {"label": "Flint axe", "points": 1, "cost": {"branch": 1, "flint": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
+	"fishing_rod": {"label": "Fishing rod", "points": 1, "cost": {"branch": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
 }
+const TABLE_RANGE := 110.0          # planks are made this close to a crafting table
+const FUEL := {"branch": 1.0, "resin": 2.0}   # how many branches' worth of fire each one is
 const BUILD_REACH := 135.0          # how far from your feet an outline can be placed
 const BUILD_COUNT_RANGE := 110.0    # this close to an outline shows what it still needs
 const ITEM_NAME_SECS := 1.2         # an item's name after you press its slot number
@@ -125,8 +166,8 @@ const AP_REFILL := 5                # added at every refill, no upper limit
 const AP_AFTER_DEATH := 10          # a new survivor keeps the player's points, but never fewer than this
 const AP_TEST_GRANT := 10           # the host/admin test key
 # What each action costs, by its name in world.gd. An action not listed here is free.
-# Building costs are in BUILDS. Add "craft" or "chop" here when they should cost points. Fighting never does.
-const AP_COSTS := {"fish": 1}
+# Building and crafting costs are in BUILDS. Fighting never costs.
+const AP_COSTS := {"fish": 1, "chop": 1}
 
 # --- Actions (real seconds) ------------------------------------------------
 const TIME_PICK := 3.0
@@ -166,6 +207,9 @@ const FIST := {"label": "Fists", "reach": 46.0, "arc": 100.0, "wind": 0.45, "rec
 const WEAPONS := {
 	"branch": {"label": "Branch", "reach": 78.0, "arc": 70.0, "wind": 0.55, "recover": 0.40, "damage": 26.0},
 	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.80, "recover": 0.60, "damage": 42.0},
+	# a little better than a branch, and clearly not twice as good
+	"stone_axe": {"label": "Stone axe", "reach": 68.0, "arc": 80.0, "wind": 0.60, "recover": 0.45, "damage": 32.0},
+	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.60, "recover": 0.45, "damage": 34.0},
 }
 # Strike button: tap = light (lands after the weapon's wind-up, or when you let go if you held a bit longer).
 # Hold it HEAVY_HOLD seconds and the strike charges into a heavy (red, "HEAVY!" pop). Let go to swing it

@@ -422,7 +422,8 @@ func _run() -> void:
 		w.S.stock[k] = w.stock_cap(k)
 
 	# fishing: stand on the jetty, E casts, fish land in a hand and give Fishing XP
-	ann.slots = [null, null]
+	ann.slots = [{"type": "fishing_rod", "born": w.S.time, "uses": 999}, null]
+	ann.sel = 0
 	ann.act = ""
 	ann.pos = w.map.fish_stand
 	w.S.stock[w.map.thing("fish", 0).key] = 200.0   # plenty: what a spot holds is checked in food_checks.gd
@@ -430,30 +431,30 @@ func _run() -> void:
 	w._on_cmd(1, "interact", 0)
 	check(ann.act == "fish" and is_equal_approx(ann.act_len, T.FISH_TIME), "E on the jetty casts (10 s at Fishing 0)")
 	var casts := 0
-	while ann.slots[0] == null and casts < 60:
+	while ann.slots[1] == null and casts < 60:
 		if ann.act == "":
 			w._on_cmd(1, "interact", 0)
 		ann.act_len = 0.05   # don't wait 10 s per cast in the test
 		casts += 1
 		await wait(0.12)
-	check(ann.slots[0] != null and ann.slots[0].type == "fish", "a cast lands a raw fish (after %d casts)" % casts)
+	check(ann.slots[1] != null and ann.slots[1].type == "fish", "a cast lands a raw fish (after %d casts)" % casts)
 	check(int(ann.xp.get("fishing", 0)) == T.FISH_XP, "a fish gives 10 Fishing XP")
-	ann.slots[0].born = w.S.time - T.DAY * 1.01
-	check(w._rotten(ann.slots[0]), "raw fish rots after a day")
+	ann.slots[1].born = w.S.time - T.DAY * 1.01
+	check(w._rotten(ann.slots[1]), "raw fish rots after a day")
 	check(Sk.fish_time(T.FISH_TIME, 1) < T.FISH_TIME and Sk.fish_chance(T.FISH_CHANCE, 2) > T.FISH_CHANCE and Sk.big_fish_chance(3) > 0.0 and Sk.big_fish_chance(2) == 0.0, "levels 1-3: faster, more reliable, big fish")
 	ann.xp["fishing"] = Sk.xp_for_level(4)
-	ann.slots = [null, null]
+	ann.slots = [{"type": "fishing_rod", "born": w.S.time, "uses": 999}, null]
 	ann.act = ""
 	w._on_cmd(1, "interact", 0)
 	check(is_equal_approx(ann.act_len, T.FISH_TIME * 0.9), "Fishing 4 casts 10% faster")
 	casts = 0
-	while ann.slots[0] == null and casts < 60:
+	while ann.slots[1] == null and casts < 60:
 		if ann.act == "":
 			w._on_cmd(1, "interact", 0)
 		ann.act_len = 0.05
 		casts += 1
 		await wait(0.12)
-	check(ann.slots[0] != null and float(ann.slots[0].get("keep", 1.0)) == 1.25, "Fishing 4 fish stay fresh 25% longer")
+	check(ann.slots[1] != null and float(ann.slots[1].get("keep", 1.0)) == 1.25, "Fishing 4 fish stay fresh 25% longer")
 	var lv_xp := {}
 	Sk.add_xp(lv_xp, "fishing", 999999)
 	check(lv_xp.fishing == Sk.xp_for_level(Sk.MAX_LEVEL), "XP stops at level 20")
@@ -593,6 +594,7 @@ func _run() -> void:
 	await process_frame
 	await load("res://tests/materials_checks.gd").new().run(self)
 	load("res://tests/food_checks.gd").new().run(self)
+	load("res://tests/craft_checks.gd").new().run(self)
 	await load("res://tests/feedback_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
@@ -629,7 +631,7 @@ func _check_points() -> void:
 	pip.asleep = false
 
 	# fishing costs a point per try; you are told when you can't pay
-	pip.slots = [null, null]
+	pip.slots = [{"type": "fishing_rod", "born": w.S.time, "uses": 999}, null]
 	pip.pos = w.map.fish_stand
 	w.S.stock[w.map.thing("fish", 0).key] = 200.0
 	w.points["Pip"] = 0
@@ -687,7 +689,7 @@ func _check_points() -> void:
 	w._join_player(72, "Sol")
 	var sol: Dictionary = w.S.players["Sol"]
 	sol.peer = 0
-	sol.slots = [null, null]
+	sol.slots = [{"type": "fishing_rod", "born": w.S.time, "uses": 999}, null]
 	sol.pos = w.map.fish_stand
 	w.points["Sol"] = 0
 	w._on_cmd(72, "interact", 0)
@@ -743,6 +745,8 @@ func _check_islands() -> void:
 				note.call(t[2], t[0])
 			for t in d.mats:
 				note.call(t[1] + "_spot", t[0])
+			for t in d.young:
+				note.call(t[1], t[0])
 	var missing: Array = []
 	for kind in World.IslandMap.O.KINDS:
 		if not World.IslandMap.O.KINDS[kind].get("built", false) and nearest.get(kind, INF) > 1300.0:

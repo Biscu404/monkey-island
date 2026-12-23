@@ -3,7 +3,7 @@ extends RefCounted
 ## Both islands use these. To add a new kind: add it here, then name it in an area rule (islands/rules.gd) or place
 ## it in an island's object list (islands/*.gd). Every kind must also be on the small test island (self-test).
 ##
-##   look       how it is drawn: tree, palm, roof, flat (grown or placed scenery) | grove_palm, spring, fishing,
+##   look       how it is drawn: tree, palm, roof, flat, young (a small tree you can cut) | grove_palm, spring, fishing,
 ##              wreck, item, stash (things with a state) | material (a spot to pick up from) |
 ##              build (made by survivors) | marker (a planned spot) | none
 ##   block      radius around its foot that stops you walking (0 = walk through)
@@ -24,6 +24,7 @@ const KINDS := {
 	"bush": {"look": "flat", "sprites": A.BUSHES},
 	"rock": {"look": "flat", "sprites": A.ROCKS},
 	"grass_tuft": {"look": "flat", "sprites": A.TUFTS},
+	"small_tree": {"look": "young", "block": 9.0, "clear": 40.0},   # an axe fells it, the stump grows back
 
 	# --- things you can use --------------------------------------------------
 	"coconut_palm": {"look": "grove_palm", "use": "palm", "res": "coconut", "clear": 140.0, "build_gap": T.STASH_GAP},
@@ -38,6 +39,9 @@ const KINDS := {
 	"stash": {"look": "stash", "use": "stash", "built": true},   # built by survivors, never placed
 	"campfire": {"look": "build", "built": true},
 	"leaf_wall": {"look": "build", "built": true},
+	"crafting_table": {"look": "build", "built": true},
+	"log_wall": {"look": "build", "built": true},
+	"chest": {"look": "stash", "use": "stash", "built": true},
 
 	# --- material spots: where they are is in tune.gd (MAT_RULES) -------------
 	"branch_spot": {"look": "material", "item": "branch"},
@@ -46,6 +50,7 @@ const KINDS := {
 	"vine_spot": {"look": "material", "item": "vine"},
 	"moss_spot": {"look": "material", "item": "moss"},
 	"dry_grass_spot": {"look": "material", "item": "dry_grass"},
+	"flint_spot": {"look": "material", "item": "flint"},
 
 	# --- planned spots: a mark and a name, nothing happens there yet ---------
 	"crab_rocks": {"look": "marker", "shape": "crabs", "clear": 90.0},
@@ -62,4 +67,4 @@ const KINDS := {
 	"area_mark": {"look": "none", "clear": 90.0},
 }
 
-const SCENERY := ["tree", "palm", "roof", "flat"]   # looks that island_decor.gd grows and draws
+const SCENERY := ["tree", "palm", "roof", "flat", "young"]   # looks that island_decor.gd grows and draws

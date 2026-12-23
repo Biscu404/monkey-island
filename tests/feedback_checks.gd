@@ -117,7 +117,7 @@ func _range() -> void:
 
 
 func _dry_grass() -> void:
-	var placed: Array = w.map.D.mat_spots
+	var placed: Array = w.map.D.mat_spots.filter(func(s): return s[0] == "dry_grass")
 	for s in placed:
 		var found: Array = w.spots_near(s[1], 3.0)
 		check(w.map.walkable(s[1]) and w.map.decor.ground_at(s[1]) == "sand" and found.size() == 1 and found[0].item == "dry_grass",
