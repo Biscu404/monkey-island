@@ -7,7 +7,7 @@ open the game, type a name, press Play.
 **Live now:** Oracle Cloud Always Free, Frankfurt, VM.Standard.E2.1.Micro, public IP `92.6.143.21`, UDP 24565
 (open in the subnet's security list and in iptables). Log in with `ssh -i ~/.ssh/monkey_island_oracle ubuntu@92.6.143.21`.
 Oracle can reclaim an Always Free machine that stays nearly idle for 7 days; upgrading the account to Pay As You Go
-(still free within Always Free limits) stops that. Back up `/var/lib/monkey-island/island.save` now and then.
+(still free within Always Free limits) stops that. Back up `/var/lib/monkey-island/*.save` now and then.
 
 There are two ways to run it.
 
@@ -59,9 +59,13 @@ below are the same. Any other Linux host (Hetzner, DigitalOcean, ~€4-6/month) 
 
 - Logs: `ssh -i ~/.ssh/monkey_island_oracle ubuntu@IP sudo journalctl -u monkey-island -f`
 - Restart: `ssh -i ~/.ssh/monkey_island_oracle ubuntu@IP sudo systemctl restart monkey-island`
-- The island save is `/var/lib/monkey-island/island.save` (plain text). Copy it off to back it up;
-  delete it and restart for a fresh island.
+- Which island: `MI_ISLAND=small` or `MI_ISLAND=big` in `/var/lib/monkey-island/server.env`, then restart. Each island
+  keeps its own save (`small.save`, `big.save`), so switching loses nothing.
+- The saves are `/var/lib/monkey-island/*.save` (plain text). Copy them off to back them up;
+  delete one and restart for a fresh island.
+- The world from before 2026-12-23 (old big island, Godot 4.7.2) is in `/var/backups/monkey-island/2026-12-23-before-update/`.
+  To go back to it: `sudo bash /var/backups/monkey-island/2026-12-23-before-update/restore.sh` (players then need the old exe).
 - Time speed, live: island admins press **T** (faster) or **Shift+T** (slower) in the game. Admins are the names in
   `server/admins.txt`, or in `/var/lib/monkey-island/admins.txt` on the server (that one survives updates).
   A name only counts once its owner has played under it, so nobody else can take it. The speed is saved with the island.
-- Time speed at startup: add `--speed 60` (or 1, 10, 600) to `ExecStart` in `monkey-island.service`, redeploy.
+- Time speed at startup: a new world starts at x60; add `--speed N` (1, 10, 60, 600) to `ExecStart` in `monkey-island.service`, redeploy.

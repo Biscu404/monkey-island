@@ -33,6 +33,9 @@ if [ ! -x /opt/monkey-island/godot ] || ! /opt/monkey-island/godot --version 2>/
   rm -rf "$tmp"
 fi
 
+# the server's own settings; kept across updates
+[ -f /var/lib/monkey-island/server.env ] || echo "MI_ISLAND=small" > /var/lib/monkey-island/server.env
+
 install -m 644 "$(dirname "$0")/monkey-island.service" /etc/systemd/system/monkey-island.service
 systemctl daemon-reload
 systemctl enable monkey-island >/dev/null

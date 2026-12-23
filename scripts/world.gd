@@ -535,6 +535,7 @@ func _join_player(peer: int, want: String, key := "") -> String:
 		return ""   # still in the respawn cooldown: the caller turns this into a message
 	if keys.get(nm, "") == "":
 		keys[nm] = key
+	_move_points(nm, key)
 	_points_init(nm)
 	if S.players.has(nm):
 		var p: Dictionary = S.players[nm]
@@ -660,6 +661,17 @@ func _refill_secs() -> float:
 func _points_init(nm: String) -> void:
 	if not points.has(nm):
 		points[nm] = T.AP_START
+
+
+## One balance per PC: joining under another name brings your points along instead of
+## starting at T.AP_START again. The local host has no key, so two-window tests are unaffected.
+func _move_points(nm: String, key: String) -> void:
+	if key == "":
+		return
+	for other in keys:
+		if other != nm and keys[other] == key and points.has(other):
+			points[nm] = int(points.get(nm, 0)) + int(points[other])
+			points.erase(other)
 
 
 ## Counts `secs` towards the next refill and pays everyone, awake or not, for each one passed.
@@ -1100,6 +1112,9 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 		return   # busy fighting
 	match cmd:
 		"tp":
+			if not _is_admin(p.name, peer):
+				_tell(p, "Only an island admin can jump between spawns.")
+				return
 			if T.TEST_BUILD and not map.spawns.is_empty():
 				p.pos = map.spawns[posmod(arg, map.spawns.size())]
 				p.act = ""
@@ -1657,7 +1672,7 @@ func _finish(p: Dictionary) -> void:
 		"rob", "revive", "finish":
 			_finish_downed(p, kind, t, slot)
 	if ap_cost(kind) > 0:   # reached only if it happened: an interrupted or failed action costs nothing
-		points[p.name] -= ap_cost(kind)
+		points[p.name] = int(points.get(p.name, 0)) - ap_cost(kind)
 
 
 ## One cast that ran its full time: a fish, or nothing.
@@ -2983,7 +2998,7 @@ func _draw_hud() -> void:
 			"K  skills",
 			"T  time speed (admins)     hold H  this help     Esc  menu",
 		]
-		if T.TEST_BUILD and map.spawns.size() > 1:
+		if T.TEST_BUILD and map.spawns.size() > 1 and can_zoom():
 			lines.append("J / Shift+J  jump between spawns (test build)")
 		if can_zoom():
 			lines.append("M  map (click it to teleport)   wheel or - =  zoom (admins)")

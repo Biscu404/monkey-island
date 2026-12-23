@@ -509,6 +509,11 @@ func _run() -> void:
 	sp = w.S.speed
 	w._on_cmd(99, "speed", 1)
 	check(w.S.speed == sp, "a listed name with no key yet isn't trusted as admin")
+	w.points["Cat"] = 7
+	w._join_player(54, "Tom", "key-cat")
+	check(w.points["Tom"] == 7 and not w.points.has("Cat"), "a new name keeps your points, not a fresh 40")
+	w._join_player(55, "Cat", "key-cat")
+	check(w.points["Cat"] == 7 and not w.points.has("Tom"), "and they come back with the old name")
 	w._save()
 	var saved = str_to_var(FileAccess.get_file_as_string(TEST_SAVE))
 	check(saved.keys.get("Cat", "") == "key-cat" and not w.S.has("keys"), "keys are saved but never broadcast")
