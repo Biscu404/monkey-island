@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 16                # 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 17                # 17: player and admin mode, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -19,6 +19,9 @@ const DEFAULT_SPEED := 60.0         # new islands start in test mode
 const SPEEDS := [1.0, 10.0, 60.0, 600.0]
 
 # --- Debug menu (F1, the host and admins only) -------------------------------
+# The game starts in player mode: zoom, teleport and testing keys need admin mode, switched on in this menu.
+const ADMIN_LABEL_SIZE := 16        # the "ADMIN" label on your own screen
+const ADMIN_LABEL_COLOR := Color("ffd166")
 const DEBUG_SPEEDS := [1.0, 1.5, 10.0, 60.0, 600.0]
 const DEBUG_WALK := [1, 2, 5, 10]   # walking speed multipliers
 const DEBUG_SLOTS := 10             # item slots with "10 slots" on (keys 1..9 and 0)

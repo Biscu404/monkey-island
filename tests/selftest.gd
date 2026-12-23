@@ -559,6 +559,9 @@ func _run() -> void:
 	w._on_cmd(99, "speed", 1)
 	check(w.S.speed == sp, "a normal player can't change the time speed")
 	w._on_cmd(1, "speed", 1)
+	check(w.S.speed == sp, "not even the host in player mode")
+	w._on_debug(1, "mode", true)
+	w._on_cmd(1, "speed", 1)
 	check(w.S.speed != sp, "you can on your own island")
 
 	# names belong to whoever first joined with them (secret key on their PC)
@@ -573,6 +576,7 @@ func _run() -> void:
 	check(w._join_player(53, "Cat", "key-cat") == "Cat" and w.S.players["Cat"].peer == 53, "owner reconnecting takes over the body")
 	w.admins = ["Cat", "Bob"]
 	sp = w.S.speed
+	w._on_debug(53, "mode", true)
 	w._on_cmd(53, "speed", 1)
 	check(w.S.speed != sp, "an admin listed in admins.txt can change the time speed")
 	sp = w.S.speed
@@ -633,6 +637,7 @@ func _run() -> void:
 	check(m.area_at(m.spawns[0]) != "", "the test HUD can name where a spawn is")
 	# the test-build jump key (server side)
 	ann.pos = m.test_ground
+	w._on_debug(1, "mode", true)
 	w._on_cmd(1, "tp", 3)
 	check(ann.pos.distance_to(m.spawns[3]) < 1.0, "test build: the jump command puts you at spawn S4")
 
@@ -775,6 +780,7 @@ func _check_points() -> void:
 	check(w.points["Sol"] == 0, "a normal player can't give themselves points")
 	w._join_player(1, "Hal")
 	w.my_name = "Hal"
+	w._on_debug(1, "mode", true)
 	w._on_cmd(1, "ap_give", 0)
 	var had: int = w.points[w.my_name]
 	w._on_cmd(1, "ap_give", 0)

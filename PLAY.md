@@ -21,9 +21,9 @@ The real island server is explained in `server/README.md`.
 | Space | step: quick dodge in your move direction (backwards if you stand still), costs stamina |
 | E / C / X | next to a downed survivor: rob / revive (4 s) / finish off (3 s, permanent death) |
 | Enter | talk (only people nearby see the bubble) |
-| T / Shift+T | time speed x1 / x10 / x60 / x600 (island admins and offline practice only) |
-| P / O | testing, host and admins only: +10 action points / points to 0 |
-| F1 | debug menu, host and admins only |
+| T / Shift+T | time speed x1 / x10 / x60 / x600 (admin mode only) |
+| P / O | testing, admin mode only: +10 action points / points to 0 |
+| F1 | player or admin mode, and the debug menu (host and admins only) |
 | K | skills: all 8 skills and what every level gives. Fishing levels 1-4 work now; the rest is the plan |
 | H (hold) | show controls, Esc back to menu |
 
@@ -53,7 +53,7 @@ Rules self-test: `Godot_v4.8-stable_win64_console.exe --headless --path "D:\Monk
 
 ## Debug menu (F1)
 
-For testing. It works for the host of an island (and offline practice) and for island admins; the host checks every request. Four tabs: **Player** (endless points, can't be hurt, walk through things, 10 slots, walking speed, fill or empty your bars, points, give), **Items** (any item, in alphabetical order with a search box, free building, remove a build), **World** (time speed and pause, time of day, refill or empty spots, a test survivor that stands still, guards, or attacks with quick or heavy hits, cheap (A) or expensive (B) prices for the whole island, info on screen, reset the island) and **Places** (teleport, map, beaches). "Debug on" shows while a cheat is active; **Turn all cheats off** ends them. Cheats never survive a restart. The online island can't be reset from the menu.
+For testing. It works for the host of an island (and offline practice) and for island admins; the host checks every request. The game always starts in **player mode**, where F1 shows only the switch and zoom, teleport and every testing key are off, the same as for anyone else. Switch to **admin mode** to use them; "ADMIN" shows on your own screen. Switching back ends your cheats (items you gave yourself stay), and the clock pause and test survivor once nobody is in admin mode. Four tabs: **Player** (endless points, can't be hurt, walk through things, 10 slots, walking speed, fill or empty your bars, points, give), **Items** (any item, in alphabetical order with a search box, free building, remove a build), **World** (time speed and pause, time of day, refill or empty spots, a test survivor that stands still, guards, or attacks with quick or heavy hits, cheap (A) or expensive (B) prices for the whole island, info on screen, reset the island) and **Places** (teleport, map, beaches). "Debug on" shows while a cheat is active; **Turn all cheats off** ends them. Cheats never survive a restart. The online island can't be reset from the menu.
 
 ## Tools and crafting
 - **B** opens what you can make without a table (fibre, flint axe, fishing rod) and every building. **E** on a crafting table opens planks, rope and the stone axe. Click a picture, then click the ground. **Tab** switches group.
