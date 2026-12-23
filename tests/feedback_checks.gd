@@ -32,6 +32,7 @@ func run(selftest) -> void:
 	_range()
 	_dry_grass()
 	_old_save()
+	_hover()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
@@ -144,3 +145,14 @@ func _old_save() -> void:
 	var st: Dictionary = T.WEAPONS.stone
 	check([br.reach, br.arc, br.wind, br.recover, br.damage] == [78.0, 70.0, 0.55, 0.40, 26.0], "a branch fights like the old stick")
 	check([st.reach, st.arc, st.wind, st.recover, st.damage] == [40.0, 90.0, 0.80, 0.60, 42.0], "a stone fights like the old rock")
+
+
+## Hovering opens a stash only where you could already see into it: standing next to it.
+func _hover() -> void:
+	_reset()
+	var at: Vector2 = ann.pos + Vector2(40, 0)
+	w.S.stashes.append({"id": 900, "pos": at, "owner": "Ann", "items": []})
+	var on := at + Vector2(0, -10)
+	check(w.hover_stash(ann.pos, on).get("id", 0) == 900, "the mouse on a stash beside you opens it")
+	check(w.hover_stash(ann.pos, at + Vector2(200, 0)).is_empty(), "the mouse away from it does not")
+	check(w.hover_stash(at + Vector2(T.INTERACT_RANGE + 5.0, 0), on).is_empty(), "nor can you look into it from further off")
