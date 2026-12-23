@@ -9,6 +9,7 @@ signal leave(reason: String)
 
 const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
+const PlaneLayout = preload("res://scripts/plane_layout.gd")
 const IslandMap = preload("res://scripts/island_map.gd")
 const CanopyShader = preload("res://scripts/canopy.gdshader")
 const SkillTree = preload("res://scripts/skill_tree.gd")
@@ -3032,7 +3033,11 @@ func _draw() -> void:
 	for th in here:
 		match th.def.look:
 			"grove_palm": things.append([th.pos.y, "palm", th])
-			"wreck": things.append([th.pos.y + 20, "wreck", th])
+			"wreck":   # each piece of the plane is sorted on its own, so you can walk between them
+				for piece in PlaneLayout.PIECES:
+					var line: float = -200.0 if piece[0] == "shadow" else piece[3] * Art.PLANE_UNIT
+					things.append([th.pos.y + line, "plane", th, piece])
+				things.append([th.pos.y + 80, "crates", th])
 	for st in S.stashes:
 		if near.has_point(st.pos):
 			things.append([st.pos.y, "stash", st])
@@ -3062,9 +3067,13 @@ func _draw() -> void:
 				_local(th[2].pos)
 				Art.bag(self, S.bags.has(th[2].name))
 				_local(Vector2.ZERO)
-			"wreck":
+			"plane":
 				_local(th[2].pos)
-				Art.wreck(self, Vector2.ZERO, _wreck_left(), clock)
+				Art.plane_piece(self, Vector2.ZERO, th[3], S.time < T.DAY, clock)
+				_local(Vector2.ZERO)
+			"crates":
+				_local(th[2].pos)
+				Art.wreck_crates(self, Vector2.ZERO, _wreck_left())
 				_local(Vector2.ZERO)
 			"stash":
 				_local(th[2].pos)
