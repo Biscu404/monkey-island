@@ -261,7 +261,7 @@ func _on_peer_disconnected(id: int) -> void:
 	p.want_strike = false
 	p.want_guard = false
 	p.buf = ""
-	Debug.clear(self, p)
+	Debug.set_mode(self, p, false)
 	if p.cs in ["guard", "wind"]:
 		p.cs = ""
 	_tell_all("%s fell asleep." % p.name)
@@ -344,7 +344,7 @@ func cl_welcome(nm: String, admin: bool) -> void:
 	if nm != wanted_name:
 		_toast("Someone else already owns the name %s here, so you're %s." % [wanted_name, nm])
 	if admin:
-		_toast("You're an island admin: T / Shift+T changes the time speed for everyone.")
+		_toast("You're an island admin: F1 switches admin mode on.")
 
 
 var kicked := ""
@@ -409,8 +409,7 @@ func _on_teleport(peer: int, at: Vector2) -> void:
 	var p := _player_of(peer)
 	if p.is_empty() or p.asleep or p.down or not at.is_finite():
 		return
-	if not _is_admin(p.name, peer):
-		_tell(p, "Only an island admin can teleport.")
+	if not _may_cheat(p, peer, "Only an island admin can teleport."):
 		return
 	var to: Vector2 = map.near_walkable(at, 60.0)   # water or rock: the closest ground, up to about 2,400 units away
 	if not map.walkable(to):
@@ -439,10 +438,15 @@ func _on_debug(peer: int, what: String, arg: Variant) -> void:
 	var p := _player_of(peer)
 	if p.is_empty() or p.asleep:
 		return
-	if not _is_admin(p.name, peer):
-		_tell(p, "Only the host or an island admin can use the debug menu.")
+	var refusal := "Only the host or an island admin can use the debug menu."
+	if what == "mode":   # the one request that works in player mode
+		if not _is_admin(p.name, peer):
+			_tell(p, refusal)
+		elif arg is bool:
+			Debug.set_mode(self, p, arg)
 		return
-	Debug.run(self, p, what, arg)
+	if _may_cheat(p, peer, refusal):
+		Debug.run(self, p, what, arg)
 
 
 # =====================================================================
@@ -525,7 +529,7 @@ func _load_save() -> void:
 		S.erase("paused")
 		Debug.remove_dummies(self)
 		for p in S.players.values():
-			Debug.clear(self, p)
+			Debug.set_mode(self, p, false)
 		if not S.has("corpses"):
 			S["corpses"] = []
 		if not S.has("legacy"):
@@ -610,6 +614,7 @@ func _join_player(peer: int, want: String, key := "") -> String:
 		p["seen"] = S.time
 		p.peer = peer
 		p.input = Vector2.ZERO
+		Debug.set_mode(self, p, false)   # every visit starts in player mode
 		_combat_init(p)
 		_tell_all("%s woke up." % nm)
 	else:
@@ -647,7 +652,18 @@ func _spawn_pos() -> Vector2:
 	return map.near_walkable(base + Vector2(randf_range(-120, 120), randf_range(-120, 120)))
 
 
-## Admins may change the time speed. The local player on your own island always can.
+## Every testing key and button: you must be allowed to (below) and have admin mode switched on.
+func _may_cheat(p: Dictionary, peer: int, refusal: String) -> bool:
+	if not _is_admin(p.name, peer):
+		_tell(p, refusal)
+		return false
+	if not p.get("admin_mode", false):
+		_tell(p, "Switch to admin mode first (F1).")
+		return false
+	return true
+
+
+## Who may switch admin mode on. The local player on your own island always can.
 ## On the server: a name listed in server/admins.txt, and only once that name is tied
 ## to a secret key (so nobody else can play under it).
 func _is_admin(nm: String, peer := 0) -> bool:
@@ -1345,8 +1361,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 		return   # busy fighting
 	match cmd:
 		"tp":
-			if not _is_admin(p.name, peer):
-				_tell(p, "Only an island admin can jump between spawns.")
+			if not _may_cheat(p, peer, "Only an island admin can jump between spawns."):
 				return
 			if T.TEST_BUILD and not map.spawns.is_empty():
 				p.pos = map.spawns[posmod(arg, map.spawns.size())]
@@ -1494,14 +1509,12 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			_start(p, "give", T.TIME_GIVE, "Giving to %s" % q.name, {"to": q.name, "slot": i})
 			_tell(q, "%s is handing you %s..." % [p.name, _a(p.slots[i].type)])
 		"ap_give", "ap_zero":
-			if not _is_admin(p.name, peer):
-				_tell(p, "Only an island admin can change points.")
+			if not _may_cheat(p, peer, "Only an island admin can change points."):
 				return
 			points[p.name] = int(points.get(p.name, 0)) + T.AP_TEST_GRANT if cmd == "ap_give" else 0
 			_tell(p, "Test: you now have %d points." % points[p.name])
 		"speed":
-			if not _is_admin(p.name, peer):
-				_tell(p, "Only an island admin can change the time speed.")
+			if not _may_cheat(p, peer, "Only an island admin can change the time speed."):
 				return
 			var i := T.SPEEDS.find(S.speed)
 			var step := -1 if arg < 0 else 1
@@ -2548,6 +2561,7 @@ func _debug_jump() -> void:
 			me.pos = map.near_walkable(Vector2(float(xy[0]), float(xy[1])) * map.scale)
 	disp[my_name] = me.pos
 	if OS.get_cmdline_user_args().has("--map-view"):
+		_on_debug(1, "mode", true)
 		_set_zoom(_zoom_whole())
 
 
@@ -2715,8 +2729,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_C: _send_cmd("revive")
 		KEY_X: _send_cmd("finish")
 		KEY_T:
-			if is_host or is_admin:
+			if admin_on():
 				_send_cmd("speed", -1 if event.shift_pressed else 1)
+			elif may_admin():
+				_toast("Switch to admin mode first (F1).")
 			else:
 				_toast("Only island admins can change the time speed.")
 		KEY_M:
@@ -2817,7 +2833,7 @@ func _press_e() -> void:
 
 ## The F1 menu is for whoever may use it: the host of a test island, and admins.
 func toggle_debug() -> void:
-	if not can_zoom():
+	if not may_admin():
 		_toast("Only the host or an island admin has the debug menu.")
 		return
 	if debug_ui == null:
@@ -2834,7 +2850,7 @@ func toggle_map() -> void:
 
 
 func jump_beach(step: int) -> void:
-	if T.TEST_BUILD and disp.has(my_name) and not map.spawns.is_empty():
+	if T.TEST_BUILD and admin_on() and disp.has(my_name) and not map.spawns.is_empty():
 		_send_cmd("tp", posmod(map.nearest_spawn(disp[my_name]) + step, map.spawns.size()))
 		walk_state = 0
 
@@ -3192,9 +3208,19 @@ func _draw_far(view: Rect2) -> void:
 		draw_set_transform(Vector2.ZERO)
 
 
-## Zooming out is for admins (and whoever hosts), like the time speed.
-func can_zoom() -> bool:
+## Whoever may switch admin mode on: the host of an island, and admins.
+func may_admin() -> bool:
 	return is_host or is_admin
+
+
+## Is admin mode on for this screen? The host's copy of the island says so (p.admin_mode).
+func admin_on() -> bool:
+	return may_admin() and S.get("players", {}).get(my_name, {}).get("admin_mode", false)
+
+
+## Zooming out (and clicking the map to teleport) is for admin mode.
+func can_zoom() -> bool:
+	return admin_on()
 
 
 ## The zoom at which the whole island fits on the screen.
@@ -3212,6 +3238,8 @@ func _set_zoom(z: float) -> void:
 func _zoom_tick(dt: float, me: Vector2) -> void:
 	if not can_zoom():
 		zoom_target = ZOOM_PLAY
+		zoom_now = ZOOM_PLAY   # no gliding over the island on the way down
+		dbg_info = false
 	zoom_now = exp(lerpf(log(zoom_now), log(zoom_target), 1.0 - exp(-12.0 * dt)))
 	if absf(zoom_now - zoom_target) < zoom_target * 0.002:
 		zoom_now = zoom_target
@@ -3566,6 +3594,8 @@ func _draw_hud() -> void:
 	var me: Dictionary = S.players[my_name]
 	if S.ap_on:
 		_draw_points()
+	if admin_on():
+		_pill(hud, Vector2(70, _debug_y()), "ADMIN", T.ADMIN_LABEL_SIZE, T.ADMIN_LABEL_COLOR)
 
 	if zoom_now < ZOOM_SIMPLE:   # the map view: nothing in the way but how to get back
 		Art.text(hud, Vector2(size.x / 2.0, size.y - 16), "Click to teleport     M  back to your survivor     mouse wheel or - =  zoom", 13, Color.WHITE)
@@ -3593,7 +3623,7 @@ func _draw_hud() -> void:
 		Art.text(hud, Vector2(size.x - 129, 82 + (22 if show_ip else 0)), "Hold H to see the keys", 12, Color.WHITE)
 	Art.text(hud, Vector2(size.x - 129, 38), clock_s, 18, Color.WHITE)
 	var speed_s := "Time paused" if S.get("paused", false) else "Time speed x%s" % DebugMenu.speed_text(S.speed)
-	Art.text(hud, Vector2(size.x - 129, 60), speed_s + ("  (T)" if is_host or is_admin else ""), 13, Color("ffe7a3"))
+	Art.text(hud, Vector2(size.x - 129, 60), speed_s + ("  (T)" if admin_on() else ""), 13, Color("ffe7a3"))
 	if show_ip:
 		Art.text(hud, Vector2(size.x - 129, 82), "Friends join: " + (ips if ips != "" else "your IP"), 12, Color("b8f0ff"))
 
@@ -3694,14 +3724,16 @@ func _draw_hud() -> void:
 		"X beside a campfire or wall: break it",
 			"Enter  talk (only people nearby hear you)",
 			"K  skills",
-			"T  time speed (admins)     hold H  this help     Esc  menu",
+			"hold H  this help     Esc  menu",
 		]
 		if T.TEST_BUILD and map.spawns.size() > 1 and can_zoom():
 			lines.append("J / Shift+J  jump between spawns (test build)")
 		if can_zoom():
 			lines.append("M  map (click it to teleport)   wheel or - =  zoom (admins)")
 		if can_zoom():
-			lines.append("F1  debug menu (host and admins)")
+			lines.append("T  time speed (admins)")
+		if may_admin():
+			lines.append("F1  player or admin mode (host and admins)")
 		if S.ap_on:
 			lines.insert(2, "Fishing, chopping and building cost points. Fighting is free.")
 			if can_zoom():
@@ -3712,9 +3744,14 @@ func _draw_hud() -> void:
 			hud.draw_string(ThemeDB.fallback_font, r.position + Vector2(14, 24 + i * 19), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 
 
+## Where the "ADMIN" label sits, with the "Debug on" sign and the info box under it.
+func _debug_y() -> float:
+	return 222.0 if S.ap_on else 150.0
+
+
 ## The "Debug on" sign, and what the debug menu's info switch shows.
 func _draw_debug_hud(me: Dictionary) -> void:
-	var y := 222.0 if S.ap_on else 150.0
+	var y := _debug_y() + (28.0 if admin_on() else 0.0)
 	if Debug.active(S, me):
 		_pill(hud, Vector2(70, y), "Debug on", 16, Color("ff8a80"))
 		y += 28.0

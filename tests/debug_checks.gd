@@ -60,17 +60,19 @@ func run(selftest) -> void:
 	bob = w.S.players["Bob"]
 	bob.peer = 0
 	_not_for_players()
+	_player_mode()
 	_player()
 	_items()
 	_world()
 	_all_off()
 	_saving()
 	_reset()
+	_leaving()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
 
-const EVERY := [["god", true], ["ap", true], ["walk", 10], ["ten", true], ["noclip", true], ["free", true],
+const EVERY := [["mode", true], ["god", true], ["ap", true], ["walk", 10], ["ten", true], ["noclip", true], ["free", true],
 	["need", ["food", false]], ["give", ["log", 10]], ["remove_build", null], ["time", 600.0], ["pause", true],
 	["hour", 23], ["spots", false], ["dummy", true], ["reset", null], ["all_off", null]]
 
@@ -81,6 +83,8 @@ func _not_for_players() -> void:
 	for c in EVERY:
 		w._on_debug(62, c[0], c[1])
 	check(var_to_str(w.S) == before, "debug: a normal player can't use any of it")
+	dbg("mode", true)
+	before = var_to_str(w.S)
 	dbg("nonsense", true)
 	dbg("give", ["stick", 1])
 	dbg("give", "log")
@@ -88,6 +92,39 @@ func _not_for_players() -> void:
 	dbg("time", 5000.0)
 	dbg("need", ["luck", true])
 	check(var_to_str(w.S) == before, "debug: nonsense from the host changes nothing either")
+
+
+## The game starts in player mode: the host is refused like anyone else until they switch admin mode on.
+func _player_mode() -> void:
+	dbg("mode", false)
+	_reset_people()
+	w.points["Ann"] = 10
+	var before := var_to_str(w.S)
+	for c in EVERY:
+		if c[0] != "mode":
+			dbg(c[0], c[1])
+	w._on_teleport(1, w.map.test_ground + Vector2(200, 0))
+	w._on_cmd(1, "tp", 1)
+	w._on_cmd(1, "speed", 1)
+	w._on_cmd(1, "ap_give", 0)
+	w._on_cmd(1, "ap_zero", 0)
+	check(var_to_str(w.S) == before and w.points["Ann"] == 10, "mode: in player mode no testing key or button does anything")
+	dbg("mode", "yes")
+	check(not ann.get("admin_mode", false), "mode: nonsense doesn't switch it on")
+
+	dbg("mode", true)
+	check(ann.admin_mode and not bob.get("admin_mode", false), "mode: admin mode is yours alone")
+	w._on_teleport(1, ann.pos + Vector2(100, 0))
+	check(ann.pos != w.map.test_ground, "mode: and then you can teleport")
+
+	_reset_people()
+	w.S.ground.clear()
+	for c in [["god", true], ["ap", true], ["walk", 10], ["ten", true], ["noclip", true], ["free", true], ["pause", true], ["dummy", true], ["give", ["log", 1]]]:
+		dbg(c[0], c[1])
+	dbg("mode", false)
+	check(not Debug.active(w.S, ann) and not ann.has("dbg") and not w.S.has("paused") and not w.S.players.has(Debug.DUMMY) and ann.slots.size() == T.HAND_SLOTS, "mode: player mode switches running cheats off")
+	check(ann.slots[0] != null and ann.slots[0].type == "log", "mode: what you gave yourself stays")
+	dbg("mode", true)
 
 
 func _player() -> void:
@@ -286,17 +323,46 @@ func _saving() -> void:
 	check(w.S.ground.any(func(g): return g.item.type == "rope"), "debug: what was in the extra slots is on the ground")
 	ann.asleep = false
 	ann.peer = 1
+	dbg("mode", true)
 	dbg("god", true)
 	w.peer_names[63] = "Bob"
 	w.admins = ["Bob"]
 	w.keys["Bob"] = "k"
 	bob.asleep = false
 	bob.peer = 63
+	w._on_debug(63, "mode", true)
 	w._on_debug(63, "god", true)
 	check(bob.dbg.god, "debug: a named admin can use it")
 	w._on_peer_disconnected(63)
 	check(not bob.has("dbg"), "debug: leaving switches your cheats off")
 	dbg("all_off")
+	w.admins = []
+
+
+## Admin mode ends when you leave or the island restarts, and island-wide cheats end with the last admin.
+func _leaving() -> void:
+	_reset_people()
+	dbg("mode", true)
+	w.peer_names[63] = "Bob"
+	w.admins = ["Bob"]
+	w.keys["Bob"] = "k"
+	bob = w.S.players["Bob"]
+	bob.asleep = false
+	bob.peer = 63
+	w._on_debug(63, "mode", true)
+	dbg("pause", true)
+	dbg("mode", false)
+	check(w.S.get("paused", false), "mode: another admin still in admin mode keeps the clock paused")
+	w._on_peer_disconnected(63)
+	check(not bob.get("admin_mode", false) and not w.S.has("paused"), "mode: the last admin leaving ends admin mode and the pause")
+	w._join_player(63, "Bob", "k")
+	check(not bob.get("admin_mode", false), "mode: you come back in player mode")
+	dbg("mode", true)
+	w._save()
+	w._load_or_new()
+	ann = w.S.players["Ann"]
+	bob = w.S.players["Bob"]
+	check(not ann.get("admin_mode", false), "mode: a restarted island starts in player mode")
 	w.admins = []
 
 
@@ -307,8 +373,10 @@ func _reset() -> void:
 	ann.xp = {"fishing": 500}
 	w.points["Ann"] = 3
 	var next_id: int = w.S.next_id
+	dbg("mode", true)
 	dbg("reset")
 	ann = w.S.players["Ann"]
+	check(ann.admin_mode, "mode: resetting the test island keeps you in admin mode")
 	check(w.S.builds.is_empty() and w.S.time < T.DAY and ann.xp.is_empty() and w.points["Ann"] == T.AP_START and ann.slots == [null, null], "debug: reset gives a fresh island")
 	check(w.S.players.size() == w.peer_names.size() and w.S.players.has("Ann") and w.S.next_id >= next_id and w.S.island == "small", "debug: with you on it")
 	w.dedicated = true

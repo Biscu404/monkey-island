@@ -272,6 +272,7 @@ func _debug() -> void:
 	bob.asleep = true
 	ann.asleep = false
 	ann.peer = 1
+	w._on_debug(1, "mode", true)
 	w._on_debug(1, "dummy_mode", "guard")
 	var d: Dictionary = w.S.players.get(Debug.DUMMY, {})
 	check(not d.is_empty() and d.dummy_mode == "guard", "choosing what it does places it too")
@@ -386,6 +387,7 @@ func _building() -> void:
 		"crafting_table": {"log": 4, "fibre": 2}, "log_wall": {"log": 5, "rope": 2}, "chest": {"plank": 8, "rope": 2, "resin": 2}}
 	check(w.S.prices == "A" and cheap.keys().all(func(k): return w.cost_of(k) == cheap[k]), "prices A, the cheap ones, are the default")
 	b = _place("log_wall")
+	w._on_debug(1, "mode", true)
 	w._on_debug(1, "prices", "B")
 	check(dear.keys().all(func(k): return w.cost_of(k) == dear[k]), "prices B from the debug menu")
 	check(b.cost == cheap.log_wall and w.missing_text(b) == "log 0/3 · rope 0/1", "a blueprint keeps the price it was placed with")
