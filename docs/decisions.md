@@ -37,7 +37,7 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - All bridges are natural (fallen trees, stepping stones), not pirate-built. Crossings are spread enough. Fishing spots are patches of bubbling water by the shore, no piers or pontoons. Moving fish: later.
 - Size: at least 40x today's island; the schematic measures about 215x (about 265x with the new north region). Size is one scale number applied to all coordinates; the recommended start is about 64x (NOT yet decided).
 - Water: springs keep flowing on their own; the waterfall pool empties if many drink and refills with rain; bottles can run out; seawater is undrinkable. Containers by use: coconut shell 2 sips, tin can 4, turtle shell (bowl, also for soup); containers placed outside catch rain; a well comes later.
-- Crafting: a dedicated crafting table. Building: open the crafting wheel, pick a blueprint, place the outline on the ground, bring materials into it. The materials list "looks good for now"; to be discussed separately.
+- Crafting and building: replaced on 2026-12-23 by one blueprint system (see that section below). The materials list "looks good for now"; to be discussed separately.
 
 ## Full-size island test build (2026-12-22; details in full-island.md)
 - Normal walk speed is 130 u/s (was 150). The map scale is one number, `T.MAP_SCALE` = 3.984802, so S1 to S4 along the trail is 93,600 units = 12 minutes. Biscu judges the size by walking it in the test build.
@@ -57,3 +57,9 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Biscu likes animals, and wants walkable mountains and bases on different heights. The designs for both are still proposals.
 - ChatGPT does the art; Claude does the programming.
 - Build order: the 8 steps in game-doc.md section 14.
+
+## 2026-12-23: one crafting system
+- Biscu: the crafting wheel and dragging items onto each other are one system now. Everything starts as a blueprint that fills in as things are dragged onto it. The wheel is gone.
+- Biscu: it must be clear what needs the crafting table and what is made in your hands, and the notebook only shows what you have discovered.
+- As built (Biscu has not confirmed these after playing): only planks and rope need the table; everything else small is made in your hands; buildings are picked in the notebook (B) and placed as an outline on the ground; right click takes a half-made thing apart; a new survivor starts with an empty notebook.
+- The full recipe list is in PLAY.md under "Making things"; the numbers are in `RECIPES` and `BUILDS` in `scripts/tune.gd`.

@@ -368,13 +368,13 @@ Why B and not now: it only works once there's a sickness to fear, and the first 
 
  | Stone | The first tool material | Mountains, riverbed, beach | Plenty | Knap a sharp stone, throw, hammer, fire ring | Later
 
- | Sharp stone | The do-everything tool | Crafting table: stone + stone | Wears out | Gut fish (keeps longer), open coconuts fast, skin, cut vines, weak weapon | Later
+ | Sharp stone | The do-everything tool | stone + stone | Wears out | Gut fish (keeps longer), open coconuts fast, skin, cut vines, weak weapon | Later
 
  | Vines and rope | Binding things together | Forests, Gathering | Medium | Raft, snares, climb cliffs, tie a stash shut (slower to open) | Later
 
- | Spear | Reach | Crafting table: wood + sharp stone | Wears out | Spearfish in the shallows, hunt boar, weapon with reach | Later
+ | Spear | Reach | wood + sharp stone | Wears out | Spearfish in the shallows, hunt boar, weapon with reach | Later
 
- | Torch | Carry fire into the dark | Crafting table: wood + fronds, lit at a fire | Burns out | Light, start a fire elsewhere, scare animals, signal | Later
+ | Torch | Carry fire into the dark | In your hands: branch + resin + dry grass + fibre, lit at a fire | Burns out | Light, start a fire elsewhere, scare animals, signal | Built
 
  | Scrap metal | Reward for searching plane sections hard | Plane sections, Scavenging | One-time, some debris | Knife, cooking pot (boil water), signal mirror | Later
 
@@ -403,21 +403,14 @@ Why B and not now: it only works once there's a sickness to fear, and the first 
 
  | First-aid kit | Makes a medic valuable | Cockpit, rare | Heal others, later revive | Later
 
-## Crafting and building: a crafting table, and blueprints you fillDecided
+## Crafting and building: blueprints you fill
 
-Biscu's decision: tools are made at a dedicated crafting table or space. Structures are built in four steps:
+Changed on 2026-12-23: one system for everything, described in PLAY.md under "Making things". Every made thing starts as a blueprint that fills in as you drag things onto it.
 
-## 1. Open the wheel
-A small crafting wheel of blueprints.
-
-## 2. Pick a blueprint
-For example a campfire, a crafting table or a shelter.
-
-## 3. Place the outline
-A see-through outline goes on the ground and shows what it still needs.
-
-## 4. Bring materials
-Add them to the outline until it's built.
+- **In your hands:** drag one held item onto another. This is how tools are made, the torch and both axes included.
+- **On the crafting table:** only planks and rope.
+- **On the ground:** pick a building in the notebook (B), click the ground, then drag the materials onto the outline.
+- **The notebook** only shows what you have discovered.
 
 Why this fits so well: with only 2 hands, a big build takes many trips, or friends carrying with you. That is a built-in reason to need others. The Forest builds the same way: pick a building from its survival book, mark where it goes, and the frame shows the resources it still needs.
 
@@ -436,7 +429,7 @@ Nobody leaves a build half done; big builds may never happen.
 Simple.
 Loses the best part: friends helping.
 
-First playable: the wheel holds just the campfire (outline, then add wood). The crafting table and its recipes come with the materials talk.
+Built since: the campfire, the crafting table and more buildings, all picked from the notebook.
 
 ## Areas: each has a reason to go and a cost
 
@@ -520,7 +513,7 @@ Easy prey for anyone hostile.
 
 - Volcano, pirate ship, jungle, islets, mangrove, grotto, climbable mountains
 
-- Crafting table and its recipes, more blueprints, sharp stone, spear, torch, rope, raft, boat crossing
+- More recipes and blueprints, sharp stone, spear, raft, boat crossing
 
 - Fronds, stone, scrap, cloth, obsidian, hide
 
