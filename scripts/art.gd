@@ -96,7 +96,7 @@ const BUILD_PARTS := {
 	"fibre": [["vine", 1], ["palm_leaf", 1]],
 	"rope": [["fibre", 1], ["fibre", 2], ["fibre", 3]],
 	"plank": [["log", 1]],
-	"stone_axe": [["branch", 1], ["stone", 1], ["fibre", 1]],
+	"stone_axe": [["branch", 1], ["stone", 1], ["rope", 1]],
 	"flint_axe": [["branch", 1], ["flint", 1], ["fibre", 1]],
 	"fishing_rod": [["branch", 1], ["fibre", 1]],
 	"torch": [["branch", 1], ["resin", 1], ["dry_grass", 1], ["fibre", 1]],
@@ -381,13 +381,63 @@ static func smoke(ci: CanvasItem, p: Vector2, t: float) -> void:
 static var _layers := {}   # file -> texture, for unfinished builds
 
 
-## A part or the outline of an unfinished build, placed exactly like the finished picture of that kind.
-static func build_layer(ci: CanvasItem, p: Vector2, kind: String, file: String, tint := Color.WHITE) -> void:
+static func _layer(file: String) -> Texture2D:
 	if not _layers.has(file):   # kept here: a texture nothing holds is freed before it is drawn (white square)
 		_layers[file] = load("res://art/builds/%s.png" % file)
-	var tex: Texture2D = _layers[file]
+	return _layers[file]
+
+
+## A part or the outline of an unfinished build, placed exactly like the finished picture of that kind.
+static func build_layer(ci: CanvasItem, p: Vector2, kind: String, file: String, tint := Color.WHITE) -> void:
+	var tex := _layer(file)
 	var size := tex.get_size() * 2.0
 	ci.draw_texture_rect(tex, Rect2((p + Vector2(-size.x / 2.0, BUILD_FOOT[kind] - size.y)).round(), size), false, tint)
+
+
+## An item as it is: a half-made one shows as its blueprint, filled in as far as it has got.
+static func thing(ci: CanvasItem, p: Vector2, it: Dictionary, s := 1.0) -> void:
+	if it.type == "unfinished":
+		half_made(ci, p, it.of, it.cost, it.need, s)
+	else:
+		item(ci, p, it.type, s)
+
+
+const BLUEPRINT := Color(1.6, 1.35, 0.25, 0.3)     # what is still missing: a faint yellow ghost
+const BLUEPRINT_IN := Color(1.5, 1.25, 0.35, 0.8)  # what is in: yellow and still see-through, so it never looks finished
+
+
+## The thing being made as a yellow ghost, filled in part by part.
+static func half_made(ci: CanvasItem, p: Vector2, id: String, cost: Dictionary, need: Dictionary, s := 1.0) -> void:
+	var tex: Texture2D = ITEM_ART[id]
+	var size := tex.get_size() * 1.15 * s
+	var box := Rect2(p - size / 2.0, size)
+	ci.draw_texture_rect(tex, box, false, BLUEPRINT)
+	for file in part_files(id, cost, need):
+		ci.draw_texture_rect(_layer(file), box, false, BLUEPRINT_IN)
+	if BUILD_PARTS.has(id):
+		ci.draw_texture_rect(_layer(id + "_outline"), box, false, Color(1.2, 1.0, 0.4))
+
+
+## The part pictures of `id` that are filled in, back to front. `need` is what is still missing of `cost`.
+static func part_files(id: String, cost: Dictionary, need: Dictionary) -> Array:
+	var out: Array = []
+	var pictures: Array = BUILD_PARTS.get(id, [])
+	for part in pictures:
+		var k: String = part[0]
+		var count := pictures.filter(func(x): return x[0] == k).size()   # pictures of this material
+		var put_in: int = cost.get(k, 0) - need.get(k, 0)
+		if put_in > 0 and part[1] <= ceili(put_in * count / float(cost[k])):
+			out.append("%s_part_%s_%d" % [id, k, part[1]])
+	return out
+
+
+const CHARCOAL_PILE := preload("res://art/builds/charcoal_pile.png")
+
+
+## The black pile left in a campfire that burned out, standing on the origin.
+static func charcoal_pile(ci: CanvasItem) -> void:
+	var size := CHARCOAL_PILE.get_size() * 2.0
+	ci.draw_texture_rect(CHARCOAL_PILE, Rect2((Vector2(-size.x / 2.0, 10.0 - size.y)).round(), size), false)
 
 
 static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:

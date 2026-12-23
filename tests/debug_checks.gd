@@ -198,7 +198,7 @@ func _items() -> void:
 	check(ann.slots[0].type == "stone_axe" and ann.slots[0].uses == T.TOOLS.stone_axe.uses, "debug: give a tool, ready to use")
 	dbg("give", ["log", 10])
 	check(ann.slots[1].type == "log" and w.S.ground.size() == 9, "debug: what doesn't fit lands at your feet")
-	check(Debug.item_list().size() == T.ITEMS.size() and Debug.item_list().all(func(k): return T.ITEMS.has(k)) and not Debug.item_list().has("stick") and not Debug.item_list().has("rock"), "debug: the list is every item in the game, no stick or rock")
+	check(Debug.item_list().size() == T.ITEMS.size() - 1 and Debug.item_list().all(func(k): return T.ITEMS.has(k)) and not Debug.item_list().has("stick") and not Debug.item_list().has("rock"), "debug: the list is every item in the game, no stick or rock")
 	check(Debug.places(w.map).any(func(p): return p.pos.distance_to(w.map.wreck) < 80.0), "debug: the wreck is in the list of places")
 
 	_reset_people()
@@ -212,8 +212,6 @@ func _items() -> void:
 	check(w.S.builds.size() == 1 and w.S.builds[0].done, "debug: free building finishes a campfire at once")
 	w._on_build(1, "leaf_stash", ann.pos + Vector2(-90, 0))
 	check(w.S.stashes.size() == 1, "debug: a stash too")
-	w._on_build(1, "plank", ann.pos + Vector2(0, 90))
-	check(w.S.ground.size() == T.BUILDS.plank.makes, "debug: and items, with no crafting table")
 	dbg("free", false)
 
 	w.S.stashes[0].items.append({"type": "can", "born": 0.0})

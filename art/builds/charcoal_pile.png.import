@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0ab3t5et0gbi"
-path="res://.godot/imported/stone_axe_part_fibre_1.png-2e588cd31f2f4444672447f53529b5f1.ctex"
+uid="uid://v5mtt82dv6ko"
+path="res://.godot/imported/charcoal_pile.png-7225625fc3cbb5ea752dfdfa019ac6e2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/builds/stone_axe_part_fibre_1.png"
-dest_files=["res://.godot/imported/stone_axe_part_fibre_1.png-2e588cd31f2f4444672447f53529b5f1.ctex"]
+source_file="res://art/builds/charcoal_pile.png"
+dest_files=["res://.godot/imported/charcoal_pile.png-7225625fc3cbb5ea752dfdfa019ac6e2.ctex"]
 
 [params]
 

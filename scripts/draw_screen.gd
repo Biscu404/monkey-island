@@ -47,7 +47,7 @@ func show_picture(of: String, pic, write: bool, pen_left: int, pen_dye: int, msg
 	if not visible:
 		erasing = false
 		world._release_combat()
-		world.build_mode = ""
+		world._close_crafting()
 		world.drag_from = -1
 	key = of
 	picture = pic

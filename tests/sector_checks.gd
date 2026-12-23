@@ -165,8 +165,6 @@ func _no_build() -> void:
 	var free: Vector2 = m.near_walkable(m.spawns[0] + Vector2(T.NO_BUILD_BEACH + 250.0, 0))
 	p.pos = free + Vector2(0, 40)
 	t.check(not w.place_error(p, "campfire", free).begins_with("You can't build here"), "building is fine a little further off")
-	p.pos = m.spawns[0]
-	t.check(w.place_error(p, "fibre", m.spawns[0] + Vector2(40, 0)) == "", "making an item on the start beach is allowed")
 	w.peer_names.erase(300)
 
 

@@ -24,6 +24,7 @@ PAL = {
     "m": "8c5c32", "n": "bd8c3e", "b": "e2bc62",   # dry grass
     "N": "bab29a", "v": "dbd3bc", "B": "f4eeda",   # white
     "P": "8a4a34", "Q": "b26744", "R": "d08a60",   # clay
+    "K": "1c1a19", "J": "46413d",   # charcoal
     "Z": "2a4a58", "X": "386572", "C": "4c8886", "V": "79aea2", "M": "c4e6d6",   # water
 }
 C = {k: h(v) for k, v in PAL.items()}
@@ -259,6 +260,12 @@ def binding():
     return p
 
 
+def rope_binding():   # the stone axe is tied with rope: thicker, rope-coloured turns
+    p = P(16, 16)
+    p.line([(8, 4), (11, 7)], "w").line([(7, 5), (10, 8)], "e").line([(9, 3), (12, 6)], "q").line([(6, 6), (9, 9)], "q")
+    return p
+
+
 def rod_pole():
     p = P(16, 16)
     p.line([(2, 14), (12, 2)], "2").line([(2, 13), (11, 2)], "3").line([(2, 14), (4, 12)], "1", 2)
@@ -285,6 +292,11 @@ PARTS["flint_axe"] = {"branch_1": handle(), "flint_1": axe_head("c", "x", "z"), 
 PARTS["fishing_rod"] = {"branch_1": rod_pole(), "fibre_1": rod_line()}
 for k in ("stone_axe", "flint_axe", "fishing_rod"):
     save("items/" + k, layered(*PARTS[k].values()))
+
+
+# the finished stone axe keeps its picture; its blueprint ties it with rope, which is what goes in
+del PARTS["stone_axe"]["fibre_1"]
+PARTS["stone_axe"]["rope_1"] = rope_binding()
 
 
 def torch_stick():
@@ -938,6 +950,11 @@ for kind, parts in PARTS.items():
                                     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                 line.putpixel((x, y), BLUEPRINT)
     save("builds/%s_outline" % kind, line)
+
+# the black pile left in a campfire that burned out: drag it into a slot
+save("builds/charcoal_pile", grid([
+    "................", "................", "......KK........", ".....KJJK.KK....", "...KKKJJKKJJK...",
+    "..KJJKKKKJaJKK..", ".KJaJKKKJKKKKKK.", ".KKKKKKKKKKKKKK.", "..K.KKKKKKKK.K.."]))
 
 # ---------------------------------------------------------------- ground grain and water (both repeat without a seam)
 rng = random.Random(8)
