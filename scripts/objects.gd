@@ -33,8 +33,8 @@ const KINDS := {
 	"water_mark": {"look": "water", "use": "water", "res": "water", "clear": 90.0},       # the other planned drinking spots
 	"berry_bush": {"look": "berries", "use": "berries", "res": "berries", "clear": 90.0},
 	"wreck": {"look": "wreck", "use": "wreck", "reach": 40.0, "clear": 280.0, "build_gap": T.STASH_GAP + 50.0},
-	"loose_stick": {"look": "item", "item": "stick"},
-	"loose_rock": {"look": "item", "item": "rock"},
+	"loose_branch": {"look": "item", "item": "branch"},
+	"loose_stone": {"look": "item", "item": "stone"},
 	"stash": {"look": "stash", "use": "stash", "built": true},   # built by survivors, never placed
 	"campfire": {"look": "build", "built": true},
 	"leaf_wall": {"look": "build", "built": true},

@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 11                # 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 12                # 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -52,10 +52,7 @@ const ITEMS := {
 	# cooked on a campfire. A raw fish feeds 70% of a cooked one.
 	"cooked_fish": {"label": "Cooked fish", "food": 25.0, "water": 0.0, "spoil_days": 1.0},
 	"cooked_big_fish": {"label": "Cooked big fish", "food": 50.0, "water": 0.0, "spoil_days": 1.0},
-	# Test weapons: not food. Any other held item fights like a fist (see WEAPONS / FIST).
-	"stick": {"label": "Stick", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
-	"rock": {"label": "Rock", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
-	# Building materials (see MATERIALS below).
+	# Building materials (see MATERIALS below). A branch and a stone are weapons too (see WEAPONS).
 	"branch": {"label": "Branch", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"stone": {"label": "Stone", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"palm_leaf": {"label": "Palm leaf", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
@@ -63,6 +60,7 @@ const ITEMS := {
 	"moss": {"label": "Moss", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"dry_grass": {"label": "Dry grass", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
+const RENAMED_ITEMS := {"stick": "branch", "rock": "stone"}   # old saves are converted when they load
 const COOKS_INTO := {"fish": "cooked_fish", "big_fish": "cooked_big_fish"}
 
 # --- Materials: picked up by hand, free of action points, one per slot ---------
@@ -102,7 +100,10 @@ const BUILDS := {
 	"leaf_stash": {"label": "Leaf stash", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false},
 	"leaf_wall": {"label": "Leaf wall", "points": 1, "cost": {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1}, "gap": 16.0, "breakable": true},
 }
-const BUILD_REACH := 90.0           # how far from your feet an outline can be placed
+const BUILD_REACH := 135.0          # how far from your feet an outline can be placed
+const BUILD_COUNT_RANGE := 110.0    # this close to an outline shows what it still needs
+const ITEM_NAME_SECS := 1.2         # an item's name after you press its slot number
+const FIGHT_LINE_SECS := 4.0        # "Fighting with" stays this long after the last strike, block or hit
 const WALL_SIZE := 32.0             # walls snap to squares this big, so a line has no gaps
 const WALL_BLOCK := 18.0            # half the side of what a wall blocks
 const TIME_ADD := 0.8               # putting one material into an outline, or a branch on a fire
@@ -163,8 +164,8 @@ const STASH_GAP := 70.0             # min distance from other props
 # the hit lands, recover = time after the hit before you can act again, damage = HP (bars go 0..100).
 const FIST := {"label": "Fists", "reach": 46.0, "arc": 100.0, "wind": 0.45, "recover": 0.35, "damage": 20.0}
 const WEAPONS := {
-	"stick": {"label": "Stick", "reach": 78.0, "arc": 70.0, "wind": 0.55, "recover": 0.40, "damage": 26.0},
-	"rock": {"label": "Rock", "reach": 40.0, "arc": 90.0, "wind": 0.80, "recover": 0.60, "damage": 42.0},
+	"branch": {"label": "Branch", "reach": 78.0, "arc": 70.0, "wind": 0.55, "recover": 0.40, "damage": 26.0},
+	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.80, "recover": 0.60, "damage": 42.0},
 }
 # Strike button: tap = light (lands after the weapon's wind-up, or when you let go if you held a bit longer).
 # Hold it HEAVY_HOLD seconds and the strike charges into a heavy (red, "HEAVY!" pop). Let go to swing it

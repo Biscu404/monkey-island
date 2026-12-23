@@ -41,6 +41,7 @@ var _land: Array = []
 var _noise := {"mood": FastNoiseLite.new(), "group": FastNoiseLite.new()}   # mood: thick / open / clear; group: palms in groups
 var _gap := 0.0                     # the widest gap among the rules' trees, for the route features
 var _scatter_most := {}             # ground -> highest roll that grows anything
+var _mat_spots: Array = []          # [item, pos] material spots this island places by hand
 
 
 func _init(m) -> void:
@@ -67,6 +68,7 @@ func _init(m) -> void:
 	for th in map.usable:
 		_use_at.append(th.stand)
 	_bare = map.D.bare
+	_mat_spots = map.D.get("mat_spots", [])
 	for s in map.spawns:
 		_keep_clear.append([s, SPAWN_CLEAR])
 	if map.test_ground != Vector2.ZERO:
@@ -434,6 +436,9 @@ func _add_placed(d: Dictionary, th: Dictionary) -> void:
 # --- material spots: [pos, item, rank]. Which are picked is the world's business. ---
 
 func _materials(d: Dictionary, rect: Rect2) -> void:
+	for s in _mat_spots:   # spots an island puts by hand (islands/*.gd): rank 0, so they are never left empty
+		if rect.has_point(s[1]):
+			d.mats.append([s[1], s[0], 0.0])
 	for rule in T.MAT_RULES:
 		if rule.get("at", "") == "rock":
 			for b in d.bits:

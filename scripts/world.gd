@@ -46,7 +46,9 @@ var bubbles := {}       # name -> {text, until}
 var toasts := []        # [{text, until}]
 var map                 # the island: where you can walk, what places are called, how they are drawn (scripts/island_map.gd)
 var clock := 0.0
-var help_until := 25.0
+var name_slot := 0      # client: the slot whose item name is showing
+var name_until := 0.0
+var fight_until := 0.0  # client: the "Fighting with" line shows until then
 var ips := ""
 
 var send_timer := 0.0
@@ -451,6 +453,7 @@ func _load_save() -> void:
 	if v is Dictionary and v.get("version", 0) == T.SAVE_VERSION:
 		S = v
 		S["fx"] = []
+		_rename_old_items()
 		for k in ["palms", "spring", "food_acc", "water_acc"]:   # from before the food and water spots
 			S.erase(k)
 		for p in S.players.values():
@@ -481,6 +484,20 @@ func _load_save() -> void:
 		if S.ap_real > 0.0:   # the time the island was closed (a clock set backwards counts as nothing)
 			_advance_points(maxf(0.0, Time.get_unix_time_from_system() - S.ap_real))
 		print("[mi] loaded island, day ", int(S.time / T.DAY) + 1)
+
+
+## Sticks became branches and rocks became stones: in hands, stashes, on the ground.
+func _rename_old_items() -> void:
+	var items: Array = []
+	for p in S.players.values():
+		items.append_array(p.get("slots", []))
+	for st in S.get("stashes", []):
+		items.append_array(st.items)
+	for g in S.get("ground", []):
+		items.append(g.item)
+	for it in items:
+		if it != null and T.RENAMED_ITEMS.has(it.type):
+			it.type = T.RENAMED_ITEMS[it.type]
 
 
 func _save() -> void:
@@ -1310,7 +1327,7 @@ func _on_build(peer: int, kind: String, at: Vector2) -> void:
 	S.builds.append(b)
 	if kind == "leaf_stash":
 		p.stash = b.id
-	_tell(p, "Outline placed. Bring %s to it (E)." % need_text(b))
+	_tell(p, "Outline placed. Add materials with E.")
 
 
 ## "2 branches, 1 dry grass"
@@ -1324,6 +1341,38 @@ func need_text(b: Dictionary) -> String:
 				word = {"branch": "branches", "palm_leaf": "palm leaves"}.get(k, word if k in ["moss", "dry_grass"] else word + "s")
 			out.append("%d %s" % [n, word])
 	return ", ".join(out)
+
+
+## The pictures of an unfinished build that are filled in, back to front.
+func build_parts(b: Dictionary) -> Array:
+	var out: Array = []
+	for part in Art.BUILD_PARTS[b.kind]:
+		var put_in: int = T.BUILDS[b.kind].cost[part[0]] - b.need[part[0]]
+		if part[1] <= put_in:
+			out.append("%s_part_%s_%d" % [b.kind, part[0], part[1]])
+	return out
+
+
+## "stone 1/2 · dry grass 0/1": what is still missing, as put in / wanted.
+func missing_text(b: Dictionary) -> String:
+	var out: Array = []
+	for k in T.BUILDS[b.kind].cost:   # the recipe's order, also after a save has re-sorted `need`
+		if b.need.get(k, 0) > 0:
+			var total: int = T.BUILDS[b.kind].cost[k]
+			out.append("%s %d/%d" % [T.ITEMS[k].label.to_lower(), total - b.need[k], total])
+	return " · ".join(out)
+
+
+## The one outline that shows its count: the nearest one you are standing close to.
+func count_target(pos: Vector2) -> Dictionary:
+	var best := {}
+	var bd: float = T.BUILD_COUNT_RANGE
+	for b in S.builds:
+		var d: float = pos.distance_to(b.pos)
+		if not b.done and d < bd:
+			bd = d
+			best = b
+	return best
 
 
 ## The slot holding a kind of item that passes `wanted`: the selected one first. -1 if none.
@@ -2186,6 +2235,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if k >= KEY_1 and k < KEY_1 + T.HAND_SLOTS:
 		_send_cmd("slot", k - KEY_1)
+		name_slot = k - KEY_1
+		name_until = clock + T.ITEM_NAME_SECS
 		get_viewport().set_input_as_handled()
 		return
 	match k:
@@ -2229,7 +2280,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				var step := -1 if event.shift_pressed else 1
 				_send_cmd("tp", posmod(near_i + step, map.spawns.size()))
 				walk_state = 0
-		KEY_H: help_until = clock + 25.0 if help_until < clock else 0.0
 		KEY_ENTER, KEY_KP_ENTER:
 			if event.alt_pressed:
 				return # Godot 4.8: Alt+Enter is the built-in fullscreen toggle, don't also open chat
@@ -2263,6 +2313,9 @@ func _process(dt: float) -> void:
 	if dedicated:
 		return
 	_animate_slots(dt)
+	var self_now: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
+	if not self_now.is_empty() and (self_now.cs != "" or self_now.hurt > 0.0 or self_now.down):
+		fight_until = clock + T.FIGHT_LINE_SECS
 	if fps_test > 0.0:
 		_fps_tick()
 	if not S.is_empty():
@@ -2361,16 +2414,15 @@ func _draw() -> void:
 				_local(th.pos)
 				Art.spring(self, Vector2.ZERO, stock_left(th.key), int(map.stocks[th.key].portions), clock)
 				_local(Vector2.ZERO)
-				Art.text(self, th.pos + Vector2(0, 46), "%s · %d sips" % [th.name, stock_left(th.key)], 9, Color("e9eadf"))
 			"water":
-				_draw_place(th, "water_pool", "%s · %d sips" % [th.name, stock_left(th.key)], "%s · dry" % th.name)
+				_draw_place(th, "water_pool")
 			"berries":
-				_draw_place(th, "berry_bush", "Berries · %s · %d" % [th.name, stock_left(th.key)], "Berries · %s · picked bare" % th.name)
+				_draw_place(th, "berry_bush")
 			"fishing":
 				if stock_left(th.key) > 0:
-					_draw_fish_spot(th.pos, th.name)
+					_draw_fish_spot(th.pos)
 				else:
-					_draw_place(th, "fish", "", "Fished out (%s)" % th.name)
+					_draw_place(th, "fish")
 	var share := _mat_share()
 	for m in map.decor.mats_in(view):   # materials to pick up
 		if _spot_ready(Vector2i(m[0]), m[2], share):
@@ -2416,15 +2468,13 @@ func _draw() -> void:
 				map.decor.draw_palm(self, th[2][0], th[2][2], th[2][3], clock, mine)
 			"palm":
 				_grove_palm(th[2].pos, stock_left(th[2].key), th[2].id)
-				Art.text(self, th[2].pos + Vector2(0, 26), "Coconuts · %s · %d" % [th[2].name, stock_left(th[2].key)], 9, Color("e9eadf"))
 			"wreck":
 				_local(th[2].pos)
 				Art.wreck(self, Vector2.ZERO, _wreck_left(), clock)
 				_local(Vector2.ZERO)
-				Art.text(self, th[2].pos + Vector2(0, 66), th[2].name, 9, Color("e9eadf"))
 			"stash":
 				_local(th[2].pos)
-				Art.stash(self, Vector2.ZERO, th[2].owner, th[2].items.size())
+				Art.stash(self, Vector2.ZERO)
 				_local(Vector2.ZERO)
 			"build":
 				_draw_build(th[2])
@@ -2448,17 +2498,17 @@ func _build_art(b: Dictionary) -> String:
 	return "campfire_out" if b.kind == "campfire" and b.done and b.out else b.kind
 
 
-## A finished campfire or wall, or an outline: faded, ringed, with what it still needs.
+## A finished campfire or wall, or an outline that fills in as materials go into it.
 func _draw_build(b: Dictionary) -> void:
 	_local(b.pos)
 	if b.done:
 		Art.build(self, Vector2.ZERO, _build_art(b))
 	else:
-		if b.kind == "leaf_wall":
-			draw_rect(Rect2(Vector2.ONE * -T.WALL_SIZE / 2.0, Vector2.ONE * T.WALL_SIZE), Color(1, 0.95, 0.7, 0.9), false, 2.0)
-		else:
-			draw_arc(Vector2.ZERO, 24.0, 0.0, TAU, 24, Color(1, 0.95, 0.7, 0.9), 2.0)
-		Art.build(self, Vector2.ZERO, b.kind, Color(1, 1, 1, 0.35))
+		if b.kind == "leaf_wall":   # the square it will stand on, to line the next one up
+			draw_rect(Rect2(Vector2.ONE * -T.WALL_SIZE / 2.0, Vector2.ONE * T.WALL_SIZE), Color(1, 0.95, 0.7, 0.35), false, 1.0)
+		Art.build_layer(self, Vector2.ZERO, b.kind, b.kind + "_outline", Color(1, 1, 1, 0.6))
+		for part in build_parts(b):
+			Art.build_layer(self, Vector2.ZERO, b.kind, part)
 	_local(Vector2.ZERO)
 
 
@@ -2560,23 +2610,20 @@ func _view_rect() -> Rect2:
 
 
 ## A berry patch, a drinking pool or a fished-out spot: one picture when there is something, another when not.
-func _draw_place(th: Dictionary, art: String, label: String, empty_label: String) -> void:
-	var has := stock_left(th.key) > 0
+func _draw_place(th: Dictionary, art: String) -> void:
 	_local(th.pos)
-	Art.place(self, Vector2.ZERO, art if has else art + "_empty")
+	Art.place(self, Vector2.ZERO, art if stock_left(th.key) > 0 else art + "_empty")
 	_local(Vector2.ZERO)
-	Art.text(self, th.pos + Vector2(0, 36), label if has else empty_label, 9, Color("e9eadf"))
 
 
 ## A fishing spot: bubbling water by the shore (no pier), with rings where the fish are.
-func _draw_fish_spot(at: Vector2, where: String) -> void:
+func _draw_fish_spot(at: Vector2) -> void:
 	for i in 4:
 		var k := fmod(clock * 0.45 + i / 4.0, 1.0)
 		draw_arc(at, 8.0 + k * 40.0, 0.0, TAU, 24, Color(1, 1, 1, 0.6 * (1.0 - k)), 2.0)
 	for i in 5:
 		var a := clock * 1.7 + i * 1.9
 		draw_circle(at + Vector2(cos(a) * 18.0, sin(a * 1.3) * 11.0), 2.0 + (i % 2), Color(1, 1, 1, 0.55))
-	Art.text(self, at + Vector2(0, 50), "Fishing spot (%s)" % where, 9, Color("e9eadf"))
 
 
 ## Placeholder combat visuals everyone sees: the wind-up wedge, the guard shield, the step streak.
@@ -2644,6 +2691,12 @@ func _draw_overlay() -> void:
 			ci.draw_colored_polygon(PackedVector2Array([Vector2(-6, -10), Vector2(6, -10), Vector2.ZERO]), Color(1, 1, 1, 0.9))
 			ci.draw_set_transform(Vector2.ZERO)
 	_draw_floats(ci)
+	var outline := count_target(disp.get(my_name, me.pos)) if not me.is_empty() else {}
+	if not outline.is_empty():
+		# on the far side of the outline from you, so it never covers your survivor or their name
+		ci.draw_set_transform(outline.pos + Vector2(0, -62 if disp.get(my_name, me.pos).y >= outline.pos.y else 34))
+		_pill(ci, Vector2.ZERO, missing_text(outline), 10, Color("fff3c4"))
+		ci.draw_set_transform(Vector2.ZERO)
 	# labels on top of everything
 	for nm in S.players:
 		if _hidden_from_me(nm):
@@ -2670,6 +2723,13 @@ func _draw_overlay() -> void:
 		ci.draw_set_transform(Vector2.ZERO)
 
 
+## Text on its own dark backing, so it stays readable over anything behind it. `at` is the text's baseline.
+func _pill(ci: CanvasItem, at: Vector2, s: String, size: int, col: Color) -> void:
+	var half := Art.text_width(s, size) / 2.0 + 7.0
+	Art.round_rect(ci, Rect2(at + Vector2(-half, -size - 1.0), Vector2(half * 2.0, size + 6.0)), Color(0.1, 0.15, 0.2, 0.85), 7)
+	Art.text(ci, at, s, size, col, Color(0, 0, 0, 0))
+
+
 ## Rising combat words.
 func _draw_floats(ci: CanvasItem) -> void:
 	for f in floats:
@@ -2693,19 +2753,18 @@ func _target_pos(t: Dictionary) -> Vector2:
 	return Vector2.ZERO
 
 
+## The one prompt on screen: the nearest thing you can use, in one short line. "" = nothing to say.
 func _hint(me: Dictionary) -> String:
 	if me.act != "":
-		return "Move to cancel"
+		return ""   # the bar over your head says what you are doing
 	var h := _target_hint(me)
-	var kind: String = find_target(me.pos, my_name).get("kind", "")
-	if h != "" and kind != "" and kind != "fish":   # fishing and building name their cost in their own line
-		h += _cost_note("take" if kind == "stash" else kind)
+	if h != "":
+		return h
 	var held := _held_type(me)
 	var q := give_target(me)
 	if held != "" and not q.is_empty():
-		var g := "[G] Give %s to %s" % [_a(held), q.name]
-		h = g if h == "" else h + "      " + g
-	return h
+		return "G: give %s to %s" % [T.ITEMS[held].label.to_lower(), q.name]
+	return ""
 
 
 func _target_hint(me: Dictionary) -> String:
@@ -2714,43 +2773,46 @@ func _target_hint(me: Dictionary) -> String:
 		var b := break_target(me)
 		if b.is_empty():
 			return ""
-		return "[X] Break the %s" % T.BUILDS[b.kind].label.to_lower() if b.done else "[X] Remove your empty outline"
+		return "X: break %s" % T.BUILDS[b.kind].label.to_lower() if b.done else "X: remove outline"
 	match t.kind:
-		"spot": return "[E] Pick up %s" % T.ITEMS[t.item].label.to_lower()
+		"spot": return "E: pick up %s" % T.ITEMS[t.item].label.to_lower()
 		"build": return _build_hint(me, _find_by_id(S.builds, t.id))
-		"downed": return "%s is down.   [E] Rob   [C] Revive (4 s)   [X] Finish off (permanent death)" % t.name
-		"ground": return "[E] Pick up %s" % T.ITEMS[_find_by_id(S.ground, t.id).item.type].label
+		"downed": return "E: rob · C: revive · X: finish off"
+		"ground": return "E: pick up %s" % T.ITEMS[_find_by_id(S.ground, t.id).item.type].label.to_lower()
 		"palm":
 			var n := stock_left(map.thing("palm", t.id).key)
-			return "[E] Pick a coconut (%d up there)" % n if n > 0 else "No coconuts yet. They regrow over time."
+			return "E: pick coconut (%d)" % n if n > 0 else "No coconuts yet"
 		"berries":
 			var n := stock_left(map.thing("berries", t.id).key)
-			return "[E] Pick berries (%d handful%s)" % [n, "" if n == 1 else "s"] if n > 0 else "Picked bare. Berries grow back over time."
-		"wreck": return "[E] Search the wreck (%d things left)" % _wreck_left() if _wreck_left() > 0 else "The wreck is empty."
+			return "E: pick berries (%d)" % n if n > 0 else "Picked bare"
+		"wreck": return "E: search wreck (%d)" % _wreck_left() if _wreck_left() > 0 else "Wreck is empty"
 		"water":
 			var n := stock_left(map.thing("water", t.id).key)
-			return "[E] Drink (%d sips)" % n if n > 0 else "Dry. It fills up again in a few hours."
-		"stash": return "[E] Take   [R] Store"
+			return "E: drink (%d)" % n if n > 0 else "Dry for now"
+		"stash":
+			var st := _find_by_id(S.stashes, t.id)
+			return "E: take · R: store (%s, %d/%d)" % [st.owner, st.items.size(), T.STASH_SLOTS]
 		"fish":
 			if stock_left(map.thing("fish", t.id).key) <= 0:
-				return "Fished out. The fish come back over time."
-			var lv := level(me, "fishing")
-			return "[E] Fish%s   (Fishing %d: %d s a cast, %d%% catch)" % [_cost_note("fish"), lv, roundi(Sk.fish_time(T.FISH_TIME, lv)), roundi(Sk.fish_chance(T.FISH_CHANCE, lv) * 100)]
+				return "Fished out"
+			return "E: fish%s" % _cost_note("fish")
 	return ""
 
 
 func _build_hint(me: Dictionary, b: Dictionary) -> String:
 	var use := build_use(me, b)
-	var e := ""
 	if not use.is_empty():
 		var item: String = T.ITEMS[me.slots[use.slot].type].label.to_lower()
-		e = "   [E] " + {"add": "Add the %s" % item, "cook": "Cook the %s" % item, "feed": "Add a branch", "light": "Light it"}[use.act]
-	var x := "   [X] %s" % ("Break" if b.done else "Remove") if break_target(me).get("id", -1) == b.id else ""
-	if not b.done:
-		return "%s: needs %s%s%s" % [T.BUILDS[b.kind].label, need_text(b), e, x]
-	if b.out:
-		return "Fire is out: add a branch, then light it with dry grass%s%s" % [e, x]
-	return "Campfire (wood for %d more game hours)%s%s" % [ceili(b.fuel / 3600.0), e, x]
+		match use.act:
+			"add": return "E: add %s" % item
+			"cook": return "E: cook fish"
+			"feed": return "E: add branch (%d h of wood)" % ceili(b.fuel / 3600.0)
+			"light": return "E: light fire"
+	if break_target(me).get("id", -1) == b.id:
+		return "X: break %s" % T.BUILDS[b.kind].label.to_lower() if b.done else "X: remove outline"
+	if b.done and b.out:
+		return "Fire is out"
+	return ""
 
 
 ## " (1 point)" next to an action that costs something, nothing next to a free one.
@@ -2794,6 +2856,10 @@ func _use_hint(me: Dictionary) -> String:
 		return ""
 	return "%d again: %s" % [_sel(me) + 1, "drink" if _is_drink(it) else "eat"]
 
+func _going_off(it: Dictionary) -> bool:
+	var life := _shelf_life(it)
+	return life > 0 and S.time - it.born > life * 0.66
+
 func _draw_hud() -> void:
 	var size := hud.size
 	if S.is_empty() or not S.players.has(my_name):
@@ -2823,7 +2889,10 @@ func _draw_hud() -> void:
 	# clock & speed
 	var hours: float = fmod(S.time, T.DAY) / 3600.0
 	var clock_s := "Day %d   %02d:%02d" % [int(S.time / T.DAY) + 1, int(hours), int(fmod(hours * 60.0, 60.0))]
-	Art.round_rect(hud, Rect2(size.x - 244, 14, 230, 58 + (22 if show_ip else 0)), Color(0.1, 0.15, 0.2, 0.55), 10)
+	var tip := clock < 20.0   # for the first moments only: where the keys went
+	Art.round_rect(hud, Rect2(size.x - 244, 14, 230, 58 + (22 if show_ip else 0) + (20 if tip else 0)), Color(0.1, 0.15, 0.2, 0.55), 10)
+	if tip:
+		Art.text(hud, Vector2(size.x - 129, 82 + (22 if show_ip else 0)), "Hold H to see the keys", 12, Color.WHITE)
 	Art.text(hud, Vector2(size.x - 129, 38), clock_s, 18, Color.WHITE)
 	Art.text(hud, Vector2(size.x - 129, 60), "Time speed x%d%s" % [int(S.speed), "  (T)" if is_host or is_admin else ""], 13, Color("ffe7a3"))
 	if show_ip:
@@ -2842,34 +2911,33 @@ func _draw_hud() -> void:
 		var it = me.slots[i]
 		if it != null:
 			Art.item(hud, c + Vector2(0, -2), it.type, lerpf(2.6, 2.9, k))
-			var label: String = T.ITEMS[it.type].label
-			var life := _shelf_life(it)
-			if life > 0 and S.time - it.born > life * 0.66:
-				label += " (going off)"
-			Art.text(hud, Vector2(c.x, base.y + 84), label, 11, Color.WHITE)
-	var use_hint := _use_hint(me)
-	if use_hint != "":
-		var at := base + Vector2(_sel(me) * 80 + 34, -SLOT_GROW)
-		var half := Art.text_width(use_hint, 11) / 2.0 + 7.0
-		Art.round_rect(hud, Rect2(at + Vector2(-half, -9), Vector2(half * 2.0, 17)), Color(0.1, 0.15, 0.2, 0.92), 8, SLOT_BORDER_SEL, 1)
-		Art.text(hud, at + Vector2(0, 3), use_hint, 11, Color.WHITE, Color(0, 0, 0, 0))
+			if _going_off(it):   # a small mark, so the warning stays without words
+				hud.draw_circle(r.position + Vector2(r.size.x - 11, 11), 5.0, Color("8a7a2a"))
+	if name_until > clock and name_slot < count and me.slots[name_slot] != null:
+		var it = me.slots[name_slot]
+		var label: String = T.ITEMS[it.type].label
+		if _going_off(it):
+			label += " (going off)"
+		if name_slot == _sel(me) and _use_hint(me) != "":
+			label += " · " + _use_hint(me)
+		_pill(hud, base + Vector2(name_slot * 80 + 34, 88), label, 11, Color.WHITE)
 	if T.TEST_BUILD:
 		_draw_test_hud(me, size)
-	Art.text(hud, Vector2(mid, base.y - 24), "%s select, again to use   [Q] drop   [G] give   [B] build   [K] skills" % "/".join(range(1, count + 1).map(func(n): return "[%d]" % n)), 11, Color(1, 1, 1, 0.75))
-	var wp := _weapon(me)
-	Art.text(hud, Vector2(mid, base.y + 98), "Fighting with: %s (reach %d, wind-up %.2f s, hit %d)" % [wp.label, int(wp.reach), wp.wind, int(wp.damage)], 11, Color(1, 1, 1, 0.75))
+	if fight_until > clock:
+		var wp := _weapon(me)
+		_pill(hud, Vector2(mid, base.y - 22), "Fighting with: %s (reach %d, wind-up %.2f s, hit %d)" % [wp.label, int(wp.reach), wp.wind, int(wp.damage)], 11, Color.WHITE)
 
 	if build_mode != "":
 		_draw_build_menu(size)
 
-	# context hint
-	var hint := _hint(me)
+	# context hint (the build menu has the screen to itself)
+	var hint := _hint(me) if build_mode == "" else ""
 	if hint != "":
-		Art.text(hud, Vector2(size.x / 2.0, size.y - 146), hint, 17, Color("fff3c4"))
+		_pill(hud, Vector2(size.x / 2.0, size.y - 148), hint, 17, Color("fff3c4"))
 
 	# stash contents when standing next to one
 	var t := find_target(me.pos, my_name)
-	if t.get("kind", "") == "stash":
+	if t.get("kind", "") == "stash" and build_mode == "":
 		var st := _find_by_id(S.stashes, t.id)
 		var w := 30.0 * T.STASH_SLOTS + 16
 		var r := Rect2(Vector2(size.x / 2.0 - w / 2, size.y - 212), Vector2(w, 44))
@@ -2887,7 +2955,7 @@ func _draw_hud() -> void:
 		y += 24
 
 	# help
-	if help_until > clock:
+	if Input.is_physical_key_pressed(KEY_H) and not chat.visible and not skill_ui.visible:
 		var lines := [
 			"WASD / arrows  move",
 			"E  interact (pick, search, drink, take, fish)",
@@ -2902,8 +2970,10 @@ func _draw_hud() -> void:
 		"X beside a campfire or wall: break it",
 			"Enter  talk (only people nearby hear you)",
 			"K  skills",
-			"T  time speed (admins)     H  this help     Esc  menu",
+			"T  time speed (admins)     hold H  this help     Esc  menu",
 		]
+		if T.TEST_BUILD and map.spawns.size() > 1:
+			lines.append("J / Shift+J  jump between spawns (test build)")
 		if can_zoom():
 			lines.append("M  map (click it to teleport)   wheel or - =  zoom (admins)")
 		if S.ap_on:
@@ -2939,17 +3009,15 @@ func _draw_points() -> void:
 ## TEST BUILD: area name, S1 -> S4 stopwatch and the spawn-jump hint.
 func _draw_test_hud(me: Dictionary, size: Vector2) -> void:
 	var where: String = map.area_at(me.pos)
-	var near_i: int = map.nearest_spawn(me.pos)
-	var line := "Walk timer: press J to jump to a spawn, start at S1" if map.route.size() > 1 else "Small test island"
+	var line := "Walk timer: start at S1" if map.route.size() > 1 else "Small test island"
 	match walk_state:
 		1: line = "Walk timer ready (S1). Walk to S4."
 		2: line = "Walk timer  %s   %d units" % [_mmss(walk_t), int(walk_dist)]
 		3: line = walk_msg
 	var cx := size.x / 2.0
-	Art.round_rect(hud, Rect2(cx - 190, 8, 380, 66), Color(0.1, 0.15, 0.2, 0.55), 10)
+	Art.round_rect(hud, Rect2(cx - 190, 8, 380, 48), Color(0.1, 0.15, 0.2, 0.55), 10)
 	Art.text(hud, Vector2(cx, 28), where if where != "" else "Open ground", 16, Color.WHITE)
 	Art.text(hud, Vector2(cx, 48), line, 12, Color("ffe7a3"))
-	Art.text(hud, Vector2(cx, 66), "Nearest spawn S%d   [J] next  [Shift+J] previous" % (near_i + 1), 11, Color(1, 1, 1, 0.75))
 
 
 func _bar(at: Vector2, value: float, col: Color, icon: String) -> void:

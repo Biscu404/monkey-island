@@ -31,6 +31,13 @@ const BUILD_ART := {
 	"campfire": preload("res://art/builds/campfire_lit.png"), "campfire_out": preload("res://art/builds/campfire_out.png"),
 	"leaf_stash": preload("res://art/builds/leaf_stash.png"), "leaf_wall": preload("res://art/builds/leaf_wall.png"),
 }
+# An unfinished build: a faint outline, plus one picture per material that has been put in. [material, which one],
+# listed back to front. Files: art/builds/<kind>_part_<material>_<n>.png and <kind>_outline.png.
+const BUILD_PARTS := {
+	"campfire": [["stone", 1], ["stone", 2], ["branch", 1], ["branch", 2], ["dry_grass", 1]],
+	"leaf_stash": [["palm_leaf", 1], ["palm_leaf", 2]],
+	"leaf_wall": [["palm_leaf", 1], ["branch", 1], ["branch", 2], ["vine", 1], ["moss", 1]],
+}
 const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0}   # how far below its spot the image ends
 
 const SHADOW := Color(0, 0, 0, 0.16)
@@ -263,10 +270,21 @@ static func spot(ci: CanvasItem, p: Vector2, kind: String) -> void:
 	ci.draw_texture_rect(tex, Rect2((p - size / 2.0).round(), size), false)
 
 
-static func stash(ci: CanvasItem, p: Vector2, owner_name: String, count: int) -> void:
+static func stash(ci: CanvasItem, p: Vector2) -> void:
 	ellipse(ci, p + Vector2(0, 4), 22, 7, SHADOW)
 	build(ci, p, "leaf_stash")
-	text(ci, p + Vector2(0, -34), "%s's stash (%d/%d)" % [owner_name, count, T.STASH_SLOTS], 9, Color("fff7e6"))
+
+
+static var _layers := {}   # file -> texture, for unfinished builds
+
+
+## A part or the outline of an unfinished build, placed exactly like the finished picture of that kind.
+static func build_layer(ci: CanvasItem, p: Vector2, kind: String, file: String, tint := Color.WHITE) -> void:
+	if not _layers.has(file):   # kept here: a texture nothing holds is freed before it is drawn (white square)
+		_layers[file] = load("res://art/builds/%s.png" % file)
+	var tex: Texture2D = _layers[file]
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2((p + Vector2(-size.x / 2.0, BUILD_FOOT[kind] - size.y)).round(), size), false, tint)
 
 
 static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
@@ -290,12 +308,6 @@ static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
 			round_rect(ci, Rect2(p + Vector2(-5, -7) * s, Vector2(10, 16) * s), Color(0.55, 0.85, 1.0, 0.95), int(3 * s))
 			ci.draw_rect(Rect2(p + Vector2(-2.5, -11) * s, Vector2(5, 4) * s), Color8(74, 110, 138))
 			ci.draw_rect(Rect2(p + Vector2(-5, -1) * s, Vector2(10, 4) * s), Color("ffffff"))
-		"stick":
-			ci.draw_line(p + Vector2(-9, 6) * s, p + Vector2(9, -6) * s, Color("7a5230"), 3.0 * s)
-			ci.draw_line(p + Vector2(-1, 1) * s, p + Vector2(3, 5) * s, Color("7a5230"), 2.0 * s)
-		"rock":
-			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-7, 4) * s, p + Vector2(-5, -4) * s, p + Vector2(1, -7) * s, p + Vector2(7, -2) * s, p + Vector2(6, 5) * s]), Color("8e8e96"))
-			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-5, -4) * s, p + Vector2(1, -7) * s, p + Vector2(2, -2) * s]), Color("b4b4bd"))
 		"fish", "big_fish":
 			var z := s * (1.45 if kind == "big_fish" else 1.0)
 			var body := Color8(122, 140, 142) if kind == "fish" else Color8(108, 122, 104)

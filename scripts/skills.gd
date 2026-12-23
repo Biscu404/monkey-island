@@ -135,7 +135,7 @@ const SKILLS := {
 			["step", "Heavy hands", "Hits do 10% more damage."],
 			["perk", "Shove", "Push someone 2 tiles back, off a tree or a fishing spot."],
 			["step", "Quicker fists", "Swing another 8% faster."],
-			["milestone", "Weapons", "Pick up a stick or pipe from the wreck: double damage, but it fills a hand."],
+			["milestone", "Weapons", "Pick up a branch or pipe from the wreck: double damage, but it fills a hand."],
 			["step", "Block", "Hold a key to take half damage from the front."],
 			["perk", "Bodyguard", "Mark one ally. Near them, you take half the hits meant for them."],
 			["step", "Harder hits", "Hits do another 10% more damage."],
