@@ -13,6 +13,8 @@ const IslandMap = preload("res://scripts/island_map.gd")
 const CanopyShader = preload("res://scripts/canopy.gdshader")
 const SkillTree = preload("res://scripts/skill_tree.gd")
 const Sk = preload("res://scripts/skills.gd")
+const Debug = preload("res://scripts/debug.gd")
+const DebugMenu = preload("res://scripts/debug_menu.gd")
 
 const SAVE_PATH := "user://island.save"
 const SAVE_PATHS := {"big": SAVE_PATH, "small": "user://test_island.save"}   # each island keeps its own save
@@ -103,6 +105,8 @@ const BUILD_GROUPS := [   # the two rows of the build menu
 var build_group := 0     # client: the row the number keys pick from
 var chat: LineEdit
 var skill_ui: Control
+var debug_ui: Control   # the F1 menu, made the first time it is opened
+var dbg_info := false   # debug menu: frame rate, position and nearby spots on screen
 
 
 func setup(host: bool, player_name: String, networked: bool, as_bot := false) -> void:
@@ -251,6 +255,7 @@ func _on_peer_disconnected(id: int) -> void:
 	p.want_strike = false
 	p.want_guard = false
 	p.buf = ""
+	Debug.clear(self, p)
 	if p.cs in ["guard", "wind"]:
 		p.cs = ""
 	_tell_all("%s fell asleep." % p.name)
@@ -410,6 +415,30 @@ func _on_teleport(peer: int, at: Vector2) -> void:
 	p.input = Vector2.ZERO
 
 
+## The debug menu. Checked here, on the host: a changed client can ask, but only the host or an admin is obeyed.
+func _send_debug(what: String, arg: Variant = null) -> void:
+	if is_host:
+		_on_debug(1, what, arg)
+	else:
+		srv_debug.rpc_id(1, what, arg)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_debug(what: String, arg: Variant) -> void:
+	if is_host:
+		_on_debug(multiplayer.get_remote_sender_id(), what, arg)
+
+
+func _on_debug(peer: int, what: String, arg: Variant) -> void:
+	var p := _player_of(peer)
+	if p.is_empty() or p.asleep:
+		return
+	if not _is_admin(p.name, peer):
+		_tell(p, "Only the host or an island admin can use the debug menu.")
+		return
+	Debug.run(self, p, what, arg)
+
+
 # =====================================================================
 #  Host: state, save, joining
 # =====================================================================
@@ -442,6 +471,11 @@ func _load_or_new() -> void:
 	S = _new_world()
 	if FileAccess.file_exists(save_path):
 		_load_save()
+	_fresh_island()
+
+
+## What every island needs after it is made or loaded.
+func _fresh_island() -> void:
 	S["island"] = island_id
 	_fill_new_spots()
 	if not S.get("weapons_seeded", false):   # new island, or an old one that never had weapons
@@ -479,6 +513,10 @@ func _load_save() -> void:
 			p.want_strike = false
 			p.want_guard = false
 			p.buf = ""
+		S.erase("paused")
+		Debug.remove_dummies(self)
+		for p in S.players.values():
+			Debug.clear(self, p)
 		if not S.has("corpses"):
 			S["corpses"] = []
 		if not S.has("legacy"):
@@ -560,19 +598,8 @@ func _join_player(peer: int, want: String, key := "") -> String:
 		_combat_init(p)
 		_tell_all("%s woke up." % nm)
 	else:
-		S.players[nm] = {
-			"name": nm,
-			"pos": _spawn_pos(),
-			"color": T.COLORS[S.players.size() % T.COLORS.size()],
-			"hunger": T.START_FOOD, "thirst": T.START_WATER, "hp": 100.0,
-			"slots": _empty_hands(),
-			"asleep": false, "seen": S.time, "peer": peer, "input": Vector2.ZERO, "face": 1.0,
-			"act": "", "act_t": 0.0, "act_len": 0.0, "act_label": "", "act_target": {},
-			"hurt": 0.0, "swing": 0.0, "stash": 0,
-			"xp": {},
-		}
+		S.players[nm] = _new_survivor(nm, _spawn_pos(), peer)
 		var np: Dictionary = S.players[nm]
-		_combat_init(np)
 		if S.legacy.has(nm):   # a respawn: random beach, a quarter of the old skills
 			np.xp = S.legacy[nm]
 			S.legacy.erase(nm)
@@ -581,6 +608,22 @@ func _join_player(peer: int, want: String, key := "") -> String:
 			_tell_all("%s crawled out of the wreck." % nm)
 	peer_names[peer] = nm
 	return nm
+
+
+func _new_survivor(nm: String, at: Vector2, peer: int) -> Dictionary:
+	var p := {
+		"name": nm,
+		"pos": at,
+		"color": T.COLORS[S.players.size() % T.COLORS.size()],
+		"hunger": T.START_FOOD, "thirst": T.START_WATER, "hp": 100.0,
+		"slots": _empty_hands(),
+		"asleep": false, "seen": S.time, "peer": peer, "input": Vector2.ZERO, "face": 1.0,
+		"act": "", "act_t": 0.0, "act_len": 0.0, "act_label": "", "act_target": {},
+		"hurt": 0.0, "swing": 0.0, "stash": 0,
+		"xp": {},
+	}
+	_combat_init(p)
+	return p
 
 
 ## A random one of the 8 beach spawns, with a little spread so two arrivals don't stand on each other.
@@ -705,6 +748,8 @@ func ap_cost(kind: String) -> int:
 
 func _can_pay(p: Dictionary, kind: String) -> bool:
 	var cost := ap_cost(kind)
+	if Debug.on(p, "ap") or Debug.on(p, "free") and T.BUILDS.has(kind):
+		return true
 	if cost <= int(points.get(p.name, 0)):
 		return true
 	_tell(p, "Not enough points: that costs %d, you have %d. Next refill in %s." % [cost, int(points.get(p.name, 0)), _refill_in()])
@@ -741,7 +786,7 @@ func _refill_in() -> String:
 # =====================================================================
 
 func _simulate(dt: float) -> void:
-	var gdt: float = dt * S.speed
+	var gdt: float = 0.0 if S.get("paused", false) else dt * S.speed
 	S.time += gdt
 	_advance_points(gdt)   # refills follow the time speed, like everything else
 	for p in S.players.values():
@@ -788,7 +833,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		dir = Vector2.ZERO
 	if dir.length() > 0.1:
 		p.act = ""   # moving cancels whatever you were doing
-		p.pos = map.move(p.pos, dir.normalized() * T.MOVE_SPEED * _move_mult(p) * dt)
+		_move(p, dir.normalized() * T.MOVE_SPEED * _move_mult(p) * Debug.walk_mult(p) * dt)
 		if absf(dir.x) > 0.1 and p.cs == "":
 			p.face = signf(dir.x)
 	elif p.act != "":
@@ -801,6 +846,8 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 			_finish(p)
 	if p.cs != "" and absf(p.aim.x) > 0.2:
 		p.face = signf(p.aim.x)   # fighters look where they aim
+	if Debug.on(p, "god") or p.get("dummy", false):   # no hunger, no thirst, no harm
+		return
 	# survival runs on world time
 	p.hunger = maxf(0.0, p.hunger - T.HUNGER_PER_DAY / T.DAY * gdt)
 	p.thirst = maxf(0.0, p.thirst - T.THIRST_PER_DAY / T.DAY * gdt)
@@ -849,6 +896,8 @@ func _grow(gdt: float) -> void:
 
 ## Survivors the supply is grown for: everyone who played within the last few days.
 func _counts(p: Dictionary) -> bool:
+	if p.get("dummy", false):
+		return false
 	return not p.asleep or S.time - p.get("seen", S.time) <= T.SUPPLY_FORGET_DAYS * T.DAY
 
 
@@ -1046,6 +1095,9 @@ func _die(p: Dictionary, cause: String) -> void:
 		if p.slots[i] != null:
 			_drop_at(p.pos, p.slots[i])
 			p.slots[i] = null
+	if p.get("dummy", false):
+		S.players.erase(p.name)
+		return
 	S.corpses.append({"id": S.next_id, "name": p.name, "pos": p.pos, "color": p.color, "died": S.time})
 	S.next_id += 1
 	var peer: int = p.peer
@@ -1341,13 +1393,14 @@ func spots_near(pos: Vector2, radius: float) -> Array:
 func _mat_share() -> float:
 	var awake := 0
 	for p in S.players.values():
-		if not p.asleep:
+		if not p.asleep and not p.get("dummy", false):
 			awake += 1
 	return minf(1.0, T.MAT_SHARE_BASE + T.MAT_SHARE_PER_PLAYER * maxi(0, awake - 1))
 
 
 func _spot_ready(key: Vector2i, rank: float, share: float) -> bool:
-	return rank < share and S.time - S.picked.get(key, -INF) >= T.MAT_REGROW_DAYS * T.DAY
+	var last: float = maxf(S.picked.get(key, -INF), S.get("emptied", -INF))
+	return rank < share and S.time - last >= T.MAT_REGROW_DAYS * T.DAY
 
 
 func _is_wall(kind: String) -> bool:
@@ -1380,7 +1433,7 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 		var id: int = p.get(field, 0)
 		if not _find_by_id(S.stashes, id).is_empty() or _find_by_id(S.builds, id).get("kind", "") == kind:
 			return "You already have a %s. (One each for now.)" % ("chest" if kind == "chest" else "stash")
-	if T.BUILDS[kind].get("table", false) and not table_near(at):
+	if T.BUILDS[kind].get("table", false) and not table_near(at) and not Debug.on(p, "free"):
 		return "%s need a crafting table next to them." % T.BUILDS[kind].label
 	if not map.walkable(at):
 		return "Nothing can stand there."
@@ -1424,7 +1477,9 @@ func _on_build(peer: int, kind: String, at: Vector2) -> void:
 		return
 	if not _can_pay(p, kind):
 		return
-	points[p.name] = int(points.get(p.name, 0)) - ap_cost(kind)
+	var free := Debug.on(p, "free")
+	if not free and not Debug.on(p, "ap"):
+		points[p.name] = int(points.get(p.name, 0)) - ap_cost(kind)
 	var b := {"id": S.next_id, "kind": kind, "pos": at, "owner": p.name, "need": T.BUILDS[kind].cost.duplicate(), "done": false, "fuel": 0.0, "out": false}
 	S.next_id += 1
 	S.builds.append(b)
@@ -1432,7 +1487,11 @@ func _on_build(peer: int, kind: String, at: Vector2) -> void:
 		p.stash = b.id
 	if kind == "chest":
 		p["chest"] = b.id
-	_tell(p, "Outline placed. Add materials with E.")
+	if not free:
+		_tell(p, "Outline placed. Add materials with E.")
+	elif not (_is_wall(kind) and _someone_in(at)):   # never a wall on top of somebody
+		b.need = {}
+		_complete(b)
 
 
 ## "2 branches, 1 dry grass"
@@ -1801,7 +1860,7 @@ func _finish(p: Dictionary) -> void:
 			p.slots[t.slot] = null
 		"rob", "revive", "finish":
 			_finish_downed(p, kind, t, slot)
-	if ap_cost(kind) > 0:   # reached only if it happened: an interrupted or failed action costs nothing
+	if ap_cost(kind) > 0 and not Debug.on(p, "ap"):   # reached only if it happened: an interrupted or failed action costs nothing
 		points[p.name] = int(points.get(p.name, 0)) - ap_cost(kind)
 
 
@@ -1875,6 +1934,11 @@ func _move_mult(p: Dictionary) -> float:
 	return 1.0
 
 
+## A step by a survivor: stopped by the island, unless "walk through walls" is on.
+func _move(p: Dictionary, delta: Vector2) -> void:
+	p.pos = (p.pos + delta).clamp(map.bounds.position, map.bounds.end) if Debug.on(p, "noclip") else map.move(p.pos, delta)
+
+
 func _enter(p: Dictionary, state: String, secs: float) -> void:
 	p.cs = state
 	p.cs_t = 0.0
@@ -1928,7 +1992,7 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 				p.cs = ""
 		"step":
 			p.cs_t += dt
-			p.pos = map.move(p.pos, p.step_dir * (T.STEP_DIST / T.STEP_TIME) * dt)
+			_move(p, p.step_dir * (T.STEP_DIST / T.STEP_TIME) * dt)
 			if p.cs_t >= p.cs_len:
 				_enter(p, "recover", T.STEP_RECOVER)
 		"guard":
@@ -2020,6 +2084,9 @@ func _resolve_strike(p: Dictionary) -> void:
 
 ## One strike reaching one target. guard beats strike, heavy beats guard, step beats heavy.
 func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
+	if Debug.on(t, "god"):
+		_fx("immune", t.pos)
+		return
 	var to_a: Vector2 = a.pos - t.pos
 	var dir: Vector2 = to_a.normalized() if to_a.length() > 1.0 else -a.aim
 	var spot: Vector2 = t.pos
@@ -2397,9 +2464,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		build_mode = ""
 		get_viewport().set_input_as_handled()
 		return
-	if k >= KEY_1 and k < KEY_1 + T.HAND_SLOTS:
-		_send_cmd("slot", k - KEY_1)
-		name_slot = k - KEY_1
+	var slot := 9 if k == KEY_0 else (k - KEY_1 if k >= KEY_1 and k <= KEY_9 else -1)
+	if slot >= 0 and slot < (S.players[my_name].slots.size() if S.get("players", {}).has(my_name) else T.HAND_SLOTS):
+		_send_cmd("slot", slot)
+		name_slot = slot
 		name_until = clock + T.ITEM_NAME_SECS
 		get_viewport().set_input_as_handled()
 		return
@@ -2424,8 +2492,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				_toast("Only island admins can change the time speed.")
 		KEY_M:
-			if can_zoom():
-				_set_zoom(_zoom_whole() if zoom_target > _zoom_whole() * 1.01 else ZOOM_PLAY)
+			toggle_map()
+		KEY_F1:
+			toggle_debug()
 		KEY_MINUS, KEY_KP_SUBTRACT:
 			if can_zoom():
 				_set_zoom(zoom_target / ZOOM_STEP)
@@ -2440,11 +2509,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			build_mode = ""
 			skill_ui.toggle()
 		KEY_J:
-			if T.TEST_BUILD and disp.has(my_name):
-				var near_i: int = map.nearest_spawn(disp[my_name])
-				var step := -1 if event.shift_pressed else 1
-				_send_cmd("tp", posmod(near_i + step, map.spawns.size()))
-				walk_state = 0
+			jump_beach(-1 if event.shift_pressed else 1)
 		KEY_ENTER, KEY_KP_ENTER:
 			if event.alt_pressed:
 				return # Godot 4.8: Alt+Enter is the built-in fullscreen toggle, don't also open chat
@@ -2452,9 +2517,43 @@ func _unhandled_input(event: InputEvent) -> void:
 			chat.show()
 			chat.grab_focus()
 		KEY_ESCAPE:
-			leave.emit("")
+			if debug_ui != null and debug_ui.visible:
+				debug_ui.hide()
+			else:
+				leave.emit("")
 		_: return
 	get_viewport().set_input_as_handled()
+
+
+## The F1 menu is for whoever may use it: the host of a test island, and admins.
+func toggle_debug() -> void:
+	if not can_zoom():
+		_toast("Only the host or an island admin has the debug menu.")
+		return
+	if debug_ui == null:
+		debug_ui = DebugMenu.new()
+		debug_ui.world = self
+		skill_ui.get_parent().add_child(debug_ui)
+	debug_ui.toggle()
+	_release_combat()
+
+
+func toggle_map() -> void:
+	if can_zoom():
+		_set_zoom(_zoom_whole() if zoom_target > _zoom_whole() * 1.01 else ZOOM_PLAY)
+
+
+func jump_beach(step: int) -> void:
+	if T.TEST_BUILD and disp.has(my_name) and not map.spawns.is_empty():
+		_send_cmd("tp", posmod(map.nearest_spawn(disp[my_name]) + step, map.spawns.size()))
+		walk_state = 0
+
+
+## The debug menu's list of places.
+func go_to(at: Vector2) -> void:
+	_send_teleport(at)
+	walk_state = 0
+	walk_msg = ""
 
 
 func _on_chat_submitted(msg: String) -> void:
@@ -2688,7 +2787,8 @@ func _draw_ghost() -> void:
 	if me.is_empty():
 		return
 	var at := snap_build(build_mode, get_global_mouse_position())
-	var ok := place_error(me, build_mode, at) == "" and ap_cost(build_mode) <= maxi(0, shown_points())
+	var paid := Debug.on(me, "ap") or Debug.on(me, "free")
+	var ok := place_error(me, build_mode, at) == "" and (paid or ap_cost(build_mode) <= maxi(0, shown_points()))
 	_local(at)
 	Art.build(self, Vector2.ZERO, build_mode, Color(0.6, 1.0, 0.6, 0.7) if ok else Color(1.0, 0.4, 0.4, 0.55))
 	_local(Vector2.ZERO)
@@ -3078,7 +3178,8 @@ func _draw_hud() -> void:
 	if tip:
 		Art.text(hud, Vector2(size.x - 129, 82 + (22 if show_ip else 0)), "Hold H to see the keys", 12, Color.WHITE)
 	Art.text(hud, Vector2(size.x - 129, 38), clock_s, 18, Color.WHITE)
-	Art.text(hud, Vector2(size.x - 129, 60), "Time speed x%d%s" % [int(S.speed), "  (T)" if is_host or is_admin else ""], 13, Color("ffe7a3"))
+	var speed_s := "Time paused" if S.get("paused", false) else "Time speed x%s" % DebugMenu.speed_text(S.speed)
+	Art.text(hud, Vector2(size.x - 129, 60), speed_s + ("  (T)" if is_host or is_admin else ""), 13, Color("ffe7a3"))
 	if show_ip:
 		Art.text(hud, Vector2(size.x - 129, 82), "Friends join: " + (ips if ips != "" else "your IP"), 12, Color("b8f0ff"))
 
@@ -3091,7 +3192,7 @@ func _draw_hud() -> void:
 		var r := Rect2(base + Vector2(i * 80, 0), Vector2(68, 68)).grow(SLOT_GROW * k)
 		Art.round_rect(hud, r, Color(1, 0.97, 0.9, 0.9), 12, SLOT_BORDER.lerp(SLOT_BORDER_SEL, k), roundi(lerpf(3.0, 5.0, k)))
 		var c := r.get_center()
-		Art.text(hud, c + Vector2(-24, -18), str(i + 1), 13, Color("8a6a3a"), Color(0, 0, 0, 0))
+		Art.text(hud, c + Vector2(-24, -18), str((i + 1) % 10), 13, Color("8a6a3a"), Color(0, 0, 0, 0))
 		var it = me.slots[i]
 		if it != null:
 			Art.item(hud, c + Vector2(0, -2), it.type, lerpf(2.6, 2.9, k))
@@ -3114,6 +3215,8 @@ func _draw_hud() -> void:
 
 	if build_mode != "":
 		_draw_build_menu(size)
+
+	_draw_debug_hud(me)
 
 	# context hint (the build menu has the screen to itself)
 	var hint := _hint(me) if build_mode == "" else ""
@@ -3165,6 +3268,8 @@ func _draw_hud() -> void:
 			lines.append("J / Shift+J  jump between spawns (test build)")
 		if can_zoom():
 			lines.append("M  map (click it to teleport)   wheel or - =  zoom (admins)")
+		if can_zoom():
+			lines.append("F1  debug menu (host and admins)")
 		if S.ap_on:
 			lines.insert(2, "Fishing, chopping and building cost points. Fighting is free.")
 			if can_zoom():
@@ -3173,6 +3278,34 @@ func _draw_hud() -> void:
 		Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.55), 10)
 		for i in lines.size():
 			hud.draw_string(ThemeDB.fallback_font, r.position + Vector2(14, 24 + i * 19), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+
+
+## The "Debug on" sign, and what the debug menu's info switch shows.
+func _draw_debug_hud(me: Dictionary) -> void:
+	var y := 222.0 if S.ap_on else 150.0
+	if Debug.active(S, me):
+		_pill(hud, Vector2(70, y), "Debug on", 16, Color("ff8a80"))
+		y += 28.0
+	if not dbg_info or Input.is_physical_key_pressed(KEY_H):
+		return
+	var lines := ["%d fps" % Engine.get_frames_per_second(), "Position %d, %d" % [int(me.pos.x), int(me.pos.y)]]
+	for th in map.usable:
+		if me.pos.distance_to(th.stand) > T.DEBUG_INFO_RANGE:
+			continue
+		var left: int = _wreck_left() if th.use == "wreck" else stock_left(th.key)
+		lines.append("%s (%s): %d" % [th.get("name", th.use), th.use, left])
+	var found := {}
+	for s in spots_near(me.pos, T.DEBUG_INFO_RANGE):
+		if s.ready:
+			found[s.item] = int(found.get(s.item, 0)) + 1
+	for k in found:
+		lines.append("%s: %d" % [T.ITEMS[k].label, found[k]])
+	var trees: int = map.decor.young_near(me.pos, T.DEBUG_INFO_RANGE).size()
+	if trees > 0:
+		lines.append("Small trees: %d" % trees)
+	Art.round_rect(hud, Rect2(14, y - 8, 250, 14 + lines.size() * 17), Color(0.1, 0.15, 0.2, 0.55), 8)
+	for i in lines.size():
+		hud.draw_string(ThemeDB.fallback_font, Vector2(24, y + 9 + i * 17), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 
 ## The stash under the mouse, opened up: every space, drawn as big as your hands.
@@ -3265,7 +3398,8 @@ func _draw_build_menu(size: Vector2) -> void:
 func _draw_points() -> void:
 	var n := shown_points()
 	Art.round_rect(hud, Rect2(14, 140, 250, 64), Color(0.1, 0.15, 0.2, 0.7), 10)
-	Art.text(hud, Vector2(139, 168), "Points: %s" % (str(n) if n >= 0 else "..."), 26, Color("ff8a80") if n == 0 else Color.WHITE)
+	var endless := Debug.on(S.players.get(my_name, {}), "ap")
+	Art.text(hud, Vector2(139, 168), "Points: %s" % ("endless" if endless else str(n) if n >= 0 else "..."), 26, Color("ff8a80") if n == 0 and not endless else Color.WHITE)
 	Art.text(hud, Vector2(139, 192), "+%d in %s" % [T.AP_REFILL, _refill_in()], 16, Color("ffe7a3"))
 
 

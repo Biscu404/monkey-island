@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 13                # 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 14                # 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -17,6 +17,14 @@ const DAY := 86400.0                # world seconds in one day
 const START_HOUR := 8.0
 const DEFAULT_SPEED := 60.0         # new islands start in test mode
 const SPEEDS := [1.0, 10.0, 60.0, 600.0]
+
+# --- Debug menu (F1, the host and admins only) -------------------------------
+const DEBUG_SPEEDS := [1.0, 1.5, 10.0, 60.0, 600.0]
+const DEBUG_WALK := [1, 2, 5, 10]   # walking speed multipliers
+const DEBUG_SLOTS := 10             # item slots with "10 slots" on (keys 1..9 and 0)
+const DEBUG_HOURS := [["Morning", 8], ["Noon", 12], ["Evening", 18], ["Night", 23]]
+const DEBUG_REMOVE_RANGE := 160.0   # "remove closest build" looks this far
+const DEBUG_INFO_RANGE := 500.0     # the info switch lists spots this close
 
 # --- Needs (points per world day, bars go 0..100) -------------------------
 const HUNGER_PER_DAY := 100.0
@@ -203,19 +211,19 @@ const STASH_GAP := 70.0             # min distance from other props
 # You fight with the selected slot's item if it is listed in WEAPONS, else with your fists. reach = world units from
 # your feet, arc = degrees of the swing (centred on where you aim), wind = visible wind-up before
 # the hit lands, recover = time after the hit before you can act again, damage = HP (bars go 0..100).
-const FIST := {"label": "Fists", "reach": 46.0, "arc": 100.0, "wind": 0.45, "recover": 0.35, "damage": 20.0}
+const FIST := {"label": "Fists", "reach": 32.0, "arc": 100.0, "wind": 0.30, "recover": 0.35, "damage": 20.0}
 const WEAPONS := {
-	"branch": {"label": "Branch", "reach": 78.0, "arc": 70.0, "wind": 0.55, "recover": 0.40, "damage": 26.0},
-	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.80, "recover": 0.60, "damage": 42.0},
+	"branch": {"label": "Branch", "reach": 78.0, "arc": 70.0, "wind": 0.40, "recover": 0.40, "damage": 26.0},
+	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.65, "recover": 0.60, "damage": 42.0},
 	# a little better than a branch, and clearly not twice as good
-	"stone_axe": {"label": "Stone axe", "reach": 68.0, "arc": 80.0, "wind": 0.60, "recover": 0.45, "damage": 32.0},
-	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.60, "recover": 0.45, "damage": 34.0},
+	"stone_axe": {"label": "Stone axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "damage": 32.0},
+	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "damage": 34.0},
 }
 # Strike button: tap = light (lands after the weapon's wind-up, or when you let go if you held a bit longer).
 # Hold it HEAVY_HOLD seconds and the strike charges into a heavy (red, "HEAVY!" pop). Let go to swing it
 # (HEAVY_RELEASE_WIND later), or it swings by itself after HEAVY_MAX_HOLD.
 const HEAVY_HOLD := 0.60
-const HEAVY_RELEASE_WIND := 0.30
+const HEAVY_RELEASE_WIND := 0.70
 const HEAVY_MAX_HOLD := 1.60
 const HEAVY_RECOVER_MULT := 1.5
 const HEAVY_DAMAGE_MULT := 1.5
@@ -228,7 +236,7 @@ const BLOCK_PUSH := 10.0
 const HIT_STUN := 0.30              # a hit interrupts a wind-up and staggers this long
 const HEAVY_HIT_STUN := 0.5
 const GUARD_ARC := 140.0            # guard covers this many degrees in front; hits from the sides/back ignore it
-const PARRY_WINDOW := 0.25          # guard raised less than this long ago when a light hit lands = parry
+const PARRY_WINDOW := 0.45          # guard raised less than this long ago when a light hit lands = parry (the shield is yellow, then blue)
 const GUARD_RELOWER := 0.4          # after lowering the guard you can't raise it again for this long (no parry spam)
 const PARRY_STAGGER := 1.0          # the parried attacker can't act this long
 const GUARD_BREAK_STAGGER := 1.1    # a guard broken by a heavy hit

@@ -94,6 +94,61 @@ func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 	w.S.ground.pop_back()
 
 
+## The fight timings in real seconds, so a changed number shows up here.
+func _timing_checks(ann: Dictionary, bob: Dictionary) -> void:
+	fresh(ann, bob)   # a quick fist strike lands 0.30 s after the press
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(0.26)
+	check(ann.hp == 100.0, "a quick punch has not landed at 0.26 s")
+	sim(0.08)
+	check(ann.hp < 100.0, "a quick punch has landed by 0.34 s")
+
+	fresh(ann, bob)   # a heavy swings 0.70 s after letting go
+	w._on_cmd(99, "strike_down", 0)
+	sim(0.64)
+	w._on_cmd(99, "strike_up", 0)
+	sim(0.64)
+	check(bob.cs == "wind" and ann.hp == 100.0, "a heavy has not landed 0.64 s after letting go")
+	sim(0.1)
+	check(ann.hp < 100.0, "a heavy has landed 0.74 s after letting go")
+
+	fresh(ann, bob)   # a heavy you keep holding swings by itself at 2.30 s
+	w._on_cmd(99, "strike_down", 0)
+	sim(2.24)
+	check(ann.hp == 100.0, "a held heavy has not swung at 2.24 s")
+	sim(0.1)
+	check(ann.hp < 100.0, "a held heavy has swung by 2.34 s")
+	w._on_cmd(99, "strike_up", 0)
+
+	fresh(ann, bob)   # the shield stays yellow (parry) for 0.45 s
+	w._on_cmd(1, "guard_down", 0)
+	sim(0.1)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(0.32)
+	check(bob.cs == "stagger" and w.S.fx.back().kind == "parry", "a shield raised 0.40 s before the hit still parries")
+	w._on_cmd(1, "guard_up", 0)
+
+	fresh(ann, bob)
+	w._on_cmd(1, "guard_down", 0)
+	sim(0.22)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(0.32)
+	check(w.S.fx.back().kind == "block", "a shield raised 0.52 s before the hit only blocks")
+	w._on_cmd(1, "guard_up", 0)
+	sim(1.0)
+	fresh(ann, bob)   # fists are a close scuffle: reach 32
+	ann.pos = bob.pos + Vector2(-37, 0)
+	bob.aim = Vector2(-1, 0)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(0.4)
+	check(ann.hp == 100.0, "a fist no longer reaches 37 units")
+	sim(1.0)
+
+
 ## Both fighters ready: side by side 30 units apart (a faces b), full health and stamina, empty hands, nothing pending.
 func fresh(a: Dictionary, b: Dictionary, keep_pos := false) -> void:
 	for p in [a, b]:
@@ -259,7 +314,7 @@ func _run() -> void:
 	fresh(ann, bob)   # a guard raised just as the hit lands is a parry
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
-	sim(0.3)
+	sim(0.15)
 	w._on_cmd(1, "guard_down", 0)
 	sim(0.2)
 	check(ann.hp == 100.0 and bob.cs == "stagger" and w.S.fx.back().kind == "parry", "parry staggers the attacker")
@@ -333,6 +388,7 @@ func _run() -> void:
 	w._on_cmd(99, "slot", 0)
 	check(bob.act == "", "a stone can't be eaten")
 	await _slot_checks(ann, bob)
+	_timing_checks(ann, bob)
 
 	fresh(ann, bob)   # stamina: a hungry fighter has less of it, and an empty one can't strike
 	ann.hunger = 0.0
@@ -596,6 +652,7 @@ func _run() -> void:
 	load("res://tests/food_checks.gd").new().run(self)
 	load("res://tests/craft_checks.gd").new().run(self)
 	await load("res://tests/feedback_checks.gd").new().run(self)
+	load("res://tests/debug_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 
