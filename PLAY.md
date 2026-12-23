@@ -22,6 +22,7 @@ The real island server is explained in `server/README.md`.
 | Enter | talk (only people nearby see the bubble) |
 | T / Shift+T | time speed x1 / x10 / x60 / x600 (island admins and offline practice only) |
 | P / O | testing, host and admins only: +10 action points / points to 0 |
+| F1 | debug menu, host and admins only |
 | K | skills: all 8 skills and what every level gives. Fishing levels 1-4 work now; the rest is the plan |
 | H (hold) | show controls, Esc back to menu |
 
@@ -40,6 +41,10 @@ All numbers (drain rates, loot, timings) are in `scripts/tune.gd`.
 Rules self-test: `Godot_v4.8-stable_win64_console.exe --headless --path "D:\Monkey Island" -s res://tests/selftest.gd`
 
 **Fighting:** aim with the mouse. A quick punch shows a wedge for about a third of a second before it lands, so you can see it coming. Guard beats strike, heavy beats guard, step beats heavy. Stamina (green bar) pays for strikes, blocks and steps, and its cap shrinks when you are hungry or thirsty. You fight with the selected item: anything that isn't a weapon (or an empty slot) fights like a fist; a branch (long reach) and a stone (slow, hard) are weapons as well as building materials, and two of each lie near the starting beach. At 0 HP you are downed, not dead: you bleed out in 90 s unless someone revives, robs or finishes you. All combat numbers are in `scripts/tune.gd`.
+
+## Debug menu (F1)
+
+For testing. It works for the host of an island (and offline practice) and for island admins; the host checks every request. Four tabs: **Player** (endless points, can't be hurt, walk through things, 10 slots, walking speed, fill or empty your bars, points, give), **Items** (any item, free building, remove a build), **World** (time speed and pause, time of day, refill or empty spots, a test survivor, info on screen, reset the island) and **Places** (teleport, map, beaches). "Debug on" shows while a cheat is active; **Turn all cheats off** ends them. Cheats never survive a restart. The online island can't be reset from the menu.
 
 ## Tools and crafting
 - **B** opens what you can make: Buildings and Items. Click a picture, then click the ground. **Tab** switches group.

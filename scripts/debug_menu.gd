@@ -1,0 +1,222 @@
+extends PanelContainer
+## The F1 menu: a panel on the right, the game keeps running behind it. It only asks; the host decides
+## (debug.gd). Switches show what the host says is on, so they can't drift from the truth.
+
+const T = preload("res://scripts/tune.gd")
+const Debug = preload("res://scripts/debug.gd")
+
+const WIDTH := 340.0
+
+var world
+var tabs: TabContainer
+var toggles := {}        # p.dbg key -> switch
+var walk_buttons := {}   # multiplier -> Button
+var speed_buttons := {}  # speed -> Button
+var pause_button: Button
+var info_button: Button
+var points_buttons: Array = []
+var places_box: VBoxContainer
+var places_of := ""      # which island the list of places was made for
+var reset_ask: Button
+var reset_row: HBoxContainer
+
+
+func _ready() -> void:
+	visible = false
+	anchor_left = 1.0
+	anchor_right = 1.0
+	anchor_bottom = 1.0
+	offset_left = -WIDTH - 12.0
+	offset_right = -12.0
+	offset_top = 104.0   # under the clock
+	offset_bottom = -116.0   # above the item slots, all ten of them
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.15, 0.2, 0.92)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(8)
+	sb.border_color = Color("c9a46b")
+	sb.set_border_width_all(2)
+	add_theme_stylebox_override("panel", sb)
+	var box := VBoxContainer.new()
+	add_child(box)
+	tabs = TabContainer.new()
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tabs.get_tab_bar().focus_mode = Control.FOCUS_NONE
+	box.add_child(tabs)
+	_player_tab(_tab("Player"))
+	_items_tab(_tab("Items"))
+	_world_tab(_tab("World"))
+	places_box = _tab("Places")
+	var foot := HBoxContainer.new()
+	box.add_child(foot)
+	_button(foot, "Turn all cheats off", func():
+		world.dbg_info = false
+		world._send_debug("all_off"))
+	_button(foot, "Close (F1)", func(): visible = false)
+
+
+func _tab(title: String) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = title
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
+	return box
+
+
+## Buttons never take the keyboard, so Space, Enter and the arrows stay with the game.
+func _button(parent: Control, text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if cb.is_valid():
+		b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+
+## A button that stays in and says so: ON in green, or off.
+func _switch(parent: Control, text: String, cb: Callable) -> Button:
+	var b := _button(parent, "", Callable())
+	b.toggle_mode = true
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.set_meta("label", text)
+	for c in ["font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, Color("9be38c"))
+	b.toggled.connect(cb)
+	_show(b, false)
+	return b
+
+
+func _show(b: Button, on_now: bool) -> void:
+	b.set_pressed_no_signal(on_now)
+	b.text = "%s   %s" % ["[ON]" if on_now else "[off]", b.get_meta("label")]
+
+
+func _row(parent: Control, label := "") -> HBoxContainer:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	if label != "":
+		var l := Label.new()
+		l.text = label
+		l.custom_minimum_size = Vector2(110, 0)
+		row.add_child(l)
+	return row
+
+
+func _cheat(parent: Control, key: String, text: String) -> void:
+	toggles[key] = _switch(parent, text, func(v): world._send_debug(key, v))
+
+
+func _player_tab(box: VBoxContainer) -> void:
+	_cheat(box, "ap", "Endless action points")
+	_cheat(box, "god", "Can't be hurt, no hunger or thirst")
+	_cheat(box, "noclip", "Walk through walls, trees, water")
+	_cheat(box, "ten", "10 item slots (keys 1-9 and 0)")
+	var walk := _row(box, "Walking speed")
+	for m in T.DEBUG_WALK:
+		walk_buttons[m] = _button(walk, "x%d" % m, world._send_debug.bind("walk", m))
+		walk_buttons[m].toggle_mode = true
+	for need in [["Food", "food"], ["Water", "water"], ["Health", "health"]]:
+		var row := _row(box, need[0])
+		_button(row, "Fill", world._send_debug.bind("need", [need[1], true]))
+		_button(row, "Empty", world._send_debug.bind("need", [need[1], false]))
+	var pts := _row(box, "Points")
+	points_buttons = [
+		_button(pts, "+%d (P)" % T.AP_TEST_GRANT, world._send_cmd.bind("ap_give", 0)),
+		_button(pts, "Set to 0 (O)", world._send_cmd.bind("ap_zero", 0)),
+	]
+	_button(box, "Give held item to the nearest (G)", world._send_cmd.bind("give", 0))
+
+
+func _items_tab(box: VBoxContainer) -> void:
+	_cheat(box, "free", "Free building (done when placed)")
+	_button(box, "Remove the build closest to me", world._send_debug.bind("remove_build", null))
+	for kind in Debug.item_list():
+		var row := _row(box, T.ITEMS[kind].label)
+		row.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_button(row, "x1", world._send_debug.bind("give", [kind, 1])).size_flags_horizontal = Control.SIZE_FILL
+		_button(row, "x10", world._send_debug.bind("give", [kind, 10])).size_flags_horizontal = Control.SIZE_FILL
+
+
+func _world_tab(box: VBoxContainer) -> void:
+	var l := Label.new()
+	l.text = "Time speed (T)"
+	box.add_child(l)
+	var speeds := _row(box)
+	for s in T.DEBUG_SPEEDS:
+		speed_buttons[s] = _button(speeds, "x%s" % speed_text(s), world._send_debug.bind("time", s))
+		speed_buttons[s].toggle_mode = true
+	pause_button = _switch(box, "Pause the world clock", func(v): world._send_debug("pause", v))
+	var hours := _row(box)
+	for h in T.DEBUG_HOURS:
+		_button(hours, h[0], world._send_debug.bind("hour", h[1]))
+	var spots := _row(box, "All spots")
+	_button(spots, "Refill", world._send_debug.bind("spots", true))
+	_button(spots, "Empty", world._send_debug.bind("spots", false))
+	var dummy := _row(box, "Test survivor")
+	_button(dummy, "Place", world._send_debug.bind("dummy", true))
+	_button(dummy, "Remove", world._send_debug.bind("dummy", false))
+	info_button = _switch(box, "Show frame rate, position, spots", func(v): world.dbg_info = v)
+	if not world.is_host:
+		return
+	reset_ask = _button(box, "Reset the test island...", func():
+		reset_ask.hide()
+		reset_row.show())
+	reset_row = _row(box, "Are you sure?")
+	_button(reset_row, "Yes, wipe it", func():
+		world._send_debug("reset")
+		_unask())
+	_button(reset_row, "No", _unask)
+	reset_row.hide()
+
+
+func _unask() -> void:
+	if reset_ask != null:
+		reset_row.hide()
+		reset_ask.show()
+
+
+func _fill_places() -> void:
+	places_of = world.map.id
+	for c in places_box.get_children():
+		c.queue_free()
+	_button(places_box, "Open the map and click to teleport (M)", func():
+		visible = false
+		world.toggle_map())
+	if world.map.spawns.size() > 1:
+		var beach := _row(places_box)
+		_button(beach, "Previous beach (Shift+J)", world.jump_beach.bind(-1))
+		_button(beach, "Next beach (J)", world.jump_beach.bind(1))
+	for place in Debug.places(world.map):
+		_button(places_box, place.name, world.go_to.bind(place.pos))
+
+
+static func speed_text(s: float) -> String:
+	return str(int(s)) if s == floorf(s) else str(s)
+
+
+func toggle() -> void:
+	visible = not visible
+	_unask()
+
+
+func _process(_dt: float) -> void:
+	if not visible or world.S.is_empty() or not world.S.players.has(world.my_name):
+		return
+	if places_of != world.map.id:
+		_fill_places()
+	var me: Dictionary = world.S.players[world.my_name]
+	for key in toggles:
+		_show(toggles[key], Debug.on(me, key))
+	for m in walk_buttons:
+		walk_buttons[m].set_pressed_no_signal(Debug.walk_mult(me) == m)
+	for s in speed_buttons:
+		speed_buttons[s].set_pressed_no_signal(world.S.speed == s)
+	_show(pause_button, world.S.get("paused", false))
+	_show(info_button, world.dbg_info)
+	for b in points_buttons:
+		b.disabled = not world.S.get("ap_on", false)

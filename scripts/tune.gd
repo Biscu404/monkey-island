@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 13                # 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 14                # 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -17,6 +17,14 @@ const DAY := 86400.0                # world seconds in one day
 const START_HOUR := 8.0
 const DEFAULT_SPEED := 60.0         # new islands start in test mode
 const SPEEDS := [1.0, 10.0, 60.0, 600.0]
+
+# --- Debug menu (F1, the host and admins only) -------------------------------
+const DEBUG_SPEEDS := [1.0, 1.5, 10.0, 60.0, 600.0]
+const DEBUG_WALK := [1, 2, 5, 10]   # walking speed multipliers
+const DEBUG_SLOTS := 10             # item slots with "10 slots" on (keys 1..9 and 0)
+const DEBUG_HOURS := [["Morning", 8], ["Noon", 12], ["Evening", 18], ["Night", 23]]
+const DEBUG_REMOVE_RANGE := 160.0   # "remove closest build" looks this far
+const DEBUG_INFO_RANGE := 500.0     # the info switch lists spots this close
 
 # --- Needs (points per world day, bars go 0..100) -------------------------
 const HUNGER_PER_DAY := 100.0
