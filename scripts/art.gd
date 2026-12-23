@@ -361,6 +361,10 @@ static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
 
 # --- Survivors -------------------------------------------------------------------
 
+# Knocked out: body and shirt apart, so the shirt still takes the player's colour.
+const DOWN := preload("res://art/survivor/down.png")
+const DOWN_SHIRT := preload("res://art/survivor/down_shirt.png")
+
 # 12 x 17 art pixels, one art pixel = 2 world units. Letters map to colors below;
 # T/t (shirt) take the player's color, muted.
 const BODY := [
@@ -416,9 +420,14 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 	if asleep:
 		# lying on the ground, rotated onto its side
 		var c := p + Vector2(0, -6)
-		ci.draw_set_transform(c, -PI / 2.0)
-		_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint)
-		ci.draw_set_transform(Vector2.ZERO)
+		if downed and not dead:
+			var at := Rect2(p + Vector2(-18, -20), DOWN.get_size() * 2.0)
+			ci.draw_texture_rect(DOWN, at, false, Color.WHITE.lerp(Color(tint, 1.0), tint.a))
+			ci.draw_texture_rect(DOWN_SHIRT, at, false, shirt.lerp(Color(tint, 1.0), tint.a))
+		else:
+			ci.draw_set_transform(c, -PI / 2.0)
+			_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint)
+			ci.draw_set_transform(Vector2.ZERO)
 		if dead:
 			var g := p + Vector2(22, -4)
 			ci.draw_line(g, g + Vector2(0, -16), Color("6b5a43"), 3.0)

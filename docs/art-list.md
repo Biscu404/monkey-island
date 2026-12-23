@@ -85,7 +85,9 @@ The painter overwrites the PNGs it lists, so stop running it for a file once it 
 | `art/spots/spring.png`, `spring_empty.png` | 56x36 | a spring with water, and dry |
 | `art/spots/fish.png` | 192x24 | four frames of 48x24: rings and bubbles |
 
-Drawn but not in the game yet: `materials/charcoal`, `items/fire_axe` (the one-of-a-kind weapon), `builds/sign`, `sign_written`, `rattle_shells`, `rattle_cans`, `plank_tile` (joins on all sides), `bridge_support`, `tied_ropes`, and `landmarks/whale_skeleton`, `lone_tree`, `old_camp`.
+Drawn but not in the game yet: `materials/charcoal`, `items/fire_axe` (the one-of-a-kind weapon), `builds/sign`, `sign_written`, `rattle_shells`, `rattle_cans`, `plank_tile` (joins on all sides), `bridge_support`, `items/torch_burnt`, `fire_bow_worn`, `pen`, `pen_charcoal`, `spots/clay_bank`, `survivor/tied`, and `landmarks/whale_skeleton`, `lone_tree`, `old_camp`.
+
+`art/ground/stepping_stone.png` (28x22) is on the river crossings. `art/survivor/down.png` with `down_shirt.png` (17x14, the shirt grey so the player colour applies) is a knocked-out player; `tied` is the same pair tied up.
 
 ## Builds
 The bottom middle of the file is where it stands.

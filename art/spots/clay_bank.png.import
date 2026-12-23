@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cv7col3r4he6s"
-path="res://.godot/imported/tied_ropes.png-17b61f490913b56120f4288d61358574.ctex"
+uid="uid://b4nxq88w381gy"
+path="res://.godot/imported/clay_bank.png-cc13c1cffd68a0e192ebcebfce7d8dc3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/builds/tied_ropes.png"
-dest_files=["res://.godot/imported/tied_ropes.png-17b61f490913b56120f4288d61358574.ctex"]
+source_file="res://art/spots/clay_bank.png"
+dest_files=["res://.godot/imported/clay_bank.png-cc13c1cffd68a0e192ebcebfce7d8dc3.ctex"]
 
 [params]
 

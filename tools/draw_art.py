@@ -1,6 +1,6 @@
 """Paints the alpha art (one PNG per thing) with one shared palette: tools/draw_art.py [repo root]
 1 pixel here = 2 world units, the same as the survivor. Outlines are a darker shade of the colour beside them."""
-import math, os, random, sys
+import math, os, random, re, sys
 from PIL import Image, ImageDraw
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -525,13 +525,6 @@ p = P(12, 12)
 p.oval(1, 3, 8, 10, (132, 128, 122, 170)).oval(4, 1, 11, 8, (158, 154, 146, 170)).oval(5, 2, 9, 5, (190, 186, 176, 180))
 save("builds/smoke", p)
 
-# survivor extras: rope round a tied-up survivor (drawn over the lying figure, 12 x 17 turned on its side)
-p = P(16, 12)
-for x in (4, 7, 11):
-    p.line([(x, 2), (x, 9)], "w").line([(x + 1, 2), (x + 1, 9)], "q")
-p.line([(12, 9), (15, 11)], "w")
-save("builds/tied_ropes", outline(p.im, 0.6))
-
 # ---------------------------------------------------------------- signs, alarms, bridges
 def sign(text):
     p = P(20, 22)
@@ -724,51 +717,196 @@ save("landmarks/whale_skeleton", whale())
 
 
 def lone_tree():
+    """Unlike the forest giants: a thick twisted trunk, buttress roots and bare limbs you can see between the leaves."""
     atlas = Image.open(os.path.join(SOURCE, "art", "decor.png")).convert("RGBA")
-    crown = atlas.crop((722, 255, 844, 365))
-    warm = Image.merge("RGBA", [c.point(lambda v, k=k: min(255, int(v * k))) for c, k in zip(crown.split(), (1.22, 1.14, 0.92, 1))])
-    trunk = atlas.crop((222, 377, 262, 439))
-    trunk = trunk.resize((80, 124), Image.NEAREST)
-    p = new(232, 230)
-    p.alpha_composite(trunk, (76, 104))
-    for at in ((4, 58), (106, 60), (20, 12), (90, 8), (55, 0), (55, 46)):
-        p.alpha_composite(warm, at)
-    return p
+    leafy = atlas.crop((722, 255, 844, 365))
+    leafy = Image.merge("RGBA", [c.point(lambda v, k=k: min(255, int(v * k))) for c, k in zip(leafy.split(), (1.2, 1.14, 0.92, 1))])
+    W, H = 210, 184
+    wood = P(W, H)
+    wood.poly([(88, 96), (122, 92), (119, 120), (126, 150), (146, 166), (176, 172), (140, 172), (124, 166), (120, 180), (108, 168),
+               (92, 182), (88, 168), (62, 176), (34, 174), (68, 162), (84, 144), (93, 120)], "2")
+    for pts, w in (([(98, 104), (74, 82), (48, 76), (30, 58)], 11), ([(74, 82), (68, 56)], 6), ([(108, 100), (104, 66), (88, 40), (86, 24)], 12),
+                   ([(104, 66), (124, 42)], 7), ([(116, 102), (140, 80), (164, 74), (184, 56)], 11), ([(140, 80), (146, 56)], 6)):
+        wood.line(pts, "2", w)
+        wood.line([(x - w // 3, y - w // 4) for x, y in pts], "3", max(2, w // 4))
+        wood.line([(x + w // 3, y + w // 4) for x, y in pts], "1", max(2, w // 4))
+    wood.poly([(88, 98), (97, 100), (101, 122), (92, 148), (70, 164), (84, 142), (93, 120)], "3")
+    wood.poly([(112, 100), (122, 93), (119, 120), (126, 150), (146, 166), (120, 156), (110, 126)], "1")
+    for pts in (((101, 108), (108, 128), (103, 150), (108, 166)), ((112, 110), (116, 134), (122, 152)), ((96, 130), (92, 152), (80, 164))):
+        wood.line(list(pts), "1")
+    wood.oval(100, 118, 109, 136, (38, 25, 18, 255)).line([(99, 121), (101, 116), (108, 117)], "3")
+    p = P(W, H).add(outline(wood.im))
+    rng = random.Random(12)
+
+    def cluster(cx, cy, rx, ry):
+        mask = Image.new("L", (W, H), 0)
+        d = ImageDraw.Draw(mask)
+        d.ellipse((cx - rx * .8, cy - ry * .8, cx + rx * .8, cy + ry * .8), fill=255)
+        for i in range(16):   # ragged edge of small leaf bunches
+            a = 6.283 * i / 16
+            x, y, r = cx + math.cos(a) * rx * .78, cy + math.sin(a) * ry * .78, rng.randint(5, 8)
+            d.ellipse((x - r, y - r * .8, x + r, y + r * .8), fill=255)
+        fill = new(W, H)
+        big = leafy.resize((int(rx * 2.7), int(ry * 2.9)), Image.NEAREST)
+        fill.paste(big, (int(cx - big.width / 2), int(cy - big.height / 2)), big)
+        under = Image.new("RGBA", (W, H), (52, 76, 40, 255))
+        under.alpha_composite(fill)
+        out = new(W, H)
+        out.paste(under, (0, 0), mask)
+        p.add(outline(out, 0.6))
+
+    for c in ((30, 56, 28, 19), (184, 54, 25, 18), (68, 46, 25, 18), (146, 46, 27, 19), (86, 24, 31, 21), (124, 30, 30, 20),
+              (46, 76, 22, 13), (166, 76, 23, 13)):
+        cluster(*c)
+    for x, y in ((54, 176), (72, 179), (136, 175), (156, 171), (110, 181)):
+        for dx, col in ((-3, "r"), (-1, "t"), (1, "y"), (3, "t")):
+            p.line([(x, y), (x + dx, y - 5 + abs(dx) // 2)], col)
+    return p.im
 
 
 save("landmarks/lone_tree", lone_tree())
 
 
 def old_camp():
-    p = P(96, 64)
-    g = P(96, 64)
-    g.oval(6, 34, 90, 62, (132, 116, 80, 140))
-    p.add(g)
-    t = P(96, 64)   # a torn lean-to
-    t.rect(9, 14, 11, 44, "2").rect(46, 10, 48, 40, "2")
-    t.poly([(9, 14), (47, 10), (58, 34), (50, 32), (46, 38), (40, 33), (20, 40), (4, 38)], "N")
-    t.poly([(9, 14), (47, 10), (50, 18), (10, 23)], "v").poly([(30, 22), (37, 20), (40, 27), (33, 30)], "1")
-    t.line([(10, 24), (50, 19)], "q").line([(22, 13), (14, 39)], "q")
-    p.add(outline(t.im))
-    c = P(96, 64)   # crate and a log seat
-    c.poly([(60, 24), (76, 24), (79, 29), (57, 29)], "3").rect(57, 29, 79, 41, "2").line([(57, 35), (79, 35)], "1").line([(64, 29), (64, 41)], "1")
-    c.line([(16, 54), (38, 50)], "2", 6).line([(16, 52), (37, 48)], "3", 1).oval(36, 46, 41, 53, "e")
-    p.add(outline(c.im))
-    for f in (camp["stone_1"], camp["stone_2"]):
-        p.add(f.im, (48, 36))
-    a = P(96, 64)
-    a.oval(54, 51, 66, 56, "a").line([(56, 53), (64, 55)], "1", 2)
-    p.add(a)
-    for x, y in ((70, 50), (76, 46)):
-        p.add(OUT["items/can"], (x, y))
-    w = P(96, 64)
-    for x, y in ((5, 48), (44, 26), (84, 40), (30, 58), (68, 60), (8, 56)):
-        for dx, c2 in ((-3, "f"), (-1, "g"), (1, "t"), (3, "f")):
-            w.line([(x, y), (x + dx, y - 6 + abs(dx))], c2)
-    return p.add(w).im
+    """Long abandoned: a fallen lean-to with faded torn canvas, creepers over it, a cold ring full of weeds."""
+    W, H = 112, 76
+    p = P(W, H)
+    p.oval(8, 40, 102, 74, (138, 118, 82, 130)).oval(22, 46, 88, 70, (150, 128, 90, 140))
+
+    def piece(draw):
+        q = P(W, H)
+        draw(q)
+        p.add(outline(q.im))
+
+    def pole(a, b, w=3):
+        piece(lambda q: q.line([a, b], "2", w).line([(a[0], a[1] - 1), (b[0], b[1] - 1)], "3").dot(b[0], b[1], "e"))
+
+    pole((12, 50), (22, 8))
+    pole((34, 44), (24, 10))
+    pole((22, 11), (66, 26))       # ridge pole, one end fallen
+    pole((66, 26), (70, 46))
+    def canvas(q):
+        q.poly([(23, 10), (50, 20), (64, 27), (62, 40), (56, 36), (52, 47), (45, 40), (38, 50), (30, 43), (16, 48), (19, 30)], "N")
+        q.poly([(23, 10), (50, 20), (64, 27), (46, 27), (30, 22)], "v").poly([(20, 32), (31, 24), (30, 43), (16, 48)], "q")
+        q.poly([(40, 26), (47, 28), (45, 36), (39, 33)], "1")
+        for a, b in (((33, 22), (37, 46)), ((50, 26), (52, 42))):
+            q.line([a, b], "q")
+    piece(canvas)
+
+    def crate(q):   # tipped over and broken open
+        q.poly([(76, 30), (94, 26), (99, 40), (81, 46)], "2").poly([(76, 30), (94, 26), (91, 21), (74, 25)], "3")
+        q.poly([(80, 33), (92, 30), (95, 39), (83, 42)], (40, 26, 18, 255))
+        q.line([(78, 36), (96, 31)], "1").line([(95, 44), (106, 50)], "2", 2).line([(84, 49), (97, 48)], "3", 2)
+    piece(crate)
+    for x, y, col in ((30, 58, "s"), (35, 55, "a"), (42, 54, "s"), (49, 56, "d"), (52, 61, "s"), (46, 65, "a"), (37, 65, "s"), (31, 63, "d")):
+        piece(lambda q: q.oval(x - 3, y - 2, x + 3, y + 2, col).line([(x - 1, y - 2), (x + 1, y - 2)], "d"))
+    p.oval(35, 57, 48, 63, (70, 62, 52, 255))
+    pole((34, 59), (47, 62), 2)
+
+    def post(q):    # someone counted the days here
+        q.rect(82, 52, 89, 70, "2").line([(82, 52), (82, 70)], "3").line([(89, 53), (89, 70)], "1").oval(82, 50, 89, 54, "e")
+        for x in (84, 86):
+            q.line([(x, 56), (x, 60)], "e").line([(x, 63), (x, 67)], "e")
+        q.line([(83, 59), (88, 57)], "e")
+    piece(post)
+    piece(lambda q: q.oval(62, 60, 72, 66, "s").rect(63, 61, 69, 64, "k").line([(63, 61), (68, 61)], "l").oval(69, 60, 72, 65, "a"))
+    rng = random.Random(7)
+    for x, y in ((14, 46), (19, 36), (23, 22), (21, 28), (58, 25), (62, 33), (69, 42), (17, 42)):   # creepers
+        q = P(W, H)
+        for i in range(5):
+            lx, ly = x + rng.randint(-4, 4), y + rng.randint(-3, 5)
+            q.line([(lx - 1, ly), (lx + 1, ly - 1)], rng.choice("tty")).dot(lx, ly, "t")
+        p.add(outline(q.im))
+    for x, y in ((8, 56), (24, 68), (41, 62), (56, 50), (60, 72), (78, 68), (95, 58), (100, 36), (72, 48), (44, 59)):
+        for dx, col in ((-3, "f"), (-1, "g"), (1, "t"), (3, "f")):
+            p.line([(x, y), (x + dx, y - 7 + abs(dx))], col)
+    return p.im
 
 
 save("landmarks/old_camp", old_camp())
+
+# ---------------------------------------------------------------- the survivor lying down, made from the game's own rows
+def survivor_rows():
+    src = open(os.path.join(SOURCE, "scripts", "art.gd"), encoding="utf-8").read()
+    def block(name):
+        part = src.split("const %s := [" % name)[1].split("\n]")[0]
+        return re.findall(r'"([.A-Za-z]{12})"', part)
+    cols = {k: (int(r), int(g), int(b), 255) for k, r, g, b in re.findall(r'"(\w)": Color8\((\d+), (\d+), (\d+)\)', src.split("const SKIN")[1].split("\n\n")[0])}
+    return block("BODY"), [block("LEGS")[i * 5:i * 5 + 5] for i in range(4)], cols
+
+
+def lying(name, rows, cols, ropes=False):
+    """Body and shirt apart: the game gives the shirt the player's colour."""
+    body, shirt = new(14, 17), new(14, 17)
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch == ".":
+                continue
+            if ch in "Tt":
+                v = 255 if ch == "T" else 199
+                shirt.putpixel((x + 1, y), (v, v, v, 255))
+            else:
+                body.putpixel((x + 1, y), cols[ch])
+    if ropes:
+        for y in (8, 9, 13):
+            xs = [x for x in range(14) if body.getpixel((x, y))[3] or shirt.getpixel((x, y))[3]]
+            for x in xs[1:-1]:
+                body.putpixel((x, y), C["w" if y != 9 else "q"])
+                shirt.putpixel((x, y), CLEAR)
+    save("survivor/" + name, body.transpose(Image.ROTATE_90))
+    save("survivor/" + name + "_shirt", shirt.transpose(Image.ROTATE_90))
+
+
+BODY, LEGS, SKINS = survivor_rows()
+shut = [r.replace("OSeSSeSO", "OSsSSsSO") for r in BODY]
+flung = shut[:7] + ["..OTTTTTtOSO", "OSOTTTtTTtO.", "OOOTTTTTTtO.", "..OOTTTTtOsO", "..O.PPPPpOOO"]
+lying("down", flung + LEGS[1], SKINS)
+lying("tied", shut + LEGS[0], SKINS, ropes=True)
+
+# ---------------------------------------------------------------- used-up things, the clay bank, stepping stones, the pen
+burnt = P(16, 16).add(outline(torch_stick().im))
+q = P(16, 16)
+q.poly([(7, 7), (9, 4), (10, 6), (11, 4), (12, 7), (11, 9), (8, 9)], "1").dot(9, 7, "a").dot(10, 6, "z").dot(11, 8, "s").dot(9, 5, "z")
+burnt.add(outline(q.im)).dot(12, 2, (158, 154, 146, 200)).dot(13, 1, (158, 154, 146, 140))
+save("items/torch_burnt", burnt.im)
+p = P(16, 16)    # worn: the string has snapped and the stick is charred and cracked
+p.line([(2, 11), (3, 6), (6, 3), (11, 2), (13, 3)], "1", 2).line([(3, 6), (6, 3), (11, 2)], "2")
+p.line([(3, 11), (5, 12), (4, 14)], "N").line([(13, 4), (12, 7), (13, 9)], "N")
+p.line([(6, 5), (8, 8)], "q", 2).line([(10, 10), (11, 13)], "q", 2).dot(11, 14, "z").dot(10, 13, "z")
+save("items/fire_bow_worn", outline(p.im))
+p = P(40, 26)
+p.poly([(3, 22), (6, 11), (12, 6), (22, 4), (31, 7), (36, 13), (37, 22)], "P")
+p.poly([(7, 12), (12, 7), (22, 5), (30, 8), (27, 11), (17, 10), (10, 14)], "R")
+p.poly([(9, 22), (11, 14), (18, 12), (27, 13), (31, 22)], "Q")
+for a, b in (((13, 14), (12, 21)), ((20, 13), (21, 20)), ((26, 15), (28, 21))):
+    p.line([a, b], "P")
+p.oval(2, 19, 15, 25, "Q").oval(27, 20, 38, 25, "Q").line([(5, 20), (10, 20)], "R").line([(30, 21), (34, 21)], "R")
+for x, y in ((8, 8), (30, 6), (34, 10)):
+    p.line([(x, y), (x - 1, y - 3)], "f").line([(x + 1, y), (x + 2, y - 3)], "g")
+save("spots/clay_bank", outline(p.im))
+p = P(28, 22)
+p.oval(1, 7, 26, 20, (121, 174, 162, 150))
+q = P(28, 22)
+q.poly([(4, 9), (8, 4), (18, 3), (24, 7), (24, 13), (18, 17), (8, 16), (3, 13)], "a")
+q.poly([(4, 8), (8, 4), (18, 3), (24, 7), (23, 11), (17, 14), (8, 13), (3, 11)], "s")
+q.poly([(7, 6), (10, 4), (17, 4), (20, 6), (13, 8)], "d").line([(12, 9), (15, 11), (19, 10)], "a").dot(7, 11, "t").dot(8, 11, "y").dot(9, 12, "t")
+p.add(outline(q.im)).line([(3, 18), (8, 20)], "M").line([(19, 20), (24, 18)], "M")
+save("ground/stepping_stone", p.im)
+
+
+def pen(dipped):
+    p = P(16, 16)
+    p.line([(3, 13), (11, 5)], "2", 2).line([(3, 12), (10, 5)], "3").line([(7, 9), (6, 6)], "2")
+    p.poly([(10, 4), (14, 1), (12, 6)], "z" if dipped else "e")
+    if dipped:
+        p.dot(11, 4, "a").dot(13, 2, "1").line([(10, 6), (11, 7)], "z")
+    else:
+        p.dot(11, 4, "w")
+    return outline(p.im)
+
+
+save("items/pen", pen(False))
+save("items/pen_charcoal", pen(True))
 
 # ---------------------------------------------------------------- blueprints: every part, and a thin pale outline
 BUILD_SIZES = {}
