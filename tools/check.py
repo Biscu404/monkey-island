@@ -92,6 +92,12 @@ def main():
     log = os.path.join(tmp, "step.log")
     srv = None
 
+    def keep(name, out):
+        path = os.path.join(ROOT, ".godot", "check-failed-%s-%s.log" % (os.path.basename(tmp), name.replace(" ", "-")))
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(out)
+        notes.add("full log kept: " + path)
+
     def step(name, rc, out, ok_rc=0, only=None):
         errs = [l for l in errors(out) if only is None or only.search(l)]
         if rc != ok_rc or errs:
@@ -100,6 +106,7 @@ def main():
                 fails.append((name, ["hung and was stopped"] + errs[:6] + ["last output:"] + last))
             else:
                 fails.append((name, [f"exit code {rc}"] + (errs or last)[:6]))
+            keep(name, out)   # the whole log: a crash that goes away on the next run can still be read
         print(("ok   " if not (rc != ok_rc or errs) else "FAIL ") + name)
 
     try:
@@ -121,6 +128,8 @@ def main():
         time.sleep(3)
         rc, cout = run(godot, [], 60, env, log, ["--connect", f"127.0.0.1:{port}", "--name", "CheckBot", "--bot", "--quit-after", "6"])
         step("client joins server", rc, cout)
+        if rc != 0 or errors(cout):
+            keep("server side of that join", "".join(lines))
         alive = srv.poll() is None
         if alive:
             srv.terminate()
@@ -132,6 +141,7 @@ def main():
         sout = "".join(lines)
         bad_srv = (not alive) or errors(sout) or "island server running" not in sout
         if bad_srv:
+            keep("server boot", sout)
             fails.append(("server boot", [("server exited early" if not alive else "no startup line")] + (errors(sout) or sout.strip().splitlines()[-5:])[:6]))
         print(("FAIL " if bad_srv else "ok   ") + "server boots and stays up")
 
