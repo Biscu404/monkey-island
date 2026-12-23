@@ -1,0 +1,53 @@
+extends RefCounted
+## Every kind of object on an island, defined ONCE: how it looks, what it blocks and what you can do with it.
+## Both islands use these. To add a new kind: add it here, then name it in an area rule (islands/rules.gd) or place
+## it in an island's object list (islands/*.gd). Every kind must also be on the small test island (self-test).
+##
+##   look       how it is drawn: tree, palm, roof, flat (grown or placed scenery) | grove_palm, spring, fishing,
+##              wreck, item, stash (things with a state) | marker (a planned spot) | none
+##   block      radius around its foot that stops you walking (0 = walk through)
+##   clear      no trunk or leaves grow this close to a placed one
+##   use        what E does there (the world.gd action); reach = extra reach for big things
+##   build_gap  no stash may be built this close
+
+const A = preload("res://scripts/decor_art.gd")
+const T = preload("res://scripts/tune.gd")
+
+const KINDS := {
+	# --- scenery ------------------------------------------------------------
+	"giant_tree": {"look": "tree", "leaves": A.BLOBS, "trunks": A.TRUNKS, "block": 22.0, "clear": 120.0},
+	# sizes: [share up to, [sprites in art/decor.png]] - small, middle, large
+	"palm": {"look": "palm", "sizes": [[0.2, [0, 1]], [0.62, [2, 3]], [1.0, [4, 5]]], "block": 12.0, "clear": 100.0},
+	"leaf_roof": {"look": "roof", "leaves": A.BLOBS},
+	"bush": {"look": "flat", "sprites": A.BUSHES},
+	"rock": {"look": "flat", "sprites": A.ROCKS},
+	"grass_tuft": {"look": "flat", "sprites": A.TUFTS},
+
+	# --- things you can use --------------------------------------------------
+	"coconut_palm": {"look": "grove_palm", "use": "palm", "clear": 140.0, "build_gap": T.STASH_GAP},
+	"spring": {"look": "spring", "use": "spring", "reach": 30.0, "clear": 190.0, "build_gap": T.STASH_GAP + 30.0},
+	"fishing_spot": {"look": "fishing", "use": "fish", "clear": 190.0},
+	"wreck": {"look": "wreck", "use": "wreck", "reach": 40.0, "clear": 280.0, "build_gap": T.STASH_GAP + 50.0},
+	"loose_stick": {"look": "item", "item": "stick"},
+	"loose_rock": {"look": "item", "item": "rock"},
+	"stash": {"look": "stash", "use": "stash", "built": true},   # built by survivors, never placed
+
+	# --- planned spots: a mark and a name, nothing happens there yet ---------
+	"berry_bush": {"look": "marker", "shape": "berries", "clear": 90.0},
+	"crab_rocks": {"look": "marker", "shape": "crabs", "clear": 90.0},
+	"fishing_mark": {"look": "marker", "shape": "ripples", "clear": 90.0},
+	"water_mark": {"look": "marker", "shape": "drop", "clear": 90.0},
+	"aircraft_part": {"look": "marker", "shape": "plane", "clear": 90.0},
+	"luggage": {"look": "marker", "shape": "case", "clear": 90.0},
+	"ruins": {"look": "marker", "shape": "ruin", "clear": 90.0},
+	"wreck_piece": {"look": "marker", "shape": "hull", "clear": 90.0},
+	"cover_rock": {"look": "marker", "shape": "", "clear": 90.0},     # these five show only their name
+	"debris": {"look": "marker", "shape": "", "clear": 90.0},
+	"palm_mark": {"look": "marker", "shape": "", "clear": 90.0},
+	"islet_mark": {"look": "marker", "shape": "", "clear": 90.0},
+	"pass_mark": {"look": "marker", "shape": "", "clear": 90.0},
+	"coconut_mark": {"look": "none", "clear": 90.0},                  # planning notes, never drawn
+	"area_mark": {"look": "none", "clear": 90.0},
+}
+
+const SCENERY := ["tree", "palm", "roof", "flat"]   # looks that island_decor.gd grows and draws

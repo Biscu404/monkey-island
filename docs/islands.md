@@ -1,0 +1,24 @@
+# Islands and objects
+
+Both islands are built from the same pieces.
+
+| File | What is in it |
+|---|---|
+| `scripts/objects.gd` | every kind of object, defined once: how it looks, what it blocks, what E does there |
+| `scripts/islands/rules.gd` | what grows where ("forest: one giant tree per 64 units, never closer than 96") |
+| `scripts/islands/big_island.gd` | the big island: the shape from `map_data.gd` plus the list of placed objects |
+| `scripts/islands/small_island.gd` | the small test island (about 30 s across), one of every kind near the spawn |
+
+## Adding a new kind of object
+1. Define it in `objects.gd`.
+2. Scenery: add it to an area rule in `rules.gd` (a new `salt` for a new solid rule; a new entry in a `mix` for a small thing). No map editing.
+3. Place one on the small island (`small_island.gd`). The self-test fails until every kind is there.
+
+A new kind that does something new on E, or that looks like nothing existing, also needs that code in `world.gd`.
+
+Adding an entry inside a `mix` takes its share from the empty rolls (or from the entries after it), so put it last to leave everything else where it is.
+
+## Hosting
+The menu's **Host** button asks which island; the small one is the default. Saves are separate: `island.save` (big, also used by practice) and `test_island.save` (small). Command line: `-- --host --island small`. The online server and practice use the big island.
+
+Nothing about the trees is stored or sent: every PC grows the same island from the same data and seed. A joining game learns which island from the host's first snapshot (protocol 8).

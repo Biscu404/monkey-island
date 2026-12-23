@@ -16,7 +16,7 @@ Built from Biscu's Reef Gulf level design, `maps/map-reef-gulf.png` (16 x 13 gri
 Mountains, volcano, lake, sea and rivers block. Fords (320 wide) and bridges (140 wide, fallen trees and stepping stones, no piers) are crossable. Islets the mainland does not touch are visible only. The generator checks every passage is at least 3H (about 104 units) wide.
 
 ## Trees and undergrowth
-- `scripts/island_decor.gd` works it out from the map data and one fixed seed (`SEED`), one 1,024-unit square at a time, ahead of the screen on background threads. Nothing is stored, so a new `MAP_SCALE` or map needs no extra step.
+- `scripts/island_decor.gd` works it out from the area rules (see [islands.md](islands.md)) and one fixed seed (`SEED`), one 1,024-unit square at a time, ahead of the screen on background threads. Nothing is stored, so a new `MAP_SCALE` or map needs no extra step.
 - Forests: giant trees plus extra leaves so the roof is closed; your circle fades in it. Beaches: palms in groups. Open land: thick, open and clear patches. Beside the S1 to S4 route: something to look at about every 8 seconds.
 - Only trunks block (giant trees 22 units, palms 12). Trees keep 96 units apart, and none stand near a trail, ford, bridge, spawn or marked spot. The self-test checks this.
 - Art: `tools/gen_decor_art.py` packs `art/decor.png` from the old island's canopy and trunks and the PR 11 palms. Rocks and grass tufts are placeholders.

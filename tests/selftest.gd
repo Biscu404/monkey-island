@@ -26,6 +26,74 @@ func sim(sec: float) -> void:
 		t += 0.02
 
 
+## Selecting a slot, using it, fighting with it, and switching in the middle of a swing.
+func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
+	fresh(ann, bob)
+	check(w._sel(bob) == 0 and bob.slots.size() == T.HAND_SLOTS, "slot 1 is selected at the start")
+	bob.slots = [{"type": "coconut", "born": w.S.time}, {"type": "coconut", "born": w.S.time}]
+	bob.hunger = 40.0
+	w._on_cmd(99, "slot", 1)
+	check(bob.sel == 1 and bob.act == "" and bob.slots[1] != null, "the first press only selects, it eats nothing")
+	w._on_cmd(99, "slot", 1)
+	check(bob.act == "eat" and bob.act_target.slot == 1, "pressing the selected number again eats that slot's item")
+	w._on_cmd(99, "slot", 0)
+	await wait(T.TIME_EAT + 0.3)
+	check(bob.slots[1] == null and bob.slots[0] != null and bob.hunger > 40.0, "selecting mid-meal doesn't change what is eaten")
+	bob.slots = [null, null]
+	w._on_cmd(99, "slot", 1)
+	check(bob.sel == 1 and bob.act == "", "an empty slot can be selected")
+	w._on_cmd(99, "slot", 7)
+	check(bob.sel == 1, "a slot that doesn't exist is ignored")
+
+	# fighting: stick selected, stick carried but not selected, something that is no weapon, empty slot
+	fresh(ann, bob)
+	ann.pos = bob.pos + Vector2(-70, 0)
+	bob.aim = Vector2(-1, 0)
+	bob.slots = [{"type": "coconut", "born": w.S.time}, {"type": "stick", "born": 0.0}]
+	check(w._weapon(bob).label == "Fists", "a stick in the other slot doesn't count")
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(T.FIST.wind + 0.05)
+	check(ann.hp == 100.0, "with a coconut selected you can't reach like a stick")
+	sim(1.0)
+	w._on_cmd(99, "slot", 1)
+	check(w._weapon(bob).label == "Stick" and w._fight_item(bob) == "stick", "selecting the stick fights with it")
+	bob.sel = 0
+	bob.slots[0] = null
+	check(w._weapon(bob).label == "Fists" and w._fight_item(bob) == "", "an empty slot is bare hands")
+
+	# switching during a swing only counts from the next one
+	w._on_cmd(99, "slot", 1)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(0.1)
+	w._on_cmd(99, "slot", 0)
+	check(bob.sel == 0 and w._fight_item(bob) == "stick", "switching mid-swing keeps the stick in this swing")
+	sim(T.WEAPONS.stick.wind)
+	check(near(ann.hp, 100.0 - T.WEAPONS.stick.damage), "that swing still hits like a stick")
+	sim(1.0)
+	check(w._fight_item(bob) == "" and w._weapon(bob).label == "Fists", "afterwards you are bare handed")
+	ann.hp = 100.0
+	ann.pos = bob.pos + Vector2(-70, 0)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(0.1)
+	w._on_cmd(99, "slot", 1)
+	sim(T.FIST.wind)
+	check(ann.hp == 100.0, "drawing the stick mid-punch doesn't lengthen that punch")
+
+	# drop and give act on the selected slot only
+	fresh(ann, bob)
+	bob.slots = [{"type": "can", "born": 0.0}, {"type": "rock", "born": 0.0}]
+	bob.sel = 1
+	var on_ground: int = w.S.ground.size()
+	w._on_cmd(99, "drop", 0)
+	check(bob.slots[1] == null and bob.slots[0] != null and w.S.ground.size() == on_ground + 1, "Q drops the selected item")
+	w._on_cmd(99, "give", 0)
+	check(bob.act == "", "an empty selected slot has nothing to give")
+	w.S.ground.pop_back()
+
+
 ## Both fighters ready: side by side 30 units apart (a faces b), full health and stamina, empty hands, nothing pending.
 func fresh(a: Dictionary, b: Dictionary, keep_pos := false) -> void:
 	for p in [a, b]:
@@ -47,6 +115,8 @@ func fresh(a: Dictionary, b: Dictionary, keep_pos := false) -> void:
 		p.input = Vector2.ZERO
 		p.asleep = false
 		p.slots = [null, null]
+		p.sel = 0
+		p.swing = 0.0
 	w.S.fx.clear()
 	if not keep_pos:
 		a.pos = w.map.test_ground
@@ -116,7 +186,7 @@ func _run() -> void:
 	check(ann.act == "", "hands full blocks a third item")
 
 	var before: float = ann.hunger
-	w._on_cmd(1, "use", 0)
+	w._on_cmd(1, "slot", 0)   # slot 1 is selected, so this eats
 	await wait(T.TIME_EAT + 0.3)
 	check(ann.hunger > before and ann.slots[0] == null, "eating the coconut fills hunger and empties the slot")
 
@@ -124,6 +194,9 @@ func _run() -> void:
 	w._on_cmd(1, "build", 0)
 	await wait(T.TIME_BUILD + 0.3)
 	check(w.S.stashes.size() == 1, "stash built")
+	w._on_cmd(1, "store", 0)
+	check(ann.act == "", "an empty selected slot has nothing to store")
+	w._on_cmd(1, "slot", 1)
 	w._on_cmd(1, "store", 0)
 	await wait(T.TIME_STORE + 0.3)
 	check(w.S.stashes[0].items.size() == 1 and ann.slots[1] == null, "item stored in stash")
@@ -241,16 +314,20 @@ func _run() -> void:
 	check(ann.hp == 100.0, "fists can't reach 70 units")
 	sim(1.0)
 	bob.slots[1] = {"type": "stick", "born": 0.0}
+	w._on_cmd(99, "slot", 1)
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
 	sim(T.WEAPONS.stick.wind + 0.05)
 	check(near(ann.hp, 100.0 - T.WEAPONS.stick.damage), "a stick reaches further and hits harder")
+	sim(1.0)   # let the swing finish
 	bob.slots[1] = null
+	bob.sel = 0
 	bob.slots[0] = {"type": "can", "born": 0.0}
 	check(w._weapon(bob).label == "Fists", "any other held item fights like a fist")
 	bob.slots[0] = {"type": "rock", "born": 0.0}
-	w._on_cmd(99, "use", 0)
+	w._on_cmd(99, "slot", 0)
 	check(bob.act == "", "a rock can't be eaten")
+	await _slot_checks(ann, bob)
 
 	fresh(ann, bob)   # stamina: a hungry fighter has less of it, and an empty one can't strike
 	ann.hunger = 0.0
@@ -500,6 +577,7 @@ func _run() -> void:
 	check(bob.pos == m.test_ground, "someone who is not an admin cannot teleport")
 
 	_check_decor(m)
+	_check_islands()
 	_check_points()
 
 	print("RESULT: ", "ALL PASS" if fails == 0 else "%d FAILED" % fails)
@@ -558,7 +636,7 @@ func _check_points() -> void:
 	# free things stay free, and fighting works with 0 points
 	w.points["Pip"] = 0
 	pip.slots = [{"type": "coconut", "born": w.S.time}, null]
-	w._on_cmd(70, "use", 0)
+	w._on_cmd(70, "slot", 0)
 	check(pip.act == "eat", "eating is free")
 	pip.act = ""
 	fresh(pip, rex)
@@ -620,6 +698,72 @@ func _check_points() -> void:
 	check(w.points[w.my_name] == 0, "the host's test key sets 0")
 
 
+## Both islands load and come out the same twice; the small one has one of every kind near its spawn.
+func _check_islands() -> void:
+	for id in World.IslandMap.ISLANDS:
+		var a = World.IslandMap.new(id)
+		var b = World.IslandMap.new(id)
+		var same := str(a.things) == str(b.things)
+		var squares: Array = []
+		for p in a.spawns.slice(0, 3):   # a few spawns are enough, a square takes a while to grow
+			for y in range(-1, 2):
+				for x in range(-1, 2):
+					squares.append(Vector2i((p / a.decor.CELL).floor()) + Vector2i(x, y))
+		var grown := 0
+		for k in squares:
+			same = same and str(a.decor.cell(k)) == str(b.decor.cell(k))
+			grown += a.decor.cell(k).solids.size()
+		check(same and grown > 0 and not a.spawns.is_empty() and a.walkable(a.spawns[0]), "the %s island loads and is the same every time (%d trunks near its spawns)" % [id, grown])
+	var m = World.IslandMap.get_map("small")
+	var nearest := {}   # kind -> closest one to the spawn
+	var note := func(kind: String, p: Vector2) -> void:
+		nearest[kind] = minf(nearest.get(kind, INF), p.distance_to(m.spawns[0]))
+	for th in m.things:
+		note.call(th.kind, th.pos)
+	var first := Vector2i((m.bounds.position / m.decor.CELL).floor())
+	var last := Vector2i((m.bounds.end / m.decor.CELL).floor())
+	for y in range(first.y, last.y + 1):
+		for x in range(first.x, last.x + 1):
+			var d: Dictionary = m.decor.cell(Vector2i(x, y))
+			for t in d.solids + d.roof:
+				note.call(t[1], t[0])
+			for t in d.bits:
+				note.call(t[2], t[0])
+	var missing: Array = []
+	for kind in World.IslandMap.O.KINDS:
+		if not World.IslandMap.O.KINDS[kind].get("built", false) and nearest.get(kind, INF) > 1300.0:
+			missing.append(kind)
+	check(missing.is_empty(), "the small island has every kind of object within 10 s of the spawn %s" % ("" if missing.is_empty() else str(missing)))
+	var far := 0.0
+	var blocked := 0
+	for th in m.things:
+		if th.def.get("block", 0.0) == 0.0 and not m.walkable(th.stand):   # trunks block, as they should
+			blocked += 1
+			print("  cannot stand at ", th.kind, " ", th.stand)
+	check(blocked == 0, "you can stand at every object on the small island")
+	var across: float = maxf(m.bounds.size.x, m.bounds.size.y) / T.MOVE_SPEED
+	check(across > 25.0 and across < 36.0, "the small island is about 30 s across (%d s)" % roundi(across))
+	check(m.walkable(m.test_ground) and m.decor.cell(Vector2i((m.test_ground / m.decor.CELL).floor())).solids.all(func(t): return t[0].distance_to(m.test_ground) > 300.0), "the building ground is flat and empty")
+	# a route from the spawn to the lake, over the ford and the log, and to the far shore of the stream
+	for c in m.crossings:
+		check(m.walkable(c.pos), "%s can be crossed" % c.name)
+	# hosting it: its own save, its own weapons, fishing and drinking work
+	var w2 = World.new()
+	w2.setup(true, "Tess", false)
+	w2.island_id = "small"
+	w2.save_path = "user://selftest_small.save"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(w2.save_path))
+	root.add_child(w2)
+	check(w2.S.island == "small" and w2.S.palms.size() == 3 and w2.S.ground.size() == 2, "hosting the small island: its palms and loose weapons")
+	var uses := {}
+	for th in m.usable:
+		uses[w2.find_target(th.stand).get("kind", "")] = true
+	check(uses.has("palm") and uses.has("wreck") and uses.has("spring") and uses.has("fish"), "palm, wreck, spring and fishing spot can all be used")
+	check(World.SAVE_PATHS.big != World.SAVE_PATHS.small, "each island keeps its own save")
+	w2.queue_free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://selftest_small.save"))
+
+
 ## Trees and palms: the same island every time, trails and spawns clear, nothing sealed in.
 func _check_decor(m) -> void:
 	var again = m.Decor.new(m)
@@ -633,16 +777,17 @@ func _check_decor(m) -> void:
 		for x in range(-1, 2):
 			var a: Dictionary = m.decor.cell(k + Vector2i(x, y))
 			var b: Dictionary = again.cell(k + Vector2i(x, y))
-			same = same and str(a.trees) == str(b.trees) and str(a.palms) == str(b.palms) and str(a.roof) == str(b.roof)
-			for t in a.trees:
-				near.append(t[0])
+			same = same and str(a) == str(b)
+			for t in a.solids:
+				if t[1] == "giant_tree":
+					near.append(t[0])
 	trees = near.size()
 	for i in near.size():
 		for j in range(i + 1, near.size()):
 			gap = minf(gap, near[i].distance_to(near[j]))
 	check(same, "trees come out the same every time (map data and a fixed seed)")
 	check(trees > 150, "the Great Forest is dense: %d trunks in 9 squares" % trees)
-	check(gap >= m.Decor.TREE_GAP - 0.5, "trunks keep their distance, so you can walk round each: closest %d" % int(gap))
+	check(gap >= again.rules.spread[0].gap - 0.5, "trunks keep their distance, so you can walk round each: closest %d" % int(gap))
 	var blocked_at := Vector2.INF
 	for flat in m.D.TRAILS + [m.D.ROUTE, m.D.CRASH_PATH]:
 		for i in range(0, flat.size() - 2, 2):
