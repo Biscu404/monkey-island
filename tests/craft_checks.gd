@@ -162,6 +162,7 @@ func _recipes() -> void:
 func _flint() -> void:
 	var stones := 0
 	var flints := 0
+	var astray := 0
 	var big = World.IslandMap.get_map("big")
 	var k := Vector2i((big.spawns[0] / big.decor.CELL).floor())
 	for y in range(-8, 9):
@@ -171,7 +172,8 @@ func _flint() -> void:
 					stones += int(m[1] == "stone")
 					flints += int(m[1] == "flint")
 				else:
-					check(m[1] != "flint", "flint only turns up on a beach")
+					astray += int(m[1] == "flint")
+	check(astray == 0, "flint only turns up on a beach")
 	var share := float(flints) / maxi(1, stones)
 	check(flints > 0 and share > 0.07 and share < 0.3, "about 1 flint for every 6 beach stones (%d and %d)" % [flints, stones])
 
