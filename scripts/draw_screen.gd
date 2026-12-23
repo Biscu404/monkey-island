@@ -22,6 +22,13 @@ var can_write := false
 var left := 0           # what the pen in hand can still draw
 var dye := 0
 var note := ""
+var palette := false
+var origin := Vector2.ZERO  # upper left in picture pixels, independent of window size
+var zoom_index := 0
+var panning := false
+var pan_start := Vector2.ZERO
+var map_brush := 4
+var sign_brush := 2
 var erasing := false
 var brush: int = T.PEN_SIZES[1]
 var _ink: Image
@@ -34,6 +41,7 @@ var _wipe_held := -1.0
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	visible = false
 
@@ -43,17 +51,24 @@ func is_map() -> bool:
 
 
 ## The whole picture from the host: on opening, after a wipe, and when what you may do changes.
-func show_picture(of: String, pic, write: bool, pen_left: int, pen_dye: int, msg: String) -> void:
-	if not visible:
+func show_picture(of: String, pic, write: bool, pen_left: int, pen_dye: int, msg: String, colours: bool) -> void:
+	var opening := not visible or key != of
+	if opening:
 		erasing = false
 		world._release_combat()
 		world._close_crafting()
 		world.drag_from = -1
+		zoom_index = 0
+		origin = Vector2.ZERO
+	panning = false
 	key = of
+	palette = colours
+	brush = map_brush if is_map() else sign_brush
 	picture = pic
 	can_write = write
 	left = pen_left
-	dye = pen_dye
+	if opening or not palette or dye == 0:
+		dye = pen_dye
 	note = msg
 	_last = Vector2i(-1, -1)
 	_wipe_held = -1.0
@@ -74,6 +89,8 @@ func close() -> void:
 func _put(i: int) -> void:
 	var v: int = picture.pix[i]
 	var col: Color = Color.TRANSPARENT if v == 0 else T.DYES[mini(v, T.DYES.size()) - 1].color
+	if is_map() and v > 0 and v <= T.MAP_COLOURS.size():
+		col = T.MAP_COLOURS[v - 1][1]
 	_ink.set_pixel(i % picture.wide, i / picture.wide, col)
 
 
@@ -101,7 +118,7 @@ func _line(a: Vector2i, b: Vector2i) -> void:
 	left -= picture.stroke(a, b, brush * T.ERASER_MULT if erase else brush, 0 if erase else dye, left, changed)
 	_apply(changed)
 	if not changed.is_empty():
-		drawing.send_stroke(a, b, brush, erase)
+		drawing.send_stroke(a, b, brush, erase, dye if is_map() else 1)
 
 
 # --- where things are -----------------------------------------------------------------
@@ -111,13 +128,72 @@ func _zoom() -> int:
 	return maxi(2, int(minf((size.x * 0.9 - 40.0) / picture.wide, (size.y - 300.0) / picture.high)))
 
 
+func _level() -> int:
+	return T.MAP_ZOOM[zoom_index]
+
+
+func _span() -> Vector2:
+	return Vector2(T.MAP_PIXELS) / _level()
+
+
+func _move_to(point: Vector2) -> void:
+	origin = point.clamp(Vector2.ZERO, Vector2(T.MAP_PIXELS) - _span())
+	queue_redraw()
+
+
+func _zoom_at(at: Vector2, step: int) -> void:
+	var c := _canvas()
+	var anchor := (at - c.position) / c.size
+	var point := origin + anchor * _span()
+	zoom_index = clampi(zoom_index + step, 0, T.MAP_ZOOM.size() - 1)
+	_move_to(point - anchor * _span())
+
+
 func _canvas() -> Rect2:
+	if is_map():
+		# The game's minimum logical viewport is 1280 by 720 (canvas_items, expand).
+		var scale := minf((size.x - 212) / T.MAP_PIXELS.x, (size.y - 80) / T.MAP_PIXELS.y)
+		var paper := Vector2(T.MAP_PIXELS) * scale
+		return Rect2(((size - paper - Vector2(164, 0)) * 0.5).round(), paper)
 	var whole := Vector2(picture.wide, picture.high) * _zoom()
 	return Rect2(((size - whole) / 2.0 - Vector2(0, 60)).round(), whole)
 
 
 ## [[id, text, rect], ...] of the buttons under the board, none while you may only look.
+func _rail() -> Rect2:
+	var c := _canvas()
+	return Rect2(Vector2(c.end.x + 30, c.position.y), Vector2(134, c.size.y))
+
+
+func _map_buttons() -> Array:
+	var r := _rail()
+	var at := r.position
+	var out := [["fit", "Fit", Rect2(at + Vector2(68, 46), Vector2(66, 30))]]
+	if can_write:
+		for i in 2:
+			out.append([["pen", "eraser"][i], ["Pen", "Eraser"][i], Rect2(at + Vector2(i * 72, 152), Vector2(62, 32))])
+		for i in T.MAP_SIZES.size():
+			var pos := at + Vector2(i % 2 * 72, 226 + i / 2 * 42)
+			out.append(["size%d" % T.MAP_SIZES[i], ["Fine", "Small", "Medium", "Big"][i], Rect2(pos, Vector2(62, 32))])
+		if palette:
+			for i in T.MAP_COLOURS.size():
+				var pos := at + Vector2(1 + i % 4 * 35, 348 + i / 4 * 36)
+				out.append(["colour%d" % (i + 1), T.MAP_COLOURS[i][0], Rect2(pos, Vector2(26, 26))])
+		out.append(["wipe", "Hold to wipe all", Rect2(at + Vector2(0, r.size.y - 78), Vector2(134, 32))])
+	return out
+
+
+func _get_tooltip(at: Vector2) -> String:
+	if is_map() and palette:
+		for b in _map_buttons():
+			if b[0].begins_with("colour") and b[2].has_point(at):
+				return b[1]
+	return ""
+
+
 func _buttons() -> Array:
+	if is_map():
+		return _map_buttons()
 	if not can_write:
 		return []
 	var list := [["pen", "Pen", 76], ["eraser", "Eraser", 76], ["", "", 14]]
@@ -143,6 +219,10 @@ func _buttons_y() -> float:
 
 
 func _pixel(at: Vector2) -> Vector2i:
+	if is_map():
+		var c := _canvas()
+		var uv := (at - c.position) / c.size
+		return Vector2i((origin + uv * _span()).floor()).clamp(Vector2i.ZERO, T.MAP_PIXELS - Vector2i.ONE)
 	return Vector2i(((at - _canvas().position) / _zoom()).floor())
 
 
@@ -151,6 +231,23 @@ func _pixel(at: Vector2) -> Vector2i:
 func _gui_input(event: InputEvent) -> void:
 	if picture == null:
 		return
+	if is_map():
+		if event is InputEventMouseButton:
+			if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_MIDDLE]:
+				_last = Vector2i(-1, -1)
+				_wipe_held = -1.0
+				if event.button_index == MOUSE_BUTTON_MIDDLE:
+					panning = event.pressed and _canvas().has_point(event.position)
+					pan_start = event.position
+				elif event.pressed and _canvas().has_point(event.position):
+					_zoom_at(event.position, 1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+				queue_redraw()
+				return
+		if panning:
+			if event is InputEventMouseMotion:
+				_move_to(origin - (event.position - pan_start) / _canvas().size * _span())
+				pan_start = event.position
+			return
 	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		_wipe_held = -1.0
 		_last = Vector2i(-1, -1)
@@ -166,7 +263,11 @@ func _gui_input(event: InputEvent) -> void:
 			_last = _pixel(event.position)
 			_line(_last, _last)
 	elif event is InputEventMouseMotion and _last.x >= 0 and can_write:
-		var now := _pixel(event.position).clamp(Vector2i.ZERO, Vector2i(picture.wide - 1, picture.high - 1))
+		var pos: Vector2 = event.position
+		if is_map():
+			var c := _canvas()
+			pos = pos.clamp(c.position, c.end - Vector2.ONE * 0.01)
+		var now := _pixel(pos).clamp(Vector2i.ZERO, Vector2i(picture.wide - 1, picture.high - 1))
 		if now != _last:
 			var from := _last
 			_last = now
@@ -174,10 +275,19 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _press(id: String) -> void:
-	if id == "pen" or id == "eraser":
+	if id == "fit":
+		zoom_index = 0
+		_move_to(Vector2.ZERO)
+	elif id.begins_with("colour") and palette and can_write:
+		dye = int(id.trim_prefix("colour"))
+	elif id == "pen" or id == "eraser":
 		erasing = id == "eraser"
 	elif id.begins_with("size"):
 		brush = int(id.trim_prefix("size"))
+		if is_map():
+			map_brush = brush
+		else:
+			sign_brush = brush
 	elif id == "wipe":
 		_wipe_held = 0.0
 	queue_redraw()
@@ -206,12 +316,42 @@ func _text(at: Vector2, s: String, font_size: int, col := CREAM) -> void:
 	Art.text(self, at, s, font_size, col, Color(0, 0, 0, 0.8))
 
 
+func _draw_map(c: Rect2) -> void:
+	var src := Rect2(origin, _span())
+	var ratio := PAPER.get_size() / Vector2(T.MAP_PIXELS)
+	draw_texture_rect_region(PAPER, c, Rect2(origin * ratio, _span() * ratio))
+	draw_texture_rect_region(_ink_tex, c, src)
+	var rail := _rail()
+	draw_rect(rail.grow(12), DARK)
+	draw_texture_rect(FRAME, rail.grow(9), true)
+	draw_rect(rail.grow(6), Color("36271eef"))
+	var mid := Vector2(rail.get_center().x, rail.position.y)
+	_text(mid + Vector2(0, 26), "YOUR MAP", 18)
+	_text(mid + Vector2(-36, 67), "%d×" % _level(), 18)
+	if can_write:
+		_text(mid + Vector2(0, 114), "Ink %d / %d" % [ceili(float(left) / T.MAP_INK), T.PEN_PIXELS], 14, Color("ffe7a3"))
+		draw_rect(Rect2(rail.position + Vector2(0, 124), Vector2(134, 5)), DARK)
+		draw_rect(Rect2(rail.position + Vector2(0, 124), Vector2(134.0 * left / (T.MAP_INK * T.PEN_PIXELS), 5)), WOOD_LIGHT)
+		_text(mid + Vector2(0, 212), "BRUSH", 13)
+		if palette:
+			_text(mid + Vector2(0, 332), T.MAP_COLOURS[dye - 1][0], 14)
+	else:
+		for i in 3:
+			_text(mid + Vector2(0, 165 + i * 21), ["Hold a dipped", "pen in your hand", "to draw."][i], 14)
+	var base := mid + Vector2(0, rail.size.y)
+	_text(base - Vector2(0, 172), "Wheel to zoom", 13)
+	_text(base - Vector2(0, 151), "Middle drag to pan", 13)
+	if can_write:
+		_text(base - Vector2(0, 130), "Right click erases", 13)
+	_text(base - Vector2(0, 12), "M / Esc to close", 14)
+
+
 func _draw() -> void:
 	if picture == null:
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.25))   # the island stays visible round the board
 	var c := _canvas()
-	var board := c.grow(22.0)
+	var board := c.grow(16.0 if is_map() else 22.0)
 	if not is_map():   # the post under a sign
 		var post := Rect2(Vector2(c.get_center().x - 26, board.end.y), Vector2(52, 24))
 		draw_rect(post.grow(4.0), DARK)
@@ -219,15 +359,23 @@ func _draw() -> void:
 	draw_rect(board.grow(4.0), DARK)
 	draw_texture_rect(FRAME, board, true)
 	draw_rect(c.grow(6.0), DARK)
-	draw_texture_rect(PAPER if is_map() else PLANK, c, false)
-	draw_texture_rect(_ink_tex, c, false)
-
-	var top := board.position.y - 14.0
-	_text(Vector2(board.position.x + 70, top), "YOUR MAP" if is_map() else "SIGN", 20)
-	if can_write:
-		_text(Vector2(board.end.x - 90, top), "Pen: %d / %d" % [maxi(left, 0), T.PEN_PIXELS], 16, Color("ffe7a3"))
+	if is_map():
+		_draw_map(c)
+	else:
+		draw_texture_rect(PLANK, c, false)
+		draw_texture_rect(_ink_tex, c, false)
+		var top := board.position.y - 14.0
+		_text(Vector2(board.position.x + 70, top), "SIGN", 20)
+		if can_write:
+			_text(Vector2(board.end.x - 90, top), "Pen: %d / %d" % [maxi(left, 0), T.PEN_PIXELS], 16, Color("ffe7a3"))
 	for b in _buttons():
 		var r: Rect2 = b[2]
+		if b[0].begins_with("colour"):
+			var id := int(b[0].trim_prefix("colour"))
+			draw_rect(r.grow(4), CREAM if id == dye else WOOD_DARK)
+			draw_rect(r.grow(1), DARK)
+			draw_rect(r, T.MAP_COLOURS[id - 1][1])
+			continue
 		var on: bool = (b[0] == "pen" and not erasing) or (b[0] == "eraser" and erasing) or b[0] == "size%d" % brush
 		draw_rect(r.grow(3.0), CREAM if on else DARK)
 		draw_rect(r, WOOD_LIGHT if on else WOOD)
@@ -236,6 +384,8 @@ func _draw() -> void:
 		if b[0] == "wipe" and _wipe_held > 0.0:
 			draw_rect(Rect2(r.position, Vector2(r.size.x * _wipe_held / T.WIPE_HOLD, r.size.y)), Color(0.85, 0.3, 0.2, 0.6))
 		Art.text(self, r.get_center() + Vector2(0, 5), b[1], 14, DARK, Color(0, 0, 0, 0))
+	if is_map():
+		return
 	var under := _buttons_y() + (56.0 if can_write else 20.0)
 	if note != "":
 		_text(Vector2(size.x / 2.0, under), note, 16)

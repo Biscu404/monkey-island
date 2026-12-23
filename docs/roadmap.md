@@ -346,6 +346,8 @@ Gate: itch.io page live (private or public, Biscu's choice); Server always on; A
 - 13 Dec | Art direction: less cartoonish, slightly faded colours, more detail, not cute (act later) | v1 art was only a test
 - 13 Dec | Rename before any public release | "Monkey Island" is a LucasArts/Disney trademark
 
+- [Personal map trial](personal-map.md) — finer hand-drawn directions for Fellowship while navigation still depends on memory. Test 512 × 320, local zoom and an authorised palette at the original ink cost per area.
+
 ## Open questions
 
 - Can players walk through props? | Yes, no collisions | M3

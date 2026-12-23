@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 21                # 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 22                # 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -163,7 +163,18 @@ const PEN_PIXELS := 2048            # a pen draws this many pixels, then breaks.
 const PEN_SIZES := [1, 2, 4]        # small, medium, big: the brush, in picture pixels
 const ERASER_MULT := 3              # the eraser is this much wider than the pen of the same size
 const WIPE_HOLD := 0.8              # seconds to hold "wipe all"
-const MAP_PIXELS := Vector2i(256, 160)
+const LEGACY_MAP := Vector2i(256, 160)
+const MAP_PIXELS := Vector2i(512, 320)
+const MAP_INK := 4  # new pixels per old pixel of ink
+const MAP_SIZES := [1, 2, 4, 8]  # fine, then the original three widths at twice the resolution
+const MAP_ZOOM := [1, 2, 4, 8]
+# Saved IDs 1..8, independent of crafting. Append only.
+const MAP_COLOURS := [
+	["Charcoal black", Color("221e1a")], ["Red", Color("a32929")],
+	["Orange", Color("cf5615")], ["Yellow", Color("ffce23")],
+	["Green", Color("236342")], ["Blue", Color("1d528e")],
+	["Purple", Color("703887")], ["White", Color("ffffff")]
+]
 const SIGN_PIXELS := Vector2i(128, 76)
 # What a pen can be dipped in. More colours: an ITEMS entry for the dipped pen, a RECIPES line, a line here
 # (at the end: saved pictures remember colours by their place in this list).

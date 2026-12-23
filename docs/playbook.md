@@ -190,3 +190,7 @@ Where a source couldn't be read in full, the "Limits" section at the end says so
 - Ostrom's own 1990 book wasn't read. The principles come from the 2010 review of 91 studies.
 - The Machinations research paper was blocked; the description comes from Dormans' own article.
 - The Juice It or Lose It talk is a video. Only its official description was read.
+
+## Personal map navigation
+
+Use [discrete zoom](https://docs.krita.org/en/reference_manual/tools/zoom.html) and [middle-button pan](https://docs.krita.org/en/reference_manual/tools/pan.html) to inspect existing marks. Keep geography player-authored. See the [resolution and ink trial](personal-map.md).

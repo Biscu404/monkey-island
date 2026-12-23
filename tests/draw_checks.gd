@@ -23,6 +23,7 @@ func run(selftest) -> void:
 	_pens()
 	_charcoal()
 	_map()
+	_map_tools()
 	_signs()
 	_saving()
 	w.queue_free()
@@ -129,18 +130,18 @@ func _map() -> void:
 	_reset("pen_charcoal")
 	w.drawing.ask_map()
 	_draw(Vector2i(10, 10), Vector2i(19, 10))
-	check(w.drawing.screen.can_write and _black("map:Ann") == 10 and ann.slots[0].uses == T.PEN_PIXELS - 10, "each pixel takes 1 off the pen")
+	check(w.drawing.screen.can_write and _black("map:Ann") == 10 and ann.slots[0].uses == T.PEN_PIXELS - 2 and ann.slots[0].ink_spent == 2, "ten fine pixels use two and a half ink units")
 	_draw(Vector2i(10, 10), Vector2i(19, 10))
-	check(ann.slots[0].uses == T.PEN_PIXELS - 10, "drawing over black costs nothing")
+	check(ann.slots[0].uses == T.PEN_PIXELS - 2 and ann.slots[0].ink_spent == 2, "drawing over black costs nothing")
 	_draw(Vector2i(10, 30), Vector2i(10, 30), 4)
-	check(ann.slots[0].uses == T.PEN_PIXELS - 26, "the big size uses the pen up faster")
+	check(ann.slots[0].uses == T.PEN_PIXELS - 6 and ann.slots[0].ink_spent == 2, "the big size uses the pen up faster")
 	_draw(Vector2i(10, 30), Vector2i(10, 30), 4, true)
-	check(_black("map:Ann") == 10 and ann.slots[0].uses == T.PEN_PIXELS - 26, "erasing is free")
+	check(_black("map:Ann") == 10 and ann.slots[0].uses == T.PEN_PIXELS - 6 and ann.slots[0].ink_spent == 2, "erasing is free")
 	_draw(Vector2i(0, 0), Vector2i(5000, 0), 7)
 	check(_black("map:Ann") == 10, "a size that doesn't exist is refused")
-	ann.slots[0].uses = 3
+	ann.slots[0].uses = 1
 	_draw(Vector2i(100, 100), Vector2i(150, 100))
-	check(_black("map:Ann") == 13 and _kind(0) == "" and w.drawing.is_open() and not w.drawing.screen.can_write, "the pen breaks when it is used up, and the map stays open to look at")
+	check(_black("map:Ann") == 12 and _kind(0) == "" and w.drawing.is_open() and not w.drawing.screen.can_write, "the pen breaks when it is used up, and the map stays open to look at")
 	check(not w.S.has("pics"), "pictures are not in the snapshots")
 	_reset("pen_charcoal")
 	w.drawing.ask_map()
@@ -156,6 +157,89 @@ func _map() -> void:
 	check(not w.drawing.is_open(), "going down closes it")
 
 
+func _click(s, at: Vector2, button: int, down := true) -> void:
+	var e := InputEventMouseButton.new()
+	e.position = at
+	e.button_index = button
+	e.pressed = down
+	s._gui_input(e)
+	w._unhandled_input(e)
+
+
+func _map_tools() -> void:
+	_reset("pen_charcoal")
+	var d = w.drawing
+	var s = d.screen
+	var old := PackedByteArray()
+	old.resize(256 * 160)
+	old[0] = 1
+	old[-1] = 1
+	d.from_save({"map:Ann": old.compress(FileAccess.COMPRESSION_DEFLATE)})
+	d.ask_map()
+	check(_black("map:Ann") == 8 and s.picture.pix[-1] == 1, "legacy map doubles both axes")
+	s._press("size1")
+	var camera = w.zoom_target
+	ann.admin_mode = true
+	for level in [1, 2, 4, 8]:
+		var c: Rect2 = s._canvas()
+		var cursor := c.position + c.size * Vector2(0.35, 0.6)
+		var before: Vector2i = s._pixel(cursor)
+		var pixels: PackedByteArray = s.picture.pix.duplicate()
+		if level > 1:
+			_click(s, cursor, MOUSE_BUTTON_WHEEL_UP)
+		check(s._level() == level and s._pixel(cursor) == before and s.picture.pix == pixels, "zoom anchors and preserves ink %dx" % level)
+		s._press("colour%d" % level)
+		for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+			_click(s, c.get_center(), MOUSE_BUTTON_MIDDLE)
+			var motion := InputEventMouseMotion.new()
+			motion.position = c.get_center() + (Vector2.ONE - corner * 2) * 20000
+			s._gui_input(motion)
+			_click(s, motion.position, MOUSE_BUTTON_MIDDLE, false)
+			var at: Vector2 = c.position + Vector2.ONE + (c.size - Vector2.ONE * 2) * corner
+			var px: Vector2i = s._pixel(at)
+			check(px == Vector2i(corner) * (T.MAP_PIXELS - Vector2i.ONE), "pan reaches corner")
+			_click(s, at, MOUSE_BUTTON_LEFT)
+			_click(s, at, MOUSE_BUTTON_LEFT, false)
+			check(d.pics["map:Ann"].pix[px.y * 512 + px.x] == level, "colour lands at corner")
+			_click(s, at, MOUSE_BUTTON_RIGHT)
+			_click(s, at, MOUSE_BUTTON_RIGHT, false)
+			check(d.pics["map:Ann"].pix[px.y * 512 + px.x] == 0, "corner erases")
+	check(camera == w.zoom_target and ann.sel == 0, "navigation leaves admin camera and slot unchanged")
+	ann.admin_mode = false
+	_click(s, s._canvas().get_center(), MOUSE_BUTTON_WHEEL_DOWN)
+	check(s._level() == 4, "wheel zooms out")
+	s._press("fit")
+	check(s._level() == 1 and s.origin == Vector2.ZERO, "fit restores full view")
+	s._press("eraser")
+	s._press("colour6")
+	check(s.erasing, "changing colour preserves eraser")
+	s._press("pen")
+	_click(s, s._canvas().get_center(), MOUSE_BUTTON_LEFT)
+	for key in [KEY_M, KEY_ESCAPE, KEY_M]:
+		var e := InputEventKey.new()
+		e.physical_keycode = key
+		e.pressed = true
+		w._unhandled_input(e)
+		check(not d.is_open(), "map closed")
+		d.ask_map()
+		check(s._level() == 1 and s.picture.pix[160 * 512 + 256] == 6, "reopen fitted in colour")
+	d.close(1)
+	d.move_map("Ann", "Bob")
+	var bob: Dictionary = w._new_survivor("Bob", ann.pos, 7)
+	bob.slots[0] = w._new_item("pen_charcoal")
+	w.S.players["Bob"] = bob
+	w.peer_names[7] = "Bob"
+	d._on_open(7, "map", 0)
+	var pt := Vector2i(256, 160)
+	d._on_stroke(7, pt, pt, 1, false, 3)
+	check(not d.pics.has("map:Ann") and d.pics["map:Bob"].pix[82176] == 6, "map transfers with colour, ordinary peer cannot use palette")
+	d._on_stroke(7, pt, pt, 1, false)
+	check(d.pics["map:Bob"].pix[82176] == 1, "normal peer can use charcoal")
+	d.close(7)
+	w.S.players.erase("Bob")
+	w.peer_names.erase(7)
+
+
 func _signs() -> void:
 	_reset("pen_charcoal")
 	var sign := _built("sign")
@@ -164,7 +248,8 @@ func _signs() -> void:
 	w._use_build(ann, sign)
 	check(w.drawing.screen.can_write and w.drawing.screen.picture.wide == T.SIGN_PIXELS.x, "E with a dipped pen draws on the sign")
 	_draw(Vector2i(2, 2), Vector2i(6, 2))
-	check(_black(key) == 5, "lines land on the sign")
+	w.drawing._on_stroke(1, Vector2i.ZERO, Vector2i.ZERO, 1, false, 2)
+	check(_black(key) == 5 and ann.slots[0].uses == 2043, "sign keeps ink cost and refuses host colours")
 	# somebody else
 	var bob: Dictionary = w._new_survivor("Bob", ann.pos, 7)
 	bob.slots[0] = w._new_item("pen_charcoal")
@@ -195,12 +280,12 @@ func _saving() -> void:
 	w._use_build(ann, sign)
 	_draw(Vector2i(3, 3), Vector2i(8, 3))
 	w.drawing.ask_map()
-	_draw(Vector2i(40, 40), Vector2i(49, 40))
+	w.drawing._on_stroke(1, Vector2i(40, 40), Vector2i(49, 40), 1, false, 7)
 	w.drawing.close(1)
 	ann.slots[0].uses = 500
 	w._save()
 	var again = _world(false)
-	check(again.drawing.pics.has("map:Ann") and again.drawing.pics["map:Ann"].pix[40 * T.MAP_PIXELS.x + 40] == 1 and again.drawing.pics["sign:%d" % sign.id].pix[3 * T.SIGN_PIXELS.x + 3] == 1, "maps and signs are saved with the island")
+	check(again.drawing.pics.has("map:Ann") and again.drawing.pics["map:Ann"].pix[40 * T.MAP_PIXELS.x + 40] == 7 and again.drawing.pics["sign:%d" % sign.id].pix[3 * T.SIGN_PIXELS.x + 3] == 1, "maps and signs are saved with the island")
 	check(again.S.players["Ann"].slots[0].uses == 500 and not again.S.has("pics"), "so is the wear on a pen")
 	again._die(again.S.players["Ann"], "test")
 	check(again.drawing.pics.has("map:Ann"), "you keep your map when you die")
