@@ -172,7 +172,7 @@ func _items() -> void:
 	dbg("free", true)
 	w.points["Ann"] = 0
 	w._on_build(1, "campfire", ann.pos + Vector2(70, 0))
-	check(w.S.builds.size() == 1 and w.S.builds[0].done and w.fire_lit(w.S.builds[0]), "debug: free building finishes a campfire at once")
+	check(w.S.builds.size() == 1 and w.S.builds[0].done, "debug: free building finishes a campfire at once")
 	w._on_build(1, "leaf_stash", ann.pos + Vector2(-90, 0))
 	check(w.S.stashes.size() == 1, "debug: a stash too")
 	w._on_build(1, "plank", ann.pos + Vector2(0, 90))

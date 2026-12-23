@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 15                # 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 16                # 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -50,10 +50,11 @@ const SPRING_SIP := 25.0            # thirst points per sip
 # --- While offline (asleep) --------------------------------------------------
 const OFFLINE_RATE := 1.0 / 3.0     # hunger and thirst drop at this share of the normal speed
 const OFFLINE_FLOOR := 10.0         # and stop here
-const WRECK_LOOT := {"can": 8, "bottle": 8}
+const WRECK_LOOT := {"can": 8, "bottle": 8, "steel": 3}   # steel: a piece of the plane, to strike flint on
 
 const ITEMS := {
-	"coconut": {"label": "Coconut", "food": 20.0, "water": 5.0, "spoil_days": 3.0},
+	"coconut": {"label": "Coconut", "food": 20.0, "water": 5.0, "spoil_days": 3.0, "crack": true},   # crack it with a stone first
+	"half_coconut": {"label": "Coconut half", "food": 10.0, "water": 2.5, "spoil_days": 3.0},   # two make one coconut
 	"berries": {"label": "Berries", "food": 10.0, "water": 0.0, "spoil_days": 2.0},
 	"can": {"label": "Canned beans", "food": 35.0, "water": 0.0, "spoil_days": 0.0},
 	"bottle": {"label": "Water bottle", "food": 0.0, "water": 35.0, "spoil_days": 0.0},
@@ -75,6 +76,16 @@ const ITEMS := {
 	"fibre": {"label": "Fibre", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"rope": {"label": "Rope", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"plank": {"label": "Plank", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	# coconut leftovers, fire and clay
+	"shell": {"label": "Coconut shell", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"shell_water": {"label": "Shell of water", "food": 0.0, "water": 25.0, "spoil_days": 0.0},
+	"husk": {"label": "Husk", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"tinder": {"label": "Tinder", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"fire_bow": {"label": "Fire bow", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"steel": {"label": "Plane steel", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"torch": {"label": "Torch", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"torch_lit": {"label": "Burning torch", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"clay": {"label": "Clay", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	# tools (see TOOLS)
 	"stone_axe": {"label": "Stone axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"flint_axe": {"label": "Flint axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
@@ -82,13 +93,18 @@ const ITEMS := {
 }
 # What the card says an item is for, when you point at it.
 const ITEM_USE := {
-	"coconut": "Food and a little water.", "berries": "A small snack.", "can": "A good meal that never rots.",
-	"bottle": "Water you can carry.", "fish": "Food. Better cooked on a campfire.", "big_fish": "Two meals. Better cooked.",
+	"coconut": "Drag a stone onto it to crack it.", "berries": "A small snack.", "can": "A good meal that never rots.",
+	"bottle": "Water you can carry.", "half_coconut": "A bite and a sip. Leaves a shell and husk.",
+	"shell": "Fill it at a drinking spot.", "shell_water": "Two drinks, then it cracks. Puts out fires.",
+	"husk": "Drag a stone onto it: tinder.", "tinder": "Put it on a campfire, then light it.",
+	"fire_bow": "Lights a campfire that has tinder.", "steel": "With flint, lights tinder for ever.",
+	"torch": "Light it at any fire.", "torch_lit": "Lights campfires. Burns leaf builds.",
+	"clay": "Fireproofs a wall for a while.", "fish": "Food. Better cooked on a campfire.", "big_fish": "Two meals. Better cooked.",
 	"cooked_fish": "A good meal.", "cooked_big_fish": "A feast.",
-	"branch": "Building, tools and campfire wood. A light weapon.", "stone": "Campfire and stone axe. A weapon.",
+	"branch": "Building and fire wood. A weapon. Fibre makes a fire bow.", "stone": "Campfire and stone axe. A weapon.",
 	"palm_leaf": "Stashes, leaf walls and fibre.", "vine": "Leaf walls and fibre.", "moss": "Leaf walls.",
-	"dry_grass": "Starts a campfire.", "flint": "The flint axe.", "log": "Planks, crafting table, log walls.",
-	"resin": "Chests. Burns long on a fire.", "fibre": "Rope, tools and the crafting table.",
+	"dry_grass": "Campfires, torches, tinder.", "flint": "The flint axe.", "log": "Planks, crafting table, log walls.",
+	"resin": "Chests, torches. Lets a log wall burn.", "fibre": "Rope, tools and the crafting table.",
 	"rope": "Log walls, chests, the stone axe.", "plank": "Chests.",
 	"stone_axe": "The strong axe: fells small trees fast.", "flint_axe": "A simple axe: fells small trees.",
 	"fishing_rod": "Fishing.",
@@ -102,7 +118,7 @@ const COOKS_INTO := {"fish": "cooked_fish", "big_fish": "cooked_big_fish"}
 # regrow = game days until a picked spot has something again (MAT_REGROW_DAYS if not given).
 const MATERIALS := {
 	"branch": {"secs": 2.0}, "stone": {"secs": 3.0}, "palm_leaf": {"secs": 3.0, "regrow": 0.25},
-	"vine": {"secs": 4.0, "regrow": 0.25}, "moss": {"secs": 2.5}, "dry_grass": {"secs": 2.0}, "flint": {"secs": 3.0},
+	"vine": {"secs": 4.0, "regrow": 0.25}, "moss": {"secs": 2.5}, "dry_grass": {"secs": 2.0}, "flint": {"secs": 3.0}, "clay": {"secs": 4.0},
 }
 const FLINT_SHARE := 1.0 / 3.0      # of the stone spots on beach sand: this share is flint instead
 const SPAWN_FLINT := 3              # flint spots on the beach nearest every spawn, which are never left empty
@@ -112,6 +128,8 @@ const BRANCH_GROUND_SIZE := 26.0    # world units across, for every branch lying
 const MAT_EXTRA_RULES := [
 	{"item": "palm_leaf", "salt": 73, "at": "palm", "chance": 0.36, "ring": [30.0, 42.0]},
 	{"item": "vine", "salt": 74, "at": "tree", "ground": ["forest"], "chance": 0.36, "ring": [30.0, 40.0]},
+	# clay at the banks of rivers and lakes
+	{"item": "clay", "salt": 90, "grid": 100.0, "ground": ["sand", "grass", "forest"], "near": "water", "within": 90.0, "chance": 0.6},
 ]
 
 # --- Tools: take a slot, work while it is selected, wear out ---------------------
@@ -120,6 +138,8 @@ const TOOLS := {
 	"stone_axe": {"uses": 60, "chop": 7.5},      # the strong one
 	"flint_axe": {"uses": 30, "chop": 15.0},     # the simple first axe
 	"fishing_rod": {"uses": 30},
+	"fire_bow": {"uses": 5},             # uses = fires lit
+	"shell_water": {"uses": 2},          # uses = drinks, then the shell cracks
 }
 
 # --- Small trees: cut with an axe (where they grow: islands/rules.gd) ------------
@@ -171,6 +191,7 @@ const BUILDS := {
 	"stone_axe": {"label": "Stone axe", "points": 1, "cost": {"branch": 1, "stone": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1, "table": true},
 	"flint_axe": {"label": "Flint axe", "points": 1, "cost": {"branch": 1, "flint": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
 	"fishing_rod": {"label": "Fishing rod", "points": 1, "cost": {"branch": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
+	"torch": {"label": "Torch", "points": 1, "cost": {"branch": 1, "resin": 1, "dry_grass": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
 }
 # Two sets of prices, picked for the whole island in the debug menu. The costs above are A (cheap, the default);
 # B replaces these ones. A blueprint keeps the price it was placed with.
@@ -203,6 +224,25 @@ const FIRE_MAX_BRANCHES := 8        # most that can be waiting on a fire
 const FIRE_LIGHT := 210.0           # radius of the glow
 const TIME_COOK := 5.0
 
+# --- Combining: drag one held item onto the other --------------------------------
+# "a" and "b" in either order. "keep" = the second stays in hand (a tool). "makes" goes into a's slot; "drops" lands at your feet.
+const COMBINES := [
+	{"a": "coconut", "b": "stone", "keep": true, "makes": "half_coconut", "drops": "half_coconut"},
+	{"a": "branch", "b": "fibre", "makes": "fire_bow"},
+	{"a": "husk", "b": "stone", "keep": true, "makes": "tinder"},
+	{"a": "dry_grass", "b": "stone", "keep": true, "makes": "tinder"},
+	{"a": "branch", "b": "stone", "keep": true, "makes": "tinder"},
+]
+
+# --- Fire, torches, burning and clay --------------------------------------------
+const TIME_IGNITE := 3.0            # lighting a campfire (1 action point, see AP_COSTS)
+const TORCH_SECS := 240.0           # real seconds a lit torch burns
+const TORCH_LIGHT := 110.0          # radius of its glow
+const BURN_SECS := {"leaf_wall": 60.0, "leaf_stash": 60.0, "log_wall": 150.0}   # real seconds until it is gone; log walls need resin first
+const SMOKE_RANGE := 900.0          # survivors this close are told they smell smoke
+const CLAY_DAYS := 3.0              # game days until clay washes off a wall
+const TORCH_PLANE_DAY := 1          # a torch can be lit at the smouldering plane up to this day
+
 # --- Action points ------------------------------------------------------------
 # A host picks "Action points" or "Real time" in the menu. The server keeps every balance.
 const AP_DEFAULT_ON := true
@@ -214,7 +254,7 @@ const AP_AFTER_DEATH := 10          # a new survivor keeps the player's points, 
 const AP_TEST_GRANT := 10           # the host/admin test key
 # What each action costs, by its name in world.gd. An action not listed here is free.
 # Building and crafting costs are in BUILDS. Fighting never costs.
-const AP_COSTS := {"fish": 1, "chop": 1}
+const AP_COSTS := {"fish": 1, "chop": 1, "ignite": 1}
 
 # --- Actions (real seconds) ------------------------------------------------
 const TIME_PICK := 3.0

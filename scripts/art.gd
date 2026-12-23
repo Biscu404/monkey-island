@@ -26,7 +26,16 @@ const ITEM_ART := {
 	"rope": preload("res://art/materials/rope.png"), "plank": preload("res://art/materials/plank.png"),
 	"stone_axe": preload("res://art/items/stone_axe.png"), "flint_axe": preload("res://art/items/flint_axe.png"),
 	"fishing_rod": preload("res://art/items/fishing_rod.png"),
+	"half_coconut": preload("res://art/items/half_coconut.png"), "shell": preload("res://art/items/shell.png"),
+	"shell_water": preload("res://art/items/shell_water.png"), "husk": preload("res://art/materials/husk.png"),
+	"tinder": preload("res://art/materials/tinder.png"), "fire_bow": preload("res://art/items/fire_bow.png"),
+	"steel": preload("res://art/materials/steel.png"), "clay": preload("res://art/materials/clay.png"),
+	"torch": preload("res://art/items/torch.png"), "torch_lit": preload("res://art/items/torch_lit.png"),
 }
+# flames, smoke and what is smeared on a wall
+const FLAME := preload("res://art/builds/flame.png")
+const SMOKE := preload("res://art/builds/smoke.png")
+const COATING := {"clay": preload("res://art/builds/wall_clay.png"), "resin": preload("res://art/builds/wall_resin.png")}
 const PLACE_ART := {
 	"berry_bush": preload("res://art/spots/berry_bush.png"), "berry_bush_empty": preload("res://art/spots/berry_bush_empty.png"),
 	"water_pool": preload("res://art/spots/water_pool.png"), "water_pool_empty": preload("res://art/spots/water_pool_empty.png"),
@@ -41,6 +50,7 @@ const BUILD_ART := {
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
 	"flint_axe": preload("res://art/items/flint_axe.png"), "fishing_rod": preload("res://art/items/fishing_rod.png"),
+	"torch": preload("res://art/items/torch.png"),
 }
 # An unfinished build: a faint outline, plus one picture per material that has been put in. [material, which one],
 # listed back to front. Files: art/builds/<kind>_part_<material>_<n>.png and <kind>_outline.png.
@@ -57,11 +67,12 @@ const BUILD_PARTS := {
 	"stone_axe": [["branch", 1], ["stone", 1], ["fibre", 1]],
 	"flint_axe": [["branch", 1], ["flint", 1], ["fibre", 1]],
 	"fishing_rod": [["branch", 1], ["fibre", 1]],
+	"torch": [["branch", 1], ["resin", 1], ["dry_grass", 1], ["fibre", 1]],
 }
 # how far below its spot the image ends
 const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
 	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0,
-	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0}
+	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0}
 
 const SHADOW := Color(0, 0, 0, 0.16)
 const INK := Color("3b2f2f")
@@ -176,35 +187,38 @@ static func palm(ci: CanvasItem, p: Vector2, coconuts: int, t: float) -> void:
 		ci.draw_rect(Rect2(c.snapped(Vector2(2, 2)), Vector2(2, 2)), Color8(104, 80, 54))
 
 
-static func wreck(ci: CanvasItem, p: Vector2, remaining: int, t: float) -> void:
-	ellipse(ci, p + Vector2(0, 26), 95, 18, SHADOW)
-	var body := Color8(170, 172, 166)
-	var edge := Color8(112, 116, 116)
-	# loose wing in the sand
-	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-20, 14), p + Vector2(40, 14), p + Vector2(70, 44), p + Vector2(-10, 44)]), Color8(140, 144, 140))
-	# tail fin lying apart
-	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-118, 20), p + Vector2(-92, -18), p + Vector2(-78, -16), p + Vector2(-84, 22)]), Color8(128, 70, 58))
-	# fuselage
-	ci.draw_circle(p + Vector2(48, -4), 22, edge)
-	ci.draw_rect(Rect2(p + Vector2(-62, -26), Vector2(112, 44)), edge)
-	ci.draw_circle(p + Vector2(48, -4), 20, body)
-	ci.draw_rect(Rect2(p + Vector2(-60, -24), Vector2(110, 40)), body)
-	ci.draw_rect(Rect2(p + Vector2(-60, -2), Vector2(120, 6)), Color8(128, 70, 58))
-	for i in 5:
-		ci.draw_circle(p + Vector2(-44 + i * 18, -12), 5, Color8(60, 82, 92))
-		ci.draw_circle(p + Vector2(-45 + i * 18, -13.5), 1.8, Color(0.8, 0.85, 0.8, 0.5))
-	# torn back end
-	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-62, -26), p + Vector2(-70, -14), p + Vector2(-65, -6), p + Vector2(-72, 4), p + Vector2(-62, 18)]), Color8(70, 72, 72))
-	# crates spilled out = loot left
-	for i in mini(remaining, 5):
-		var c := p + Vector2(-50 + i * 20, 30 + (i % 2) * 6)
-		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 12)), Color8(122, 94, 64))
-		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 3)), Color8(90, 68, 46))
-	# smoke while there's still stuff to find
-	if remaining > 0:
+# The crashed plane lies in separate pieces (art/wreck, scripts/plane_layout.gd). Its pixels are
+# finer than the rest of the world's: a survivor is 26 of them tall.
+const PLANE_UNIT := 4.0 / 3.0
+const PLANE_DIR := "res://art/wreck/A_island_hopper/"
+const PLANE_SMOKE := {"cockpit": Vector2(-150, 2), "engine": Vector2(-146, -62), "body": Vector2(-48, -48)}   # where it smokes on day 1
+
+static var _plane_art := {}
+
+
+## One piece of the plane (or its "shadow") around the wreck spot `p`. On the first day it is
+## sooty and smoulders.
+static func plane_piece(ci: CanvasItem, p: Vector2, piece: Array, fresh: bool, t: float) -> void:
+	var name: String = piece[0]
+	var file: String = name + ("_smoulder" if fresh and name != "shadow" else "")
+	if not _plane_art.has(file):
+		_plane_art[file] = load(PLANE_DIR + file + ".png")
+	var tex: Texture2D = _plane_art[file]
+	var size := Vector2(tex.get_size())
+	ci.draw_texture_rect(tex, Rect2(p + (Vector2(piece[1], piece[2]) - Vector2(floorf(size.x / 2.0), size.y)) * PLANE_UNIT, size * PLANE_UNIT), false)
+	if fresh and PLANE_SMOKE.has(name):
 		for i in 3:
 			var k := fmod(t * 0.35 + i / 3.0, 1.0)
-			ci.draw_circle(p + Vector2(-66 + sin(k * 6.0 + i) * 6.0, -30 - k * 60.0), 6 + k * 10, Color(0.6, 0.6, 0.65, 0.35 * (1.0 - k)))
+			ci.draw_circle(p + PLANE_SMOKE[name] + Vector2(sin(k * 6.0 + i) * 6.0, -k * 60.0), 7 + k * 13, Color(0.33, 0.32, 0.35, 0.6 * (1.0 - k)))
+
+
+## Crates spilled out of the plane = loot left.
+static func wreck_crates(ci: CanvasItem, p: Vector2, remaining: int) -> void:
+	for i in mini(remaining, 5):
+		var c := p + Vector2(-46 + i * 20, 74 + (i % 2) * 6)
+		ellipse(ci, c + Vector2(2, 5), 9, 3, SHADOW)
+		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 12)), Color8(122, 94, 64))
+		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 3)), Color8(90, 68, 46))
 
 
 static func spring(ci: CanvasItem, p: Vector2, charges: int, full: int, t: float) -> void:
@@ -302,6 +316,28 @@ static func spot(ci: CanvasItem, p: Vector2, kind: String) -> void:
 static func stash(ci: CanvasItem, p: Vector2, kind := "leaf_stash") -> void:
 	ellipse(ci, p + Vector2(0, 4), 22, 7, SHADOW)
 	build(ci, p, kind)
+
+
+## Clay or resin smeared on the wall standing on the origin.
+static func coating(ci: CanvasItem, kind: String, what: String) -> void:
+	var r := build_rect(Vector2.ZERO, kind)
+	var tex: Texture2D = COATING[what]
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).round(), size), false)
+
+
+static func flames(ci: CanvasItem, t: float) -> void:
+	for i in 3:
+		var size := FLAME.get_size() * (1.7 + 0.35 * sin(t * 11.0 + i * 2.1))
+		ci.draw_texture_rect(FLAME, Rect2(Vector2(-18.0 + i * 16.0, -6.0 - (i % 2) * 8.0) - Vector2(size.x / 2.0, size.y), size), false)
+
+
+## A column of smoke rising from `p`.
+static func smoke(ci: CanvasItem, p: Vector2, t: float) -> void:
+	for i in 4:
+		var k := fmod(t * 0.3 + i / 4.0, 1.0)
+		var size := SMOKE.get_size() * (1.6 + 2.2 * k)
+		ci.draw_texture_rect(SMOKE, Rect2(p + Vector2(sin(k * 6.0 + i) * 9.0, -k * 110.0) - size / 2.0, size), false, Color(1, 1, 1, 0.75 * (1.0 - k)))
 
 
 static var _layers := {}   # file -> texture, for unfinished builds

@@ -493,6 +493,132 @@ ART.update({
     "builds/log_wall": lambda: whole(LOG_WALL_PARTS), "builds/chest": lambda: whole(CHEST_PARTS),
 })
 
+# --- coconuts, fire, torches and clay ----------------------------------------------
+BROWN, BROWN_D, MEAT = (130, 90, 56), (86, 58, 36), (232, 222, 196)
+CLAY, CLAY_D = (176, 104, 74), (132, 72, 52)
+METAL, METAL_D, METAL_L = (160, 168, 172), (104, 112, 120), (220, 226, 228)
+
+
+def cup(d, inside):
+    d.pieslice((2, 1, 13, 14), 0, 180, fill=BROWN)
+    d.ellipse((2, 5, 13, 10), fill=BROWN_D)
+    d.ellipse((3, 6, 12, 9), fill=inside)
+
+
+def half_coconut():
+    return art(16, 16, lambda d: (cup(d, MEAT), d.ellipse((6, 7, 9, 8), fill=(206, 222, 214))))
+
+
+def shell():
+    return art(16, 16, lambda d: cup(d, BROWN))
+
+
+def shell_water():
+    return art(16, 16, lambda d: (cup(d, (94, 160, 190)), d.line((5, 7, 7, 7), fill=(196, 232, 240))))
+
+
+def husk():
+    def f(d):
+        for a in ((2, 11, 9, 4), (4, 13, 13, 6), (7, 13, 14, 10), (2, 8, 7, 5)):
+            d.line(a, fill=WOOD_L, width=2)
+        d.line((4, 12, 11, 7), fill=WOOD_D)
+    return art(16, 16, f)
+
+
+def tinder():
+    def f(d):
+        r = random.Random(7)
+        for _ in range(22):
+            x, y = r.randint(3, 11), r.randint(6, 12)
+            d.line((x, y, x + r.randint(-2, 3), y + r.randint(-3, 1)), fill=r.choice((DRY, DRY_L, DRY_D)))
+    return art(16, 16, f)
+
+
+def fire_bow():
+    def f(d):
+        d.line([(3, 14), (1, 10), (2, 6), (6, 2), (10, 1), (14, 3)], fill=WOOD, width=2)   # the bent branch
+        d.line((3, 14, 14, 3), fill=(232, 226, 200))                                          # the taut string
+        d.line((6, 7, 12, 13), fill=WOOD_L, width=2)                                          # the spindle it turns
+    return art(16, 16, f)
+
+
+def steel():
+    return art(16, 16, lambda d: (d.polygon([(2, 12), (6, 4), (14, 3), (11, 7), (13, 10), (7, 13)], fill=METAL),
+                                  d.line((6, 5, 12, 4), fill=METAL_L), d.line((4, 12, 11, 9), fill=METAL_D),
+                                  d.point((7, 9), fill=METAL_D), d.point((10, 6), fill=METAL_D)))
+
+
+def clay():
+    return art(16, 16, lambda d: (d.ellipse((2, 7, 13, 13), fill=CLAY_D), d.ellipse((4, 4, 11, 11), fill=CLAY),
+                                  d.line((6, 6, 8, 5), fill=(214, 148, 112))))
+
+
+def torch_stick(d):
+    d.line((5, 14, 9, 6), fill=WOOD, width=2)
+
+
+def torch_resin(d):
+    d.ellipse((8, 4, 11, 7), fill=RESIN)
+
+
+def torch_grass(d):
+    d.polygon([(6, 6), (8, 1), (13, 3), (11, 8)], fill=DRY)
+
+
+def torch_tie(d):
+    d.line((7, 6, 11, 8), fill=FIBRE, width=2)
+
+
+def torch(lit):
+    def f(d):
+        torch_stick(d)
+        torch_grass(d)
+        torch_resin(d)
+        torch_tie(d)
+        if lit:
+            d.polygon([(7, 5), (6, 2), (9, 3), (10, 0), (12, 3), (14, 2), (13, 7), (10, 8)], fill=FLAME)
+            d.polygon([(8, 5), (10, 2), (12, 6), (10, 7)], fill=FLAME_M)
+            d.point((10, 5), fill=FLAME_L)
+    return art(16, 16, f)
+
+
+def flame():
+    return art(12, 16, lambda d: (d.polygon([(6, 1), (10, 8), (9, 13), (6, 14), (2, 12), (2, 7), (4, 9)], fill=FLAME),
+                                  d.polygon([(6, 6), (8, 10), (6, 13), (4, 11)], fill=FLAME_M), d.point((6, 11), fill=FLAME_L)))
+
+
+def smoke():
+    img, d = canvas(12, 12)
+    for box in ((1, 4, 7, 10), (4, 1, 10, 7), (5, 5, 10, 10)):
+        d.ellipse(box, fill=(150, 146, 140, 150))
+    return img
+
+
+def wall_clay():
+    img, d = canvas(16, 16)
+    for box in ((1, 3, 7, 7), (8, 6, 14, 11), (3, 10, 8, 14), (10, 1, 13, 4)):
+        d.ellipse(box, fill=CLAY + (235,))
+        d.line((box[0] + 1, box[3], box[2] - 1, box[3]), fill=CLAY_D + (235,))
+    return img
+
+
+def wall_resin():
+    img, d = canvas(16, 16)
+    for x, y in ((3, 4), (11, 3), (7, 9), (12, 11), (2, 11)):
+        d.ellipse((x, y, x + 2, y + 3), fill=RESIN)
+        d.point((x + 1, y + 1), fill=RESIN_L)
+    return img
+
+
+ART.update({
+    "items/half_coconut": half_coconut, "items/shell": shell, "items/shell_water": shell_water,
+    "materials/husk": husk, "materials/tinder": tinder, "items/fire_bow": fire_bow, "materials/steel": steel,
+    "materials/clay": clay, "items/torch": lambda: torch(False), "items/torch_lit": lambda: torch(True),
+    "builds/flame": flame, "builds/smoke": smoke, "builds/wall_clay": wall_clay, "builds/wall_resin": wall_resin,
+})
+ITEM_PARTS["torch"] = {"branch_1": part16(torch_stick), "resin_1": part16(torch_resin), "dry_grass_1": part16(torch_grass),
+                       "fibre_1": part16(torch_tie)}
+
 for kind, parts in (("campfire", FIRE_PARTS), ("leaf_stash", STASH_PARTS), ("leaf_wall", WALL_PARTS),
                     ("crafting_table", TABLE_PARTS), ("log_wall", LOG_WALL_PARTS), ("chest", CHEST_PARTS),
                     *ITEM_PARTS.items()):
