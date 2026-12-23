@@ -30,6 +30,7 @@ func run(selftest) -> void:
 	bob = w.S.players["Bob"]
 	bob.peer = 0
 	_fighting()
+	_items()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
@@ -83,6 +84,112 @@ func _item(kind: String) -> Dictionary:
 func _tick(p: Dictionary, sec: float) -> void:
 	for i in int(round(sec / 0.02)):
 		w._tick_player(p, 0.02, 0.0)
+
+
+# --- items ---------------------------------------------------------------------
+
+func _items() -> void:
+	# pointing: that one, else the nearest
+	_reset()
+	w.S.ground.append({"id": 700, "pos": ann.pos + Vector2(12, 0), "item": _item("can")})
+	w.S.ground.append({"id": 701, "pos": ann.pos + Vector2(40, 0), "item": _item("bottle")})
+	var p: Dictionary = w.point_at_ground(ann.pos, ann.pos + Vector2(41, 3))
+	check(p == {"kind": "ground", "id": 701}, "the mouse on the farther item points at it")
+	check(w.point_at_ground(ann.pos, ann.pos + Vector2(0, -90)).is_empty(), "the mouse on empty ground points at nothing")
+	w._on_cmd(1, "interact", p)
+	w._finish(ann)
+	check(ann.slots[0] != null and ann.slots[0].type == "bottle" and w.S.ground.size() == 1, "E takes exactly the one pointed at")
+	w._on_cmd(1, "interact", 0)
+	w._finish(ann)
+	check(ann.slots[1] != null and ann.slots[1].type == "can", "without pointing, the nearest")
+	_reset()
+	w.S.ground.append({"id": 702, "pos": ann.pos + Vector2(500, 0), "item": _item("can")})
+	w._on_cmd(1, "interact", {"kind": "ground", "id": 702})
+	check(ann.act == "", "pointing out of reach takes nothing")
+	for junk in [{"kind": "ground", "id": "x"}, {"kind": "stash", "id": 1}, {"kind": "spot", "key": 3}, {}]:
+		w._on_cmd(1, "interact", junk)
+	check(ann.act == "", "nonsense from a client is ignored")
+
+	# in a chest
+	_reset()
+	w.S.stashes.append({"id": 710, "kind": "chest", "pos": ann.pos + Vector2(30, 0), "owner": "Ann", "items": [_item("can"), _item("bottle"), _item("coconut")]})
+	w._on_cmd(1, "interact", {"kind": "stash", "id": 710, "i": 2})
+	w._finish(ann)
+	check(ann.slots[0] != null and ann.slots[0].type == "coconut" and w.S.stashes[0].items.size() == 2, "from a chest, exactly the one pointed at")
+	w._on_cmd(1, "interact", {"kind": "stash", "id": 710, "i": 1})
+	w.S.stashes[0].items.pop_back()   # somebody else takes it first
+	w._finish(ann)
+	check(ann.slots[1] == null and w.S.stashes[0].items.size() == 1, "gone meanwhile: you don't get a different one")
+	var cells: Array = w.stash_view_cells(w.S.stashes[0], Vector2(1280, 720))
+	check(cells.size() == w.stash_slots(w.S.stashes[0]), "the opened view has a box for every space")
+
+	# the selection after dropping or using up
+	_reset()
+	ann.slots = [_item("can"), _item("bottle")]
+	ann.sel = 1
+	w._on_cmd(1, "drop", 0)
+	check(ann.sel == 0, "after dropping, the first slot that holds something is selected")
+	_reset()
+	ann.slots = [_item("can"), _item("bottle")]
+	w._on_cmd(1, "slot", 0)
+	w._finish(ann)
+	check(ann.slots[0] == null and ann.sel == 1, "after eating it up too")
+	_reset()
+	ann.slots = [null, _item("flint_axe")]
+	ann.sel = 1
+	ann.slots[1].uses = 1
+	w._wear(ann)
+	check(ann.slots[1] == null and ann.sel == 1, "with nothing left, the selection stays")
+	_reset()
+	ann.slots = [_item("can"), _item("bottle")]
+	w.my_name = "Ann"
+	var q := InputEventKey.new()
+	q.physical_keycode = KEY_Q
+	q.pressed = true
+	w._unhandled_input(q)
+	q.echo = true
+	for i in 5:
+		w._unhandled_input(q)
+	check(ann.slots[0] == null and ann.slots[1] != null, "holding Q drops one item, not two")
+
+	# the number again: food is eaten, anything else is put away
+	_reset()
+	ann.slots = [_item("branch"), _item("can")]
+	w._on_cmd(1, "slot", 0)
+	check(ann.sel == -1 and w._weapon(ann).label == "Fists" and ann.slots[0] != null, "pressing the selected number again selects nothing")
+	w._on_cmd(1, "drop", 0)
+	w._on_cmd(1, "store", 0)
+	w._on_cmd(1, "give", 0)
+	check(ann.slots[0] != null and ann.slots[1] != null and ann.act == "", "with nothing selected there is nothing to drop, store or give")
+	w._on_cmd(1, "slot", 0)
+	check(ann.sel == 0 and w._weapon(ann).label == "Branch", "and once more takes it back")
+	w._on_cmd(1, "slot", 1)
+	w._on_cmd(1, "slot", 1)
+	check(ann.act == "eat", "with food selected, the number again still eats it")
+
+	# the card
+	var card := " | ".join(w.item_card("stone_axe", {"type": "stone_axe", "born": w.S.time, "uses": 7}))
+	check("Damage 10-14, heavy 20-28" in card and "Uses left: 7 of %d" % T.TOOLS.stone_axe.uses in card, "the card: what it is for, damage and uses (%s)" % card)
+	check("Food +20, Water +5" in " ".join(w.item_card("coconut")), "food shows what it gives")
+	for k in T.ITEMS:
+		check(T.ITEM_USE.has(k) and w.item_card(k).size() >= 2, "%s has a card" % k)
+	for k in T.BUILDS:
+		check(w.item_card(k).size() >= 2, "the %s recipe has a card" % k)
+
+	# the spot on the edge of its square: taking it used to say someone else got there first
+	_reset()
+	var strays := 0
+	var bad := 0
+	for island in [w.map, World.IslandMap.get_map("big")]:
+		var k := Vector2i((island.spawns[0] / island.decor.CELL).floor())
+		for y in range(-3, 4):
+			for x in range(-3, 4):
+				for m in island.decor.cell(k + Vector2i(x, y)).mats:
+					if Vector2i((m[0] / island.decor.CELL).floor()) == k + Vector2i(x, y):
+						continue
+					strays += 1
+					bad += int(not island.decor.mats_in(Rect2(m[0] - Vector2.ONE, Vector2.ONE * 2.0)).has(m))
+	check(strays > 0 and bad == 0, "spots that lie over the edge of their square are still found where they are (%d)" % strays)
 
 
 # --- fighting ------------------------------------------------------------------

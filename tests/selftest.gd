@@ -95,6 +95,7 @@ func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 	var on_ground: int = w.S.ground.size()
 	w._on_cmd(99, "drop", 0)
 	check(bob.slots[1] == null and bob.slots[0] != null and w.S.ground.size() == on_ground + 1, "Q drops the selected item")
+	bob.sel = 1
 	w._on_cmd(99, "give", 0)
 	check(bob.act == "", "an empty selected slot has nothing to give")
 	w.S.ground.pop_back()
@@ -261,6 +262,7 @@ func _run() -> void:
 		w._on_cmd(1, "interact", 0)
 		await wait(T.TIME_ADD + 0.3)
 	ann.slots = held
+	ann.sel = 0
 	check(w.S.stashes.size() == 1, "stash built")
 	w._on_cmd(1, "store", 0)
 	check(ann.act == "", "an empty selected slot has nothing to store")

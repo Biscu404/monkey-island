@@ -20,6 +20,7 @@ const CANOPY_UP := Vector2(0, -118) # centre of a giant tree's leaves, from the 
 
 const TRAIL_CLEAR := 110.0          # no trunk or palm closer than this to the middle of a trail
 const SPAWN_CLEAR := 230.0
+const MAT_STRAY := 96.0               # a material spot can lie this far outside the square that grew it
 
 var map                             # island_map.gd
 var rules: Dictionary               # islands/rules.gd, or the island's own
@@ -637,7 +638,7 @@ func draw_ground(ci: CanvasItem, view: Rect2) -> void:
 ## The material spots inside `rect`: [pos, item, rank].
 func mats_in(rect: Rect2) -> Array:
 	var out: Array = []
-	for d in _cells_in(rect):
+	for d in _cells_in(rect.grow(MAT_STRAY)):
 		for m in d.mats:
 			if rect.has_point(m[0]):
 				out.append(m)

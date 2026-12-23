@@ -48,6 +48,8 @@ var bubbles := {}       # name -> {text, until}
 var toasts := []        # [{text, until}]
 var map                 # the island: where you can walk, what places are called, how they are drawn (scripts/island_map.gd)
 var clock := 0.0
+var pointed := {}       # client: the item under the mouse (see _pointed), {} = none
+var looked_id := 0      # client: the stash opened under the mouse, 0 = none
 var name_slot := 0      # client: the slot whose item name is showing
 var name_until := 0.0
 var fight_until := 0.0  # client: the "Fighting with" line shows until then
@@ -1030,12 +1032,13 @@ static func _is_axe(kind: String) -> bool:
 ## One use off the selected tool; it breaks at zero.
 func _wear(p: Dictionary) -> void:
 	var i := _sel(p)
-	var it = p.slots[i]
+	var it = null if i < 0 else p.slots[i]
 	if it == null or not T.TOOLS.has(it.type):
 		return
 	it["uses"] = int(it.get("uses", T.TOOLS[it.type].uses)) - 1
 	if it.uses <= 0:
 		p.slots[i] = null
+		_emptied(p, i)
 		_tell(p, "Your %s broke." % T.ITEMS[it.type].label.to_lower())
 
 
@@ -1045,14 +1048,25 @@ func _empty_hands() -> Array:
 	return a
 
 
-## The selected slot. One is always selected, and it may be empty (bare hands).
+## The selected slot, which may be empty, or -1 for none (both are bare hands).
 func _sel(p: Dictionary) -> int:
-	return clampi(int(p.get("sel", 0)), 0, p.slots.size() - 1)
+	return clampi(int(p.get("sel", 0)), -1, p.slots.size() - 1)
+
+
+## Slot `i` was just dropped or used up. If it was the selected one, the first slot that still holds
+## something is selected instead.
+func _emptied(p: Dictionary, i: int) -> void:
+	if i != _sel(p) or p.slots[i] != null:
+		return
+	var other := _first_filled(p)
+	if other >= 0:
+		p.sel = other
 
 
 ## What is in the selected slot, "" for bare hands.
 func _held_type(p: Dictionary) -> String:
-	var it = p.slots[_sel(p)]
+	var i := _sel(p)
+	var it = null if i < 0 else p.slots[i]
 	return "" if it == null else it.type
 
 
@@ -1128,7 +1142,11 @@ func _die(p: Dictionary, cause: String) -> void:
 
 ## What's the closest thing this position could interact with? Shared by host
 ## (to act) and every client (to show the "[E] ..." hint).
-func find_target(pos: Vector2, me_name := "") -> Dictionary:
+func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
+	if not point.is_empty():   # pointed at something within reach: exactly that one
+		var picked := _pointed(pos, point)
+		if not picked.is_empty():
+			return picked
 	var best := {}
 	var bd: float = T.INTERACT_RANGE
 	for q in S.players.values():   # a downed survivor can be robbed
@@ -1170,6 +1188,65 @@ func find_target(pos: Vector2, me_name := "") -> Dictionary:
 			bd = d
 			best = {"kind": th.use, "id": th.id}
 	return best
+
+
+## What `point` stands for, if it is still there and within reach, else {}. It comes from a client, so every
+## part is checked.
+func _pointed(pos: Vector2, point: Dictionary) -> Dictionary:
+	match str(point.get("kind", "")):
+		"ground":
+			var id = point.get("id")
+			if id is int:
+				var g := _find_by_id(S.ground, id)
+				if not g.is_empty() and pos.distance_to(g.pos) < T.INTERACT_RANGE:
+					return {"kind": "ground", "id": id}
+		"spot":
+			var key = point.get("key")
+			if key is Vector2i:
+				for s in spots_near(pos, T.INTERACT_RANGE):
+					if s.key == key and s.ready:
+						return {"kind": "spot", "id": 0, "key": s.key, "item": s.item, "pos": s.pos}
+		"stash":
+			var id = point.get("id")
+			var i = point.get("i")
+			if id is int and i is int:
+				var st := _find_by_id(S.stashes, id)
+				if not st.is_empty() and pos.distance_to(st.pos) < T.INTERACT_RANGE and i >= 0 and i < st.items.size():
+					return {"kind": "stash", "id": id, "i": i}
+	return {}
+
+
+## The item lying on the ground (or material spot) under the mouse that you can reach: what `_pointed` takes, or {}.
+func point_at_ground(pos: Vector2, mouse: Vector2) -> Dictionary:
+	var best := {}
+	var bd: float = T.POINT_RANGE
+	for g in S.ground:
+		var d := mouse.distance_to(g.pos)
+		if d < bd and pos.distance_to(g.pos) < T.INTERACT_RANGE:
+			bd = d
+			best = {"kind": "ground", "id": g.id}
+	for s in spots_near(mouse, T.POINT_RANGE):
+		var d := mouse.distance_to(s.pos)
+		if s.ready and d < bd and pos.distance_to(s.pos) < T.INTERACT_RANGE:
+			bd = d
+			best = {"kind": "spot", "key": s.key}
+	return best
+
+
+## E on this screen. With the mouse on an item, that one is taken.
+func _interact() -> void:
+	if pointed.is_empty():
+		_send_cmd("interact")
+	elif is_host:
+		_on_cmd(1, "interact", pointed)
+	else:
+		srv_take.rpc_id(1, pointed)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_take(point: Dictionary) -> void:
+	if is_host:
+		_on_cmd(multiplayer.get_remote_sender_id(), "interact", point)
 
 
 ## The stash under the mouse that you stand close enough to look into, or {}.
@@ -1216,7 +1293,8 @@ func _start(p: Dictionary, kind: String, secs: float, label: String, target := {
 	p.act_target = target
 
 
-func _on_cmd(peer: int, cmd: String, arg: int) -> void:
+## `arg` is a number, except "interact" with something pointed at: {kind, id or key, i}.
+func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 	var p := _player_of(peer)
 	if p.is_empty() or p.asleep:
 		return
@@ -1261,28 +1339,23 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 				_start(p, "finish", T.FINISH_TIME, "Finishing off %s" % q.name, {"name": q.name})
 		"drop":
 			var i := _sel(p)
-			if p.slots[i] != null:
+			if i >= 0 and p.slots[i] != null:
 				_drop_at(p.pos, p.slots[i])
 				p.slots[i] = null
-		"slot":   # a number key: select that slot, or use it if it already is the selected one
+				_emptied(p, i)
+		"slot":   # a number key: select that slot. Again: eat or drink what is in it, or else select nothing
 			if arg < 0 or arg >= p.slots.size():
 				return
 			if arg != _sel(p):
 				p.sel = arg
 				return
-			if p.cs != "":
-				return   # busy fighting
 			var it = p.slots[arg]
-			if it == null:
-				_tell(p, "Slot %d is empty." % (arg + 1))
-			elif T.TOOLS.has(it.type):
-				_tell(p, "Press E at a small tree." if _is_axe(it.type) else "Press E at a fishing spot.")
-			elif not _usable(it):
-				_tell(p, "%s is for building: press B." % T.ITEMS[it.type].label)
-			else:
+			if not _usable(it):
+				p.sel = -1
+			elif p.cs == "":
 				_start(p, "eat", T.TIME_EAT, "Drinking" if _is_drink(it) else "Eating", {"slot": arg})
 		"interact":
-			var t := find_target(p.pos, p.name)
+			var t := find_target(p.pos, p.name, arg if arg is Dictionary else {})
 			if t.is_empty():
 				return
 			if t.kind not in ["water", "build", "tree"] and _free_slot(p) < 0:   # logs fall on the ground
@@ -1331,13 +1404,15 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 					if st.items.is_empty():
 						_tell(p, "This stash is empty.")
 					else:
+						if t.has("i"):   # the one pointed at, not just the next
+							t["item"] = st.items[t.i]
 						_start(p, "take", T.TIME_TAKE, "Rummaging", t)
 		"store":
 			var t := find_target(p.pos, p.name)
 			if t.get("kind", "") != "stash":
 				_tell(p, "Stand next to a stash to store things.")
 				return
-			if p.slots[_sel(p)] == null:
+			if _sel(p) < 0 or p.slots[_sel(p)] == null:
 				_tell(p, "Your selected slot is empty.")
 				return
 			var st := _find_by_id(S.stashes, t.id)
@@ -1347,7 +1422,7 @@ func _on_cmd(peer: int, cmd: String, arg: int) -> void:
 			_start(p, "store", T.TIME_STORE, "Storing", {"id": t.id, "slot": _sel(p)})
 		"give":
 			var i := _sel(p)
-			if p.slots[i] == null:
+			if i < 0 or p.slots[i] == null:
 				_tell(p, "Your selected slot is empty.")
 				return
 			var q := give_target(p)
@@ -1547,7 +1622,7 @@ func count_target(pos: Vector2) -> Dictionary:
 func _slot_with(p: Dictionary, wanted: Callable) -> int:
 	var order: Array = [_sel(p)] + range(p.slots.size())
 	for i in order:
-		if p.slots[i] != null and wanted.call(p.slots[i].type):
+		if i >= 0 and p.slots[i] != null and wanted.call(p.slots[i].type):
 			return i
 	return -1
 
@@ -1619,6 +1694,7 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 				_tell(p, "The crafting table is gone.")
 				return
 			p.slots[i] = null
+			_emptied(p, i)
 			b.need[item] -= 1
 			if left == 1:
 				_complete(b)
@@ -1627,9 +1703,11 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 			_tell(p, "Cooked!")
 		"feed":
 			p.slots[i] = null
+			_emptied(p, i)
 			b.fuel += T.FIRE_BRANCH_HOURS * 3600.0 * T.FUEL[item]
 		"light":
 			p.slots[i] = null
+			_emptied(p, i)
 			b.out = false
 
 
@@ -1726,7 +1804,7 @@ func _chop_noise(p: Dictionary, dt: float) -> void:
 
 ## The tree comes down: logs on the ground, sometimes resin, and a stump that grows back.
 func _finish_chop(p: Dictionary, t: Dictionary) -> bool:
-	if p.slots[t.slot] == null or _sel(p) != t.slot or not _is_axe(_held_type(p)):
+	if _sel(p) != t.slot or p.slots[t.slot] == null or not _is_axe(_held_type(p)):
 		_tell(p, "Keep the axe selected while you chop.")
 		return false
 	if not map.decor.young_near(t.pos, 2.0).any(func(tree): return Vector2i(tree[0]) == t.key):
@@ -1769,7 +1847,7 @@ func _finish(p: Dictionary) -> void:
 		"gather":
 			var there := spots_near(t.pos, 1.0).filter(func(s): return s.key == t.key and s.ready)
 			if there.is_empty() or slot < 0:
-				_tell(p, "Someone got there first.")
+				_tell(p, "Someone got there first." if there.is_empty() else "Your hands are full.")
 				return
 			p.slots[slot] = _new_item(t.item)
 			S.picked[t.key] = S.time
@@ -1832,6 +1910,7 @@ func _finish(p: Dictionary) -> void:
 				return
 			q.slots[qs] = it
 			p.slots[t.slot] = null
+			_emptied(p, t.slot)
 			_tell(p, "You gave %s %s." % [q.name, _a(it.type)])
 			_tell(q, "%s gave you %s." % [p.name, _a(it.type)])
 			print("[mi] give %s -> %s %s" % [p.name, q.name, it.type])
@@ -1847,7 +1926,16 @@ func _finish(p: Dictionary) -> void:
 			if st.is_empty() or st.items.is_empty() or slot < 0:
 				_tell(p, "Nothing to take.")
 				return
-			p.slots[slot] = st.items.pop_front()
+			var at := 0
+			if t.has("item"):
+				at = -1
+				for n in st.items.size():
+					if is_same(st.items[n], t.item):
+						at = n
+				if at < 0:
+					_tell(p, "Someone got there first.")
+					return
+			p.slots[slot] = st.items.pop_at(at)
 		"store":
 			var st := _find_by_id(S.stashes, t.id)
 			var i: int = t.slot
@@ -1855,6 +1943,7 @@ func _finish(p: Dictionary) -> void:
 				return
 			st.items.append(p.slots[i])
 			p.slots[i] = null
+			_emptied(p, i)
 		"eat":
 			var it = p.slots[t.slot]
 			if it == null:
@@ -1862,6 +1951,7 @@ func _finish(p: Dictionary) -> void:
 			p.hunger = minf(100.0, p.hunger + T.ITEMS[it.type].food)
 			p.thirst = minf(100.0, p.thirst + T.ITEMS[it.type].water)
 			p.slots[t.slot] = null
+			_emptied(p, t.slot)
 		"rob", "revive", "finish":
 			_finish_downed(p, kind, t, slot)
 	if ap_cost(kind) > 0 and not Debug.on(p, "ap"):   # reached only if it happened: an interrupted or failed action costs nothing
@@ -2515,7 +2605,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	match k:
-		KEY_E: _send_cmd("interact")
+		KEY_E: _interact()
 		KEY_R: _send_cmd("store")
 		KEY_Q: _send_cmd("drop")
 		KEY_B:
@@ -2645,6 +2735,7 @@ func _process(dt: float) -> void:
 					_walk_timer_tick(dt, disp[my_name])
 				_debug_jump()
 	_collect_fx()
+	_update_pointing()
 	shake = move_toward(shake, 0.0, dt * 22.0)
 	cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
 	toasts = toasts.filter(func(x): return x.until > clock)
@@ -2659,6 +2750,39 @@ func _process(dt: float) -> void:
 		map.decor.prefetch(_view_rect())
 	canopy_node.queue_redraw()
 	hud.queue_redraw()
+
+
+## What the mouse is on: a stash to look into, an item in it, or an item on the ground.
+func _update_pointing() -> void:
+	pointed = {}
+	var was := looked_id
+	looked_id = 0
+	if S.is_empty() or not S.players.has(my_name) or zoom_now < ZOOM_SIMPLE or build_mode != "" or skill_ui.visible:
+		return
+	var me: Dictionary = S.players[my_name]
+	var mouse := hud.get_local_mouse_position()
+	var st := hover_stash(me.pos, get_global_mouse_position())
+	if st.is_empty() and was != 0:   # stays open while the mouse is on the opened view, or on its way there
+		st = _find_by_id(S.stashes, was)
+		if not st.is_empty() and (me.pos.distance_to(st.pos) >= T.INTERACT_RANGE or not _stash_area(st).has_point(mouse)):
+			st = {}
+	if st.is_empty():
+		pointed = point_at_ground(me.pos, get_global_mouse_position())
+		return
+	looked_id = st.id
+	var cells := stash_view_cells(st, hud.size)
+	for i in mini(st.items.size(), cells.size()):
+		if cells[i].has_point(mouse):
+			pointed = {"kind": "stash", "id": st.id, "i": i}
+
+
+## Screen space from a stash's picture to its opened view.
+func _stash_area(st: Dictionary) -> Rect2:
+	var art := Art.build_rect(st.pos, st.get("kind", "leaf_stash"))
+	var area: Rect2 = get_viewport().get_canvas_transform() * art
+	for r in stash_view_cells(st, hud.size):
+		area = area.merge(r)
+	return area.grow(12.0)
 
 
 ## New hit / miss / block / parry / guard break / dodge markers from the server become rising words.
@@ -2996,12 +3120,18 @@ func _draw_overlay() -> void:
 	# what you'd interact with
 	var me: Dictionary = S.players.get(my_name, {})
 	if not me.is_empty() and me.act == "":
-		var t := find_target(me.pos, my_name)
+		var t := find_target(me.pos, my_name, pointed)
 		if not t.is_empty():
 			var at := _target_pos(t) + Vector2(0, -8 + sin(clock * 5.0) * 3.0)
 			# drawn around the origin: far from (0, 0) the triangulator loses precision and rejects a 12-unit triangle
 			ci.draw_set_transform(at)
 			ci.draw_colored_polygon(PackedVector2Array([Vector2(-6, -10), Vector2(6, -10), Vector2.ZERO]), Color(1, 1, 1, 0.9))
+			ci.draw_set_transform(Vector2.ZERO)
+	if pointed.get("kind", "") in ["ground", "spot"] and not me.is_empty():   # a ring round the item under the mouse
+		var under := _pointed(me.pos, pointed)
+		if not under.is_empty():
+			ci.draw_set_transform(_target_pos(under))
+			ci.draw_arc(Vector2.ZERO, 15.0, 0.0, TAU, 24, Color(1, 1, 1, 0.9), 2.0)
 			ci.draw_set_transform(Vector2.ZERO)
 	_draw_floats(ci)
 	var outline := count_target(disp.get(my_name, me.pos)) if not me.is_empty() else {}
@@ -3082,7 +3212,7 @@ func _hint(me: Dictionary) -> String:
 
 
 func _target_hint(me: Dictionary) -> String:
-	var t := find_target(me.pos, my_name)
+	var t := find_target(me.pos, my_name, pointed)
 	if t.is_empty():
 		var b := break_target(me)
 		if b.is_empty():
@@ -3168,6 +3298,8 @@ func _slot_glow(i: int) -> float:
 
 ## "1 again: eat", only when pressing the selected slot's number would do something.
 func _use_hint(me: Dictionary) -> String:
+	if _sel(me) < 0:
+		return ""
 	var it = me.slots[_sel(me)]
 	if not _usable(it) or me.act != "" or me.cs != "" or me.down:
 		return ""
@@ -3226,6 +3358,9 @@ func _draw_hud() -> void:
 	if show_ip:
 		Art.text(hud, Vector2(size.x - 129, 82), "Friends join: " + (ips if ips != "" else "your IP"), 12, Color("b8f0ff"))
 
+	var card: Array = []   # the lines about the item under the mouse (item_card)
+	var mouse := hud.get_local_mouse_position()
+
 	# hands: the selected slot is a bit bigger, with a brighter border
 	var count: int = me.slots.size()
 	var base := Vector2(size.x / 2.0 - (80 * count - 12) / 2.0, size.y - 106)
@@ -3238,6 +3373,8 @@ func _draw_hud() -> void:
 		Art.text(hud, c + Vector2(-24, -18), str((i + 1) % 10), 13, Color("8a6a3a"), Color(0, 0, 0, 0))
 		var it = me.slots[i]
 		if it != null:
+			if r.has_point(mouse):
+				card = item_card(it.type, it)
 			Art.item(hud, c + Vector2(0, -2), it.type, lerpf(2.6, 2.9, k))
 			_wear_bar(it, r)
 			if _going_off(it):   # a small mark, so the warning stays without words
@@ -3268,17 +3405,20 @@ func _draw_hud() -> void:
 
 	# stash contents when standing next to one: small at the bottom, or big beside it under the mouse
 	var t := find_target(me.pos, my_name)
-	var looked := hover_stash(me.pos, get_global_mouse_position()) if build_mode == "" and not skill_ui.visible else {}
+	var looked := _find_by_id(S.stashes, looked_id)
 	if looked.is_empty() and t.get("kind", "") == "stash" and build_mode == "":
 		var st := _find_by_id(S.stashes, t.id)
-		var w := 30.0 * stash_slots(st) + 16
+		var shown := maxi(stash_slots(st), st.items.size())
+		var w := 30.0 * shown + 16
 		var r := Rect2(Vector2(size.x / 2.0 - w / 2, size.y - 212), Vector2(w, 44))
 		Art.round_rect(hud, r, Color(0.35, 0.22, 0.1, 0.8), 8)
-		for i in stash_slots(st):
+		for i in shown:
 			var c := r.position + Vector2(23 + i * 30, 22)
 			hud.draw_circle(c, 12, Color(1, 1, 1, 0.12))
 			if i < st.items.size():
 				Art.item(hud, c, st.items[i].type, 1.3)
+				if c.distance_to(mouse) < 14.0:
+					card = item_card(st.items[i].type, st.items[i])
 
 	# toasts
 	var y := 130.0
@@ -3287,6 +3427,13 @@ func _draw_hud() -> void:
 		y += 24
 	if not looked.is_empty():   # over the messages, so nothing is written across the items
 		_draw_stash_view(looked, size)
+		if pointed.get("kind", "") == "stash" and pointed.i < looked.items.size():
+			card = item_card(looked.items[pointed.i].type, looked.items[pointed.i])
+	if build_mode != "":
+		var recipe := menu_recipe_at(mouse, size)
+		if recipe != "":
+			card = item_card(recipe)
+	_draw_card(card, mouse, size)
 
 	# help
 	if Input.is_physical_key_pressed(KEY_H) and not chat.visible and not skill_ui.visible:
@@ -3351,16 +3498,54 @@ func _draw_debug_hud(me: Dictionary) -> void:
 		hud.draw_string(ThemeDB.fallback_font, Vector2(24, y + 9 + i * 17), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 
-## The stash under the mouse, opened up: every space, drawn as big as your hands.
-func _draw_stash_view(st: Dictionary, size: Vector2) -> void:
-	const BOX := 64.0
-	const STEP := 70.0
-	const COLS_SMALL := 3
-	var slots := stash_slots(st)
-	var COLS := COLS_SMALL if slots <= T.STASH_SLOTS else 4
-	var rows := ceili(slots / float(COLS))
-	var inner := Vector2(COLS, rows) * STEP - Vector2.ONE * (STEP - BOX)
-	var whole := inner + Vector2(20, 20)
+## What the card says about an item or a recipe: its name, what it is for, damage and uses left.
+## `it` is the item itself when there is one, null for a recipe in a menu.
+func item_card(kind: String, it = null) -> Array:
+	if T.BUILDS.has(kind) and not T.ITEMS.has(kind):   # a building
+		return [T.BUILDS[kind].label, T.BUILDS[kind].use]
+	var def: Dictionary = T.ITEMS[kind]
+	var out: Array = [def.label, T.ITEM_USE[kind]]
+	var gives: Array = []
+	for need in [["Food", def.food], ["Water", def.water]]:
+		if need[1] > 0.0:
+			gives.append("%s +%s" % [need[0], str(need[1]).trim_suffix(".0")])
+	if not gives.is_empty():
+		out.append(", ".join(gives))
+	if T.WEAPONS.has(kind):
+		var w: Dictionary = T.WEAPONS[kind]
+		out.append("Damage %d-%d, heavy %d-%d" % [w.quick[0], w.quick[1], w.heavy[0], w.heavy[1]])
+	if T.TOOLS.has(kind):
+		var most: int = T.TOOLS[kind].uses
+		out.append("Uses left: %d of %d" % [mini(int(it.get("uses", most)), most), most] if it != null else "Uses: %d" % most)
+	if it != null and _going_off(it):
+		out.append("Going off")
+	return out
+
+
+func _draw_card(lines: Array, at: Vector2, size: Vector2) -> void:
+	if lines.is_empty():
+		return
+	var w := 0.0
+	for line in lines:
+		w = maxf(w, Art.text_width(line, 13))
+	var box := Vector2(w + 24.0, lines.size() * 18.0 + 12.0)
+	var pos := at + Vector2(14.0, -box.y - 8.0)
+	pos = pos.clamp(Vector2.ONE * 8.0, size - box - Vector2.ONE * 8.0)
+	Art.round_rect(hud, Rect2(pos, box), Color(0.1, 0.15, 0.2, 0.95), 8, SLOT_BORDER, 2)
+	for i in lines.size():
+		hud.draw_string(ThemeDB.fallback_font, pos + Vector2(12, 20 + i * 18), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, SLOT_BORDER_SEL if i == 0 else Color.WHITE)
+
+
+const VIEW_BOX := 64.0
+const VIEW_STEP := 70.0
+
+
+## Where the opened view of a stash is on screen, and how big. Items stored before the stash got smaller still show.
+func stash_view(st: Dictionary, size: Vector2) -> Dictionary:
+	var slots := maxi(stash_slots(st), st.items.size())
+	var cols := 3 if slots <= 6 else 4
+	var rows := ceili(slots / float(cols))
+	var whole := Vector2(cols, rows) * VIEW_STEP - Vector2.ONE * (VIEW_STEP - VIEW_BOX) + Vector2(20, 20)
 	var art := Art.build_rect(st.pos, st.get("kind", "leaf_stash"))
 	var screen := get_viewport().get_canvas_transform()
 	var above: Vector2 = screen * Vector2(st.pos.x, art.position.y)
@@ -3368,9 +3553,23 @@ func _draw_stash_view(st: Dictionary, size: Vector2) -> void:
 	if at.y < 8.0:   # no room over it: open below
 		at.y = (screen * Vector2(st.pos.x, art.end.y)).y + 10.0
 	at = at.clamp(Vector2.ONE * 8.0, size - whole - Vector2.ONE * 8.0)
-	Art.round_rect(hud, Rect2(at, whole), Color(0.35, 0.22, 0.1, 0.94), 14, SLOT_BORDER, 3)
-	for i in slots:
-		var r := Rect2(at + Vector2(10, 10) + Vector2(i % COLS, i / COLS) * STEP, Vector2(BOX, BOX))
+	return {"rect": Rect2(at, whole), "slots": slots, "cols": cols}
+
+
+func stash_view_cells(st: Dictionary, size: Vector2) -> Array:
+	var v := stash_view(st, size)
+	var out: Array = []
+	for i in v.slots:
+		out.append(Rect2(v.rect.position + Vector2(10, 10) + Vector2(i % v.cols, i / v.cols) * VIEW_STEP, Vector2(VIEW_BOX, VIEW_BOX)))
+	return out
+
+
+## The stash under the mouse, opened up: every space, drawn as big as your hands.
+func _draw_stash_view(st: Dictionary, size: Vector2) -> void:
+	var cells := stash_view_cells(st, size)
+	Art.round_rect(hud, stash_view(st, size).rect, Color(0.35, 0.22, 0.1, 0.94), 14, SLOT_BORDER, 3)
+	for i in cells.size():
+		var r: Rect2 = cells[i]
 		var full: bool = i < st.items.size()
 		Art.round_rect(hud, r, Color(1, 0.97, 0.9, 0.9 if full else 0.14), 10)
 		if full:
@@ -3378,7 +3577,9 @@ func _draw_stash_view(st: Dictionary, size: Vector2) -> void:
 			Art.item(hud, r.get_center(), it.type, 2.8)
 			_wear_bar(it, r)
 			if _going_off(it):
-				hud.draw_circle(r.position + Vector2(BOX - 10, 10), 5.0, Color("8a7a2a"))
+				hud.draw_circle(r.position + Vector2(VIEW_BOX - 10, 10), 5.0, Color("8a7a2a"))
+			if pointed.get("kind", "") == "stash" and pointed.i == i:
+				Art.round_rect(hud, r.grow(2.0), Color(1, 1, 1, 0.0), 10, Color.WHITE, 3)
 
 
 const TILE_W := 96.0
@@ -3390,6 +3591,15 @@ func menu_tile(g: int, i: int, size: Vector2) -> Rect2:
 	var count: int = BUILD_GROUPS[g][1].size()
 	var left := size.x / 2.0 - count * TILE_W / 2.0
 	return Rect2(Vector2(left + i * TILE_W, size.y - 374 + g * (TILE_H + 18.0)), Vector2(TILE_W - 6.0, TILE_H))
+
+
+## The recipe the mouse is on, without choosing it.
+func menu_recipe_at(at: Vector2, size: Vector2) -> String:
+	for g in BUILD_GROUPS.size():
+		for i in BUILD_GROUPS[g][1].size():
+			if menu_tile(g, i, size).has_point(at):
+				return BUILD_GROUPS[g][1][i]
+	return ""
 
 
 ## The recipe whose tile is under `at` (screen), or "".

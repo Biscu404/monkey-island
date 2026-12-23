@@ -148,7 +148,7 @@ static func _ten(w, p: Dictionary, on_now: bool) -> void:
 		if p.slots[i] != null:
 			w._drop_at(p.pos, p.slots[i])
 	p.slots.resize(count)
-	p.sel = clampi(int(p.get("sel", 0)), 0, count - 1)
+	p.sel = clampi(int(p.get("sel", 0)), -1, count - 1)
 
 
 static func _need(p: Dictionary, kind: String, full: bool) -> void:

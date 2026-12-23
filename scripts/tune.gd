@@ -78,6 +78,20 @@ const ITEMS := {
 	"flint_axe": {"label": "Flint axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"fishing_rod": {"label": "Fishing rod", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
+# What the card says an item is for, when you point at it.
+const ITEM_USE := {
+	"coconut": "Food and a little water.", "berries": "A small snack.", "can": "A good meal that never rots.",
+	"bottle": "Water you can carry.", "fish": "Food. Better cooked on a campfire.", "big_fish": "Two meals. Better cooked.",
+	"cooked_fish": "A good meal.", "cooked_big_fish": "A feast.",
+	"branch": "Building, tools and campfire wood. A light weapon.", "stone": "Campfire and stone axe. A weapon.",
+	"palm_leaf": "Stashes, leaf walls and fibre.", "vine": "Leaf walls and fibre.", "moss": "Leaf walls.",
+	"dry_grass": "Starts a campfire.", "flint": "The flint axe.", "log": "Planks, crafting table, log walls.",
+	"resin": "Chests. Burns long on a fire.", "fibre": "Rope, tools and the crafting table.",
+	"rope": "Log walls, chests, the stone axe.", "plank": "Chests.",
+	"stone_axe": "The strong axe: fells small trees fast.", "flint_axe": "A simple axe: fells small trees.",
+	"fishing_rod": "Fishing.",
+}
+const POINT_RANGE := 16.0           # the mouse this close to an item on the ground points at it
 const RENAMED_ITEMS := {"stick": "branch", "rock": "stone"}   # old saves are converted when they load
 const COOKS_INTO := {"fish": "cooked_fish", "big_fish": "cooked_big_fish"}
 
@@ -134,12 +148,12 @@ const MAT_RULES := [
 # wall = blocks walking and snaps into lines. stash = holds things (that many slots), one per survivor.
 # break = seconds to break by hand. table = only next to a crafting table.
 const BUILDS := {
-	"campfire": {"label": "Campfire", "points": 2, "cost": {"branch": 2, "stone": 2, "dry_grass": 1}, "gap": 44.0, "breakable": true},
-	"leaf_stash": {"label": "Leaf stash", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false, "stash": STASH_SLOTS},
-	"leaf_wall": {"label": "Leaf wall", "points": 1, "cost": {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1}, "gap": 16.0, "breakable": true, "wall": true},
-	"crafting_table": {"label": "Crafting table", "points": 2, "cost": {"log": 2, "fibre": 1}, "gap": 44.0, "breakable": true},
-	"log_wall": {"label": "Log wall", "points": 2, "cost": {"log": 3, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": TIME_BREAK * 4.0},
-	"chest": {"label": "Chest", "points": 3, "cost": {"plank": 4, "rope": 1, "resin": 1}, "gap": 70.0, "breakable": false, "stash": STASH_SLOTS * 2},
+	"campfire": {"label": "Campfire", "use": "Light and cooking.", "points": 2, "cost": {"branch": 2, "stone": 2, "dry_grass": 1}, "gap": 44.0, "breakable": true},
+	"leaf_stash": {"label": "Leaf stash", "use": "Keeps a few things. One each.", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false, "stash": STASH_SLOTS},
+	"leaf_wall": {"label": "Leaf wall", "use": "A weak wall.", "points": 1, "cost": {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1}, "gap": 16.0, "breakable": true, "wall": true},
+	"crafting_table": {"label": "Crafting table", "use": "Planks, rope and the stone axe.", "points": 2, "cost": {"log": 2, "fibre": 1}, "gap": 44.0, "breakable": true},
+	"log_wall": {"label": "Log wall", "use": "A strong wall.", "points": 2, "cost": {"log": 3, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": TIME_BREAK * 4.0},
+	"chest": {"label": "Chest", "use": "Keeps many things. One each.", "points": 3, "cost": {"plank": 4, "rope": 1, "resin": 1}, "gap": 70.0, "breakable": false, "stash": STASH_SLOTS * 2},
 	"fibre": {"label": "Fibre", "points": 0, "cost": {"vine": 1, "palm_leaf": 1}, "gap": 24.0, "breakable": false, "makes": 1},
 	"rope": {"label": "Rope", "points": 0, "cost": {"fibre": 3}, "gap": 24.0, "breakable": false, "makes": 1},
 	"plank": {"label": "Planks", "points": 0, "cost": {"log": 1}, "gap": 24.0, "breakable": false, "makes": 2, "table": true},
