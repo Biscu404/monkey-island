@@ -1,5 +1,5 @@
 extends RefCounted
-## Combining items, campfires, torches, burning builds and clay. The host decides; clients use the same checks
+## Campfires, torches, burning builds and clay, and eating (making things is scripts/craft.gd). The host decides; clients use the same checks
 ## for their hints. Numbers are in tune.gd.
 
 const T = preload("res://scripts/tune.gd")
@@ -7,7 +7,7 @@ const T = preload("res://scripts/tune.gd")
 ## What the bar over your head says.
 const LABELS := {"add": "Adding", "cook": "Cooking", "feed": "Feeding the fire", "tinder": "Laying tinder",
 	"ignite": "Lighting the fire", "torch": "Lighting the torch", "burn": "Setting it alight", "douse": "Putting it out",
-	"clay": "Smearing clay", "resin": "Smearing resin", "charcoal": "Taking charcoal"}
+	"clay": "Smearing clay", "resin": "Smearing resin", "charcoal": "Taking charcoal", "dip": "Dipping the pen"}
 
 
 static func is_water(kind: String) -> bool:
@@ -33,43 +33,6 @@ static func burnable(w, e: Dictionary) -> bool:
 ## The plane still smoulders on the first day.
 static func plane_smoulders(w) -> bool:
 	return int(w.S.time / T.DAY) + 1 <= T.TORCH_PLANE_DAY
-
-
-# --- combining ------------------------------------------------------------------
-
-## The recipe for dragging `from` onto `to`: [recipe, true if `from` is its "a"], or [].
-static func recipe(from: String, to: String) -> Array:
-	for r in T.COMBINES:
-		if r.a == from and r.b == to:
-			return [r, true]
-		if r.a == to and r.b == from:
-			return [r, false]
-	return []
-
-
-static func combine(w, p: Dictionary, from: int, to: int) -> void:
-	if from == to or from < 0 or to < 0 or from >= p.slots.size() or to >= p.slots.size() or p.slots[from] == null or p.slots[to] == null:
-		return
-	var found := recipe(p.slots[from].type, p.slots[to].type)
-	if found.is_empty():
-		w._tell(p, "Those don't go together.")
-		return
-	var r: Dictionary = found[0]
-	var a: int = from if found[1] else to
-	var b: int = to if found[1] else from
-	var born: float = p.slots[a].born
-	var made: Dictionary = w._new_item(r.makes)
-	if r.makes == "half_coconut":
-		made.born = born   # cracking it doesn't make it keep longer
-	p.slots[a] = made
-	if r.has("drops"):
-		var other: Dictionary = w._new_item(r.drops)
-		other.born = born
-		w._drop_at(p.pos, other)
-	if not r.get("keep", false):
-		p.slots[b] = null
-	p.sel = a
-	p.act = ""
 
 
 ## Eating or drinking what is in slot `i` ran its full time.
@@ -105,10 +68,9 @@ static func use_water(w, p: Dictionary, i: int) -> void:
 
 # --- using what you hold on a campfire, wall or stash ---------------------------
 
-## What E would do with the item in slot `i` at this finished campfire, wall or stash: an act, or "".
-static func _use_of(w, p: Dictionary, e: Dictionary, i: int) -> String:
+## What the item in slot `i` would do at this finished campfire, wall or stash: an act, or "".
+static func _use_of(w, p: Dictionary, e: Dictionary, i: int, selected: bool) -> String:
 	var k: String = p.slots[i].type
-	var selected: bool = i == w._sel(p)
 	var kind: String = e.get("kind", "leaf_stash")
 	if burning(e):
 		if selected and is_water(k):
@@ -125,6 +87,8 @@ static func _use_of(w, p: Dictionary, e: Dictionary, i: int) -> String:
 					return "ignite"
 			if k == "tinder" and not laid:
 				return "tinder"
+			if k == "pen" and charcoal_in(e) > 0:
+				return "dip"
 		else:
 			if selected and is_water(k):
 				return "douse"
@@ -155,17 +119,20 @@ static func charcoal_in(e: Dictionary) -> int:
 
 ## {act, slot} for what E would do, {} for nothing. The selected slot wins; lighting a fire comes before feeding it.
 ## With an empty hand selected, a burnt-out campfire gives charcoal before anything in the other slot is used.
-static func use(w, p: Dictionary, e: Dictionary) -> Dictionary:
+## `only` >= 0: a drag from that slot (an item is used there; onto an empty one, charcoal is taken into it).
+static func use(w, p: Dictionary, e: Dictionary, only := -1) -> Dictionary:
+	if only >= 0 and p.slots[only] == null:
+		return {"act": "charcoal", "slot": only} if charcoal_in(e) > 0 else {}
 	var free: int = w._free_slot(p)
-	var take := {"act": "charcoal", "slot": free} if free >= 0 and charcoal_in(e) > 0 else {}
+	var take := {"act": "charcoal", "slot": free} if only < 0 and free >= 0 and charcoal_in(e) > 0 else {}
 	if not take.is_empty() and (w._sel(p) < 0 or p.slots[w._sel(p)] == null):
 		return take
-	var order: Array = [w._sel(p)] + range(p.slots.size())
+	var order: Array = [only] if only >= 0 else [w._sel(p)] + range(p.slots.size())
 	var later := {}
 	for i in order:
 		if i < 0 or p.slots[i] == null:
 			continue
-		var act := _use_of(w, p, e, i)
+		var act := _use_of(w, p, e, i, only >= 0 or i == w._sel(p))
 		if act == "ignite":
 			return {"act": act, "slot": i}
 		if act != "" and later.is_empty():
@@ -175,18 +142,18 @@ static func use(w, p: Dictionary, e: Dictionary) -> Dictionary:
 
 static func start(w, p: Dictionary, e: Dictionary, u: Dictionary) -> void:
 	var secs: float = {"cook": T.TIME_COOK, "ignite": T.TIME_IGNITE}.get(u.act, T.TIME_ADD)
-	w._start(p, u.act, secs, LABELS[u.act], {"id": e.id})
+	w._start(p, u.act, secs, LABELS[u.act], {"id": e.id} if not u.has("only") else {"id": e.id, "only": u.only})
 
 
 ## A campfire, wall or stash action that ran its full time. False = it didn't happen (so it costs nothing).
-static func finish(w, p: Dictionary, act: String, id: int) -> bool:
+static func finish(w, p: Dictionary, act: String, id: int, only := -1) -> bool:
 	var e: Dictionary = w._find_by_id(w.S.builds, id)
 	if e.is_empty():
 		e = w._find_by_id(w.S.stashes, id)
 	if e.is_empty():
 		w._tell(p, "It's gone.")
 		return false
-	var u := use(w, p, e)
+	var u := use(w, p, e, only)
 	if u.get("act", "") != act:
 		w._tell(p, "That doesn't work now.")
 		return false
@@ -194,6 +161,10 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 	if act == "charcoal":
 		e["char"] = charcoal_in(e) - 1
 		p.slots[i] = w._new_item("charcoal")
+		return true
+	if act == "dip":
+		e["char"] = charcoal_in(e) - 1
+		p.slots[i] = w._new_item("pen_charcoal")
 		return true
 	var item: String = p.slots[i].type
 	match act:

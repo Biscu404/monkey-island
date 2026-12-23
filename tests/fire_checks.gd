@@ -4,6 +4,7 @@ extends RefCounted
 const World = preload("res://scripts/world.gd")
 const Fire = preload("res://scripts/fire.gd")
 const T = preload("res://scripts/tune.gd")
+const Notebook = preload("res://scripts/notebook.gd")
 
 const SAVE := "user://selftest_fire.save"
 
@@ -87,8 +88,13 @@ func _e() -> String:
 	return act
 
 
-func _drag(from: int, to: int) -> void:
-	w._on_cmd(1, "combine", from * 100 + to)
+## `pick`: the recipe chosen in the pop-up, when two things can make more than one.
+func _drag(from: int, to: int, pick := "") -> void:
+	var nr := 0
+	for n in T.RECIPES.size():
+		if T.RECIPES[n].id == pick:
+			nr = n + 1
+	w._on_cmd(1, "combine", nr * 10000 + from * 100 + to)
 
 
 # --- checks --------------------------------------------------------------------
@@ -104,7 +110,7 @@ func _combining() -> void:
 	_drag(0, 1)
 	check(_kind(0) == "stone" and _kind(1) == "half_coconut", "dragging the stone onto the coconut does the same")
 	_reset("branch", "fibre")
-	_drag(1, 0)
+	_drag(1, 0, "fire_bow")
 	check(_kind(0) == "fire_bow" and _kind(1) == "" and ann.slots[0].uses == 5, "branch + fibre make a fire bow with 5 fires in it")
 	for k in ["husk", "dry_grass", "branch"]:
 		_reset(k, "stone")
@@ -130,7 +136,13 @@ func _dragging() -> void:
 	_mouse(0, true)
 	check(ann.cs == "", "pressing on a slot is not a strike")
 	_mouse(1, false)
-	check(_kind(1) == "fire_bow" and _kind(0) == "", "dragging one slot onto the other combines them")
+	check(w.choose.get("ids", []) == ["fishing_rod", "fire_bow"], "dragging one slot onto the other asks which of two things to make")
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = Notebook.pick_rects(2, w.hud.size)[1].get_center()
+	w._unhandled_input(ev)
+	check(_kind(1) == "fire_bow" and _kind(0) == "" and w.choose.is_empty() and ann.cs == "", "clicking its picture makes it")
 	_reset("can", "")
 	_mouse(1, true)
 	_mouse(1, false)

@@ -168,3 +168,10 @@ The wind, firelight flicker and shadows are not part of the files. A file of ano
 | `art/builds/shell_alarm.png`, `can_alarm.png` | 24x16 | the whole alarm | build menu |
 
 Each of the four new builds also has `<name>_outline.png` and `<name>_part_<material>_<n>.png` in `art/builds/`.
+
+## One crafting system
+
+| File | Size | What it shows | Used for |
+|---|---|---|---|
+| `art/builds/charcoal_pile.png` | 16x16 | a small black heap of charcoal | lies on a campfire that burned out |
+| `art/builds/stone_axe_part_rope_1.png` | 16x16 | rope tied round the axe head | the half-made stone axe (replaces `_fibre_1`) |

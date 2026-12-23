@@ -3,6 +3,7 @@ extends RefCounted
 
 const World = preload("res://scripts/world.gd")
 const Fire = preload("res://scripts/fire.gd")
+const Craft = preload("res://scripts/craft.gd")
 const T = preload("res://scripts/tune.gd")
 
 const SAVE := "user://selftest_draw.save"
@@ -88,16 +89,16 @@ func _draw(a: Vector2i, b: Vector2i, size := 1, erase := false) -> void:
 
 func _pens() -> void:
 	_reset("branch", "flint")
-	Fire.combine(w, ann, 1, 0)
+	Craft.combine(w, ann, 1, 0)
 	check(_kind(0) == "pen" and _kind(1) == "flint", "flint dragged onto a branch makes a pen, and you keep the flint")
 	_reset("flint", "branch")
-	Fire.combine(w, ann, 0, 1)
+	Craft.combine(w, ann, 0, 1)
 	check(_kind(1) == "pen" and _kind(0) == "flint", "the pen ends up where the branch was")
 	_reset("pen", "charcoal")
-	Fire.combine(w, ann, 1, 0)
+	Craft.combine(w, ann, 1, 0)
 	check(_kind(0) == "pen_charcoal" and _kind(1) == "" and ann.slots[0].uses == T.PEN_PIXELS, "charcoal dips one pen and is used up")
 	_reset("pen_charcoal", "charcoal")
-	Fire.combine(w, ann, 1, 0)
+	Craft.combine(w, ann, 1, 0)
 	check(_kind(1) == "charcoal", "a dipped pen doesn't waste a second charcoal")
 
 

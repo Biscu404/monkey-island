@@ -115,49 +115,36 @@ func _table() -> Dictionary:
 # --- the checks ----------------------------------------------------------------
 
 func _recipes() -> void:
-	var want := {
-		"fibre": [{"vine": 1, "palm_leaf": 1}, 0, 1], "rope": [{"fibre": 2}, 0, 1], "plank": [{"log": 1}, 0, 2],
-		"stone_axe": [{"branch": 1, "stone": 1, "fibre": 1}, 1, 1], "flint_axe": [{"branch": 1, "flint": 1, "fibre": 1}, 1, 1],
-		"fishing_rod": [{"branch": 1, "fibre": 1}, 1, 1],
-		"crafting_table": [{"log": 2, "fibre": 1}, 2, 0], "log_wall": [{"log": 3, "rope": 1}, 2, 0], "chest": [{"plank": 4, "rope": 1, "resin": 1}, 3, 0],
-	}
+	# the buildings that take crafted materials; hand and table recipes are in unify_checks.gd
+	var want := {"crafting_table": [{"log": 2, "fibre": 1}, 2], "log_wall": [{"log": 3, "rope": 1}, 2], "chest": [{"plank": 4, "rope": 1, "resin": 1}, 3]}
 	for kind in want:
 		_reset()
 		var def: Dictionary = T.BUILDS[kind]
-		check(def.cost == want[kind][0] and def.points == want[kind][1] and def.get("makes", 0) == want[kind][2], "%s: its parts, points and yield" % kind)
-		if def.get("table", false):
-			check(_place(kind).is_empty(), "%s can't be started without a crafting table" % kind)
-			_table()
-		var before: int = w.points["Ann"]
-		var builds: int = w.S.builds.size()
+		check(def.cost == want[kind][0] and def.points == want[kind][1], "%s: its parts and points" % kind)
 		var b := _place(kind)
-		check(not b.is_empty() and w.points["Ann"] == before - want[kind][1], "%s: the yellow outline is placed and paid" % kind)
+		check(not b.is_empty() and w.points["Ann"] == 40 - want[kind][1], "%s: the yellow outline is placed and paid" % kind)
 		if b.is_empty():
 			continue
 		_fill(b)
-		if want[kind][2] > 0:
-			check(w.S.builds.size() == builds and _on_ground(kind) == want[kind][2], "%s lies there to be picked up" % kind)
-			ann.slots = [null, null]
-			check(_interact(ann) == "ground" and ann.slots[0] != null and ann.slots[0].type == kind, "%s can be picked up" % kind)
-		else:
-			check((def.has("stash") and w.S.stashes.size() == 1) or b.done, "%s is built" % kind)
+		check((def.has("stash") and w.S.stashes.size() == 1) or b.done, "%s is built" % kind)
+	for kind in T.BUILDS.keys() + T.RECIPES.filter(func(r): return r.at == "table" or r.parts.values().reduce(func(n, x): return n + x, 0) > 2).map(func(r): return r.id):
 		check(w.Art.BUILD_PARTS.has(kind) and w.Art.BUILD_PARTS[kind].size() > 0, "%s has blueprint pictures" % kind)
-		for part in w.Art.BUILD_PARTS[kind]:
+		for part in w.Art.BUILD_PARTS.get(kind, []):
 			check(ResourceLoader.exists("res://art/builds/%s_part_%s_%d.png" % [kind, part[0], part[1]]), "%s: picture for %s %d" % [kind, part[0], part[1]])
 
-	# a half-made item can be called off by whoever placed it: what went in comes back
+	# an unfinished outline can be called off by whoever placed it: what went in comes back
 	_reset()
-	var b := _place("fibre")
-	ann.slots = [_item("vine"), null]
+	var b := _place("leaf_stash")
+	ann.slots = [_item("palm_leaf"), null]
 	ann.pos = b.pos + Vector2(-40, 0)
 	_interact(ann)
 	bob.pos = b.pos + Vector2(40, 0)
 	w._on_cmd(61, "finish", 0)
-	check(bob.act != "break", "someone else can't call off your item")
+	check(bob.act != "break", "someone else can't call off your outline")
 	bob.act = ""
 	w._on_cmd(1, "finish", 0)
 	w._finish(ann)
-	check(w.S.builds.is_empty() and _on_ground("vine") == 1, "calling off a half-made item drops its parts")
+	check(w.S.builds.is_empty() and _on_ground("palm_leaf") == 1, "calling off a half-filled outline drops its parts")
 
 
 func _flint() -> void:
@@ -338,12 +325,6 @@ func _builds() -> void:
 	ann.slots = [_item("resin"), null]
 	_interact(ann)
 	check(ann.slots[0] == null and is_equal_approx(b.fuel - fuel, 2.0 * T.FIRE_BRANCH_HOURS * 3600.0), "resin burns as long as 2 branches")
-
-	# the menu: three groups, every recipe in one of them, tiles don't overlap
-	var all: Array = w.BUILD_GROUPS[0][1] + w.BUILD_GROUPS[1][1] + w.BUILD_GROUPS[2][1] + w.TABLE_GROUPS[0][1]
-	check(all.size() == T.BUILDS.size() and all.all(func(k): return T.BUILDS.has(k)), "every recipe is in the build menu")
-	var size := Vector2(1280, 720)
-	check(not w.menu_tile(0, 0, size).intersects(w.menu_tile(1, 0, size)) and w.menu_pick(w.menu_tile(1, 1, size).get_center(), size) == "flint_axe", "a click picks the tile under the mouse")
 
 
 func _saving() -> void:

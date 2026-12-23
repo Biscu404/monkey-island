@@ -254,7 +254,7 @@ func _debug() -> void:
 	var labels: Array = Debug.item_list().map(func(k): return T.ITEMS[k].label.to_lower())
 	var sorted := labels.duplicate()
 	sorted.sort()
-	check(labels == sorted and labels.size() == T.ITEMS.size(), "the item list is in alphabetical order")
+	check(labels == sorted and labels.size() == T.ITEMS.size() - 1, "the item list is in alphabetical order")
 	var menu = DebugMenu.new()
 	menu.world = w
 	t.root.add_child(menu)
@@ -358,30 +358,9 @@ func _building() -> void:
 		_put(mine, k)
 	check(mine.done and not w.S.builds.any(func(x): return x.owner == "Bob") and w.points["Bob"] == 40, "finishing on top of it returns Bob's points")
 
-	# the crafting table's own menu
-	_reset()
-	check(w.BUILD_GROUPS[1][1] == ["fibre", "flint_axe", "fishing_rod", "torch"] and w.TABLE_GROUPS[0][1] == ["plank", "rope", "stone_axe"], "B and the table each offer their own recipes")
-	for k in w.TABLE_GROUPS[0][1]:
-		check(_place(k).is_empty(), "%s needs a table" % k)
-	b = _place("crafting_table")
-	_put(b, "log")
-	_put(b, "log")
-	_put(b, "fibre")
-	ann.pos = b.pos + Vector2(-40, 0)
-	ann.slots = [null, null]
-	check(w.find_target(ann.pos, "Ann").get("kind", "") == "table", "E at a table is the table")
-	w.my_name = "Ann"
-	w._press_e()
-	check(w.menu_table and w.build_mode == "plank" and ann.act == "", "and opens its menu")
-	w._press_e()
-	check(w.build_mode == "", "E closes it")
-	w.S.ground.append({"id": 720, "pos": ann.pos, "item": _item("can")})
-	check(w.find_target(ann.pos, "Ann").get("kind", "") == "ground", "an item by the table is picked up, the table doesn't get in the way")
-	w.S.ground.clear()
-
 	# two sets of prices
 	_reset()
-	var cheap := {"rope": {"fibre": 2}, "flint_axe": {"branch": 1, "flint": 1, "fibre": 1}, "stone_axe": {"branch": 1, "stone": 1, "fibre": 1},
+	var cheap := {"rope": {"fibre": 2}, "flint_axe": {"branch": 1, "flint": 1, "fibre": 1}, "stone_axe": {"branch": 1, "stone": 1, "rope": 1},
 		"crafting_table": {"log": 2, "fibre": 1}, "log_wall": {"log": 3, "rope": 1}, "chest": {"plank": 4, "rope": 1, "resin": 1}}
 	var dear := {"rope": {"fibre": 3}, "flint_axe": {"branch": 2, "flint": 2, "fibre": 1}, "stone_axe": {"branch": 2, "stone": 2, "rope": 1},
 		"crafting_table": {"log": 4, "fibre": 2}, "log_wall": {"log": 5, "rope": 2}, "chest": {"plank": 8, "rope": 2, "resin": 2}}
@@ -417,7 +396,7 @@ func _building() -> void:
 	w._load_or_new()
 	ann = w.S.players["Ann"]
 	bob = w.S.players["Bob"]
-	check(w.S.prices == "A" and w.S.builds[0].cost == {"fibre": 3} and w.missing_text(w.S.builds[0]) == "fibre 2/3", "an old blueprint loads with its old price")
+	check(w.S.prices == "A" and w.S.builds.is_empty() and w.S.ground.filter(func(g): return g.item.type == "fibre").size() == 2, "an old rope blueprint gives back what was put into it, at its old price")
 	var st: Dictionary = w.S.stashes[0]
 	check(st.items.size() == 5 and w.stash_view_cells(st, Vector2(1280, 720)).size() == 5, "nothing stored in an old stash is lost, and all of it shows")
 	ann.asleep = false
