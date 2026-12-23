@@ -251,9 +251,13 @@ static func fishing_line(ci: CanvasItem, p: Vector2, water: Vector2, k: float, t
 
 ## A build standing on `p`. `tint` fades an outline that is still being filled.
 static func build(ci: CanvasItem, p: Vector2, art: String, tint := Color.WHITE) -> void:
-	var tex: Texture2D = BUILD_ART[art]
-	var size := tex.get_size() * 2.0
-	ci.draw_texture_rect(tex, Rect2((p + Vector2(-size.x / 2.0, BUILD_FOOT[art] - size.y)).round(), size), false, tint)
+	ci.draw_texture_rect(BUILD_ART[art], build_rect(p, art), false, tint)
+
+
+## The space that picture takes up.
+static func build_rect(p: Vector2, art: String) -> Rect2:
+	var size: Vector2 = BUILD_ART[art].get_size() * 2.0
+	return Rect2((p + Vector2(-size.x / 2.0, BUILD_FOOT[art] - size.y)).round(), size)
 
 
 ## A food or water place, centred on its spot.

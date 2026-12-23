@@ -1046,6 +1046,14 @@ func find_target(pos: Vector2, me_name := "") -> Dictionary:
 	return best
 
 
+## The stash under the mouse that you stand close enough to look into, or {}.
+func hover_stash(pos: Vector2, mouse: Vector2) -> Dictionary:
+	for st in S.stashes:
+		if pos.distance_to(st.pos) < T.INTERACT_RANGE and Art.build_rect(st.pos, "leaf_stash").has_point(mouse):
+			return st
+	return {}
+
+
 ## Your level in a skill (0 if you never trained it).
 func level(p: Dictionary, id: String) -> int:
 	return Sk.level_of(int(p.get("xp", {}).get(id, 0)))
@@ -2935,9 +2943,10 @@ func _draw_hud() -> void:
 	if hint != "":
 		_pill(hud, Vector2(size.x / 2.0, size.y - 148), hint, 17, Color("fff3c4"))
 
-	# stash contents when standing next to one
+	# stash contents when standing next to one: small at the bottom, or big beside it under the mouse
 	var t := find_target(me.pos, my_name)
-	if t.get("kind", "") == "stash" and build_mode == "":
+	var looked := hover_stash(me.pos, get_global_mouse_position()) if build_mode == "" and not skill_ui.visible else {}
+	if looked.is_empty() and t.get("kind", "") == "stash" and build_mode == "":
 		var st := _find_by_id(S.stashes, t.id)
 		var w := 30.0 * T.STASH_SLOTS + 16
 		var r := Rect2(Vector2(size.x / 2.0 - w / 2, size.y - 212), Vector2(w, 44))
@@ -2953,6 +2962,8 @@ func _draw_hud() -> void:
 	for tt in toasts:
 		Art.text(hud, Vector2(size.x / 2.0, y), tt.text, 16, Color.WHITE, Color(0.1, 0.1, 0.2, 0.8))
 		y += 24
+	if not looked.is_empty():   # over the messages, so nothing is written across the items
+		_draw_stash_view(looked, size)
 
 	# help
 	if Input.is_physical_key_pressed(KEY_H) and not chat.visible and not skill_ui.visible:
@@ -2984,6 +2995,33 @@ func _draw_hud() -> void:
 		Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.55), 10)
 		for i in lines.size():
 			hud.draw_string(ThemeDB.fallback_font, r.position + Vector2(14, 24 + i * 19), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+
+
+## The stash under the mouse, opened up: every space, drawn as big as your hands.
+func _draw_stash_view(st: Dictionary, size: Vector2) -> void:
+	const BOX := 64.0
+	const STEP := 70.0
+	const COLS := 3
+	var rows := ceili(T.STASH_SLOTS / float(COLS))
+	var inner := Vector2(COLS, rows) * STEP - Vector2.ONE * (STEP - BOX)
+	var whole := inner + Vector2(20, 20)
+	var art := Art.build_rect(st.pos, "leaf_stash")
+	var screen := get_viewport().get_canvas_transform()
+	var above: Vector2 = screen * Vector2(st.pos.x, art.position.y)
+	var at := above - Vector2(whole.x / 2.0, whole.y + 46.0)   # clear of the arrow and names
+	if at.y < 8.0:   # no room over it: open below
+		at.y = (screen * Vector2(st.pos.x, art.end.y)).y + 10.0
+	at = at.clamp(Vector2.ONE * 8.0, size - whole - Vector2.ONE * 8.0)
+	Art.round_rect(hud, Rect2(at, whole), Color(0.35, 0.22, 0.1, 0.94), 14, SLOT_BORDER, 3)
+	for i in T.STASH_SLOTS:
+		var r := Rect2(at + Vector2(10, 10) + Vector2(i % COLS, i / COLS) * STEP, Vector2(BOX, BOX))
+		var full: bool = i < st.items.size()
+		Art.round_rect(hud, r, Color(1, 0.97, 0.9, 0.9 if full else 0.14), 10)
+		if full:
+			var it = st.items[i]
+			Art.item(hud, r.get_center(), it.type, 2.8)
+			if _going_off(it):
+				hud.draw_circle(r.position + Vector2(BOX - 10, 10), 5.0, Color("8a7a2a"))
 
 
 ## What you can build, what it takes, and which one is under the mouse.
