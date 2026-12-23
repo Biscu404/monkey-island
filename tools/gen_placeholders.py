@@ -493,11 +493,379 @@ ART.update({
     "builds/log_wall": lambda: whole(LOG_WALL_PARTS), "builds/chest": lambda: whole(CHEST_PARTS),
 })
 
-for kind, parts in (("campfire", FIRE_PARTS), ("leaf_stash", STASH_PARTS), ("leaf_wall", WALL_PARTS),
+# --- coconuts, fire, torches and clay ----------------------------------------------
+BROWN, BROWN_D, MEAT = (130, 90, 56), (86, 58, 36), (232, 222, 196)
+CLAY, CLAY_D = (176, 104, 74), (132, 72, 52)
+METAL, METAL_D, METAL_L = (160, 168, 172), (104, 112, 120), (220, 226, 228)
+
+
+def cup(d, inside):
+    d.pieslice((2, 1, 13, 14), 0, 180, fill=BROWN)
+    d.ellipse((2, 5, 13, 10), fill=BROWN_D)
+    d.ellipse((3, 6, 12, 9), fill=inside)
+
+
+def half_coconut():
+    return art(16, 16, lambda d: (cup(d, MEAT), d.ellipse((6, 7, 9, 8), fill=(206, 222, 214))))
+
+
+def shell():
+    return art(16, 16, lambda d: cup(d, BROWN))
+
+
+def shell_water():
+    return art(16, 16, lambda d: (cup(d, (94, 160, 190)), d.line((5, 7, 7, 7), fill=(196, 232, 240))))
+
+
+def husk():
+    def f(d):
+        for a in ((2, 11, 9, 4), (4, 13, 13, 6), (7, 13, 14, 10), (2, 8, 7, 5)):
+            d.line(a, fill=WOOD_L, width=2)
+        d.line((4, 12, 11, 7), fill=WOOD_D)
+    return art(16, 16, f)
+
+
+def tinder():
+    def f(d):
+        r = random.Random(7)
+        for _ in range(22):
+            x, y = r.randint(3, 11), r.randint(6, 12)
+            d.line((x, y, x + r.randint(-2, 3), y + r.randint(-3, 1)), fill=r.choice((DRY, DRY_L, DRY_D)))
+    return art(16, 16, f)
+
+
+def fire_bow():
+    def f(d):
+        d.line([(3, 14), (1, 10), (2, 6), (6, 2), (10, 1), (14, 3)], fill=WOOD, width=2)   # the bent branch
+        d.line((3, 14, 14, 3), fill=(232, 226, 200))                                          # the taut string
+        d.line((6, 7, 12, 13), fill=WOOD_L, width=2)                                          # the spindle it turns
+    return art(16, 16, f)
+
+
+def steel():
+    return art(16, 16, lambda d: (d.polygon([(2, 12), (6, 4), (14, 3), (11, 7), (13, 10), (7, 13)], fill=METAL),
+                                  d.line((6, 5, 12, 4), fill=METAL_L), d.line((4, 12, 11, 9), fill=METAL_D),
+                                  d.point((7, 9), fill=METAL_D), d.point((10, 6), fill=METAL_D)))
+
+
+def clay():
+    return art(16, 16, lambda d: (d.ellipse((2, 7, 13, 13), fill=CLAY_D), d.ellipse((4, 4, 11, 11), fill=CLAY),
+                                  d.line((6, 6, 8, 5), fill=(214, 148, 112))))
+
+
+def torch_stick(d):
+    d.line((5, 14, 9, 6), fill=WOOD, width=2)
+
+
+def torch_resin(d):
+    d.ellipse((8, 4, 11, 7), fill=RESIN)
+
+
+def torch_grass(d):
+    d.polygon([(6, 6), (8, 1), (13, 3), (11, 8)], fill=DRY)
+
+
+def torch_tie(d):
+    d.line((7, 6, 11, 8), fill=FIBRE, width=2)
+
+
+def torch(lit):
+    def f(d):
+        torch_stick(d)
+        torch_grass(d)
+        torch_resin(d)
+        torch_tie(d)
+        if lit:
+            d.polygon([(7, 5), (6, 2), (9, 3), (10, 0), (12, 3), (14, 2), (13, 7), (10, 8)], fill=FLAME)
+            d.polygon([(8, 5), (10, 2), (12, 6), (10, 7)], fill=FLAME_M)
+            d.point((10, 5), fill=FLAME_L)
+    return art(16, 16, f)
+
+
+def flame():
+    return art(12, 16, lambda d: (d.polygon([(6, 1), (10, 8), (9, 13), (6, 14), (2, 12), (2, 7), (4, 9)], fill=FLAME),
+                                  d.polygon([(6, 6), (8, 10), (6, 13), (4, 11)], fill=FLAME_M), d.point((6, 11), fill=FLAME_L)))
+
+
+def smoke():
+    img, d = canvas(12, 12)
+    for box in ((1, 4, 7, 10), (4, 1, 10, 7), (5, 5, 10, 10)):
+        d.ellipse(box, fill=(150, 146, 140, 150))
+    return img
+
+
+def wall_clay():
+    img, d = canvas(16, 16)
+    for box in ((1, 3, 7, 7), (8, 6, 14, 11), (3, 10, 8, 14), (10, 1, 13, 4)):
+        d.ellipse(box, fill=CLAY + (235,))
+        d.line((box[0] + 1, box[3], box[2] - 1, box[3]), fill=CLAY_D + (235,))
+    return img
+
+
+def wall_resin():
+    img, d = canvas(16, 16)
+    for x, y in ((3, 4), (11, 3), (7, 9), (12, 11), (2, 11)):
+        d.ellipse((x, y, x + 2, y + 3), fill=RESIN)
+        d.point((x + 1, y + 1), fill=RESIN_L)
+    return img
+
+
+ART.update({
+    "items/half_coconut": half_coconut, "items/shell": shell, "items/shell_water": shell_water,
+    "materials/husk": husk, "materials/tinder": tinder, "items/fire_bow": fire_bow, "materials/steel": steel,
+    "materials/clay": clay, "items/torch": lambda: torch(False), "items/torch_lit": lambda: torch(True),
+    "builds/flame": flame, "builds/smoke": smoke, "builds/wall_clay": wall_clay, "builds/wall_resin": wall_resin,
+})
+ITEM_PARTS["torch"] = {"branch_1": part16(torch_stick), "resin_1": part16(torch_resin), "dry_grass_1": part16(torch_grass),
+                       "fibre_1": part16(torch_tie)}
+
+# --- drawing on maps and signs (art/ui is the drawing screen) ------------------------------------------------------
+def charcoal():
+    img, d = canvas(16, 16)
+    d.polygon([(2, 11), (4, 7), (9, 6), (11, 9), (9, 12), (4, 13)], fill=CHAR)
+    d.polygon([(8, 8), (11, 4), (14, 6), (13, 10), (11, 11)], fill=(34, 30, 28))
+    d.line((4, 8, 8, 7), fill=(96, 90, 86))
+    d.point((12, 6), fill=(96, 90, 86))
+    return outline(img)
+
+
+def pen(dipped):
+    def paint():
+        img, d = canvas(16, 16)
+        d.line((3, 13, 12, 4), fill=WOOD, width=2)
+        d.line((4, 11, 11, 4), fill=WOOD_L)
+        d.polygon([(11, 3), (14, 1), (13, 5)], fill=(34, 30, 28) if dipped else CUT)
+        if dipped:
+            d.line((10, 5, 11, 6), fill=(34, 30, 28))
+        return outline(img)
+    return paint
+
+
+def sign_post(d):
+    d.rectangle((10, 13, 13, 21), fill=WOOD_D)
+    d.line((11, 13, 11, 21), fill=WOOD)
+
+
+def sign_top(d):
+    d.rectangle((2, 3, 21, 8), fill=WOOD_L)
+    d.line((3, 4, 20, 4), fill=CUT)
+    d.line((2, 8, 21, 8), fill=WOOD_D)
+    sign_post(d)
+
+
+def sign_bottom(d):
+    d.rectangle((2, 9, 21, 14), fill=WOOD)
+    d.line((3, 10, 20, 10), fill=WOOD_L)
+    d.line((2, 14, 21, 14), fill=WOOD_D)
+    for x in (4, 19):
+        d.point((x, 6), fill=WOOD_D)
+        d.point((x, 12), fill=WOOD_D)
+
+
+SIGN_PARTS = {"plank_1": lambda: art(24, 24, sign_top), "plank_2": lambda: art(24, 24, sign_bottom)}
+
+
+def planks(w, h, step, base, dark, light, line, seed):
+    img = Image.new("RGBA", (w, h), base + (255,))
+    d = ImageDraw.Draw(img)
+    r = random.Random(seed)
+    for y in range(0, h, step):
+        d.line((0, y, w, y), fill=light)
+        d.line((0, y + step - 2, w, y + step - 2), fill=dark)
+        d.line((0, y + step - 1, w, y + step - 1), fill=line)
+        for _ in range(w * step // 90):
+            x, gy = r.randrange(w), y + 2 + r.randrange(step - 5)
+            d.line((x, gy, x + 3 + r.randrange(14), gy), fill=dark if r.randrange(3) else light)
+        for x in (3, w - 5):
+            d.rectangle((x, y + step // 2 - 1, x + 1, y + step // 2), fill=line)
+            d.point((x, y + step // 2 - 1), fill=light)
+    return img
+
+
+def map_paper():
+    w, h = 256, 160
+    img = Image.new("RGBA", (w, h), (217, 192, 138, 255))
+    d = ImageDraw.Draw(img)
+    r = random.Random(7)
+    for _ in range(w * h // 14):
+        x, y = r.randrange(w), r.randrange(h)
+        d.line((x, y, x + r.randrange(3), y), fill=r.choice([(207, 180, 124), (227, 205, 156), (210, 184, 129)]))
+    edge = (182, 152, 96)
+    for x in range(0, w, 2):
+        d.rectangle((x, 0, x + 1, r.randrange(3)), fill=edge)
+        d.rectangle((x, h - 1 - r.randrange(3), x + 1, h - 1), fill=edge)
+    for y in range(0, h, 2):
+        d.rectangle((0, y, r.randrange(3), y + 1), fill=edge)
+        d.rectangle((w - 1 - r.randrange(3), y, w - 1, y + 1), fill=edge)
+    return img
+
+
+ART.update({
+    "materials/charcoal": charcoal, "items/pen": pen(False), "items/pen_charcoal": pen(True),
+    "builds/sign": lambda: whole(SIGN_PARTS),
+    "ui/draw_frame": lambda: planks(220, 192, 24, (122, 92, 62), (84, 64, 42), (150, 118, 80), (34, 30, 26), 3),
+    "ui/sign_board": lambda: planks(128, 76, 19, (182, 152, 96), (150, 118, 80), (196, 166, 116), (84, 64, 42), 5),
+    "ui/map_paper": map_paper,
+})
+
+for kind, parts in (("sign", SIGN_PARTS), ("campfire", FIRE_PARTS), ("leaf_stash", STASH_PARTS), ("leaf_wall", WALL_PARTS),
                     ("crafting_table", TABLE_PARTS), ("log_wall", LOG_WALL_PARTS), ("chest", CHEST_PARTS),
                     *ITEM_PARTS.items()):
     ART["builds/%s_outline" % kind] = lambda parts=parts: silhouette(parts)
     for part, paint in parts.items():
+        ART["builds/%s_part_%s" % (kind, part)] = paint
+
+# --- alarms, plank tiles, bridge supports, the tied survivor, the cutlass ---
+TIN, TIN_D, TIN_L = (174, 183, 192), (122, 132, 142), (214, 220, 226)
+SHELL_C, SHELL_D, SHELL_L = (112, 72, 40), (78, 48, 26), (150, 104, 62)
+WATER_D = (44, 92, 104)
+ROPE_C, ROPE_D = (176, 146, 92), (128, 104, 62)
+
+
+def empty_can():
+    img, d = canvas(16, 16)
+    d.rectangle((4, 4, 11, 13), fill=TIN)
+    d.rectangle((4, 7, 11, 10), fill=TIN_D)
+    d.ellipse((4, 2, 11, 6), fill=TIN_L)
+    d.ellipse((5, 3, 10, 5), fill=(70, 70, 72))
+    return outline(img)
+
+
+def cutlass():
+    img, d = canvas(16, 16)
+    d.line([(13, 1), (11, 6), (6, 11)], fill=TIN_L, width=2)
+    d.line([(14, 2), (12, 7), (7, 12)], fill=TIN_D, width=1)
+    d.line((3, 9, 8, 14), fill=(202, 166, 84), width=2)
+    d.line((5, 12, 2, 15), fill=WOOD_D, width=2)
+    return outline(img)
+
+
+def deck(bridge):
+    img, d = canvas(16, 16)
+    d.rectangle((0, 0, 15, 15), fill=WOOD)
+    for x in (0, 4, 8, 12):
+        d.line((x, 0, x, 15), fill=WOOD_D)
+        d.line((x + 1, 0, x + 1, 15), fill=WOOD_L)
+    for y in (2, 13):
+        d.line((0, y, 15, y), fill=ROPE_C)
+    if bridge:   # the water shows along the sides
+        d.line((0, 0, 15, 0), fill=WATER_D)
+        d.line((0, 15, 15, 15), fill=WATER_D)
+    return img
+
+
+def support_top():
+    img, d = canvas(16, 16)
+    d.rectangle((0, 0, 15, 15), fill=STONE)
+    d.rectangle((2, 2, 13, 13), fill=WOOD)
+    for y in (5, 9):
+        d.line((2, y, 13, y), fill=WOOD_D)
+    for x, y in ((0, 0), (12, 0), (0, 12), (12, 12)):
+        d.ellipse((x, y, x + 3, y + 3), fill=WOOD_D)
+        d.point((x + 1, y + 1), fill=ROPE_C)
+    return img
+
+
+def alarm_post():
+    img, d = canvas(8, 12)
+    d.rectangle((3, 2, 4, 10), fill=WOOD)
+    d.line((2, 4, 5, 4), fill=ROPE_C)
+    return outline(img)
+
+
+def shell_at(d, x, y):
+    d.pieslice((x, y - 3, x + 6, y + 3), 0, 180, fill=SHELL_C)
+    d.line((x + 1, y, x + 5, y), fill=SHELL_L)
+
+
+def can_at(d, x, y):
+    d.rectangle((x + 1, y, x + 4, y + 5), fill=TIN)
+    d.line((x + 1, y + 2, x + 4, y + 2), fill=TIN_D)
+
+
+def alarm_shell():
+    img, d = canvas(8, 8)
+    d.line((3, 0, 3, 2), fill=ROPE_D)
+    shell_at(d, 1, 3)
+    return outline(img)
+
+
+def alarm_can():
+    img, d = canvas(8, 10)
+    d.line((3, 0, 3, 2), fill=ROPE_D)
+    can_at(d, 1, 3)
+    return outline(img)
+
+
+def alarm_moss():
+    img, d = canvas(8, 8)
+    d.ellipse((1, 1, 6, 6), fill=MOSS)
+    d.ellipse((2, 2, 4, 3), fill=MOSS_L)
+    return outline(img)
+
+
+def alarm_line(img_d):
+    d = img_d
+    d.line((2, 6, 21, 6), fill=ROPE_C)
+
+
+def alarm_posts(d):
+    for x in (1, 21):
+        d.rectangle((x, 4, x + 1, 14), fill=WOOD)
+
+
+def alarm_whole(noise):
+    img, d = canvas(24, 16)
+    alarm_posts(d)
+    alarm_line(d)
+    for x in (5, 13):
+        (shell_at if noise == "shell" else can_at)(d, x, 8)
+    return outline(img)
+
+
+def layer(w, h, draw):
+    def f():
+        img, d = canvas(w, h)
+        draw(d)
+        return outline(img)
+    return f
+
+
+def tied_rope():
+    img, d = canvas(18, 12)
+    for x in (4, 9, 13):
+        d.line((x, 2, x - 1, 9), fill=ROPE_C, width=2)
+        d.point((x, 5), fill=ROPE_D)
+    return outline(img)
+
+
+ALARM_PARTS = lambda noise, at: {
+    "rope_1": layer(24, 16, lambda d: (alarm_posts(d), alarm_line(d))),
+    noise + "_1": layer(24, 16, lambda d: at(d, 5, 8)),
+    noise + "_2": layer(24, 16, lambda d: at(d, 13, 8)),
+}
+ITEM_PARTS["plank_tile"] = {
+    "plank_1": layer(16, 16, lambda d: d.rectangle((1, 1, 7, 14), fill=WOOD)),
+    "plank_2": layer(16, 16, lambda d: d.rectangle((8, 1, 14, 14), fill=WOOD_L)),
+    "rope_1": layer(16, 16, lambda d: [d.line((1, y, 14, y), fill=ROPE_C) for y in (3, 12)]),
+}
+ITEM_PARTS["bridge_support"] = {
+    **{"stone_%d" % (n + 1): layer(16, 16, lambda d, x=1 + (n % 2) * 7, y=11 - (n // 2) * 3: d.rectangle((x, y, x + 5, y + 2), fill=(STONE, STONE_D)[n % 2])) for n in range(4)},
+    **{"log_%d" % (n + 1): layer(16, 16, lambda d, x=2 + n * 3: d.rectangle((x, 1, x + 2, 8), fill=(WOOD, WOOD_D)[n % 2])) for n in range(4)},
+    "rope_1": layer(16, 16, lambda d: d.line((2, 3, 13, 3), fill=ROPE_C)),
+    "rope_2": layer(16, 16, lambda d: d.line((2, 6, 13, 6), fill=ROPE_C)),
+}
+ITEM_PARTS["shell_alarm"] = ALARM_PARTS("shell", shell_at)
+ITEM_PARTS["can_alarm"] = ALARM_PARTS("empty_can", can_at)
+ART.update({
+    "items/empty_can": empty_can, "items/cutlass": cutlass, "survivor/tied_rope": tied_rope,
+    "builds/plank_floor": lambda: deck(False), "builds/plank_bridge": lambda: deck(True), "builds/bridge_support": support_top,
+    "builds/alarm_post": alarm_post, "builds/alarm_shell": alarm_shell, "builds/alarm_can": alarm_can,
+    "builds/alarm_moss": alarm_moss, "builds/shell_alarm": lambda: alarm_whole("shell"), "builds/can_alarm": lambda: alarm_whole("can"),
+})
+for kind in ("plank_tile", "bridge_support", "shell_alarm", "can_alarm"):
+    ART["builds/%s_outline" % kind] = lambda kind=kind: silhouette(ITEM_PARTS[kind])
+    for part, paint in ITEM_PARTS[kind].items():
         ART["builds/%s_part_%s" % (kind, part)] = paint
 
 if __name__ == "__main__":

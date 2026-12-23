@@ -13,6 +13,7 @@ The real island server is explained in `server/README.md`.
 | R | store the selected item in the stash you're next to |
 | B | what you can place or make without a table; pick one, then left-click where the outline goes (right click or B cancels) |
 | X | break a campfire or wall you're next to (slow and loud), or remove your own unfinished outline (points come back, the parts drop) |
+| Drag a slot onto the other | combine the two items |
 | Q | drop the selected item |
 | G | give the selected item to the nearest survivor (1.5 s, they see it coming) |
 | Left mouse (or F) | strike where you aim: tap = light; keep holding ~0.6 s and it charges into a heavy (red wedge, "HEAVY!" pop), let go to swing it; breaks guard |
@@ -20,15 +21,27 @@ The real island server is explained in `server/README.md`.
 | Space | step: quick dodge in your move direction (backwards if you stand still), costs stamina |
 | E / C / X | next to a downed survivor: rob / revive (4 s) / finish off (3 s, permanent death) |
 | Enter | talk (only people nearby see the bubble) |
-| T / Shift+T | time speed x1 / x10 / x60 / x600 (island admins and offline practice only) |
-| P / O | testing, host and admins only: +10 action points / points to 0 |
-| F1 | debug menu, host and admins only |
+| T / Shift+T | time speed x1 / x10 / x60 / x600 (admin mode only) |
+| P / O | testing, admin mode only: +10 action points / points to 0 |
+| F1 | player or admin mode, and the debug menu (host and admins only) |
+| M | your own map (a dipped pen in hand draws on it) |
+| - and = / mouse wheel | admin mode only: zoom out over the island, click to teleport |
 | K | skills: all 8 skills and what every level gives. Fishing levels 1-4 work now; the rest is the plan |
 | H (hold) | show controls, Esc back to menu |
 
 **Action points:** whoever hosts picks "Action points" or "Real time" in the menu, and a refill time of 6, 12 or 24 hours. A new player has 40 points and gets 5 at each refill, also while asleep or while the island is closed. Fishing costs 1 point per finished cast. Placing an outline costs points too: campfire 2, leaf stash 1, leaf wall 1. They come back if you remove an unfinished one with X, or if nobody touches it for a game day. Fighting and everything else is free. After dying you keep your points, with at least 10. Refills follow the time speed, so at x60 a 6 hour refill takes 6 minutes. Costs are in `AP_COSTS` in `scripts/tune.gd`.
 
 **Materials and building:** branches, stones, palm leaves, vines, moss and dry grass lie around the island; picking one up takes a few seconds and is free. One per slot. Anyone can add to an outline. Only its owner can remove it, which drops the parts. The outline fills in as materials go in, and standing close shows what is still missing. A campfire burns one branch every 6 game hours and, once out, needs a branch and then dry grass. A raw fish feeds 70% of what a cooked one does.
+
+**Coconuts:** drag a stone onto a coconut (or the other way round) to crack it: one half stays in your hand and one drops. A half gives 10 food and a little water and leaves a shell and some husk. An empty shell held at a drinking spot fills with two drinks; after the second it cracks.
+
+**Fire:** a finished campfire has its wood laid but is not lit. Make tinder (drag a stone onto husk, dry grass or a branch) and put it on the fire with E. Then light it with a fire bow (drag fibre onto a branch; good for 5 fires) or with flint and a piece of plane steel from the wreck (never wears out). Lighting always works and costs 1 point. Feed it branches or resin, or it goes out.
+
+**Torches:** B, then Torch: branch, resin, dry grass, fibre. Light it at any fire, or at the smoking plane on day 1. It burns for 4 minutes and also lights campfires without tinder. With a lit torch selected, E sets a leaf wall or leaf stash alight; it takes a minute to burn and everyone nearby sees the smoke. Log walls only burn after someone smears resin on them. E with a bottle or a full shell selected puts a fire out.
+
+**Clay:** dig it up at lake and river banks. E on a wall with clay selected makes it fireproof for 3 game days.
+
+**Drawing:** drag flint onto a branch for a pen (you keep the flint), then drag charcoal onto the pen. Charcoal comes from a campfire that burned out: E with an empty hand selected, two pieces per fire. A pen draws 2048 pixels and then breaks; erasing is free. **M** opens your own map, which takes no slot, is yours alone and stays with you when you die. Without a dipped pen in your selected slot you can only look. A **sign** (B, two planks) is drawn on the same way with E; everyone sees it, one person draws at a time. A hit closes the drawing screen.
 
 **Food and water:** coconuts (20 food), berries (10, spoil after 2 game days) and fish (25 when cooked, 17.5 raw) share one supply. The island grows 110% of the food its survivors burn, counting everyone who played in the last 3 game days, and the spots together hold about a day and a half of it (in a small group, at least one portion each). A spot can be picked or fished empty and fills again over time. Drinking is free and separate: an empty drinking spot fills in 6 game hours.
 
@@ -44,7 +57,7 @@ Rules self-test: `Godot_v4.8-stable_win64_console.exe --headless --path "D:\Monk
 
 ## Debug menu (F1)
 
-For testing. It works for the host of an island (and offline practice) and for island admins; the host checks every request. Four tabs: **Player** (endless points, can't be hurt, walk through things, 10 slots, walking speed, fill or empty your bars, points, give), **Items** (any item, in alphabetical order with a search box, free building, remove a build), **World** (time speed and pause, time of day, refill or empty spots, a test survivor that stands still, guards, or attacks with quick or heavy hits, cheap (A) or expensive (B) prices for the whole island, info on screen, reset the island) and **Places** (teleport, map, beaches). "Debug on" shows while a cheat is active; **Turn all cheats off** ends them. Cheats never survive a restart. The online island can't be reset from the menu.
+For testing. It works for the host of an island (and offline practice) and for island admins; the host checks every request. The game always starts in **player mode**, where F1 shows only the switch and zoom, teleport and every testing key are off, the same as for anyone else. Switch to **admin mode** to use them; "ADMIN" shows on your own screen. Switching back ends your cheats (items you gave yourself stay), and the clock pause and test survivor once nobody is in admin mode. Four tabs: **Player** (endless points, can't be hurt, walk through things, 10 slots, walking speed, fill or empty your bars, points, give), **Items** (any item, in alphabetical order with a search box, free building, remove a build), **World** (time speed and pause, time of day, refill or empty spots, a test survivor that stands still, guards, or attacks with quick or heavy hits, cheap (A) or expensive (B) prices for the whole island, info on screen, reset the island) and **Places** (teleport, map, beaches). "Debug on" shows while a cheat is active; **Turn all cheats off** ends them. Cheats never survive a restart. The online island can't be reset from the menu.
 
 ## Tools and crafting
 - **B** opens what you can make without a table (fibre, flint axe, fishing rod) and every building. **E** on a crafting table opens planks, rope and the stone axe. Click a picture, then click the ground. **Tab** switches group.

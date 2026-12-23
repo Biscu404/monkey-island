@@ -1,6 +1,7 @@
 extends RefCounted
 ## The debug menu's rules (F1). The host runs these, after checking that the sender is the host or an admin
-## (world._on_debug). A survivor's own switches are in p.dbg; the island's are S.paused and the test survivor.
+## with admin mode on (world._on_debug). The mode is p.admin_mode; a survivor's own switches are in p.dbg; the
+## island's are S.paused and the test survivor.
 ## Nothing here outlives a restart or a disconnect.
 
 const T = preload("res://scripts/tune.gd")
@@ -119,8 +120,24 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 				_reset(w)
 		"all_off":
 			clear(w, p)
-			w.S.erase("paused")
-			remove_dummies(w)
+			_clear_island(w)
+
+
+## Player mode or admin mode. Leaving admin mode takes your cheats with it, and the island-wide ones too once
+## nobody else is still in admin mode. Items you gave yourself are yours to keep.
+static func set_mode(w, p: Dictionary, admin: bool) -> void:
+	if admin:
+		p["admin_mode"] = true
+		return
+	p.erase("admin_mode")
+	clear(w, p)
+	if not w.S.players.values().any(func(q): return q.get("admin_mode", false)):
+		_clear_island(w)
+
+
+static func _clear_island(w) -> void:
+	w.S.erase("paused")
+	remove_dummies(w)
 
 
 ## Takes every cheat off one survivor.
@@ -255,6 +272,7 @@ static func dummy_tick(w, d: Dictionary, dt: float) -> void:
 static func _reset(w) -> void:
 	var here: Dictionary = w.peer_names.duplicate()
 	var old: Dictionary = w.S
+	var admins_on: Array = old.players.values().filter(func(q): return q.get("admin_mode", false)).map(func(q): return q.name)
 	w.S = w._new_world()
 	w.S.next_id = old.next_id   # markers already seen on other screens keep their own numbers
 	w.S.ap_on = old.ap_on
@@ -265,7 +283,11 @@ static func _reset(w) -> void:
 	w.points_sent.clear()
 	w.respawn_at.clear()
 	w.map.walls.clear()
+	w.drawing.clear()
 	w._fresh_island()
 	for peer in here:
 		w._join_player(peer, here[peer], w.keys.get(here[peer], ""))
+	for nm in admins_on:
+		if w.S.players.has(nm):
+			w.S.players[nm]["admin_mode"] = true
 	w._save()

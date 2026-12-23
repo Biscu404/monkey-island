@@ -26,7 +26,45 @@ const ITEM_ART := {
 	"rope": preload("res://art/materials/rope.png"), "plank": preload("res://art/materials/plank.png"),
 	"stone_axe": preload("res://art/items/stone_axe.png"), "flint_axe": preload("res://art/items/flint_axe.png"),
 	"fishing_rod": preload("res://art/items/fishing_rod.png"),
+	"half_coconut": preload("res://art/items/half_coconut.png"), "shell": preload("res://art/items/shell.png"),
+	"shell_water": preload("res://art/items/shell_water.png"), "husk": preload("res://art/materials/husk.png"),
+	"tinder": preload("res://art/materials/tinder.png"), "fire_bow": preload("res://art/items/fire_bow.png"),
+	"steel": preload("res://art/materials/steel.png"), "clay": preload("res://art/materials/clay.png"),
+	"torch": preload("res://art/items/torch.png"), "torch_lit": preload("res://art/items/torch_lit.png"),
+	"charcoal": preload("res://art/materials/charcoal.png"), "pen": preload("res://art/items/pen.png"),
+	"pen_charcoal": preload("res://art/items/pen_charcoal.png"),
+	"coconut": preload("res://art/items/coconut.png"), "can": preload("res://art/items/can.png"),
+	"bottle": preload("res://art/items/bottle.png"), "fish": preload("res://art/items/fish.png"),
+	"big_fish": preload("res://art/items/big_fish.png"),
+	"empty_can": preload("res://art/items/empty_can.png"), "cutlass": preload("res://art/items/fire_axe.png"),
 }
+const LANDMARK_ART := {
+	"whale_bones": preload("res://art/landmarks/whale_skeleton.png"),
+	"lone_tree": preload("res://art/landmarks/lone_tree.png"), "old_camp": preload("res://art/landmarks/old_camp.png"),
+}
+const LANDMARK_FOOT := {"whale_bones": 16.0, "lone_tree": 20.0, "old_camp": 38.0}   # how far below the spot each picture ends
+const SPRING := preload("res://art/spots/spring.png")
+const SPRING_EMPTY := preload("res://art/spots/spring_empty.png")
+const FISH_SPOT := preload("res://art/spots/fish.png")   # four frames side by side
+const ICON_WATER := preload("res://art/icons/water.png")
+const ICON_HEART := preload("res://art/icons/heart.png")
+# laid squares (bridge.gd) and the pieces of a rattle alarm (traps.gd)
+const DECK_ART := {
+	"plank_floor": preload("res://art/builds/plank_tile.png"), "plank_bridge": preload("res://art/builds/plank_tile.png"),
+	"bridge_support": preload("res://art/builds/bridge_support.png"),
+}
+const ALARM_ART := {
+	"alarm_post": preload("res://art/builds/alarm_post.png"), "alarm_shell": preload("res://art/builds/alarm_shell.png"),
+	"alarm_can": preload("res://art/builds/alarm_can.png"), "alarm_moss": preload("res://art/builds/alarm_moss.png"),
+}
+# tied up: body and shirt apart like the knocked-down pair, ropes included
+const TIED := preload("res://art/survivor/tied.png")
+const TIED_SHIRT := preload("res://art/survivor/tied_shirt.png")
+const ROPE := Color8(176, 146, 92)
+# flames, smoke and what is smeared on a wall
+const FLAME := preload("res://art/builds/flame.png")
+const SMOKE := preload("res://art/builds/smoke.png")
+const COATING := {"clay": preload("res://art/builds/wall_clay.png"), "resin": preload("res://art/builds/wall_resin.png")}
 const PLACE_ART := {
 	"berry_bush": preload("res://art/spots/berry_bush.png"), "berry_bush_empty": preload("res://art/spots/berry_bush_empty.png"),
 	"water_pool": preload("res://art/spots/water_pool.png"), "water_pool_empty": preload("res://art/spots/water_pool_empty.png"),
@@ -36,11 +74,14 @@ const BUILD_ART := {
 	"campfire": preload("res://art/builds/campfire_lit.png"), "campfire_out": preload("res://art/builds/campfire_out.png"),
 	"leaf_stash": preload("res://art/builds/leaf_stash.png"), "leaf_wall": preload("res://art/builds/leaf_wall.png"),
 	"crafting_table": preload("res://art/builds/crafting_table.png"), "log_wall": preload("res://art/builds/log_wall.png"),
-	"chest": preload("res://art/builds/chest.png"),
+	"chest": preload("res://art/builds/chest.png"), "sign": preload("res://art/builds/sign.png"),
 	# item recipes: the blueprint ghost is the item itself
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
 	"flint_axe": preload("res://art/items/flint_axe.png"), "fishing_rod": preload("res://art/items/fishing_rod.png"),
+	"torch": preload("res://art/items/torch.png"),
+	"plank_tile": preload("res://art/builds/plank_tile.png"), "bridge_support": preload("res://art/builds/bridge_support.png"),
+	"shell_alarm": preload("res://art/builds/rattle_shells.png"), "can_alarm": preload("res://art/builds/rattle_cans.png"),
 }
 # An unfinished build: a faint outline, plus one picture per material that has been put in. [material, which one],
 # listed back to front. Files: art/builds/<kind>_part_<material>_<n>.png and <kind>_outline.png.
@@ -51,17 +92,24 @@ const BUILD_PARTS := {
 	"crafting_table": [["log", 1], ["log", 2], ["fibre", 1]],
 	"log_wall": [["log", 1], ["log", 2], ["log", 3], ["rope", 1]],
 	"chest": [["plank", 1], ["plank", 2], ["plank", 3], ["plank", 4], ["rope", 1], ["resin", 1]],
+	"sign": [["plank", 1], ["plank", 2]],
 	"fibre": [["vine", 1], ["palm_leaf", 1]],
 	"rope": [["fibre", 1], ["fibre", 2], ["fibre", 3]],
 	"plank": [["log", 1]],
 	"stone_axe": [["branch", 1], ["stone", 1], ["fibre", 1]],
 	"flint_axe": [["branch", 1], ["flint", 1], ["fibre", 1]],
 	"fishing_rod": [["branch", 1], ["fibre", 1]],
+	"torch": [["branch", 1], ["resin", 1], ["dry_grass", 1], ["fibre", 1]],
+	"plank_tile": [["plank", 1], ["plank", 2], ["rope", 1]],
+	"bridge_support": [["stone", 1], ["stone", 2], ["stone", 3], ["stone", 4], ["log", 1], ["log", 2], ["log", 3], ["log", 4], ["rope", 1], ["rope", 2]],
+	"shell_alarm": [["rope", 1], ["shell", 1], ["shell", 2]],
+	"can_alarm": [["rope", 1], ["empty_can", 1], ["empty_can", 2]],
 }
 # how far below its spot the image ends
 const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
-	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0,
-	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0}
+	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0, "sign": 8.0,
+	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0,
+	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0}
 
 const SHADOW := Color(0, 0, 0, 0.16)
 const INK := Color("3b2f2f")
@@ -211,21 +259,15 @@ static func wreck_crates(ci: CanvasItem, p: Vector2, remaining: int) -> void:
 
 
 static func spring(ci: CanvasItem, p: Vector2, charges: int, full: int, t: float) -> void:
-	ellipse(ci, p, 50, 30, Color8(78, 84, 70))
-	ellipse(ci, p, 46, 27, Color8(46, 80, 88))
-	var fill := clampf(charges / float(maxi(1, full)), 0.0, 1.0)
-	ellipse(ci, p + Vector2(0, 2), 40 * (0.35 + 0.65 * fill), 22 * (0.35 + 0.65 * fill), Color8(78, 120, 120))
-	for i in 6:
-		var a := TAU * i / 6.0 + 0.3
-		var r := p + Vector2(cos(a) * 50, sin(a) * 30)
-		ellipse(ci, r, 9, 6, Color8(100, 98, 90))
-		ellipse(ci, r + Vector2(-2, -2), 4, 2, Color8(140, 136, 122))
-	for i in charges:
+	var tex: Texture2D = SPRING if charges > 0 else SPRING_EMPTY
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2((p - size / 2.0).round(), size), false)
+	for i in charges:   # one sparkle for each drink left
 		var a := TAU * i / maxf(1, charges) + t * 0.5
-		var s := p + Vector2(cos(a) * 22, sin(a) * 11)
+		var s := p + Vector2(cos(a) * 26, sin(a) * 13)
 		var tw := 2.0 + 1.5 * sin(t * 4.0 + i)
-		ci.draw_line(s - Vector2(tw, 0), s + Vector2(tw, 0), Color(0.85, 0.9, 0.85, 0.7), 1.5)
-		ci.draw_line(s - Vector2(0, tw), s + Vector2(0, tw), Color(0.85, 0.9, 0.85, 0.7), 1.5)
+		ci.draw_line(s - Vector2(tw, 0), s + Vector2(tw, 0), Color(0.77, 0.9, 0.84, 0.8), 2.0)
+		ci.draw_line(s - Vector2(0, tw), s + Vector2(0, tw), Color(0.77, 0.9, 0.84, 0.8), 2.0)
 
 
 ## The fishing jetty: weathered planks from the beach out over the water, with
@@ -307,6 +349,35 @@ static func stash(ci: CanvasItem, p: Vector2, kind := "leaf_stash") -> void:
 	build(ci, p, kind)
 
 
+## One piece of a rattle alarm, centred on `p` with its foot a little below.
+static func alarm_part(ci: CanvasItem, p: Vector2, art: String) -> void:
+	var tex: Texture2D = ALARM_ART[art]
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2((p + Vector2(-size.x / 2.0, 4.0 - size.y)).round(), size), false)
+
+
+## Clay or resin smeared on the wall standing on the origin.
+static func coating(ci: CanvasItem, kind: String, what: String) -> void:
+	var r := build_rect(Vector2.ZERO, kind)
+	var tex: Texture2D = COATING[what]
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).round(), size), false)
+
+
+static func flames(ci: CanvasItem, t: float) -> void:
+	for i in 3:
+		var size := FLAME.get_size() * (1.7 + 0.35 * sin(t * 11.0 + i * 2.1))
+		ci.draw_texture_rect(FLAME, Rect2(Vector2(-18.0 + i * 16.0, -6.0 - (i % 2) * 8.0) - Vector2(size.x / 2.0, size.y), size), false)
+
+
+## A column of smoke rising from `p`.
+static func smoke(ci: CanvasItem, p: Vector2, t: float) -> void:
+	for i in 4:
+		var k := fmod(t * 0.3 + i / 4.0, 1.0)
+		var size := SMOKE.get_size() * (1.6 + 2.2 * k)
+		ci.draw_texture_rect(SMOKE, Rect2(p + Vector2(sin(k * 6.0 + i) * 9.0, -k * 110.0) - size / 2.0, size), false, Color(1, 1, 1, 0.75 * (1.0 - k)))
+
+
 static var _layers := {}   # file -> texture, for unfinished builds
 
 
@@ -325,31 +396,13 @@ static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
 		var size := tex.get_size() * 1.15 * s
 		ci.draw_texture_rect(tex, Rect2(p - size / 2.0, size), false)
 		return
-	match kind:
-		"coconut":
-			ci.draw_circle(p, 7 * s, Color("6e4320"))
-			ci.draw_circle(p + Vector2(-2, -2) * s, 2.5 * s, Color("9a6a3e"))
-			for k in 3:
-				ci.draw_circle(p + Vector2.from_angle(-PI / 2 + k * TAU / 3) * 2.6 * s + Vector2(1.5, 1.5) * s, 1.1 * s, Color("3a2210"))
-		"can":
-			ci.draw_rect(Rect2(p + Vector2(-6, -8) * s, Vector2(12, 16) * s), Color("aeb7c0"))
-			ci.draw_rect(Rect2(p + Vector2(-6, -4) * s, Vector2(12, 8) * s), Color8(150, 82, 70))
-			ci.draw_circle(p + Vector2(0, 0) * s, 2.2 * s, Color("ffd166"))
-			ci.draw_rect(Rect2(p + Vector2(-6, -8) * s, Vector2(12, 2) * s), Color("8a949e"))
-		"bottle":
-			round_rect(ci, Rect2(p + Vector2(-5, -7) * s, Vector2(10, 16) * s), Color(0.55, 0.85, 1.0, 0.95), int(3 * s))
-			ci.draw_rect(Rect2(p + Vector2(-2.5, -11) * s, Vector2(5, 4) * s), Color8(74, 110, 138))
-			ci.draw_rect(Rect2(p + Vector2(-5, -1) * s, Vector2(10, 4) * s), Color("ffffff"))
-		"fish", "big_fish":
-			var z := s * (1.45 if kind == "big_fish" else 1.0)
-			var body := Color8(122, 140, 142) if kind == "fish" else Color8(108, 122, 104)
-			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(5, 0) * z, p + Vector2(9, -4) * z, p + Vector2(9, 4) * z]), body.darkened(0.25))
-			ellipse(ci, p + Vector2(-1, 0) * z, 7 * z, 3.6 * z, body)
-			ellipse(ci, p + Vector2(-1, 1.2) * z, 6 * z, 1.6 * z, body.lightened(0.3))
-			ci.draw_circle(p + Vector2(-5, -0.8) * z, 0.9 * z, Color8(30, 30, 30))
 
 
 # --- Survivors -------------------------------------------------------------------
+
+# Knocked out: body and shirt apart, so the shirt still takes the player's colour.
+const DOWN := preload("res://art/survivor/down.png")
+const DOWN_SHIRT := preload("res://art/survivor/down_shirt.png")
 
 # 12 x 17 art pixels, one art pixel = 2 world units. Letters map to colors below;
 # T/t (shirt) take the player's color, muted.
@@ -378,7 +431,8 @@ const SKIN := {"O": Color8(28, 24, 22), "H": Color8(52, 40, 32), "S": Color8(170
 	"F": Color8(44, 36, 30)}
 
 
-static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color) -> void:
+## `lie` = lay the figure on its side around that point (`top_left` is then measured from it).
+static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color, lie := Vector2.INF) -> void:
 	var u := 2.0
 	for j in rows.size():
 		var row: String = rows[j]
@@ -390,10 +444,13 @@ static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Di
 			if tint.a > 0:
 				col = col.lerp(Color(tint.r, tint.g, tint.b), tint.a)
 			var x := (row.length() - 1 - i) if flip else i
-			ci.draw_rect(Rect2(top_left + Vector2(x * u, j * u), Vector2(u, u)), col)
+			var at := top_left + Vector2(x * u, j * u)
+			if lie != Vector2.INF:
+				at = lie + Vector2(at.y, -at.x - u)
+			ci.draw_rect(Rect2(at, Vector2(u, u)), col)
 
 
-static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep: bool, hurt: float, phase: float, moving: bool, swing: float, t: float, dead := false, downed := false) -> void:
+static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep: bool, hurt: float, phase: float, moving: bool, swing: float, t: float, dead := false, downed := false, tied := false) -> void:
 	var shirt := Color.from_hsv(col.h, col.s * 0.45, col.v * 0.62)
 	var pal := SKIN.duplicate()
 	pal["T"] = shirt
@@ -406,9 +463,12 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 	if asleep:
 		# lying on the ground, rotated onto its side
 		var c := p + Vector2(0, -6)
-		ci.draw_set_transform(c, -PI / 2.0)
-		_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint)
-		ci.draw_set_transform(Vector2.ZERO)
+		if downed and not dead:
+			var at := Rect2(p + Vector2(-18, -20), DOWN.get_size() * 2.0)
+			ci.draw_texture_rect(TIED if tied else DOWN, at, false, Color.WHITE.lerp(Color(tint, 1.0), tint.a))
+			ci.draw_texture_rect(TIED_SHIRT if tied else DOWN_SHIRT, at, false, shirt.lerp(Color(tint, 1.0), tint.a))
+		else:
+			_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint, c)
 		if dead:
 			var g := p + Vector2(22, -4)
 			ci.draw_line(g, g + Vector2(0, -16), Color("6b5a43"), 3.0)
@@ -436,6 +496,27 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 		ci.draw_arc(c + Vector2(face * 6, 2), 24, a0 if face > 0 else PI - a0 - 1.0, (a0 if face > 0 else PI - a0 - 1.0) + 1.0, 10, Color(0.9, 0.88, 0.8, 0.7 * (1.0 - k)), 3.0)
 
 
+## A bag from the wreck, flat and open once it has been searched.
+static func bag(ci: CanvasItem, empty: bool) -> void:
+	ellipse(ci, Vector2(0, 2), 14, 4, SHADOW)
+	if empty:
+		ci.draw_rect(Rect2(-14, -6, 28, 8), Color8(94, 70, 48))
+		ci.draw_rect(Rect2(-10, -5, 20, 3), Color8(48, 36, 28))
+		ci.draw_rect(Rect2(10, -12, 8, 6), Color8(118, 90, 60))
+		return
+	ci.draw_rect(Rect2(-13, -16, 26, 18), Color8(130, 92, 58))
+	ci.draw_rect(Rect2(-13, -16, 26, 6), Color8(158, 116, 74))
+	ci.draw_rect(Rect2(-6, -22, 12, 6), Color8(92, 66, 44), false, 2.0)
+	ci.draw_rect(Rect2(-2, -12, 4, 6), Color8(196, 168, 110))
+
+
+## The places to find (placeholder art), drawn with their foot at the origin.
+static func landmark(ci: CanvasItem, kind: String, faint := false) -> void:
+	var tex: Texture2D = LANDMARK_ART[kind]
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2(Vector2(-size.x / 2.0, LANDMARK_FOOT[kind] - size.y), size), false, Color(1, 1, 1, 0.45 if faint and kind == "lone_tree" else 1.0))
+
+
 static func bubble(ci: CanvasItem, anchor: Vector2, s: String) -> void:
 	var size := 11
 	var w := text_width(s, size) + 14
@@ -450,11 +531,8 @@ static func icon_food(ci: CanvasItem, p: Vector2) -> void:
 
 
 static func icon_water(ci: CanvasItem, p: Vector2) -> void:
-	ci.draw_circle(p + Vector2(0, 2), 5.5, Color("4fb3ff"))
-	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-5, 1), p + Vector2(0, -8), p + Vector2(5, 1)]), Color("4fb3ff"))
+	ci.draw_texture_rect(ICON_WATER, Rect2(p - Vector2(10, 10), Vector2(20, 20)), false)
 
 
 static func icon_heart(ci: CanvasItem, p: Vector2) -> void:
-	ci.draw_circle(p + Vector2(-3, -2), 3.8, Color("ff5d73"))
-	ci.draw_circle(p + Vector2(3, -2), 3.8, Color("ff5d73"))
-	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-6.6, -1), p + Vector2(6.6, -1), p + Vector2(0, 7)]), Color("ff5d73"))
+	ci.draw_texture_rect(ICON_HEART, Rect2(p - Vector2(10, 10), Vector2(20, 20)), false)

@@ -183,7 +183,7 @@ func _tools() -> void:
 	_reset()
 	check(not w.S.ground.any(func(g): return T.TOOLS.has(g.item.type)) and w.S.players.values().all(func(p): return p.slots.all(func(i): return i == null)), "nobody starts with a tool")
 	for k in T.TOOLS:
-		check(_item(k).uses == (60 if k == "stone_axe" else 30), "%s lasts %d uses" % [k, T.TOOLS[k].uses])
+		check(_item(k).uses == {"stone_axe": 60, "flint_axe": 30, "fishing_rod": 30, "fire_bow": 5, "shell_water": 2, "pen": 2048, "pen_charcoal": 2048}[k], "%s lasts %d uses" % [k, T.TOOLS[k].uses])
 	check(T.TOOLS.stone_axe.chop * 2.0 == T.TOOLS.flint_axe.chop and T.TOOLS.flint_axe.chop == 15.0, "a stone axe cuts twice as fast")
 	for k in ["stone_axe", "flint_axe"]:
 		check(T.WEAPONS[k].quick[0] > T.WEAPONS.stone.quick[1] and T.WEAPONS[k].heavy[0] > T.WEAPONS.stone.heavy[1], "%s hits harder than a stone" % k)
@@ -339,8 +339,8 @@ func _builds() -> void:
 	_interact(ann)
 	check(ann.slots[0] == null and is_equal_approx(b.fuel - fuel, 2.0 * T.FIRE_BRANCH_HOURS * 3600.0), "resin burns as long as 2 branches")
 
-	# the menu: two groups, every recipe in one of them, tiles don't overlap
-	var all: Array = w.BUILD_GROUPS[0][1] + w.BUILD_GROUPS[1][1] + w.TABLE_GROUPS[0][1]
+	# the menu: three groups, every recipe in one of them, tiles don't overlap
+	var all: Array = w.BUILD_GROUPS[0][1] + w.BUILD_GROUPS[1][1] + w.BUILD_GROUPS[2][1] + w.TABLE_GROUPS[0][1]
 	check(all.size() == T.BUILDS.size() and all.all(func(k): return T.BUILDS.has(k)), "every recipe is in the build menu")
 	var size := Vector2(1280, 720)
 	check(not w.menu_tile(0, 0, size).intersects(w.menu_tile(1, 0, size)) and w.menu_pick(w.menu_tile(1, 1, size).get_center(), size) == "flint_axe", "a click picks the tile under the mouse")

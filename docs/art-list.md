@@ -55,7 +55,53 @@ Berry patches, the planned drinking spots and fished-out water. The middle of th
 | `art/spots/berry_bush_empty.png` | 32x24 | the same bush with no berries | picked bare |
 | `art/spots/water_pool.png` | 32x20 | a small rock pool of clear water | a drinking spot with water |
 | `art/spots/water_pool_empty.png` | 32x20 | the same pool as cracked mud | dry, refilling |
-| `art/spots/fish_empty.png` | 32x16 | still water, no bubbles | a fished-out spot |
+| `art/spots/fish_empty.png` | 48x24 | still water, no bubbles | a fished-out spot |
+
+## Coconuts, fire, torches and clay
+| File | Size (px) | What it shows | How it is seen |
+|---|---|---|---|
+| `art/items/half_coconut.png` | 16x16 | half a coconut, white inside with its water | in hand, in a slot, on the ground |
+| `art/items/shell.png` | 16x16 | the empty half shell | the same |
+| `art/items/shell_water.png` | 16x16 | the shell full of water | the same |
+| `art/materials/husk.png` | 16x16 | a few coarse coconut fibres | left after eating a half |
+| `art/materials/tinder.png` | 16x16 | a loose nest of fine dry shreds | in hand, and on a campfire waiting to be lit |
+| `art/items/fire_bow.png` | 16x16 | a bent branch with a taut string round a stick | in hand and in a slot |
+| `art/materials/steel.png` | 16x16 | a torn piece of bright aircraft metal | from the wreck |
+| `art/items/torch.png` | 16x16 | a stick wrapped with dry grass and resin | in hand and in a slot |
+| `art/items/torch_lit.png` | 16x16 | the same, burning | also held by survivors, with a glow |
+| `art/materials/clay.png` | 16x16 | a red-brown lump of wet clay | at river and lake banks |
+| `art/builds/wall_clay.png` | 16x16 | clay smears, see-through between them | over a clayed wall |
+| `art/builds/wall_resin.png` | 16x16 | a few resin drips, see-through between them | over a log wall with resin |
+| `art/builds/flame.png` | 12x16 | one flame | three of them flicker over anything burning |
+| `art/builds/smoke.png` | 12x12 | a soft see-through puff | rising from burning builds |
+
+## Drawing on maps and signs
+| File | Size (px) | What it shows | How it is seen |
+|---|---|---|---|
+| `art/materials/charcoal.png` | 16x16 | a few black lumps of burnt wood | taken from a burnt-out campfire; in hand, in a slot, on the ground |
+| `art/items/pen.png` | 16x16 | a sharpened branch, pale tip | a dry pen: in hand, in a slot |
+| `art/items/pen_charcoal.png` | 16x16 | the same with a black tip | a pen dipped in charcoal |
+| `art/builds/sign.png` | 24x24 | a two-plank sign on a post | standing on the island (stands on the bottom middle, like other builds) |
+| `art/builds/sign_outline.png`, `sign_part_plank_1.png`, `_plank_2.png` | 24x24 | outline; top plank with post, bottom plank | while it is being built |
+| `art/ui/map_paper.png` | 256x160 | blank parchment with rough edges | the map you draw on, one file pixel is one drawing pixel |
+| `art/ui/sign_board.png` | 128x76 | the bare face of the sign, four planks | the sign up close, one file pixel is one drawing pixel |
+| `art/ui/draw_frame.png` | 220x192 | dark planks, tiled | the wooden board round both, and the sign's post |
+
+The two drawing backgrounds must stay light enough for black lines to read, and keep their sizes.
+
+## Alpha set (painted by `tools/draw_art.py`, Aseprite files in `art/source/`)
+The painter overwrites the PNGs it lists, so stop running it for a file once it has new art.
+
+| File | Size (px) | What it shows |
+|---|---|---|
+| `art/items/coconut.png`, `can`, `bottle`, `fish`, `big_fish` | 16x16 | used in hand, in a slot and on the ground |
+| `art/icons/heart.png`, `water.png`, `food.png` | 16x16 | the small bar icons |
+| `art/spots/spring.png`, `spring_empty.png` | 56x36 | a spring with water, and dry |
+| `art/spots/fish.png` | 192x24 | four frames of 48x24: rings and bubbles |
+
+Drawn but not in the game yet: `sign_written`, `items/torch_burnt`, `fire_bow_worn`, `spots/clay_bank`, and `landmarks/whale_skeleton`, `lone_tree`, `old_camp`.
+
+`art/ground/stepping_stone.png` (28x22) is on the river crossings. `art/survivor/down.png` with `down_shirt.png` (17x14, the shirt grey so the player colour applies) is a knocked-out player; `tied` is the same pair tied up.
 
 ## Builds
 The bottom middle of the file is where it stands.
@@ -103,3 +149,22 @@ The wind, firelight flicker and shadows are not part of the files. A file of ano
 **1 pixel in these files = 4/3 units in the world**, finer than everything above, so a survivor is 26 of them tall. Files are in `art/wreck/A_island_hopper/`: `cockpit`, `body`, `tail`, `wing`, `engine` and `shadow`, plus a `_smoulder` picture of each piece (sooty, shown on the first day; the game adds the smoke). The bottom middle of each file is where it stands (`scripts/plane_layout.gd`).
 
 `B_bush_plane/` and `C_silver_flyer/` are finished and unused, kept for more wrecks in the forest. `tools/plane_art.lua` (Aseprite) draws all three and **overwrites** these files and the layout, so don't run it over art that was replaced by hand. Layered sources: `art/sources/wreck/`.
+
+
+## Rope traps, bridges and the islet (placeholders)
+
+| File | Size (px) | What it shows | How it is seen |
+| --- | --- | --- | --- |
+| `art/items/empty_can.png` | 16x16 | an empty tin | left after eating beans |
+| `art/items/cutlass.png` | 16x16 | the one-of-a-kind cutlass | on the islet |
+| `art/survivor/tied_rope.png` | 18x12 | rope loops | over a tied-up survivor |
+| `art/builds/plank_floor.png` | 16x16 | plank tile on land | from above |
+| `art/builds/plank_bridge.png` | 16x16 | plank tile over water | from above |
+| `art/builds/bridge_support.png` | 16x16 | bridge support | from above |
+| `art/builds/alarm_post.png` | 8x12 | peg holding an alarm rope | each end |
+| `art/builds/alarm_shell.png` | 8x8 | shell half on the rope | along the rope |
+| `art/builds/alarm_can.png` | 8x10 | empty can on the rope | along the rope |
+| `art/builds/alarm_moss.png` | 8x8 | moss stuffed in an alarm | along a muffled rope |
+| `art/builds/shell_alarm.png`, `can_alarm.png` | 24x16 | the whole alarm | build menu |
+
+Each of the four new builds also has `<name>_outline.png` and `<name>_part_<material>_<n>.png` in `art/builds/`.

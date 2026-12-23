@@ -36,7 +36,7 @@ func hurt_by(p: Dictionary, range_: Array, mult := 1.0) -> bool:
 func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 	fresh(ann, bob)
 	check(w._sel(bob) == 0 and bob.slots.size() == T.HAND_SLOTS, "slot 1 is selected at the start")
-	bob.slots = [{"type": "coconut", "born": w.S.time}, {"type": "coconut", "born": w.S.time}]
+	bob.slots = [{"type": "can", "born": w.S.time}, {"type": "can", "born": w.S.time}]
 	bob.hunger = 40.0
 	w._on_cmd(99, "slot", 1)
 	check(bob.sel == 1 and bob.act == "" and bob.slots[1] != null, "the first press only selects, it eats nothing")
@@ -243,16 +243,18 @@ func _run() -> void:
 	ann.pos = w.map.wreck + Vector2(0, 40)
 	w._on_cmd(1, "interact", 0)
 	await wait(T.TIME_SEARCH + 0.3)
-	check(ann.slots[1] != null and ann.slots[1].type in ["can", "bottle"], "searching the wreck gives a can or bottle")
-	check(w._wreck_left() == 15, "wreck loot went down by one")
+	check(ann.slots[1] != null and ann.slots[1].type in T.WRECK_LOOT, "searching the wreck gives a can, a bottle or steel")
+	check(w._wreck_left() == 18, "wreck loot went down by one")
 
 	w._on_cmd(1, "interact", 0)
 	check(ann.act == "", "hands full blocks a third item")
 
 	var before: float = ann.hunger
+	ann.slots[0] = w._new_item("half_coconut")
 	w._on_cmd(1, "slot", 0)   # slot 1 is selected, so this eats
 	await wait(T.TIME_EAT + 0.3)
-	check(ann.hunger > before and ann.slots[0] == null, "eating the coconut fills hunger and empties the slot")
+	check(ann.hunger > before and ann.slots[0].type == "shell", "eating half a coconut fills hunger and leaves the shell")
+	ann.slots[0] = null
 
 	ann.pos = w.map.test_ground + Vector2(0, 120)
 	var held: Array = ann.slots.duplicate()
@@ -557,6 +559,9 @@ func _run() -> void:
 	w._on_cmd(99, "speed", 1)
 	check(w.S.speed == sp, "a normal player can't change the time speed")
 	w._on_cmd(1, "speed", 1)
+	check(w.S.speed == sp, "not even the host in player mode")
+	w._on_debug(1, "mode", true)
+	w._on_cmd(1, "speed", 1)
 	check(w.S.speed != sp, "you can on your own island")
 
 	# names belong to whoever first joined with them (secret key on their PC)
@@ -571,6 +576,7 @@ func _run() -> void:
 	check(w._join_player(53, "Cat", "key-cat") == "Cat" and w.S.players["Cat"].peer == 53, "owner reconnecting takes over the body")
 	w.admins = ["Cat", "Bob"]
 	sp = w.S.speed
+	w._on_debug(53, "mode", true)
 	w._on_cmd(53, "speed", 1)
 	check(w.S.speed != sp, "an admin listed in admins.txt can change the time speed")
 	sp = w.S.speed
@@ -578,7 +584,7 @@ func _run() -> void:
 	check(w.S.speed == sp, "a listed name with no key yet isn't trusted as admin")
 	w.points["Cat"] = 7
 	w._join_player(54, "Tom", "key-cat")
-	check(w.points["Tom"] == 7 and not w.points.has("Cat"), "a new name keeps your points, not a fresh 40")
+	check(w.points["Tom"] == 7 and not w.points.has("Cat"), "a new name keeps your points, not a fresh start")
 	w._join_player(55, "Cat", "key-cat")
 	check(w.points["Cat"] == 7 and not w.points.has("Tom"), "and they come back with the old name")
 	w._save()
@@ -631,6 +637,7 @@ func _run() -> void:
 	check(m.area_at(m.spawns[0]) != "", "the test HUD can name where a spawn is")
 	# the test-build jump key (server side)
 	ann.pos = m.test_ground
+	w._on_debug(1, "mode", true)
 	w._on_cmd(1, "tp", 3)
 	check(ann.pos.distance_to(m.spawns[3]) < 1.0, "test build: the jump command puts you at spawn S4")
 
@@ -664,6 +671,10 @@ func _run() -> void:
 	await load("res://tests/feedback_checks.gd").new().run(self)
 	load("res://tests/debug_checks.gd").new().run(self)
 	load("res://tests/playtest_checks.gd").new().run(self)
+	load("res://tests/fire_checks.gd").new().run(self)
+	load("res://tests/draw_checks.gd").new().run(self)
+	await load("res://tests/sector_checks.gd").new().run(self)
+	load("res://tests/trap_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 
@@ -677,25 +688,25 @@ func _check_points() -> void:
 	var rex: Dictionary = w.S.players["Rex"]
 	pip.peer = 0
 	rex.peer = 0
-	check(w.points["Pip"] == 40 and w.S.ap_on and w.S.ap_hours == 6, "new player: 40 points, action points mode, refill every 6 hours")
+	check(w.points["Pip"] == 70 and w.S.ap_on and w.S.ap_hours == 6, "new player: 70 points, action points mode, refill every 6 hours")
 
 	w.set_ap(true, 6)
 	w.S.ap_clock = 0.0
 	w.S.speed = 1.0
 	w._advance_points(6.0 * hour - 10.0)
-	check(w.points["Pip"] == 40, "no refill before the time is up")
+	check(w.points["Pip"] == 70, "no refill before the time is up")
 	w._advance_points(20.0)
-	check(w.points["Pip"] == 45, "+5 at the refill")
+	check(w.points["Pip"] == 75, "+5 at the refill")
 	w._advance_points(18.0 * hour)
-	check(w.points["Pip"] == 60, "three refills add 15, with no limit on saving")
+	check(w.points["Pip"] == 90, "three refills add 15, with no limit on saving")
 	w.S.ap_clock = 6.0 * hour - 1.0
 	w.S.speed = 600.0
 	w._simulate(0.02)
-	check(w.points["Pip"] == 65, "the admin time speed brings refills sooner")
+	check(w.points["Pip"] == 95, "the admin time speed brings refills sooner")
 	w.S.speed = 1.0
 	pip.asleep = true
 	w._advance_points(6.0 * hour)
-	check(w.points["Pip"] == 70, "a sleeping player is refilled too")
+	check(w.points["Pip"] == 100, "a sleeping player is refilled too")
 	pip.asleep = false
 
 	# fishing costs a point per try; you are told when you can't pay
@@ -717,7 +728,7 @@ func _check_points() -> void:
 
 	# free things stay free, and fighting works with 0 points
 	w.points["Pip"] = 0
-	pip.slots = [{"type": "coconut", "born": w.S.time}, null]
+	pip.slots = [{"type": "can", "born": w.S.time}, null]
 	w._on_cmd(70, "slot", 0)
 	check(pip.act == "eat", "eating is free")
 	pip.act = ""
@@ -736,7 +747,7 @@ func _check_points() -> void:
 	w.respawn_at.clear()
 	w._join_player(70, "Pip")
 	w.S.players["Pip"].peer = 0
-	check(w.points["Pip"] == 10, "the new survivor does not get a fresh 40")
+	check(w.points["Pip"] == 10, "the new survivor does not get a fresh start")
 
 	# points are private, saved with the world, and refill while the island is closed
 	w.S.ap_clock = 0.0
@@ -772,6 +783,7 @@ func _check_points() -> void:
 	check(w.points["Sol"] == 0, "a normal player can't give themselves points")
 	w._join_player(1, "Hal")
 	w.my_name = "Hal"
+	w._on_debug(1, "mode", true)
 	w._on_cmd(1, "ap_give", 0)
 	var had: int = w.points[w.my_name]
 	w._on_cmd(1, "ap_give", 0)
@@ -817,7 +829,7 @@ func _check_islands() -> void:
 				note.call(t[1], t[0])
 	var missing: Array = []
 	for kind in World.IslandMap.O.KINDS:
-		if not World.IslandMap.O.KINDS[kind].get("built", false) and nearest.get(kind, INF) > 1300.0:
+		if not World.IslandMap.O.KINDS[kind].get("built", false) and not World.IslandMap.O.KINDS[kind].get("sector_only", false) and nearest.get(kind, INF) > 1300.0:
 			missing.append(kind)
 	check(missing.is_empty(), "the small island has every kind of object within 10 s of the spawn %s" % ("" if missing.is_empty() else str(missing)))
 	var far := 0.0
@@ -840,7 +852,7 @@ func _check_islands() -> void:
 	w2.save_path = "user://selftest_small.save"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(w2.save_path))
 	root.add_child(w2)
-	check(w2.S.island == "small" and w2.map.palms.size() == 3 and w2.S.ground.size() == 2, "hosting the small island: its palms and loose weapons")
+	check(w2.S.island == "small" and w2.map.palms.size() == 3 and w2.S.ground.size() == 3, "hosting the small island: its palms, loose weapons and the one on the islet")
 	var uses := {}
 	for th in m.usable:
 		uses[w2.find_target(th.stand).get("kind", "")] = true

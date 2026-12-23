@@ -6,7 +6,7 @@ extends Node
 ##   --server [--port N] [--save PATH] [--speed N]   run the headless island server
 ##   --connect ADDR[:PORT]   join that server instead of the built-in one
 ##   --solo | --host | --join IP   offline / LAN testing
-##   --island small|big   which island to run (default big; the menu's Host button defaults to small)
+##   --island small|big|sector1   which island to run (default big; the menu's Host button defaults to small)
 ##   --name N   --bot   --quit-after SEC   --shot file.png
 
 const T = preload("res://scripts/tune.gd")
@@ -243,9 +243,10 @@ func _build_menu() -> void:
 	island_box = OptionButton.new()
 	island_box.add_item("Small test island")
 	island_box.add_item("Big island")
+	island_box.add_item("Sector 1")
 	island_box.selected = 0
 	box.add_child(_labeled("Island to host", island_box))
-	var host_btn := _button("Host a test island on this PC", func(): _start("host", "", false, "small" if island_box.selected == 0 else "big"))
+	var host_btn := _button("Host a test island on this PC", func(): _start("host", "", false, ["small", "big", "sector1"][island_box.selected]))
 	box.add_child(host_btn)
 	ip_edit = LineEdit.new()
 	ip_edit.text = "127.0.0.1"

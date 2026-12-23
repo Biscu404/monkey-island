@@ -8,7 +8,7 @@ User=island
 Group=island
 WorkingDirectory=/opt/monkey-island/game
 Environment=HOME=/var/lib/monkey-island
-# which island: small or big. To switch, edit /var/lib/monkey-island/server.env and restart.
+# which island: small, big or sector1. To switch, edit /var/lib/monkey-island/server.env and restart.
 Environment=MI_ISLAND=small
 EnvironmentFile=-/var/lib/monkey-island/server.env
 ExecStart=/opt/monkey-island/godot --headless --path /opt/monkey-island/game -- --server --island ${MI_ISLAND} --save /var/lib/monkey-island/${MI_ISLAND}.save

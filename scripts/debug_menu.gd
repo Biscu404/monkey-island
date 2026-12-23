@@ -1,6 +1,7 @@
 extends PanelContainer
 ## The F1 menu: a panel on the right, the game keeps running behind it. It only asks; the host decides
-## (debug.gd). Switches show what the host says is on, so they can't drift from the truth.
+## (debug.gd). Switches show what the host says is on, so they can't drift from the truth. At the top is the
+## player / admin mode switch; in player mode that is all there is.
 
 const T = preload("res://scripts/tune.gd")
 const Debug = preload("res://scripts/debug.gd")
@@ -8,6 +9,8 @@ const Debug = preload("res://scripts/debug.gd")
 const WIDTH := 340.0
 
 var world
+var mode_buttons := {}   # admin mode on? -> Button
+var foot: HBoxContainer
 var tabs: TabContainer
 var toggles := {}        # p.dbg key -> switch
 var walk_buttons := {}   # multiplier -> Button
@@ -43,6 +46,10 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", sb)
 	var box := VBoxContainer.new()
 	add_child(box)
+	var modes := _row(box)
+	for admin in [false, true]:
+		mode_buttons[admin] = _button(modes, "Admin mode" if admin else "Player mode", world._send_debug.bind("mode", admin))
+		mode_buttons[admin].toggle_mode = true
 	tabs = TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tabs.get_tab_bar().focus_mode = Control.FOCUS_NONE
@@ -51,12 +58,24 @@ func _ready() -> void:
 	_items_tab(_tab("Items"))
 	_world_tab(_tab("World"))
 	places_box = _tab("Places")
-	var foot := HBoxContainer.new()
+	foot = HBoxContainer.new()
 	box.add_child(foot)
 	_button(foot, "Turn all cheats off", func():
 		world.dbg_info = false
 		world._send_debug("all_off"))
 	_button(foot, "Close (F1)", func(): visible = false)
+	_show_mode()
+
+
+## The whole menu in admin mode; only the switch, in a panel no taller than it, in player mode.
+func _show_mode() -> void:
+	var on_now: bool = world.admin_on()
+	for admin in mode_buttons:
+		mode_buttons[admin].set_pressed_no_signal(admin == on_now)
+	tabs.visible = on_now
+	foot.visible = on_now
+	anchor_bottom = 1.0 if on_now else 0.0
+	offset_bottom = -116.0 if on_now else offset_top
 
 
 func _tab(title: String) -> VBoxContainer:
@@ -231,11 +250,13 @@ static func speed_text(s: float) -> String:
 func toggle() -> void:
 	visible = not visible
 	_unask()
+	_show_mode()
 
 
 func _process(_dt: float) -> void:
 	if not visible or world.S.is_empty() or not world.S.players.has(world.my_name):
 		return
+	_show_mode()
 	if places_of != world.map.id:
 		_fill_places()
 	var me: Dictionary = world.S.players[world.my_name]

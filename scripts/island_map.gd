@@ -9,9 +9,10 @@ extends RefCounted
 
 const O = preload("res://scripts/objects.gd")
 const T = preload("res://scripts/tune.gd")
-const ISLANDS := {"big": preload("res://scripts/islands/big_island.gd"), "small": preload("res://scripts/islands/small_island.gd")}
+const ISLANDS := {"big": preload("res://scripts/islands/big_island.gd"), "small": preload("res://scripts/islands/small_island.gd"), "sector1": preload("res://scripts/islands/sector1_island.gd")}
 const Decor = preload("res://scripts/island_decor.gd")
 const DecorArt = preload("res://scripts/decor_art.gd")
+const STONE := preload("res://art/ground/stepping_stone.png")
 
 const CHUNK := 12288.0              # world units: terrain is cut into squares this big and only the ones near the screen are drawn
 const STEP_MAX := 6.0               # a move is checked in steps this small, so nothing can be skipped through a wall
@@ -22,16 +23,16 @@ const TILE := 512.0                 # one repeat of the ground grain (256 art px
 const WATER_TILE := 256.0
 
 # muted colours taken from the game's own ground art
-const SEA := Color8(42, 74, 86)
-const C_HALO := Color8(84, 128, 124)
-const C_SAND := Color8(214, 195, 150)
-const C_EDGE := Color8(154, 141, 108)
-const C_GRASS := Color8(106, 130, 74)
-const C_MEADOW := Color8(124, 142, 78)
+const SEA := Color8(42, 74, 88)
+const C_HALO := Color8(121, 174, 162)
+const C_SAND := Color8(224, 200, 146)
+const C_EDGE := Color8(196, 230, 214)
+const C_GRASS := Color8(112, 138, 68)
+const C_MEADOW := Color8(134, 152, 72)
 const C_FOREST := Color8(56, 76, 48)
 const C_RIDGE := Color8(122, 118, 104)
 const C_VOLCANO := Color8(128, 92, 72)
-const C_WATER := Color8(78, 122, 122)
+const C_WATER := Color8(76, 136, 134)
 const C_TRAIL := Color8(178, 156, 112)
 const C_REEF := Color8(156, 108, 98)
 
@@ -64,7 +65,14 @@ var chunks := {}                    # Vector2i -> ArrayMesh (built when first ne
 var _overview: ArrayMesh = null    # the whole island in one mesh, for zoomed-out views
 var decor                           # island_decor.gd: trees, palms, bushes, rocks, grass
 var stocks := {}                    # "res:group" -> {res, portions}: what each food or water place holds when full
+var border := PackedVector2Array()  # sector 1: the line nobody crosses
+var sector := PackedVector2Array()  # sector 1: the ground inside the line. Empty = the whole island.
+var lake_key := ""                  # the water stock you drink from along the lake shore
+var bags: Array = []                # wreck bags to search
+var landmarks: Array = []           # places to find
+var no_build: Array = []            # [[pos, radius]]: nothing can be built here
 var walls := {}                     # square (Vector2i of T.WALL_SIZE) -> true: finished walls, set by the world
+var _stones: Array = []             # middle of each stepping stone
 var _layers: Array = []             # [{polys, color, edge}] in drawing order (built with the first chunk)
 
 
@@ -76,10 +84,18 @@ static func get_map(which := "big"):
 	return _made[which]
 
 
+const Bridge = preload("res://scripts/bridge.gd")
+var deck := {}      # square -> what is laid there (shared with the world: see bridge.gd)
+var lake := {}
+var islet := {}
+
+
 func _init(which := "big") -> void:
 	id = which
 	D = ISLANDS[which].data()
 	scale = D.scale
+	border = D.get("border", PackedVector2Array())
+	sector = D.get("sector", PackedVector2Array())
 	for p in D.LAND:
 		land.append(_entry(_poly(p)))
 	for p in D.RIDGES:
@@ -87,6 +103,10 @@ func _init(which := "big") -> void:
 	for p in [D.VOLCANO, D.LAKE]:
 		if not p.is_empty():
 			blocks.append(_entry(_poly(p)))
+	if not D.LAKE.is_empty():
+		lake = _entry(_poly(D.LAKE))
+	if not D.LAKE_ISLET.is_empty():
+		islet = _entry(_poly(D.LAKE_ISLET))
 	for line in D.RIVERS:
 		var pts := PackedVector2Array()
 		for i in range(0, line.size(), 2):
@@ -104,6 +124,14 @@ func _init(which := "big") -> void:
 	for i in range(0, D.SPAWNS.size(), 2):
 		spawns.append(Vector2(D.SPAWNS[i], D.SPAWNS[i + 1]) * scale)
 	_place(D.objects)
+	if D.has("lake_water"):
+		lake_key = "water:%s" % D.lake_water.name
+		stocks[lake_key] = {"res": "water", "portions": float(D.lake_water.sips) * T.PORTIONS.water}
+	if D.has("no_build_names"):
+		no_build.append([spawns[0], T.NO_BUILD_BEACH])
+		for th in usable:
+			if th.name in D.no_build_names:
+				no_build.append([th.pos, T.NO_BUILD_SPOT])
 	for i in range(0, D.ROUTE.size(), 2):
 		route.append(Vector2(D.ROUTE[i], D.ROUTE[i + 1]) * scale)
 	for i in range(route.size() - 1):
@@ -131,6 +159,15 @@ func _place(objects: Array) -> void:
 		if not th.has("stand"):
 			th["stand"] = th.pos
 		things.append(th)
+		if def.look == "landmark":
+			landmarks.append(th)
+		# outside the sector nothing is stocked, used or drawn as something to use
+		if not inside(th.stand):
+			if def.look == "marker":
+				_cell_add(mark_cells, th.pos, th)
+			continue
+		if def.look == "bag":
+			bags.append(th)
 		if def.has("res"):
 			_stock(th, def.res)
 		if def.has("use"):
@@ -159,12 +196,12 @@ func _stock(th: Dictionary, res: String) -> void:
 	if not stocks.has(key):
 		stocks[key] = {"res": res, "portions": 0.0}
 	stocks[key].portions = maxf(stocks[key].portions, float(th.get("cap", "0")) * T.PORTIONS[res])
-	if walkable_ground(th.stand):
+	if open_ground(th.stand):
 		return
 	# A planned spot out on the water: you stand on the nearest shore, and the bubbles or the pool are just off it.
 	var shore := near_ground(th.stand)
 	th.stand = shore + (shore - th.stand).normalized() * 12.0
-	if not walkable_ground(th.stand):
+	if not open_ground(th.stand):
 		th.stand = shore
 	th.pos = th.stand if res == "berries" else th.stand.move_toward(th.pos, 90.0)
 
@@ -175,9 +212,39 @@ func near_ground(p: Vector2) -> Vector2:
 		var steps := mini(12 + ring, 180)
 		for k in steps:
 			var q := p + Vector2.from_angle(TAU * k / steps) * 30.0 * ring
-			if walkable_ground(q):
+			if open_ground(q):
 				return q
 	return p
+
+
+## Is `p` on this side of the border? Everywhere is, on an island without one.
+func inside(p: Vector2) -> bool:
+	return sector.is_empty() or Geometry2D.is_point_in_polygon(p, sector)
+
+
+## Ground you can stand on and get to: inside the border.
+func open_ground(p: Vector2) -> bool:
+	return walkable_ground(p) and inside(p)
+
+
+## May something be built at `p`?
+func build_banned(p: Vector2) -> bool:
+	return no_build.any(func(a): return p.distance_to(a[0]) < a[1])
+
+
+## The closest point of the lake's edge, and whether you can drink from there.
+func lake_edge(p: Vector2) -> Vector2:
+	var poly := _poly(D.LAKE)
+	var best := Vector2.INF
+	for i in poly.size():
+		var q := Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])
+		if p.distance_squared_to(q) < p.distance_squared_to(best):
+			best = q
+	return best
+
+
+func at_lake(p: Vector2) -> bool:
+	return lake_key != "" and inside(p) and p.distance_to(lake_edge(p)) <= T.LAKE_REACH
 
 
 ## The `n`th usable thing of a use ("palm", "wreck" ...), or {}.
@@ -227,7 +294,14 @@ func in_crossing(p: Vector2) -> bool:
 
 ## May a survivor stand here? The ground must allow it and no tree trunk may be in the way.
 func walkable(p: Vector2) -> bool:
-	return walkable_ground(p) and not decor.blocked(p) and not walled(p)
+	return open_ground(p) and not decor.blocked(p) and not walled(p) and not _in_lone_tree(p)
+
+
+func _in_lone_tree(p: Vector2) -> bool:
+	for th in landmarks:
+		if th.def.get("block", 0.0) > 0.0 and p.distance_to(th.pos) < th.def.block:
+			return true
+	return false
 
 
 ## Is a finished wall in the way?
@@ -245,8 +319,46 @@ func walled(p: Vector2) -> bool:
 	return false
 
 
-## On land, not on a mountain, the volcano or the lake, and not in a river unless on a ford or bridge (trees aside).
+## Where things may appear: the island's own ground, inside the border.
+func wild_ground(p: Vector2) -> bool:
+	return natural_ground(p) and inside(p)
+
+
+## Ground you can stand on: the island's own, or something laid over it (bridge.gd).
 func walkable_ground(p: Vector2) -> bool:
+	return (not deck.is_empty() and deck.has(Bridge.cell(p))) or natural_ground(p)
+
+
+func on_islet(p: Vector2) -> bool:
+	return not islet.is_empty() and _in(islet, p)
+
+
+## Sea, lake or river (what a plank tile turns into a bridge over). Mountains are not water.
+func is_water(p: Vector2) -> bool:
+	if on_islet(p):
+		return false
+	if not land.any(func(e): return _in(e, p)):
+		return true
+	if not D.LAKE.is_empty() and _in(lake, p):
+		return true
+	return rivers.any(func(e): return _in(e, p)) and not in_crossing(p)
+
+
+## Between dry ground and a bridge over water you can only step where the bank's square holds a support.
+func _no_step(a: Vector2, b: Vector2) -> bool:
+	if deck.is_empty():
+		return false
+	var dry := natural_ground(a)
+	if dry == natural_ground(b):
+		return false
+	return deck.get(Bridge.cell(a if dry else b), 0) != Bridge.SUPPORT   # the support has to be on the bank
+
+
+## On land, not on a mountain, the volcano or the lake (its islet is land), and not in a river unless on a ford
+## or bridge (trees aside).
+func natural_ground(p: Vector2) -> bool:
+	if on_islet(p):
+		return true
 	var on_land := false
 	for e in land:
 		if _in(e, p):
@@ -269,22 +381,23 @@ func move(from: Vector2, delta: Vector2) -> Vector2:
 	if delta == Vector2.ZERO:
 		return from
 	if not walkable(from):          # stuck somewhere odd (a teleport, an old save): let them walk out
-		return from + delta
+		var out := from + delta   # even then, never over the border
+		return from if inside(from) and not inside(out) else out
 	var steps := maxi(1, ceili(delta.length() / STEP_MAX))
 	var step := delta / steps
 	var pos := from
 	for i in steps:
 		var nxt := pos + step
-		if walkable(nxt):
+		if walkable(nxt) and not _no_step(pos, nxt):
 			pos = nxt
 			continue
 		var along_x := Vector2(nxt.x, pos.y)
 		var along_y := Vector2(pos.x, nxt.y)
 		var first := along_x if absf(step.x) >= absf(step.y) else along_y
 		var second := along_y if absf(step.x) >= absf(step.y) else along_x
-		if first != pos and walkable(first):
+		if first != pos and walkable(first) and not _no_step(pos, first):
 			pos = first
-		elif second != pos and walkable(second):
+		elif second != pos and walkable(second) and not _no_step(pos, second):
 			pos = second
 		else:
 			break
@@ -378,7 +491,7 @@ func _build_layers() -> void:
 		reef.append(_poly(p))
 	var deck := []
 	var shallow := []
-	var stones := []
+	_stones.clear()
 	for c in crossings:
 		if c.kind == "bridge":
 			# a fallen tree: a long deck across the river, wider than a person, with a rail line down the middle
@@ -388,7 +501,7 @@ func _build_layers() -> void:
 			shallow.append(c.poly)
 			for k in range(-4, 5):
 				for side in [-1.0, 1.0]:
-					stones.append(_circle(c.pos + c.n * (k * c.hl / 5.0) + c.t * c.hw * 0.55 * side, 26.0, 8))
+					_stones.append(c.pos + c.n * (k * c.hl / 5.0) + c.t * c.hw * 0.55 * side)
 	_layers = [
 		{"polys": halo, "color": C_HALO, "edge": Color(0, 0, 0, 0)},
 		{"polys": sand, "color": C_SAND, "edge": C_EDGE},
@@ -400,12 +513,11 @@ func _build_layers() -> void:
 		{"polys": volcano, "color": C_VOLCANO, "edge": Color8(90, 62, 50)},
 		{"polys": crater, "color": Color8(96, 52, 40), "edge": Color(0, 0, 0, 0)},
 		{"polys": crater_in, "color": Color8(176, 120, 76), "edge": Color(0, 0, 0, 0)},
-		{"polys": river_polys, "color": C_WATER, "edge": Color8(52, 90, 94)},
-		{"polys": _one(D.LAKE), "color": C_WATER, "edge": Color8(52, 90, 94)},
+		{"polys": river_polys, "color": C_WATER, "edge": Color8(121, 174, 162)},
+		{"polys": _one(D.LAKE), "color": C_WATER, "edge": Color8(121, 174, 162)},
 		{"polys": _one(D.LAKE_ISLET), "color": C_SAND, "edge": Color8(52, 90, 94)},
 		{"polys": reef, "color": C_REEF, "edge": Color8(112, 74, 70)},
 		{"polys": shallow, "color": Color8(112, 150, 140), "edge": Color(0, 0, 0, 0)},
-		{"polys": stones, "color": Color8(112, 112, 102), "edge": Color(0, 0, 0, 0)},
 		{"polys": deck, "color": Color8(112, 88, 60), "edge": Color8(66, 48, 32)},
 	]
 
@@ -432,6 +544,8 @@ func draw_overview(ci: CanvasItem, view: Rect2, zoom: float) -> void:
 		for i in range(0, t.size(), 2):
 			pts.append(Vector2(t[i], t[i + 1]) * scale)
 		ci.draw_polyline(pts, C_TRAIL, maxf(TRAIL_WIDTH, 1.5 / zoom))
+	if not border.is_empty():
+		ci.draw_polyline(border, Color("e5322d"), 3.0 / zoom)
 	for a in area_points:
 		_map_text(ci, a.pos, a.name, zoom, 11, Color(1, 1, 1, 0.85))
 	for i in spawns.size():
@@ -527,6 +641,9 @@ func draw(ci: CanvasItem, view: Rect2, t: float) -> void:
 				chunks[k] = _chunk_mesh(k)
 			ci.draw_mesh(chunks[k], DecorArt.GRAIN)
 	decor.draw_ground(ci, view)
+	for at in _stones:
+		if w.has_point(at):
+			ci.draw_texture_rect(STONE, Rect2((at - STONE.get_size()).round(), STONE.get_size() * 2.0), false)
 	# markers, from the small squares around the screen
 	var g0 := Vector2i((view.position / CELL).floor())
 	var g1 := Vector2i((view.end / CELL).floor())
@@ -539,9 +656,50 @@ func draw(ci: CanvasItem, view: Rect2, t: float) -> void:
 	for c in crossings:
 		if c.kind == "bridge":
 			_bark(ci, c, view)
+	_fence(ci, view.grow(64.0))
 	for c in crossings:
 		if fv.has_point(c.pos):
 			_label(ci, c.pos + Vector2(0, -34), "%s (%s)" % [c.name, "fallen tree" if c.kind == "bridge" else "ford"], Color("fff3c4"))
+
+
+## The border: a plain post-and-rail barrier, only the stretch near the screen.
+## All rails go in one call and the posts after them, so it stays cheap to draw.
+func _fence(ci: CanvasItem, view: Rect2) -> void:
+	if border.is_empty():
+		return
+	var box := PackedVector2Array([view.position, Vector2(view.end.x, view.position.y), view.end, Vector2(view.position.x, view.end.y)])
+	const GAP := 48.0
+	var rails := PackedVector2Array()
+	var posts := PackedVector2Array()
+	for i in border.size() - 1:
+		var a := border[i]
+		var b := border[i + 1]
+		var dir := (b - a).normalized()
+		# side by side where the fence runs up the screen, so both rails show
+		var steep := absf(dir.y) > absf(dir.x)
+		var r1 := Vector2(-4, -18) if steep else Vector2(0, -20)
+		var r2 := Vector2(4, -18) if steep else Vector2(0, -10)
+		for part in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), box):
+			var t0: float = floorf((part[0] - a).dot(dir) / GAP) * GAP
+			var t1: float = (part[-1] - a).dot(dir)
+			if t0 > t1:
+				var swap := t0
+				t0 = floorf(t1 / GAP) * GAP
+				t1 = swap
+			var t := maxf(0.0, t0)
+			while t <= t1:
+				var p := (a + dir * t).round()
+				var q := (a + dir * minf(t + GAP, a.distance_to(b))).round()
+				rails.append_array(PackedVector2Array([p + r1, q + r1, p + r2, q + r2]))
+				posts.append(p)
+				t += GAP
+	if posts.is_empty():
+		return
+	ci.draw_multiline(rails, Color8(150, 116, 76), 3.0)
+	for p in posts:
+		ci.draw_rect(Rect2(p + Vector2(-6, -28), Vector2(12, 30)), Color8(52, 36, 24))
+		ci.draw_rect(Rect2(p + Vector2(-4, -26), Vector2(8, 26)), Color8(112, 82, 52))
+		ci.draw_rect(Rect2(p + Vector2(-4, -26), Vector2(8, 5)), Color8(182, 148, 100))
 
 
 ## Bark streaks and moss on a fallen-tree bridge, only the stretch near the screen.
