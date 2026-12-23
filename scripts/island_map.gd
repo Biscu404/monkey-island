@@ -611,15 +611,22 @@ func draw(ci: CanvasItem, view: Rect2, t: float) -> void:
 
 
 ## The border: a plain post-and-rail barrier, only the stretch near the screen.
+## All rails go in one call and the posts after them, so it stays cheap to draw.
 func _fence(ci: CanvasItem, view: Rect2) -> void:
 	if border.is_empty():
 		return
 	var box := PackedVector2Array([view.position, Vector2(view.end.x, view.position.y), view.end, Vector2(view.position.x, view.end.y)])
-	const GAP := 36.0
+	const GAP := 48.0
+	var rails := PackedVector2Array()
+	var posts := PackedVector2Array()
 	for i in border.size() - 1:
 		var a := border[i]
 		var b := border[i + 1]
 		var dir := (b - a).normalized()
+		# side by side where the fence runs up the screen, so both rails show
+		var steep := absf(dir.y) > absf(dir.x)
+		var r1 := Vector2(-4, -18) if steep else Vector2(0, -20)
+		var r2 := Vector2(4, -18) if steep else Vector2(0, -10)
 		for part in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), box):
 			var t0: float = floorf((part[0] - a).dot(dir) / GAP) * GAP
 			var t1: float = (part[-1] - a).dot(dir)
@@ -631,11 +638,16 @@ func _fence(ci: CanvasItem, view: Rect2) -> void:
 			while t <= t1:
 				var p := (a + dir * t).round()
 				var q := (a + dir * minf(t + GAP, a.distance_to(b))).round()
-				ci.draw_line(p + Vector2(0, -16), q + Vector2(0, -16), Color8(70, 50, 34), 5.0)
-				ci.draw_line(p + Vector2(0, -6), q + Vector2(0, -6), Color8(70, 50, 34), 5.0)
-				ci.draw_rect(Rect2(p + Vector2(-4, -22), Vector2(8, 24)), Color8(104, 76, 48))
-				ci.draw_rect(Rect2(p + Vector2(-4, -22), Vector2(8, 4)), Color8(138, 106, 70))
+				rails.append_array(PackedVector2Array([p + r1, q + r1, p + r2, q + r2]))
+				posts.append(p)
 				t += GAP
+	if posts.is_empty():
+		return
+	ci.draw_multiline(rails, Color8(150, 116, 76), 3.0)
+	for p in posts:
+		ci.draw_rect(Rect2(p + Vector2(-6, -28), Vector2(12, 30)), Color8(52, 36, 24))
+		ci.draw_rect(Rect2(p + Vector2(-4, -26), Vector2(8, 26)), Color8(112, 82, 52))
+		ci.draw_rect(Rect2(p + Vector2(-4, -26), Vector2(8, 5)), Color8(182, 148, 100))
 
 
 ## Bark streaks and moss on a fallen-tree bridge, only the stretch near the screen.

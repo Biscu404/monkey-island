@@ -3502,7 +3502,6 @@ func _draw_hud() -> void:
 		Art.text(hud, Vector2(size.x / 2.0, size.y - 16), "Click to teleport     M  back to your survivor     mouse wheel or - =  zoom", 13, Color.WHITE)
 		return
 
-	_draw_smoke(size)
 	# needs
 	Art.round_rect(hud, Rect2(14, 14, 250, 118), Color(0.1, 0.15, 0.2, 0.55), 10)
 	_bar(Vector2(30, 34), me.hunger, Color("f0a23b"), "food")
@@ -3639,6 +3638,7 @@ func _draw_hud() -> void:
 		Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.55), 10)
 		for i in lines.size():
 			hud.draw_string(ThemeDB.fallback_font, r.position + Vector2(14, 24 + i * 19), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+	_draw_smoke(size)   # last, so no panel hides it
 
 
 ## The "Debug on" sign, and what the debug menu's info switch shows.

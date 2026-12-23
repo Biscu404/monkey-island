@@ -39,7 +39,7 @@ const KINDS := {
 	"loose_stone": {"look": "item", "item": "stone"},
 	"bag": {"look": "bag", "sector_only": true, "use": "bag", "clear": 90.0, "build_gap": T.STASH_GAP},   # one thing inside, once
 	# places to find (sector 1)
-	"whale_bones": {"look": "landmark", "sector_only": true, "clear": 170.0, "build_gap": 160.0},
+	"whale_bones": {"look": "landmark", "sector_only": true, "clear": 260.0, "build_gap": 160.0},
 	"lone_tree": {"look": "landmark", "sector_only": true, "clear": 260.0, "block": T.LONE_TREE_BLOCK, "build_gap": 120.0},
 	"old_camp": {"look": "landmark", "sector_only": true, "clear": 110.0, "build_gap": 120.0},
 	"stash": {"look": "stash", "use": "stash", "built": true},   # built by survivors, never placed
