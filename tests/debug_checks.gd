@@ -210,9 +210,9 @@ func _world() -> void:
 	check(w.food_held() == 0.0 and w._wreck_left() == 0, "debug: empty all food spots and the wreck")
 	check(w.S.stock.values().all(func(v): return v == 0.0), "debug: water too")
 	var spot: Array = w.map.decor.mats_in(Rect2(w.map.test_ground - Vector2(900, 900), Vector2(1800, 1800)))
-	check(not spot.is_empty() and not w._spot_ready(Vector2i(spot[0][0]), 0.0, 1.0), "debug: and material spots")
+	check(not spot.is_empty() and not w._spot_ready(Vector2i(spot[0][0]), 0.0, 1.0, spot[0][1]), "debug: and material spots")
 	dbg("spots", true)
-	check(w.food_held() > 0.0 and w._wreck_left() > 0 and w._spot_ready(Vector2i(spot[0][0]), 0.0, 1.0), "debug: refill them all")
+	check(w.food_held() > 0.0 and w._wreck_left() > 0 and w._spot_ready(Vector2i(spot[0][0]), 0.0, 1.0, spot[0][1]), "debug: refill them all")
 
 	_reset_people()
 	bob.asleep = true

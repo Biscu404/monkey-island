@@ -294,6 +294,8 @@ static func place(ci: CanvasItem, p: Vector2, art: String) -> void:
 static func spot(ci: CanvasItem, p: Vector2, kind: String) -> void:
 	var tex: Texture2D = ITEM_ART[kind]
 	var size := tex.get_size() * 2.0
+	if kind == "branch":
+		size = Vector2.ONE * T.BRANCH_GROUND_SIZE
 	ci.draw_texture_rect(tex, Rect2((p - size / 2.0).round(), size), false)
 
 

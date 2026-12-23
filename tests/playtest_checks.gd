@@ -32,6 +32,7 @@ func run(selftest) -> void:
 	_fighting()
 	_items()
 	_building()
+	_world()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
@@ -191,6 +192,57 @@ func _items() -> void:
 					strays += 1
 					bad += int(not island.decor.mats_in(Rect2(m[0] - Vector2.ONE, Vector2.ONE * 2.0)).has(m))
 	check(strays > 0 and bad == 0, "spots that lie over the edge of their square are still found where they are (%d)" % strays)
+
+
+# --- world ---------------------------------------------------------------------
+
+func _world() -> void:
+	# leaves and vines come back in a quarter of a day, the rest as before
+	_reset()
+	var key := Vector2i(5, 5)
+	w.S.time = 10.0 * T.DAY
+	w.S.picked[key] = w.S.time - 0.26 * T.DAY
+	check(w._spot_ready(key, 0.0, 1.0, "vine") and w._spot_ready(key, 0.0, 1.0, "palm_leaf") and not w._spot_ready(key, 0.0, 1.0, "stone"), "vines and palm leaves grow back in a quarter of a day")
+	w.S.picked[key] = w.S.time - 0.24 * T.DAY
+	check(not w._spot_ready(key, 0.0, 1.0, "vine"), "and not sooner")
+
+	for island in [w.map, World.IslandMap.get_map("big")]:
+		var spots: Array = island.decor.spawn_flint()
+		var found: int = spots.filter(func(p): return island.decor.mats_in(Rect2(p - Vector2.ONE, Vector2.ONE * 2.0)).any(func(m): return m[1] == "flint")).size()
+		check(spots.size() == island.spawns.size() * T.SPAWN_FLINT and found >= spots.size() * 3 / 4, "%s: flint on the beach nearest every spawn (%d of %d)" % [island.id, found, spots.size()])
+	var big = World.IslandMap.get_map("big")
+	var flint := 0
+	var stone := 0
+	for c in big.decor.spawn_flint():
+		for m in big.decor.mats_in(Rect2(c - Vector2.ONE * 700.0, Vector2.ONE * 1400.0)):
+			if big.decor.ground_at(m[0]) == "sand" and m[2] > 0.0:
+				flint += int(m[1] == "flint")
+				stone += int(m[1] == "stone")
+	var share := float(flint) / maxf(1.0, flint + stone)
+	check(share > 0.23 and share < 0.43, "about 1 in 3 beach stones is flint (%d of %d)" % [flint, flint + stone])
+	check(T.BRANCH_GROUND_SIZE < 34.0, "no branch on the ground is longer than a survivor is tall")
+
+	# fishing: anywhere round the spot, on your feet
+	_reset()
+	var spot = null
+	for th in w.map.usable:
+		if th.use == "fish":
+			spot = th
+	ann.asleep = false
+	ann.peer = 1
+	ann.slots = [_item("fishing_rod"), null]
+	ann.pos = spot.stand + Vector2(-70, 0)
+	check(w.find_target(ann.pos, "Ann").get("kind", "") == "fish", "you can cast from anywhere round the spot")
+	w._on_cmd(1, "interact", 0)
+	check(ann.act == "fish", "and start fishing there")
+	ann.input = Vector2(0, 1)
+	var from: Vector2 = ann.pos
+	_tick(ann, 0.2)
+	check(ann.act == "fish" and ann.pos != from, "walking about in the area keeps the line out")
+	ann.pos = spot.stand + Vector2(-T.FISH_AREA - 20.0, 0)
+	_tick(ann, 0.04)
+	check(ann.act == "", "leaving the area stops the fishing")
+	ann.input = Vector2.ZERO
 
 
 # --- building, crafting and prices ----------------------------------------------

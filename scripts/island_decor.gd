@@ -47,6 +47,7 @@ var _noise := {"mood": FastNoiseLite.new(), "group": FastNoiseLite.new()}   # mo
 var _gap := 0.0                     # the widest gap among the rules' trees, for the route features
 var _scatter_most := {}             # ground -> highest roll that grows anything
 var _mat_spots: Array = []          # [item, pos] material spots this island places by hand
+var _flint_spots: Array = []         # flint by the spawns, worked out when first needed
 
 
 func _init(m) -> void:
@@ -313,8 +314,10 @@ func _build(k: Vector2i) -> Dictionary:
 	_scatter(d, rect)
 	for th in _placed.get(k, []):
 		_add_placed(d, th)
-	_materials(d, rect)
+	_materials(d, rect, T.MAT_RULES)
 	_young(d, rect, memo)
+	_materials(d, rect, T.MAT_EXTRA_RULES, true)
+	_spawn_flint_in(d, rect)
 	d.bits.sort_custom(func(a, b): return a[0].y < b[0].y)
 	return d
 
@@ -474,18 +477,19 @@ func young_near(p: Vector2, radius: float) -> Array:
 
 # --- material spots: [pos, item, rank]. Which are picked is the world's business. ---
 
-func _materials(d: Dictionary, rect: Rect2) -> void:
-	for s in _mat_spots:   # spots an island puts by hand (islands/*.gd): rank 0, so they are never left empty
-		if rect.has_point(s[1]):
-			d.mats.append([s[1], s[0], 0.0])
-	for rule in T.MAT_RULES:
+func _materials(d: Dictionary, rect: Rect2, rule_list: Array, extra := false) -> void:
+	if not extra:
+		for s in _mat_spots:   # spots an island puts by hand (islands/*.gd): rank 0, so they are never left empty
+			if rect.has_point(s[1]):
+				d.mats.append([s[1], s[0], 0.0])
+	for rule in rule_list:
 		if rule.get("at", "") == "rock":
 			for b in d.bits:
 				if b[2] == "rock" and _rand(int(b[0].x), int(b[0].y), rule.salt) < rule.chance:
 					_add_spot(d, rule, b[0] + Vector2(0, -6))
 		elif rule.has("at"):
 			if rule.at == "palm":
-				_coconut_palm_leaves(d, rect, rule)
+				_coconut_palm_leaves(d, rect, rule, extra)
 			for t in d.solids:
 				if O.KINDS[t[1]].look != rule.at:
 					continue
@@ -508,18 +512,70 @@ func _materials(d: Dictionary, rect: Rect2) -> void:
 						_add_spot(d, rule, p)
 
 
-## Every coconut palm has a frond to pull, to one side of its trunk, so E at the trunk still climbs.
-func _coconut_palm_leaves(d: Dictionary, rect: Rect2, rule: Dictionary) -> void:
+## Every coconut palm has a frond to pull to each side of its trunk, so E at the trunk still climbs.
+func _coconut_palm_leaves(d: Dictionary, rect: Rect2, rule: Dictionary, second: bool) -> void:
 	for th in map.usable:
 		if th.use != "palm":
 			continue
-		var side := 1.0 if _rand(int(th.pos.x), int(th.pos.y), rule.salt) < 0.5 else -1.0
+		var side := 1.0 if _rand(int(th.pos.x), int(th.pos.y), 65) < 0.5 else -1.0   # 65: the first frond stays put
+		if second:
+			side = -side
 		for at in [th.pos + Vector2(46.0 * side, 12.0), th.pos + Vector2(-46.0 * side, 12.0)]:
 			at = at.round()
 			if map.walkable_ground(at):
 				if rect.has_point(at):
 					d.mats.append([at, rule.item, _rand(int(at.x), int(at.y), 80)])
 				break
+
+
+## Flint on the beach nearest every spawn: rank 0, so there is always something on these spots.
+func _spawn_flint_in(d: Dictionary, rect: Rect2) -> void:
+	for p in spawn_flint():
+		if rect.has_point(p) and not _taken(d, p):
+			d.mats.append([p, "flint", 0.0])
+
+
+func spawn_flint() -> Array:
+	if _flint_spots.is_empty():
+		for spawn in map.spawns:
+			var beach := _beach_near(spawn)
+			if beach == Vector2.INF:
+				continue
+			var made := 0
+			var h := Vector2i(spawn)
+			for n in 200:
+				if made >= T.SPAWN_FLINT:
+					break
+				var p: Vector2 = (beach + Vector2.from_angle(TAU * _rand(h.x, n, 82)) * T.SPAWN_FLINT_SPREAD * sqrt(_rand(h.y, n, 83))).round()
+				if _flint_can_lie(p) and not _flint_spots.any(func(q): return p.distance_squared_to(q) < 60.0 * 60.0):
+					_flint_spots.append(p)
+					made += 1
+	return _flint_spots
+
+
+## The closest bit of sand to `from`, or INF where there is none within reach.
+func _beach_near(from: Vector2) -> Vector2:
+	for r in range(200, 3000, 40):
+		for i in 48:
+			var p := from + Vector2.from_angle(TAU * i / 48.0) * r
+			if _flint_can_lie(p):
+				return p
+	return Vector2.INF
+
+
+func _flint_can_lie(p: Vector2) -> bool:
+	if ground_at(p) != "sand" or not map.walkable_ground(p) or near_crossing(p, 40.0) or _is_bare(p):
+		return false
+	return not _use_at.any(func(at): return p.distance_squared_to(at) < T.MAT_CLEAR * T.MAT_CLEAR)
+
+
+## Is there a trunk, a small tree or another material at `p`?
+func _taken(d: Dictionary, p: Vector2) -> bool:
+	for t in d.solids + d.young:
+		var block: float = O.KINDS[t[1]].block + 12.0
+		if p.distance_squared_to(t[0]) < block * block:
+			return true
+	return d.mats.any(func(m): return p.distance_squared_to(m[0]) < 24.0 * 24.0)
 
 
 func _add_spot(d: Dictionary, rule: Dictionary, p: Vector2) -> void:
@@ -539,6 +595,9 @@ func _add_spot(d: Dictionary, rule: Dictionary, p: Vector2) -> void:
 			return
 	for m in d.mats:
 		if p.distance_squared_to(m[0]) < 24.0 * 24.0:
+			return
+	for t in d.young:   # only the extra rules run after the small trees
+		if p.distance_squared_to(t[0]) < 36.0 * 36.0:
 			return
 	var h := Vector2i(p)
 	var item: String = rule.item

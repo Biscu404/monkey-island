@@ -97,11 +97,20 @@ const COOKS_INTO := {"fish": "cooked_fish", "big_fish": "cooked_big_fish"}
 
 # --- Materials: picked up by hand, free of action points, one per slot ---------
 # secs = real seconds to pick one up.
+# regrow = game days until a picked spot has something again (MAT_REGROW_DAYS if not given).
 const MATERIALS := {
-	"branch": {"secs": 2.0}, "stone": {"secs": 3.0}, "palm_leaf": {"secs": 3.0},
-	"vine": {"secs": 4.0}, "moss": {"secs": 2.5}, "dry_grass": {"secs": 2.0}, "flint": {"secs": 3.0},
+	"branch": {"secs": 2.0}, "stone": {"secs": 3.0}, "palm_leaf": {"secs": 3.0, "regrow": 0.25},
+	"vine": {"secs": 4.0, "regrow": 0.25}, "moss": {"secs": 2.5}, "dry_grass": {"secs": 2.0}, "flint": {"secs": 3.0},
 }
-const FLINT_SHARE := 1.0 / 7.0      # of the stone spots on beach sand: this share is flint instead (1 flint per 6 stones)
+const FLINT_SHARE := 1.0 / 3.0      # of the stone spots on beach sand: this share is flint instead
+const SPAWN_FLINT := 3              # flint spots on the beach nearest every spawn, which are never left empty
+const SPAWN_FLINT_SPREAD := 250.0   # how far along that beach they lie
+const BRANCH_GROUND_SIZE := 26.0    # world units across, for every branch lying on the ground (a survivor is 34 tall)
+# More of some materials, grown after everything else so that no other spot or tree moves: twice the leaves and vines.
+const MAT_EXTRA_RULES := [
+	{"item": "palm_leaf", "salt": 73, "at": "palm", "chance": 0.36, "ring": [30.0, 42.0]},
+	{"item": "vine", "salt": 74, "at": "tree", "ground": ["forest"], "chance": 0.36, "ring": [30.0, 40.0]},
+]
 
 # --- Tools: take a slot, work while it is selected, wear out ---------------------
 # uses = trees felled (axe) or casts (rod). chop = real seconds to fell a small tree.
@@ -219,6 +228,7 @@ const TIME_GIVE := 1.5
 const FISH_TIME := 10.0             # real seconds per cast at Fishing 0
 const FISH_CHANCE := 0.5            # chance a cast lands a fish at Fishing 0
 const FISH_XP := 10                 # Fishing XP per fish landed
+const FISH_AREA := 110.0            # you can walk around this far from a fishing spot while you fish
 
 # --- Movement ------------------------------------------------------------------
 # 130 units/s = 3.75 survivor heights a second (1 H = 104/3 units at the 1080p view), so the S1 -> S4 walk of

@@ -846,12 +846,17 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 	var dir: Vector2 = p.input
 	if p.down or p.cs == "step":
 		dir = Vector2.ZERO
-	if dir.length() > 0.1:
-		p.act = ""   # moving cancels whatever you were doing
+	var walking := dir.length() > 0.1
+	if walking:
+		if p.act != "fish":
+			p.act = ""   # moving cancels whatever you were doing, except fishing: see below
 		_move(p, dir.normalized() * T.MOVE_SPEED * _move_mult(p) * Debug.walk_mult(p) * dt)
 		if absf(dir.x) > 0.1 and p.cs == "":
 			p.face = signf(dir.x)
-	elif p.act != "":
+	if p.act == "fish" and p.pos.distance_to(map.thing("fish", p.act_target.id).stand) > T.FISH_AREA:
+		p.act = ""
+		_tell(p, "You walked away from the water.")
+	if p.act != "" and (not walking or p.act == "fish"):
 		if p.act == "break":
 			_break_noise(p, dt)
 		elif p.act == "chop":
@@ -1204,6 +1209,10 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		if d < bd:
 			bd = d
 			best = {"kind": th.use, "id": th.id}
+	if best.is_empty():   # anywhere round a fishing spot
+		for th in map.usable:
+			if th.use == "fish" and pos.distance_to(th.stand) < T.FISH_AREA:
+				return {"kind": "fish", "id": th.id}
 	if best.is_empty():   # the crafting table last: nothing lying by it or placed beside it is ever hidden by it
 		for b in S.builds:
 			if b.kind == "crafting_table" and b.done and pos.distance_to(b.pos) < T.INTERACT_RANGE:
@@ -1486,7 +1495,7 @@ func spots_near(pos: Vector2, radius: float) -> Array:
 	for m in map.decor.mats_in(Rect2(pos - Vector2(radius, radius), Vector2(radius, radius) * 2.0)):
 		if pos.distance_to(m[0]) <= radius:
 			var key := Vector2i(m[0])
-			out.append({"key": key, "item": m[1], "pos": m[0], "ready": _spot_ready(key, m[2], _mat_share())})
+			out.append({"key": key, "item": m[1], "pos": m[0], "ready": _spot_ready(key, m[2], _mat_share(), m[1])})
 	return out
 
 
@@ -1499,9 +1508,9 @@ func _mat_share() -> float:
 	return minf(1.0, T.MAT_SHARE_BASE + T.MAT_SHARE_PER_PLAYER * maxi(0, awake - 1))
 
 
-func _spot_ready(key: Vector2i, rank: float, share: float) -> bool:
+func _spot_ready(key: Vector2i, rank: float, share: float, item: String) -> bool:
 	var last: float = maxf(S.picked.get(key, -INF), S.get("emptied", -INF))
-	return rank < share and S.time - last >= T.MAT_REGROW_DAYS * T.DAY
+	return rank < share and S.time - last >= T.MATERIALS[item].get("regrow", T.MAT_REGROW_DAYS) * T.DAY
 
 
 func _is_wall(kind: String) -> bool:
@@ -2937,9 +2946,14 @@ func _draw() -> void:
 					_draw_fish_spot(th.pos)
 				else:
 					_draw_place(th, "fish")
+	var fishing: Dictionary = S.players.get(my_name, {})
+	if fishing.get("act", "") == "fish":   # how far you can wander without losing the cast
+		_local(map.thing("fish", fishing.act_target.id).stand)
+		draw_arc(Vector2.ZERO, T.FISH_AREA, 0.0, TAU, 48, Color(1, 1, 1, 0.3), 2.0)
+		_local(Vector2.ZERO)
 	var share := _mat_share()
 	for m in map.decor.mats_in(view):   # materials to pick up
-		if _spot_ready(Vector2i(m[0]), m[2], share):
+		if _spot_ready(Vector2i(m[0]), m[2], share, m[1]):
 			_local(m[0])
 			Art.spot(self, Vector2.ZERO, m[1])
 			_local(Vector2.ZERO)
@@ -2953,7 +2967,10 @@ func _draw() -> void:
 		if near.has_point(g.pos):
 			_local(g.pos)
 			Art.ellipse(self, Vector2(0, 7), 7, 3, Art.SHADOW)
-			Art.item(self, Vector2.ZERO, g.item.type)
+			if g.item.type == "branch":
+				Art.spot(self, Vector2.ZERO, "branch")   # as big as the ones that grew there
+			else:
+				Art.item(self, Vector2.ZERO, g.item.type)
 			_local(Vector2.ZERO)
 	# y-sorted props and survivors (only the ones near the screen)
 	var things := []
