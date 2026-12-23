@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 16                # 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 17                # 17: drawing on maps and signs, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -86,6 +86,10 @@ const ITEMS := {
 	"torch": {"label": "Torch", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"torch_lit": {"label": "Burning torch", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"clay": {"label": "Clay", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	# drawing (see "Drawing" below)
+	"charcoal": {"label": "Charcoal", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"pen": {"label": "Dry pen", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"pen_charcoal": {"label": "Charcoal pen", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	# tools (see TOOLS)
 	"stone_axe": {"label": "Stone axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"flint_axe": {"label": "Flint axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
@@ -101,9 +105,11 @@ const ITEM_USE := {
 	"torch": "Light it at any fire.", "torch_lit": "Lights campfires. Burns leaf builds.",
 	"clay": "Fireproofs a wall for a while.", "fish": "Food. Better cooked on a campfire.", "big_fish": "Two meals. Better cooked.",
 	"cooked_fish": "A good meal.", "cooked_big_fish": "A feast.",
+	"charcoal": "Drag it onto a pen to dip it.", "pen": "Drag charcoal onto it before it draws.",
+	"pen_charcoal": "Draws on your map (M) and on signs.",
 	"branch": "Building and fire wood. A weapon. Fibre makes a fire bow.", "stone": "Campfire and stone axe. A weapon.",
 	"palm_leaf": "Stashes, leaf walls and fibre.", "vine": "Leaf walls and fibre.", "moss": "Leaf walls.",
-	"dry_grass": "Campfires, torches, tinder.", "flint": "The flint axe.", "log": "Planks, crafting table, log walls.",
+	"dry_grass": "Campfires, torches, tinder.", "flint": "The flint axe. Drag it onto a branch: a pen.", "log": "Planks, crafting table, log walls.",
 	"resin": "Chests, torches. Lets a log wall burn.", "fibre": "Rope, tools and the crafting table.",
 	"rope": "Log walls, chests, the stone axe.", "plank": "Chests.",
 	"stone_axe": "The strong axe: fells small trees fast.", "flint_axe": "A simple axe: fells small trees.",
@@ -138,9 +144,23 @@ const TOOLS := {
 	"stone_axe": {"uses": 60, "chop": 7.5},      # the strong one
 	"flint_axe": {"uses": 30, "chop": 15.0},     # the simple first axe
 	"fishing_rod": {"uses": 30},
+	"pen": {"uses": PEN_PIXELS},          # uses = pixels drawn
+	"pen_charcoal": {"uses": PEN_PIXELS},
 	"fire_bow": {"uses": 5},             # uses = fires lit
 	"shell_water": {"uses": 2},          # uses = drinks, then the shell cracks
 }
+
+# --- Drawing: your own map (M) and signs ----------------------------------------
+const PEN_PIXELS := 2048            # a pen draws this many pixels, then breaks. Erasing and drawing over black are free
+const PEN_SIZES := [1, 2, 4]        # small, medium, big: the brush, in picture pixels
+const ERASER_MULT := 3              # the eraser is this much wider than the pen of the same size
+const WIPE_HOLD := 0.8              # seconds to hold "wipe all"
+const MAP_PIXELS := Vector2i(256, 160)
+const SIGN_PIXELS := Vector2i(128, 76)
+# What a pen can be dipped in. More colours: an ITEMS entry for the dipped pen, a COMBINES line, a line here
+# (at the end: saved pictures remember colours by their place in this list).
+const DYES := [{"pen": "pen_charcoal", "color": Color("221e1a")}]
+const CHARCOAL_PER_FIRE := 2        # pieces in a campfire that burned out
 
 # --- Small trees: cut with an axe (where they grow: islands/rules.gd) ------------
 const TREE_LOGS := 2
@@ -192,6 +212,7 @@ const BUILDS := {
 	"flint_axe": {"label": "Flint axe", "points": 1, "cost": {"branch": 1, "flint": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
 	"fishing_rod": {"label": "Fishing rod", "points": 1, "cost": {"branch": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
 	"torch": {"label": "Torch", "points": 1, "cost": {"branch": 1, "resin": 1, "dry_grass": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
+	"sign": {"label": "Sign", "use": "Draw on it with a dipped pen.", "points": 1, "cost": {"plank": 2}, "gap": 40.0, "breakable": true},
 }
 # Two sets of prices, picked for the whole island in the debug menu. The costs above are A (cheap, the default);
 # B replaces these ones. A blueprint keeps the price it was placed with.
@@ -232,6 +253,8 @@ const COMBINES := [
 	{"a": "husk", "b": "stone", "keep": true, "makes": "tinder"},
 	{"a": "dry_grass", "b": "stone", "keep": true, "makes": "tinder"},
 	{"a": "branch", "b": "stone", "keep": true, "makes": "tinder"},
+	{"a": "branch", "b": "flint", "keep": true, "makes": "pen"},      # flint sharpens it, and stays
+	{"a": "pen", "b": "charcoal", "makes": "pen_charcoal"},           # the charcoal is used up
 ]
 
 # --- Fire, torches, burning and clay --------------------------------------------

@@ -31,6 +31,8 @@ const ITEM_ART := {
 	"tinder": preload("res://art/materials/tinder.png"), "fire_bow": preload("res://art/items/fire_bow.png"),
 	"steel": preload("res://art/materials/steel.png"), "clay": preload("res://art/materials/clay.png"),
 	"torch": preload("res://art/items/torch.png"), "torch_lit": preload("res://art/items/torch_lit.png"),
+	"charcoal": preload("res://art/materials/charcoal.png"), "pen": preload("res://art/items/pen.png"),
+	"pen_charcoal": preload("res://art/items/pen_charcoal.png"),
 }
 # flames, smoke and what is smeared on a wall
 const FLAME := preload("res://art/builds/flame.png")
@@ -45,7 +47,7 @@ const BUILD_ART := {
 	"campfire": preload("res://art/builds/campfire_lit.png"), "campfire_out": preload("res://art/builds/campfire_out.png"),
 	"leaf_stash": preload("res://art/builds/leaf_stash.png"), "leaf_wall": preload("res://art/builds/leaf_wall.png"),
 	"crafting_table": preload("res://art/builds/crafting_table.png"), "log_wall": preload("res://art/builds/log_wall.png"),
-	"chest": preload("res://art/builds/chest.png"),
+	"chest": preload("res://art/builds/chest.png"), "sign": preload("res://art/builds/sign.png"),
 	# item recipes: the blueprint ghost is the item itself
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
@@ -61,6 +63,7 @@ const BUILD_PARTS := {
 	"crafting_table": [["log", 1], ["log", 2], ["fibre", 1]],
 	"log_wall": [["log", 1], ["log", 2], ["log", 3], ["rope", 1]],
 	"chest": [["plank", 1], ["plank", 2], ["plank", 3], ["plank", 4], ["rope", 1], ["resin", 1]],
+	"sign": [["plank", 1], ["plank", 2]],
 	"fibre": [["vine", 1], ["palm_leaf", 1]],
 	"rope": [["fibre", 1], ["fibre", 2], ["fibre", 3]],
 	"plank": [["log", 1]],
@@ -71,7 +74,7 @@ const BUILD_PARTS := {
 }
 # how far below its spot the image ends
 const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
-	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0,
+	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0, "sign": 8.0,
 	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0}
 
 const SHADOW := Color(0, 0, 0, 0.16)

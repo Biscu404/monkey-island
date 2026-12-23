@@ -75,6 +75,20 @@ Berry patches, the planned drinking spots and fished-out water. The middle of th
 | `art/builds/flame.png` | 12x16 | one flame | three of them flicker over anything burning |
 | `art/builds/smoke.png` | 12x12 | a soft see-through puff | rising from burning builds, and from the plane on day 1 |
 
+## Drawing on maps and signs
+| File | Size (px) | What it shows | How it is seen |
+|---|---|---|---|
+| `art/materials/charcoal.png` | 16x16 | a few black lumps of burnt wood | taken from a burnt-out campfire; in hand, in a slot, on the ground |
+| `art/items/pen.png` | 16x16 | a sharpened branch, pale tip | a dry pen: in hand, in a slot |
+| `art/items/pen_charcoal.png` | 16x16 | the same with a black tip | a pen dipped in charcoal |
+| `art/builds/sign.png` | 24x24 | a two-plank sign on a post | standing on the island (stands on the bottom middle, like other builds) |
+| `art/builds/sign_outline.png`, `sign_part_plank_1.png`, `_plank_2.png` | 24x24 | outline; top plank with post, bottom plank | while it is being built |
+| `art/ui/map_paper.png` | 256x160 | blank parchment with rough edges | the map you draw on, one file pixel is one drawing pixel |
+| `art/ui/sign_board.png` | 128x76 | the bare face of the sign, four planks | the sign up close, one file pixel is one drawing pixel |
+| `art/ui/draw_frame.png` | 220x192 | dark planks, tiled | the wooden board round both, and the sign's post |
+
+The two drawing backgrounds must stay light enough for black lines to read, and keep their sizes.
+
 ## Builds
 The bottom middle of the file is where it stands.
 
