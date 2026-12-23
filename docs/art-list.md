@@ -15,6 +15,30 @@ The same picture is used on the ground, in the survivor's hand and in the item s
 | `art/materials/moss.png` | 16x16 | a soft clump of moss | on rocks and tree roots |
 | `art/materials/dry_grass.png` | 16x16 | a rust-brown tuft with pale seed heads on a dark patch (must stand out from sand and from green tufts) | at the top of beaches, by the volcano |
 
+| `art/materials/flint.png` | 16x16 | a dark, sharp-edged flint | among the stones on beaches |
+| `art/materials/log.png` | 16x16 | a short log with a pale cut end | where a small tree fell |
+| `art/materials/resin.png` | 16x16 | an orange drop of resin | where a small tree fell |
+| `art/materials/fibre.png` | 16x16 | a tied hank of green fibre | crafted |
+| `art/materials/rope.png` | 16x16 | a coil of rope | crafted |
+| `art/materials/plank.png` | 16x16 | two planks | crafted |
+
+## Tools
+In the hand, in the item slot and on the ground. The wear bar is drawn by the game.
+
+| File | Size (px) | What it shows | How it is seen |
+|---|---|---|---|
+| `art/items/stone_axe.png` | 16x16 | a handle with a grey stone head, tied with fibre | cuts small trees |
+| `art/items/flint_axe.png` | 16x16 | the same with a dark flint head | cuts twice as fast |
+| `art/items/fishing_rod.png` | 16x16 | a thin pole with a line and hook | needed to fish |
+
+## Small trees
+The bottom middle of the file is the foot of the trunk.
+
+| File | Size (px) | What it shows | How it is seen |
+|---|---|---|---|
+| `art/spots/small_tree.png` | 32x40 | a young tree, much smaller than a giant tree | in forests; an axe fells it |
+| `art/spots/small_tree_stump.png` | 16x14 | its stump | for 3 game days after |
+
 ## Cooked fish
 | File | Size (px) | What it shows | How it is seen |
 |---|---|---|---|
@@ -57,5 +81,18 @@ While a build is being filled, the game draws a faint outline and then one pictu
 | `leaf_wall_part_branch_1.png`, `leaf_wall_part_branch_2.png` | 16x24 | left post, right post |
 | `leaf_wall_part_vine_1.png` | 16x24 | the vine that ties it |
 | `leaf_wall_part_moss_1.png` | 16x24 | moss stuffed in the gaps |
+
+### Crafting table, log wall, chest
+| Files in `art/builds/` | Size (px) | What each shows |
+|---|---|---|
+| `crafting_table.png` | 24x24 | a rough wooden table |
+| `log_wall.png` | 16x24 | one section of upright logs; left and right edges must join |
+| `chest.png` | 24x20 | a plank chest |
+| `crafting_table_outline.png`, `crafting_table_part_log_1.png`, `_log_2.png`, `_fibre_1.png` | 24x24 | outline; legs, top, lashing |
+| `log_wall_outline.png`, `log_wall_part_log_1.png` to `_log_3.png`, `_rope_1.png` | 16x24 | outline; three logs, the rope |
+| `chest_outline.png`, `chest_part_plank_1.png` to `_plank_4.png`, `_rope_1.png`, `_resin_1.png` | 24x20 | outline; four boards, the ropes, the resin seal |
+
+### Crafted items
+Fibre, rope, planks, both axes and the rod have the same yellow blueprint: `art/builds/<name>_outline.png` and `<name>_part_<material>_<n>.png`, all 16x16. The finished thing is the item picture above.
 
 The wind, firelight flicker and shadows are not part of the files. A file of another size also works (it is drawn at the same 2 units per pixel), but check the wall still joins up.

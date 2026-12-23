@@ -9,6 +9,9 @@ const A = preload("res://scripts/decor_art.gd")
 const O = preload("res://scripts/objects.gd")
 const T = preload("res://scripts/tune.gd")
 
+const SMALL_TREE := preload("res://art/spots/small_tree.png")
+const STUMP := preload("res://art/spots/small_tree_stump.png")
+
 const SEED := 20261222
 const CELL := 1024.0
 const U := 2.0                      # world units per art pixel
@@ -21,7 +24,8 @@ const SPAWN_CLEAR := 230.0
 var map                             # island_map.gd
 var rules: Dictionary               # islands/rules.gd, or the island's own
 var solid := true                   # off only in the self-test, to time walking in a straight line
-var cells := {}                     # Vector2i -> {solids, roof, bits, mats}
+var cells := {}                     # Vector2i -> {solids, roof, bits, mats, young}
+var cut := {}                       # small trees felled: Vector2i(foot) -> world time. Set by the world.
 var _tasks := {}                    # Vector2i -> task id: squares being worked out in the background
 var _done := {}                     # their results, until the game takes them
 var _lock := Mutex.new()
@@ -293,7 +297,7 @@ func _build_task(k: Vector2i) -> void:
 ## Reads the map and nothing that changes, so it is safe on any thread.
 func _build(k: Vector2i) -> Dictionary:
 	var rect := Rect2(Vector2(k) * CELL, Vector2(CELL, CELL))
-	var d := {"solids": [], "roof": [], "bits": [], "mats": []}
+	var d := {"solids": [], "roof": [], "bits": [], "mats": [], "young": []}
 	if not rect.intersects(map.bounds):
 		return d
 	var memo := {}
@@ -309,6 +313,7 @@ func _build(k: Vector2i) -> Dictionary:
 	for th in _placed.get(k, []):
 		_add_placed(d, th)
 	_materials(d, rect)
+	_young(d, rect, memo)
 	d.bits.sort_custom(func(a, b): return a[0].y < b[0].y)
 	return d
 
@@ -429,8 +434,41 @@ func _add_placed(d: Dictionary, th: Dictionary) -> void:
 			_add_solid(d, th.kind, p)
 		"roof":
 			d.roof.append([p, th.kind, int(_rand(h.x, h.y, 40) * def.leaves.size())])
+		"young":
+			d.young.append([p.round(), th.kind])
 		"flat":
 			d.bits.append([p, def.sprites[int(_rand(h.x, h.y, 40) * def.sprites.size())], th.kind])
+
+
+## Small trees: [foot, kind]. They keep well away from every trunk and material spot already there.
+func _young(d: Dictionary, rect: Rect2, memo: Dictionary) -> void:
+	for rule in rules.get("young", []):
+		for p in _spread(rect, rule, memo):
+			p = p.round()
+			if not _trunk_ok(p) or _is_bare(p):
+				continue
+			var room := true
+			for t in d.solids:
+				room = room and p.distance_to(t[0]) >= 56.0
+			for m in d.mats:
+				room = room and p.distance_to(m[0]) >= 36.0
+			for t in d.young:
+				room = room and p.distance_to(t[0]) >= 56.0
+			if room:
+				d.young.append([p, rule.kind])
+
+
+## The standing small trees within `radius` of `p`: [foot, kind].
+func young_near(p: Vector2, radius: float) -> Array:
+	var out: Array = []
+	var c0 := _cell_of(p - Vector2(radius, radius))
+	var c1 := _cell_of(p + Vector2(radius, radius))
+	for y in range(c0.y, c1.y + 1):
+		for x in range(c0.x, c1.x + 1):
+			for t in cell(Vector2i(x, y)).young:
+				if p.distance_squared_to(t[0]) < radius * radius and not cut.has(Vector2i(t[0])):
+					out.append(t)
+	return out
 
 
 # --- material spots: [pos, item, rank]. Which are picked is the world's business. ---
@@ -502,7 +540,10 @@ func _add_spot(d: Dictionary, rule: Dictionary, p: Vector2) -> void:
 		if p.distance_squared_to(m[0]) < 24.0 * 24.0:
 			return
 	var h := Vector2i(p)
-	d.mats.append([p, rule.item, _rand(h.x, h.y, 80)])
+	var item: String = rule.item
+	if item == "stone" and ground_at(p) == "sand" and _rand(h.x, h.y, 81) < T.FLINT_SHARE:
+		item = "flint"   # found among the beach stones
+	d.mats.append([p, item, _rand(h.x, h.y, 80)])
 
 
 ## Is there `what` within `r` of `p`?
@@ -537,6 +578,8 @@ func describe(k: Vector2i) -> PackedStringArray:
 		out.append("roof %s %s" % [t[0], O.KINDS[t[1]].leaves[t[2]]])
 	for t in d.bits:
 		out.append("bit %s %s" % [t[0], t[1]])
+	for t in d.young:
+		out.append("young %s" % t[0])
 	return out
 
 
@@ -555,6 +598,10 @@ func blocked(p: Vector2) -> bool:
 			for t in d.solids:
 				var block: float = O.KINDS[t[1]].block
 				if p.distance_squared_to(t[0]) < block * block:
+					return true
+			for t in d.young:
+				var block: float = O.KINDS[t[1]].block
+				if p.distance_squared_to(t[0]) < block * block and not cut.has(Vector2i(t[0])):
 					return true
 	return false
 
@@ -603,6 +650,9 @@ func gather(view: Rect2, things: Array) -> void:
 		for t in d.solids:
 			if view.has_point(t[0]):
 				things.append([t[0].y, "trunk" if O.KINDS[t[1]].look == "tree" else "decor_palm", t])
+		for t in d.young:
+			if view.has_point(t[0]):
+				things.append([t[0].y, "young", t])
 
 
 ## see_through: you're standing behind it, so draw it faint.
@@ -611,6 +661,16 @@ func draw_trunk(ci: CanvasItem, t: Array, me: Vector2) -> void:
 	var dst := Rect2(t[0] - Vector2(r.size.x * 0.5, r.size.y - 4.0) * U, r.size * U)
 	var behind: bool = me.y < t[0].y and dst.has_point(me + Vector2(0, -16))
 	ci.draw_texture_rect_region(A.ATLAS, dst, r, Color(1, 1, 1, 0.45 if behind else 1.0))
+
+
+## A small tree, or its stump. Faint while you stand behind it.
+func draw_young(ci: CanvasItem, t: Array, me: Vector2) -> void:
+	var down := cut.has(Vector2i(t[0]))
+	var tex: Texture2D = STUMP if down else SMALL_TREE
+	var size := tex.get_size() * U
+	var dst := Rect2((t[0] - Vector2(size.x * 0.5, size.y - 4.0)).round(), size)
+	var behind: bool = not down and me.y < t[0].y and dst.has_point(me + Vector2(0, -16))
+	ci.draw_texture_rect(tex, dst, false, Color(1, 1, 1, 0.45 if behind else 1.0))
 
 
 ## `kind` picks the palm; `phase` sets when its gust comes. Mostly at rest.

@@ -66,6 +66,9 @@ func _press(th: Dictionary) -> String:
 	ann.act = ""
 	ann.slots = [null, null]
 	ann.sel = 0
+	if th.use == "fish":   # casting takes a rod in the selected slot
+		ann.slots = [null, {"type": "fishing_rod", "born": w.S.time, "uses": 999}]
+		ann.sel = 1
 	w.S.ground.clear()
 	w.S.picked.clear()
 	for m in w.spots_near(th.stand, T.INTERACT_RANGE):   # a material lying there must not steal the E

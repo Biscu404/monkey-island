@@ -12,6 +12,8 @@ const RULES := {
 		{"kind": "palm", "grid": 72.0, "gap": 68.0, "salt": 20, "noise": "group",        # groups on the beach, the odd one alone
 			"chance": {"sand": [[0.22, 0.75], [-INF, 0.012]]}, "avoid": {"giant_tree": 60.0}},
 	],
+	# Small trees, the ones an axe can fell. Worked out after everything else, so nothing else moves because of them.
+	"young": [{"kind": "small_tree", "grid": 150.0, "gap": 140.0, "salt": 110, "noise": "mood", "chance": {"forest": [[-INF, 0.85]]}}],
 	# Extra leaves with no trunk, so a forest's roof is closed.
 	"roof": [{"kind": "leaf_roof", "grid": 150.0, "salt": 30, "ground": "forest"}],
 	# Small things that never block. One try per `grid` square; [kind, up to] shares of a 0..1 roll.

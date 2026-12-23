@@ -297,7 +297,202 @@ ART = {
     "builds/leaf_stash": stash, "builds/leaf_wall": wall,
 }
 
-for kind, parts in (("campfire", FIRE_PARTS), ("leaf_stash", STASH_PARTS), ("leaf_wall", WALL_PARTS)):
+# --- tools, new materials, small trees and the new builds -----------------------------------
+
+FLINT, FLINT_D, FLINT_L = (84, 90, 102), (54, 58, 70), (150, 160, 176)
+ROPE, ROPE_D = (182, 152, 96), (132, 106, 66)
+FIBRE, FIBRE_D = (170, 188, 110), (116, 138, 74)
+RESIN, RESIN_L = (214, 138, 40), (250, 204, 110)
+CUT = (196, 166, 116)
+
+
+def art(w, h, draw):
+    img, d = canvas(w, h)
+    draw(d)
+    return outline(img)
+
+
+def flint():
+    return art(16, 16, lambda d: (d.polygon([(3, 12), (6, 4), (10, 3), (13, 9), (9, 13)], fill=FLINT),
+                                    d.polygon([(6, 5), (9, 4), (8, 10), (5, 10)], fill=FLINT_L),
+                                    d.line((9, 12, 12, 9), fill=FLINT_D)))
+
+
+def log():
+    def f(d):
+        d.line((3, 11, 12, 6), fill=WOOD, width=5)
+        d.line((3, 10, 11, 5), fill=WOOD_L)
+        d.ellipse((10, 4, 14, 8), fill=CUT)
+        d.point((12, 6), fill=WOOD_D)
+    return art(16, 16, f)
+
+
+def resin():
+    return art(16, 16, lambda d: (d.ellipse((4, 7, 11, 13), fill=RESIN), d.polygon([(5, 9), (8, 3), (10, 9)], fill=RESIN),
+                                    d.ellipse((6, 8, 8, 10), fill=RESIN_L)))
+
+
+def fibre():
+    def f(d):
+        for x in (4, 6, 8, 10, 12):
+            d.line((8, 8, x, 2), fill=FIBRE)
+            d.line((8, 8, 16 - x, 14), fill=FIBRE_D)
+        d.line((5, 8, 11, 8), fill=ROPE_D, width=2)
+    return art(16, 16, f)
+
+
+def rope():
+    def f(d):
+        for box, col in (((2, 6, 13, 13), ROPE_D), ((2, 4, 13, 11), ROPE), ((5, 6, 10, 9), ROPE_D)):
+            d.ellipse(box, outline=col, width=2)
+        d.line((12, 8, 14, 14), fill=ROPE, width=1)
+    return art(16, 16, f)
+
+
+def plank():
+    def f(d):
+        for y in (4, 9):
+            d.rectangle((1, y, 14, y + 3), fill=CUT)
+            d.line((1, y + 3, 14, y + 3), fill=WOOD)
+            d.point((3, y + 1), fill=WOOD_D)
+            d.point((12, y + 1), fill=WOOD_D)
+    return art(16, 16, f)
+
+
+def handle(d):
+    d.line((3, 14, 11, 3), fill=WOOD, width=2)
+
+
+def axe_head(col, light):
+    def f(d):
+        d.polygon([(7, 2), (12, 0), (15, 5), (12, 9), (10, 6)], fill=col)
+        d.line((12, 1, 14, 5), fill=light)
+    return f
+
+
+def binding(d):
+    d.line((8, 4, 12, 7), fill=ROPE, width=2)
+
+
+def rod_pole(d):
+    d.line((2, 14, 13, 2), fill=WOOD_L, width=1)
+    d.line((2, 14, 6, 10), fill=WOOD, width=2)
+
+
+def rod_line(d):
+    d.line((13, 2, 13, 11), fill=(226, 224, 208))
+    d.point((13, 12), fill=RUST)
+
+
+def axe(col, light):
+    return art(16, 16, lambda d: (handle(d), axe_head(col, light)(d), binding(d)))
+
+
+def rod():
+    return art(16, 16, lambda d: (rod_pole(d), rod_line(d)))
+
+
+def small_tree():
+    def f(d):
+        d.line((15, 22, 16, 38), fill=WOOD, width=3)
+        d.line((14, 24, 15, 38), fill=WOOD_D)
+        for box, col in (((3, 9, 20, 25), LEAF_D), ((12, 8, 29, 24), LEAF_D), ((7, 2, 25, 20), LEAF), ((10, 4, 19, 12), LEAF_L)):
+            d.ellipse(box, fill=col)
+        for x, y in ((8, 17), (22, 14), (14, 21), (20, 7)):
+            d.ellipse((x, y, x + 3, y + 2), fill=LEAF_D)
+    return art(32, 40, f)
+
+
+def stump():
+    def f(d):
+        d.rectangle((5, 6, 10, 11), fill=WOOD)
+        d.ellipse((5, 3, 10, 8), fill=CUT)
+        d.point((7, 5), fill=WOOD_D)
+        d.line((3, 12, 6, 10), fill=WOOD_D)
+        d.line((12, 12, 10, 10), fill=WOOD_D)
+    return art(16, 14, f)
+
+
+def table_leg(d):
+    for x in (4, 19):
+        d.line((x, 10, x, 21), fill=WOOD_D, width=2)
+
+
+def table_top(d):
+    d.rectangle((2, 7, 21, 12), fill=CUT)
+    d.line((2, 12, 21, 12), fill=WOOD)
+    d.line((8, 8, 14, 9), fill=WOOD_D)
+
+
+def table_tie(d):
+    d.line((5, 8, 5, 14), fill=ROPE, width=2)
+    d.line((18, 8, 18, 14), fill=ROPE, width=2)
+
+
+TABLE_PARTS = {"log_1": lambda: art(24, 24, table_leg), "log_2": lambda: art(24, 24, table_top),
+               "fibre_1": lambda: art(24, 24, table_tie)}
+
+
+def wall_log(x):
+    def f(d):
+        d.rectangle((x, 4, x + 4, 22), fill=WOOD)
+        d.line((x + 1, 5, x + 1, 22), fill=WOOD_L)
+        d.ellipse((x, 2, x + 4, 6), fill=CUT)
+    return art(16, 24, f)
+
+
+LOG_WALL_PARTS = {"log_1": lambda: wall_log(0), "log_2": lambda: wall_log(5), "log_3": lambda: wall_log(11),
+                  "rope_1": lambda: art(16, 24, lambda d: d.line((0, 13, 15, 13), fill=ROPE, width=2))}
+
+
+def chest_board(y, col):
+    return lambda: art(24, 20, lambda d: (d.rectangle((3, y, 20, y + 2), fill=col), d.line((3, y + 2, 20, y + 2), fill=WOOD_D)))
+
+
+CHEST_PARTS = {"plank_1": chest_board(14, WOOD), "plank_2": chest_board(11, WOOD_L), "plank_3": chest_board(8, WOOD),
+               "plank_4": chest_board(4, CUT),
+               "rope_1": lambda: art(24, 20, lambda d: (d.line((6, 4, 6, 17), fill=ROPE, width=2),
+                                                          d.line((17, 4, 17, 17), fill=ROPE, width=2))),
+               "resin_1": lambda: art(24, 20, lambda d: d.ellipse((10, 9, 13, 13), fill=RESIN))}
+
+
+def whole(parts):
+    """The finished picture: every part, back to front."""
+    pics = [p() for p in parts.values()]
+    img = pics[0]
+    for pic in pics[1:]:
+        img.alpha_composite(pic)
+    return img
+
+
+def part16(draw):
+    return lambda: art(16, 16, draw)
+
+
+def rope_loop(y):
+    return part16(lambda d: d.ellipse((2, y, 13, y + 6), outline=ROPE, width=2))
+
+
+ITEM_PARTS = {
+    "fibre": {"vine_1": vine, "palm_leaf_1": palm_leaf},
+    "rope": {"fibre_1": rope_loop(2), "fibre_2": rope_loop(5), "fibre_3": rope_loop(8)},
+    "plank": {"log_1": log},
+    "stone_axe": {"branch_1": part16(handle), "stone_1": part16(axe_head(STONE, STONE_L)), "fibre_1": part16(binding)},
+    "flint_axe": {"branch_1": part16(handle), "flint_1": part16(axe_head(FLINT, FLINT_L)), "fibre_1": part16(binding)},
+    "fishing_rod": {"branch_1": part16(rod_pole), "fibre_1": part16(rod_line)},
+}
+
+ART.update({
+    "materials/flint": flint, "materials/log": log, "materials/resin": resin, "materials/fibre": fibre,
+    "materials/rope": rope, "materials/plank": plank, "items/stone_axe": lambda: axe(STONE, STONE_L),
+    "items/flint_axe": lambda: axe(FLINT, FLINT_L), "items/fishing_rod": rod, "spots/small_tree": small_tree,
+    "spots/small_tree_stump": stump, "builds/crafting_table": lambda: whole(TABLE_PARTS),
+    "builds/log_wall": lambda: whole(LOG_WALL_PARTS), "builds/chest": lambda: whole(CHEST_PARTS),
+})
+
+for kind, parts in (("campfire", FIRE_PARTS), ("leaf_stash", STASH_PARTS), ("leaf_wall", WALL_PARTS),
+                    ("crafting_table", TABLE_PARTS), ("log_wall", LOG_WALL_PARTS), ("chest", CHEST_PARTS),
+                    *ITEM_PARTS.items()):
     ART["builds/%s_outline" % kind] = lambda parts=parts: silhouette(parts)
     for part, paint in parts.items():
         ART["builds/%s_part_%s" % (kind, part)] = paint
