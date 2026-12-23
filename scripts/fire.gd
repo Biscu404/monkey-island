@@ -83,6 +83,8 @@ static func consume(w, p: Dictionary, i: int) -> void:
 		use_water(w, p, i)
 		return
 	p.slots[i] = null
+	if it.type == "can":
+		w._drop_at(p.pos, w._new_item("empty_can"))   # at your feet, so it never fills a slot by itself
 	if it.type == "half_coconut":
 		p.slots[i] = w._new_item("shell")
 		w._drop_at(p.pos, w._new_item("husk"))

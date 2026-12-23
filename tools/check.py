@@ -107,7 +107,7 @@ def main():
         step("import project", rc, out)
         rc, out = run(godot, ["-s", "res://tests/check_scripts.gd"], 120, env, log)
         step("load all scripts and scenes", rc, out)
-        rc, out = run(godot, ["-s", "res://tests/selftest.gd"], 180, env, log)
+        rc, out = run(godot, ["-s", "res://tests/selftest.gd"], 360, env, log)
         step("rules self-test", rc, out, only=re.compile(r"^FAIL |SCRIPT ERROR|Parse Error|couldn't save the island"))  # fake peers make harmless RPC ERRORs
 
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:

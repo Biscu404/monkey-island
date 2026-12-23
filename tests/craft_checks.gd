@@ -339,8 +339,8 @@ func _builds() -> void:
 	_interact(ann)
 	check(ann.slots[0] == null and is_equal_approx(b.fuel - fuel, 2.0 * T.FIRE_BRANCH_HOURS * 3600.0), "resin burns as long as 2 branches")
 
-	# the menu: two groups, every recipe in one of them, tiles don't overlap
-	var all: Array = w.BUILD_GROUPS[0][1] + w.BUILD_GROUPS[1][1] + w.TABLE_GROUPS[0][1]
+	# the menu: three groups, every recipe in one of them, tiles don't overlap
+	var all: Array = w.BUILD_GROUPS[0][1] + w.BUILD_GROUPS[1][1] + w.BUILD_GROUPS[2][1] + w.TABLE_GROUPS[0][1]
 	check(all.size() == T.BUILDS.size() and all.all(func(k): return T.BUILDS.has(k)), "every recipe is in the build menu")
 	var size := Vector2(1280, 720)
 	check(not w.menu_tile(0, 0, size).intersects(w.menu_tile(1, 0, size)) and w.menu_pick(w.menu_tile(1, 1, size).get_center(), size) == "flint_axe", "a click picks the tile under the mouse")

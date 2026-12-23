@@ -76,6 +76,12 @@ static func get_map(which := "big"):
 	return _made[which]
 
 
+const Bridge = preload("res://scripts/bridge.gd")
+var deck := {}      # square -> what is laid there (shared with the world: see bridge.gd)
+var lake := {}
+var islet := {}
+
+
 func _init(which := "big") -> void:
 	id = which
 	D = ISLANDS[which].data()
@@ -87,6 +93,10 @@ func _init(which := "big") -> void:
 	for p in [D.VOLCANO, D.LAKE]:
 		if not p.is_empty():
 			blocks.append(_entry(_poly(p)))
+	if not D.LAKE.is_empty():
+		lake = _entry(_poly(D.LAKE))
+	if not D.LAKE_ISLET.is_empty():
+		islet = _entry(_poly(D.LAKE_ISLET))
 	for line in D.RIVERS:
 		var pts := PackedVector2Array()
 		for i in range(0, line.size(), 2):
@@ -245,8 +255,41 @@ func walled(p: Vector2) -> bool:
 	return false
 
 
-## On land, not on a mountain, the volcano or the lake, and not in a river unless on a ford or bridge (trees aside).
+## Ground you can stand on: the island's own, or something laid over it (bridge.gd).
 func walkable_ground(p: Vector2) -> bool:
+	return (not deck.is_empty() and deck.has(Bridge.cell(p))) or natural_ground(p)
+
+
+func on_islet(p: Vector2) -> bool:
+	return not islet.is_empty() and _in(islet, p)
+
+
+## Sea, lake or river (what a plank tile turns into a bridge over). Mountains are not water.
+func is_water(p: Vector2) -> bool:
+	if on_islet(p):
+		return false
+	if not land.any(func(e): return _in(e, p)):
+		return true
+	if not D.LAKE.is_empty() and _in(lake, p):
+		return true
+	return rivers.any(func(e): return _in(e, p)) and not in_crossing(p)
+
+
+## Between dry ground and a bridge over water you can only step where the bank's square holds a support.
+func _no_step(a: Vector2, b: Vector2) -> bool:
+	if deck.is_empty():
+		return false
+	var dry := natural_ground(a)
+	if dry == natural_ground(b):
+		return false
+	return deck.get(Bridge.cell(a if dry else b), 0) != Bridge.SUPPORT   # the support has to be on the bank
+
+
+## On land, not on a mountain, the volcano or the lake (its islet is land), and not in a river unless on a ford
+## or bridge (trees aside).
+func natural_ground(p: Vector2) -> bool:
+	if on_islet(p):
+		return true
 	var on_land := false
 	for e in land:
 		if _in(e, p):
@@ -275,16 +318,16 @@ func move(from: Vector2, delta: Vector2) -> Vector2:
 	var pos := from
 	for i in steps:
 		var nxt := pos + step
-		if walkable(nxt):
+		if walkable(nxt) and not _no_step(pos, nxt):
 			pos = nxt
 			continue
 		var along_x := Vector2(nxt.x, pos.y)
 		var along_y := Vector2(pos.x, nxt.y)
 		var first := along_x if absf(step.x) >= absf(step.y) else along_y
 		var second := along_y if absf(step.x) >= absf(step.y) else along_x
-		if first != pos and walkable(first):
+		if first != pos and walkable(first) and not _no_step(pos, first):
 			pos = first
-		elif second != pos and walkable(second):
+		elif second != pos and walkable(second) and not _no_step(pos, second):
 			pos = second
 		else:
 			break

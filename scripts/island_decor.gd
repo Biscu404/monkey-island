@@ -197,7 +197,7 @@ func _trunk_ok(p: Vector2) -> bool:
 	if near_crossing(p, 130.0):
 		return false
 	for off in [Vector2.ZERO, Vector2(52, 0), Vector2(-52, 0), Vector2(0, 52), Vector2(0, -52)]:
-		if not map.walkable_ground(p + off):
+		if not map.natural_ground(p + off):
 			return false
 	return true
 
@@ -379,7 +379,7 @@ func _add_feature(d: Dictionary, f: Array) -> void:
 	var fr: Dictionary = rules.features
 	for i in 7:     # a small patch of bushes, rocks and tufts round the spot
 		var q := p + Vector2(_rand(n, i, 91) - 0.5, _rand(n, i, 92) - 0.5) * Vector2(150, 100)
-		if trail_distance(q) < 75.0 or near_crossing(q, 40.0) or not map.walkable_ground(q) or _is_bare(q):
+		if trail_distance(q) < 75.0 or near_crossing(q, 40.0) or not map.natural_ground(q) or _is_bare(q):
 			continue
 		var kind: String = fr.rocky if (f[0] == 1 or (g == "sand" and i % 2 == 0)) else (fr.front if i < 4 else fr.back)
 		var list: Array = O.KINDS[kind].sprites
@@ -418,7 +418,7 @@ func _scatter(d: Dictionary, rect: Rect2) -> void:
 			var g := ground_at(p)
 			if not rule.ground.has(g) or roll >= _scatter_most[g] or trail_distance(p) < 70.0 or near_crossing(p, 40.0) or _is_bare(p):
 				continue
-			if g != "ridge" and not map.walkable_ground(p):
+			if g != "ridge" and not map.natural_ground(p):
 				continue
 			var here: Dictionary = rule.ground[g]
 			for m in _pick(here.mix, here.noise, p * here.zoom, []):
@@ -522,7 +522,7 @@ func _coconut_palm_leaves(d: Dictionary, rect: Rect2, rule: Dictionary, second: 
 			side = -side
 		for at in [th.pos + Vector2(46.0 * side, 12.0), th.pos + Vector2(-46.0 * side, 12.0)]:
 			at = at.round()
-			if map.walkable_ground(at):
+			if map.natural_ground(at):
 				if rect.has_point(at):
 					d.mats.append([at, rule.item, _rand(int(at.x), int(at.y), 80)])
 				break
@@ -564,7 +564,7 @@ func _beach_near(from: Vector2) -> Vector2:
 
 
 func _flint_can_lie(p: Vector2) -> bool:
-	if ground_at(p) != "sand" or not map.walkable_ground(p) or near_crossing(p, 40.0) or _is_bare(p):
+	if ground_at(p) != "sand" or not map.natural_ground(p) or near_crossing(p, 40.0) or _is_bare(p):
 		return false
 	return not _use_at.any(func(at): return p.distance_squared_to(at) < T.MAT_CLEAR * T.MAT_CLEAR)
 
@@ -584,7 +584,7 @@ func _add_spot(d: Dictionary, rule: Dictionary, p: Vector2) -> void:
 		return
 	if rule.has("near") and not _near(p, rule.near, rule.within):
 		return
-	if near_crossing(p, 40.0) or _is_bare(p) or not map.walkable_ground(p):
+	if near_crossing(p, 40.0) or _is_bare(p) or not map.natural_ground(p):
 		return
 	for at in _use_at:
 		if p.distance_squared_to(at) < T.MAT_CLEAR * T.MAT_CLEAR:

@@ -116,3 +116,21 @@ While a build is being filled, the game draws a faint outline and then one pictu
 Fibre, rope, planks, both axes and the rod have the same yellow blueprint: `art/builds/<name>_outline.png` and `<name>_part_<material>_<n>.png`, all 16x16. The finished thing is the item picture above.
 
 The wind, firelight flicker and shadows are not part of the files. A file of another size also works (it is drawn at the same 2 units per pixel), but check the wall still joins up.
+
+## Rope traps, bridges and the islet (placeholders)
+
+| File | Size (px) | What it shows | How it is seen |
+| --- | --- | --- | --- |
+| `art/items/empty_can.png` | 16x16 | an empty tin | left after eating beans |
+| `art/items/cutlass.png` | 16x16 | the one-of-a-kind cutlass | on the islet |
+| `art/survivor/tied_rope.png` | 18x12 | rope loops | over a tied-up survivor |
+| `art/builds/plank_floor.png` | 16x16 | plank tile on land | from above |
+| `art/builds/plank_bridge.png` | 16x16 | plank tile over water | from above |
+| `art/builds/bridge_support.png` | 16x16 | bridge support | from above |
+| `art/builds/alarm_post.png` | 8x12 | peg holding an alarm rope | each end |
+| `art/builds/alarm_shell.png` | 8x8 | shell half on the rope | along the rope |
+| `art/builds/alarm_can.png` | 8x10 | empty can on the rope | along the rope |
+| `art/builds/alarm_moss.png` | 8x8 | moss stuffed in an alarm | along a muffled rope |
+| `art/builds/shell_alarm.png`, `can_alarm.png` | 24x16 | the whole alarm | build menu |
+
+Each of the four new builds also has `<name>_outline.png` and `<name>_part_<material>_<n>.png` in `art/builds/`.

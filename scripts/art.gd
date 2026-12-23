@@ -31,7 +31,19 @@ const ITEM_ART := {
 	"tinder": preload("res://art/materials/tinder.png"), "fire_bow": preload("res://art/items/fire_bow.png"),
 	"steel": preload("res://art/materials/steel.png"), "clay": preload("res://art/materials/clay.png"),
 	"torch": preload("res://art/items/torch.png"), "torch_lit": preload("res://art/items/torch_lit.png"),
+	"empty_can": preload("res://art/items/empty_can.png"), "cutlass": preload("res://art/items/cutlass.png"),
 }
+# laid squares (bridge.gd) and the pieces of a rattle alarm (traps.gd)
+const DECK_ART := {
+	"plank_floor": preload("res://art/builds/plank_floor.png"), "plank_bridge": preload("res://art/builds/plank_bridge.png"),
+	"bridge_support": preload("res://art/builds/bridge_support.png"),
+}
+const ALARM_ART := {
+	"alarm_post": preload("res://art/builds/alarm_post.png"), "alarm_shell": preload("res://art/builds/alarm_shell.png"),
+	"alarm_can": preload("res://art/builds/alarm_can.png"), "alarm_moss": preload("res://art/builds/alarm_moss.png"),
+}
+const TIED_ART := preload("res://art/survivor/tied_rope.png")
+const ROPE := Color8(176, 146, 92)
 # flames, smoke and what is smeared on a wall
 const FLAME := preload("res://art/builds/flame.png")
 const SMOKE := preload("res://art/builds/smoke.png")
@@ -51,6 +63,8 @@ const BUILD_ART := {
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
 	"flint_axe": preload("res://art/items/flint_axe.png"), "fishing_rod": preload("res://art/items/fishing_rod.png"),
 	"torch": preload("res://art/items/torch.png"),
+	"plank_tile": preload("res://art/builds/plank_floor.png"), "bridge_support": preload("res://art/builds/bridge_support.png"),
+	"shell_alarm": preload("res://art/builds/shell_alarm.png"), "can_alarm": preload("res://art/builds/can_alarm.png"),
 }
 # An unfinished build: a faint outline, plus one picture per material that has been put in. [material, which one],
 # listed back to front. Files: art/builds/<kind>_part_<material>_<n>.png and <kind>_outline.png.
@@ -68,11 +82,16 @@ const BUILD_PARTS := {
 	"flint_axe": [["branch", 1], ["flint", 1], ["fibre", 1]],
 	"fishing_rod": [["branch", 1], ["fibre", 1]],
 	"torch": [["branch", 1], ["resin", 1], ["dry_grass", 1], ["fibre", 1]],
+	"plank_tile": [["plank", 1], ["plank", 2], ["rope", 1]],
+	"bridge_support": [["stone", 1], ["stone", 2], ["stone", 3], ["stone", 4], ["log", 1], ["log", 2], ["log", 3], ["log", 4], ["rope", 1], ["rope", 2]],
+	"shell_alarm": [["rope", 1], ["shell", 1], ["shell", 2]],
+	"can_alarm": [["rope", 1], ["empty_can", 1], ["empty_can", 2]],
 }
 # how far below its spot the image ends
 const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
 	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0,
-	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0}
+	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0,
+	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0}
 
 const SHADOW := Color(0, 0, 0, 0.16)
 const INK := Color("3b2f2f")
@@ -313,6 +332,19 @@ static func spot(ci: CanvasItem, p: Vector2, kind: String) -> void:
 static func stash(ci: CanvasItem, p: Vector2, kind := "leaf_stash") -> void:
 	ellipse(ci, p + Vector2(0, 4), 22, 7, SHADOW)
 	build(ci, p, kind)
+
+
+## One piece of a rattle alarm, centred on `p` with its foot a little below.
+static func alarm_part(ci: CanvasItem, p: Vector2, art: String) -> void:
+	var tex: Texture2D = ALARM_ART[art]
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2((p + Vector2(-size.x / 2.0, 4.0 - size.y)).round(), size), false)
+
+
+## The ropes round a tied-up survivor lying at `p`.
+static func tied_rope(ci: CanvasItem, p: Vector2) -> void:
+	var size := TIED_ART.get_size() * 2.0
+	ci.draw_texture_rect(TIED_ART, Rect2((p + Vector2(0, -6) - size / 2.0).round(), size), false)
 
 
 ## Clay or resin smeared on the wall standing on the origin.
