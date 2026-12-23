@@ -33,7 +33,15 @@ const ITEM_ART := {
 	"torch": preload("res://art/items/torch.png"), "torch_lit": preload("res://art/items/torch_lit.png"),
 	"charcoal": preload("res://art/materials/charcoal.png"), "pen": preload("res://art/items/pen.png"),
 	"pen_charcoal": preload("res://art/items/pen_charcoal.png"),
+	"coconut": preload("res://art/items/coconut.png"), "can": preload("res://art/items/can.png"),
+	"bottle": preload("res://art/items/bottle.png"), "fish": preload("res://art/items/fish.png"),
+	"big_fish": preload("res://art/items/big_fish.png"),
 }
+const SPRING := preload("res://art/spots/spring.png")
+const SPRING_EMPTY := preload("res://art/spots/spring_empty.png")
+const FISH_SPOT := preload("res://art/spots/fish.png")   # four frames side by side
+const ICON_WATER := preload("res://art/icons/water.png")
+const ICON_HEART := preload("res://art/icons/heart.png")
 # flames, smoke and what is smeared on a wall
 const FLAME := preload("res://art/builds/flame.png")
 const SMOKE := preload("res://art/builds/smoke.png")
@@ -225,21 +233,15 @@ static func wreck_crates(ci: CanvasItem, p: Vector2, remaining: int) -> void:
 
 
 static func spring(ci: CanvasItem, p: Vector2, charges: int, full: int, t: float) -> void:
-	ellipse(ci, p, 50, 30, Color8(78, 84, 70))
-	ellipse(ci, p, 46, 27, Color8(46, 80, 88))
-	var fill := clampf(charges / float(maxi(1, full)), 0.0, 1.0)
-	ellipse(ci, p + Vector2(0, 2), 40 * (0.35 + 0.65 * fill), 22 * (0.35 + 0.65 * fill), Color8(78, 120, 120))
-	for i in 6:
-		var a := TAU * i / 6.0 + 0.3
-		var r := p + Vector2(cos(a) * 50, sin(a) * 30)
-		ellipse(ci, r, 9, 6, Color8(100, 98, 90))
-		ellipse(ci, r + Vector2(-2, -2), 4, 2, Color8(140, 136, 122))
-	for i in charges:
+	var tex: Texture2D = SPRING if charges > 0 else SPRING_EMPTY
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2((p - size / 2.0).round(), size), false)
+	for i in charges:   # one sparkle for each drink left
 		var a := TAU * i / maxf(1, charges) + t * 0.5
-		var s := p + Vector2(cos(a) * 22, sin(a) * 11)
+		var s := p + Vector2(cos(a) * 26, sin(a) * 13)
 		var tw := 2.0 + 1.5 * sin(t * 4.0 + i)
-		ci.draw_line(s - Vector2(tw, 0), s + Vector2(tw, 0), Color(0.85, 0.9, 0.85, 0.7), 1.5)
-		ci.draw_line(s - Vector2(0, tw), s + Vector2(0, tw), Color(0.85, 0.9, 0.85, 0.7), 1.5)
+		ci.draw_line(s - Vector2(tw, 0), s + Vector2(tw, 0), Color(0.77, 0.9, 0.84, 0.8), 2.0)
+		ci.draw_line(s - Vector2(0, tw), s + Vector2(0, tw), Color(0.77, 0.9, 0.84, 0.8), 2.0)
 
 
 ## The fishing jetty: weathered planks from the beach out over the water, with
@@ -361,31 +363,13 @@ static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
 		var size := tex.get_size() * 1.15 * s
 		ci.draw_texture_rect(tex, Rect2(p - size / 2.0, size), false)
 		return
-	match kind:
-		"coconut":
-			ci.draw_circle(p, 7 * s, Color("6e4320"))
-			ci.draw_circle(p + Vector2(-2, -2) * s, 2.5 * s, Color("9a6a3e"))
-			for k in 3:
-				ci.draw_circle(p + Vector2.from_angle(-PI / 2 + k * TAU / 3) * 2.6 * s + Vector2(1.5, 1.5) * s, 1.1 * s, Color("3a2210"))
-		"can":
-			ci.draw_rect(Rect2(p + Vector2(-6, -8) * s, Vector2(12, 16) * s), Color("aeb7c0"))
-			ci.draw_rect(Rect2(p + Vector2(-6, -4) * s, Vector2(12, 8) * s), Color8(150, 82, 70))
-			ci.draw_circle(p + Vector2(0, 0) * s, 2.2 * s, Color("ffd166"))
-			ci.draw_rect(Rect2(p + Vector2(-6, -8) * s, Vector2(12, 2) * s), Color("8a949e"))
-		"bottle":
-			round_rect(ci, Rect2(p + Vector2(-5, -7) * s, Vector2(10, 16) * s), Color(0.55, 0.85, 1.0, 0.95), int(3 * s))
-			ci.draw_rect(Rect2(p + Vector2(-2.5, -11) * s, Vector2(5, 4) * s), Color8(74, 110, 138))
-			ci.draw_rect(Rect2(p + Vector2(-5, -1) * s, Vector2(10, 4) * s), Color("ffffff"))
-		"fish", "big_fish":
-			var z := s * (1.45 if kind == "big_fish" else 1.0)
-			var body := Color8(122, 140, 142) if kind == "fish" else Color8(108, 122, 104)
-			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(5, 0) * z, p + Vector2(9, -4) * z, p + Vector2(9, 4) * z]), body.darkened(0.25))
-			ellipse(ci, p + Vector2(-1, 0) * z, 7 * z, 3.6 * z, body)
-			ellipse(ci, p + Vector2(-1, 1.2) * z, 6 * z, 1.6 * z, body.lightened(0.3))
-			ci.draw_circle(p + Vector2(-5, -0.8) * z, 0.9 * z, Color8(30, 30, 30))
 
 
 # --- Survivors -------------------------------------------------------------------
+
+# Knocked out: body and shirt apart, so the shirt still takes the player's colour.
+const DOWN := preload("res://art/survivor/down.png")
+const DOWN_SHIRT := preload("res://art/survivor/down_shirt.png")
 
 # 12 x 17 art pixels, one art pixel = 2 world units. Letters map to colors below;
 # T/t (shirt) take the player's color, muted.
@@ -442,9 +426,14 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 	if asleep:
 		# lying on the ground, rotated onto its side
 		var c := p + Vector2(0, -6)
-		ci.draw_set_transform(c, -PI / 2.0)
-		_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint)
-		ci.draw_set_transform(Vector2.ZERO)
+		if downed and not dead:
+			var at := Rect2(p + Vector2(-18, -20), DOWN.get_size() * 2.0)
+			ci.draw_texture_rect(DOWN, at, false, Color.WHITE.lerp(Color(tint, 1.0), tint.a))
+			ci.draw_texture_rect(DOWN_SHIRT, at, false, shirt.lerp(Color(tint, 1.0), tint.a))
+		else:
+			ci.draw_set_transform(c, -PI / 2.0)
+			_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint)
+			ci.draw_set_transform(Vector2.ZERO)
 		if dead:
 			var g := p + Vector2(22, -4)
 			ci.draw_line(g, g + Vector2(0, -16), Color("6b5a43"), 3.0)
@@ -486,11 +475,8 @@ static func icon_food(ci: CanvasItem, p: Vector2) -> void:
 
 
 static func icon_water(ci: CanvasItem, p: Vector2) -> void:
-	ci.draw_circle(p + Vector2(0, 2), 5.5, Color("4fb3ff"))
-	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-5, 1), p + Vector2(0, -8), p + Vector2(5, 1)]), Color("4fb3ff"))
+	ci.draw_texture_rect(ICON_WATER, Rect2(p - Vector2(10, 10), Vector2(20, 20)), false)
 
 
 static func icon_heart(ci: CanvasItem, p: Vector2) -> void:
-	ci.draw_circle(p + Vector2(-3, -2), 3.8, Color("ff5d73"))
-	ci.draw_circle(p + Vector2(3, -2), 3.8, Color("ff5d73"))
-	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-6.6, -1), p + Vector2(6.6, -1), p + Vector2(0, 7)]), Color("ff5d73"))
+	ci.draw_texture_rect(ICON_HEART, Rect2(p - Vector2(10, 10), Vector2(20, 20)), false)

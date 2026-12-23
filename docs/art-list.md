@@ -55,7 +55,7 @@ Berry patches, the planned drinking spots and fished-out water. The middle of th
 | `art/spots/berry_bush_empty.png` | 32x24 | the same bush with no berries | picked bare |
 | `art/spots/water_pool.png` | 32x20 | a small rock pool of clear water | a drinking spot with water |
 | `art/spots/water_pool_empty.png` | 32x20 | the same pool as cracked mud | dry, refilling |
-| `art/spots/fish_empty.png` | 32x16 | still water, no bubbles | a fished-out spot |
+| `art/spots/fish_empty.png` | 48x24 | still water, no bubbles | a fished-out spot |
 
 ## Coconuts, fire, torches and clay
 | File | Size (px) | What it shows | How it is seen |
@@ -88,6 +88,20 @@ Berry patches, the planned drinking spots and fished-out water. The middle of th
 | `art/ui/draw_frame.png` | 220x192 | dark planks, tiled | the wooden board round both, and the sign's post |
 
 The two drawing backgrounds must stay light enough for black lines to read, and keep their sizes.
+
+## Alpha set (painted by `tools/draw_art.py`, Aseprite files in `art/source/`)
+The painter overwrites the PNGs it lists, so stop running it for a file once it has new art.
+
+| File | Size (px) | What it shows |
+|---|---|---|
+| `art/items/coconut.png`, `can`, `bottle`, `fish`, `big_fish` | 16x16 | used in hand, in a slot and on the ground |
+| `art/icons/heart.png`, `water.png`, `food.png` | 16x16 | the small bar icons |
+| `art/spots/spring.png`, `spring_empty.png` | 56x36 | a spring with water, and dry |
+| `art/spots/fish.png` | 192x24 | four frames of 48x24: rings and bubbles |
+
+Drawn but not in the game yet: `items/fire_axe` (the one-of-a-kind weapon), `sign_written`, `rattle_shells`, `rattle_cans`, `plank_tile` (joins on all sides), `bridge_support`, `items/torch_burnt`, `fire_bow_worn`, `spots/clay_bank`, `survivor/tied`, and `landmarks/whale_skeleton`, `lone_tree`, `old_camp`.
+
+`art/ground/stepping_stone.png` (28x22) is on the river crossings. `art/survivor/down.png` with `down_shirt.png` (17x14, the shirt grey so the player colour applies) is a knocked-out player; `tied` is the same pair tied up.
 
 ## Builds
 The bottom middle of the file is where it stands.
