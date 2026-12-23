@@ -17,7 +17,7 @@ const Debug = preload("res://scripts/debug.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 
 const SAVE_PATH := "user://island.save"
-const SAVE_PATHS := {"big": SAVE_PATH, "small": "user://test_island.save"}   # each island keeps its own save
+const SAVE_PATHS := {"big": SAVE_PATH, "small": "user://test_island.save", "sector1": "user://sector1.save"}   # each island keeps its own save
 
 var island_id := "big"   # host: which island this is; a client learns it from the first snapshot
 
@@ -451,7 +451,7 @@ func _new_world() -> Dictionary:
 	return {
 		"version": T.SAVE_VERSION,
 		"time": T.START_HOUR * 3600.0,
-		"speed": T.DEFAULT_SPEED,
+		"speed": map.D.get("speed", T.DEFAULT_SPEED) if map else T.DEFAULT_SPEED,
 		"players": {},
 		"stock": {},          # what is at each food and water place (map.stocks), shared by all its spots
 		"wreck": T.WRECK_LOOT.duplicate(),
@@ -462,6 +462,7 @@ func _new_world() -> Dictionary:
 		"next_id": 1,
 		"fx": [],
 		"builds": [],         # outlines, campfires and walls (finished stashes are in "stashes")
+		"bags": {},           # wreck bags already searched (name -> true)
 		"picked": {},         # material spot (Vector2i) -> world time it was picked
 		"cut": {},            # small tree (Vector2i of its foot) -> world time it was felled
 		"prices": "A",        # which set of building costs (T.PRICES_B)
@@ -531,7 +532,7 @@ func _load_save() -> void:
 		points = S.get("points", {})
 		S.erase("points")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "stock", "prices"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "stock", "prices", "bags"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		for b in S.builds:   # blueprints from before they remembered their own price
@@ -637,10 +638,16 @@ func _new_survivor(nm: String, at: Vector2, peer: int) -> Dictionary:
 	return p
 
 
-## A random one of the 8 beach spawns, with a little spread so two arrivals don't stand on each other.
+## A random beach spawn, with a little spread so two arrivals don't stand on each other.
 func _spawn_pos() -> Vector2:
 	var base: Vector2 = map.spawns.pick_random()
-	return map.near_walkable(base + Vector2(randf_range(-120, 120), randf_range(-120, 120)))
+	var spread: float = map.D.get("spawn_spread", 120.0)
+	var at := base
+	for n in 30:
+		at = map.near_walkable(base + Vector2(randf_range(-spread, spread), randf_range(-spread, spread)))
+		if not map.D.has("spawn_spread") or S.players.values().all(func(q): return q.pos.distance_to(at) >= T.SECTOR_SPAWN_APART):
+			break
+	return at
 
 
 ## Admins may change the time speed. The local player on your own island always can.
@@ -980,6 +987,11 @@ func _fill_new_spots() -> void:
 			S.stock[key] = stock_cap(key)
 
 
+## The stock a drinking place draws from. -1 is the lake shore.
+func water_key(id: int) -> String:
+	return map.lake_key if id < 0 else map.thing("water", id).key
+
+
 ## Whole portions there to take.
 func stock_left(key: String) -> int:
 	return int(S.stock.get(key, 0.0) + 0.0001)
@@ -1188,7 +1200,7 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 	if not me.is_empty() and _is_axe(_held_type(me)):   # trees only get in the way of E when you hold an axe
 		for tree in map.decor.young_near(pos, bd):
 			var d := pos.distance_to(tree[0])
-			if d < bd:
+			if d < bd and map.inside(tree[0]):
 				bd = d
 				best = {"kind": "tree", "id": 0, "key": Vector2i(tree[0]), "pos": tree[0]}
 	var table := {}
@@ -1211,10 +1223,15 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		if d < bd:
 			bd = d
 			best = {"kind": th.use, "id": th.id}
+	var lake := {"kind": "water", "id": -1}   # id -1: the lake shore, not a spot of its own
+	if best.is_empty() and map.at_lake(pos) and (me.is_empty() or _tool(me) != "fishing_rod"):
+		return lake
 	if best.is_empty():   # anywhere round a fishing spot
 		for th in map.usable:
 			if th.use == "fish" and pos.distance_to(th.stand) < T.FISH_AREA:
 				return {"kind": "fish", "id": th.id}
+	if best.is_empty() and map.at_lake(pos):
+		return lake
 	if best.is_empty():   # the crafting table last: nothing lying by it or placed beside it is ever hidden by it
 		for b in S.builds:
 			if b.kind == "crafting_table" and b.done and pos.distance_to(b.pos) < T.INTERACT_RANGE:
@@ -1420,8 +1437,13 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 						_tell(p, "The wreck has been picked clean.")
 					else:
 						_start(p, "wreck", T.TIME_SEARCH, "Searching wreck", t)
+				"bag":
+					if S.bags.has(map.thing("bag", t.id).name):
+						_tell(p, "This bag is empty.")
+					else:
+						_start(p, "bag", T.TIME_SEARCH, "Searching bag", t)
 				"water":
-					if stock_left(map.thing("water", t.id).key) <= 0:
+					if stock_left(water_key(t.id)) <= 0:
 						_tell(p, "It's just mud right now. It fills up again in a few hours.")
 					else:
 						_start(p, "water", T.TIME_SPRING, "Drinking", t)
@@ -1554,6 +1576,8 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 			return "You already have a %s. (One each for now.)" % ("chest" if kind == "chest" else "stash")
 	if T.BUILDS[kind].get("table", false) and not table_near(at) and not Debug.on(p, "free"):
 		return "You need a crafting table next to you for that."
+	if not T.BUILDS[kind].has("makes") and map.build_banned(at) and not Debug.on(p, "free"):
+		return "You can't build here: this place stays open for everyone."
 	if not map.walkable(at):
 		return "Nothing can stand there."
 	if not map.decor.young_near(at, maxf(24.0, T.WALL_BLOCK + 10.0)).is_empty():
@@ -1981,8 +2005,16 @@ func _finish(p: Dictionary) -> void:
 			_tell(p, "You gave %s %s." % [q.name, _a(it.type)])
 			_tell(q, "%s gave you %s." % [p.name, _a(it.type)])
 			print("[mi] give %s -> %s %s" % [p.name, q.name, it.type])
+		"bag":
+			var bag: String = map.thing("bag", t.id).name
+			if S.bags.has(bag) or slot < 0:
+				_tell(p, "Someone got there first." if slot >= 0 else "Your hands are full.")
+				return
+			S.bags[bag] = true
+			p.slots[slot] = _new_item(T.SECTOR_BAGS[bag])
+			_tell(p, "Found: %s!" % T.ITEMS[T.SECTOR_BAGS[bag]].label)
 		"water":
-			var key: String = map.thing("water", t.id).key
+			var key := water_key(t.id)
 			if stock_left(key) <= 0:
 				_tell(p, "It ran dry.")
 				return
@@ -2992,6 +3024,9 @@ func _draw() -> void:
 			_local(Vector2.ZERO)
 	# y-sorted props and survivors (only the ones near the screen)
 	var things := []
+	for th in map.landmarks + map.bags:
+		if near.has_point(th.pos):
+			things.append([th.pos.y, th.def.look, th])
 	var mine: Vector2 = disp.get(my_name, Vector2.INF)
 	map.decor.gather(view, things)
 	for th in here:
@@ -3019,6 +3054,14 @@ func _draw() -> void:
 				map.decor.draw_young(self, th[2], mine)
 			"palm":
 				_grove_palm(th[2].pos, stock_left(th[2].key), th[2].id)
+			"landmark":
+				_local(th[2].pos)
+				Art.landmark(self, th[2].kind, me_under(th[2].pos, mine))
+				_local(Vector2.ZERO)
+			"bag":
+				_local(th[2].pos)
+				Art.bag(self, S.bags.has(th[2].name))
+				_local(Vector2.ZERO)
 			"wreck":
 				_local(th[2].pos)
 				Art.wreck(self, Vector2.ZERO, _wreck_left(), clock)
@@ -3043,6 +3086,11 @@ func _draw() -> void:
 				_local(Vector2.ZERO)
 	if build_mode != "":
 		_draw_ghost()
+
+
+## Is my survivor behind the crown of something tall standing at `at`? Then it is drawn faint.
+func me_under(at: Vector2, me: Vector2) -> bool:
+	return me.y < at.y and me.y > at.y - 190.0 and absf(me.x - at.x) < 90.0
 
 
 func _build_art(b: Dictionary) -> String:
@@ -3306,7 +3354,12 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"spot": return t.pos + Vector2(0, -16)
 		"tree": return t.pos + Vector2(0, -84)
 		"palm": return map.palms[t.id] + Vector2(10, -88)
-		"berries", "water": return map.thing(t.kind, t.id).stand + Vector2(0, -32)
+		"water":
+			if t.id < 0:
+				return map.lake_edge(disp.get(my_name, S.players[my_name].pos))
+			return map.thing("water", t.id).stand + Vector2(0, -32)
+		"berries": return map.thing("berries", t.id).stand + Vector2(0, -32)
+		"bag": return map.thing("bag", t.id).pos + Vector2(0, -30)
 		"wreck": return map.wreck + Vector2(0, -36)
 		"fish": return map.thing("fish", t.id).stand + Vector2(0, -26)
 	return Vector2.ZERO
@@ -3347,8 +3400,9 @@ func _target_hint(me: Dictionary) -> String:
 			var n := stock_left(map.thing("berries", t.id).key)
 			return "E: pick berries (%d)" % n if n > 0 else "Picked bare"
 		"wreck": return "E: search wreck (%d)" % _wreck_left() if _wreck_left() > 0 else "Wreck is empty"
+		"bag": return "Empty bag" if S.bags.has(map.thing("bag", t.id).name) else "E: search bag"
 		"water":
-			var n := stock_left(map.thing("water", t.id).key)
+			var n := stock_left(water_key(t.id))
 			return "E: drink (%d)" % n if n > 0 else "Dry for now"
 		"stash":
 			var st := _find_by_id(S.stashes, t.id)
@@ -3448,6 +3502,7 @@ func _draw_hud() -> void:
 		Art.text(hud, Vector2(size.x / 2.0, size.y - 16), "Click to teleport     M  back to your survivor     mouse wheel or - =  zoom", 13, Color.WHITE)
 		return
 
+	_draw_smoke(size)
 	# needs
 	Art.round_rect(hud, Rect2(14, 14, 250, 118), Color(0.1, 0.15, 0.2, 0.55), 10)
 	_bar(Vector2(30, 34), me.hunger, Color("f0a23b"), "food")
@@ -3772,9 +3827,37 @@ func _draw_points() -> void:
 
 
 ## TEST BUILD: area name, S1 -> S4 stopwatch and the spawn-jump hint.
+## Where the smoke of each burning campfire too far off to see shows at the screen's edge: [{at, alpha}], in HUD
+## pixels. `centre` is the world point in the middle of the screen.
+func smoke_marks(size: Vector2, centre: Vector2, zoom: float) -> Array:
+	var out: Array = []
+	if not map.D.get("smoke", false):
+		return out
+	var half := size / 2.0
+	var room := half - Vector2.ONE * T.SMOKE_EDGE
+	for b in S.builds:
+		if b.kind != "campfire" or not b.done or b.out:
+			continue
+		var d: Vector2 = (b.pos - centre) * zoom
+		if absf(d.x) <= half.x and absf(d.y) <= half.y:
+			continue   # on screen: you see the fire itself
+		var alpha: float = T.SMOKE_ALPHA * (1.0 - centre.distance_to(b.pos) / T.SMOKE_RANGE)
+		if alpha > 0.02:
+			out.append({"at": half + d * minf(room.x / maxf(absf(d.x), 0.001), room.y / maxf(absf(d.y), 0.001)), "alpha": alpha})
+	return out
+
+
+func _draw_smoke(size: Vector2) -> void:
+	for m in smoke_marks(size, cam.get_screen_center_position(), cam.zoom.x):
+		for i in 4:
+			var k := fmod(clock * 0.3 + i / 4.0, 1.0)
+			var at: Vector2 = m.at + Vector2(sin(clock * 1.3 + i * 2.0) * 4.0 + k * 8.0, 14.0 - k * 34.0)
+			hud.draw_circle(at, 4.0 + k * 9.0, Color(0.82, 0.83, 0.84, m.alpha * (1.0 - k * 0.75)))
+
+
 func _draw_test_hud(me: Dictionary, size: Vector2) -> void:
 	var where: String = map.area_at(me.pos)
-	var line := "Walk timer: start at S1" if map.route.size() > 1 else "Small test island"
+	var line: String = "Walk timer: start at S1" if map.route.size() > 1 else map.D.get("title", "Small test island")
 	match walk_state:
 		1: line = "Walk timer ready (S1). Walk to S4."
 		2: line = "Walk timer  %s   %d units" % [_mmss(walk_t), int(walk_dist)]

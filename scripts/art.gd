@@ -375,7 +375,8 @@ const SKIN := {"O": Color8(28, 24, 22), "H": Color8(52, 40, 32), "S": Color8(170
 	"F": Color8(44, 36, 30)}
 
 
-static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color) -> void:
+## `lie` = lay the figure on its side around that point (`top_left` is then measured from it).
+static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color, lie := Vector2.INF) -> void:
 	var u := 2.0
 	for j in rows.size():
 		var row: String = rows[j]
@@ -387,7 +388,10 @@ static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Di
 			if tint.a > 0:
 				col = col.lerp(Color(tint.r, tint.g, tint.b), tint.a)
 			var x := (row.length() - 1 - i) if flip else i
-			ci.draw_rect(Rect2(top_left + Vector2(x * u, j * u), Vector2(u, u)), col)
+			var at := top_left + Vector2(x * u, j * u)
+			if lie != Vector2.INF:
+				at = lie + Vector2(at.y, -at.x - u)
+			ci.draw_rect(Rect2(at, Vector2(u, u)), col)
 
 
 static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep: bool, hurt: float, phase: float, moving: bool, swing: float, t: float, dead := false, downed := false) -> void:
@@ -403,9 +407,7 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 	if asleep:
 		# lying on the ground, rotated onto its side
 		var c := p + Vector2(0, -6)
-		ci.draw_set_transform(c, -PI / 2.0)
-		_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint)
-		ci.draw_set_transform(Vector2.ZERO)
+		_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint, c)
 		if dead:
 			var g := p + Vector2(22, -4)
 			ci.draw_line(g, g + Vector2(0, -16), Color("6b5a43"), 3.0)
@@ -431,6 +433,63 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 		var k := 1.0 - swing / 0.25
 		var a0 := -1.2 + k * 1.6
 		ci.draw_arc(c + Vector2(face * 6, 2), 24, a0 if face > 0 else PI - a0 - 1.0, (a0 if face > 0 else PI - a0 - 1.0) + 1.0, 10, Color(0.9, 0.88, 0.8, 0.7 * (1.0 - k)), 3.0)
+
+
+## A bag from the wreck, flat and open once it has been searched.
+static func bag(ci: CanvasItem, empty: bool) -> void:
+	ellipse(ci, Vector2(0, 2), 14, 4, SHADOW)
+	if empty:
+		ci.draw_rect(Rect2(-14, -6, 28, 8), Color8(94, 70, 48))
+		ci.draw_rect(Rect2(-10, -5, 20, 3), Color8(48, 36, 28))
+		ci.draw_rect(Rect2(10, -12, 8, 6), Color8(118, 90, 60))
+		return
+	ci.draw_rect(Rect2(-13, -16, 26, 18), Color8(130, 92, 58))
+	ci.draw_rect(Rect2(-13, -16, 26, 6), Color8(158, 116, 74))
+	ci.draw_rect(Rect2(-6, -22, 12, 6), Color8(92, 66, 44), false, 2.0)
+	ci.draw_rect(Rect2(-2, -12, 4, 6), Color8(196, 168, 110))
+
+
+## The places to find (placeholder art), drawn with their foot at the origin.
+static func landmark(ci: CanvasItem, kind: String, faint := false) -> void:
+	match kind:
+		"whale_bones":
+			var bone := Color8(216, 208, 188)
+			var dim := Color8(168, 158, 138)
+			ellipse(ci, Vector2(0, 4), 112, 14, SHADOW)
+			ci.draw_line(Vector2(-90, -6), Vector2(62, -6), bone, 8.0)     # spine
+			for i in 7:                                                    # ribs, smaller towards the tail
+				var x := -58.0 + i * 17.0
+				var h := 44.0 - absf(i - 2) * 6.0
+				ci.draw_polyline(PackedVector2Array([Vector2(x - 8, 6), Vector2(x - 12, -h * 0.5), Vector2(x - 4, -h), Vector2(x + 4, -h * 0.85)]), bone, 4.0)
+				ci.draw_rect(Rect2(x - 4, -10, 8, 8), dim)
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(62, -20), Vector2(96, -22), Vector2(122, -4), Vector2(98, 4), Vector2(62, 2)]), bone)   # skull
+			ci.draw_rect(Rect2(78, -16, 8, 6), Color8(70, 62, 52))
+			ci.draw_line(Vector2(-90, -6), Vector2(-108, -16), dim, 5.0)
+			ci.draw_line(Vector2(-90, -6), Vector2(-106, 6), dim, 5.0)
+		"lone_tree":
+			var a := 0.45 if faint else 1.0
+			ellipse(ci, Vector2(0, 0), 92, 26, Color(0, 0, 0, 0.22))
+			var bark := Color(0.34, 0.24, 0.17, a)
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(-44, 8), Vector2(-22, -30), Vector2(-20, -120), Vector2(22, -120), Vector2(24, -30), Vector2(48, 10), Vector2(8, -2), Vector2(-10, 6)]), bark)
+			ci.draw_line(Vector2(-10, -100), Vector2(-70, -150), bark, 12.0)
+			ci.draw_line(Vector2(10, -104), Vector2(72, -146), bark, 12.0)
+			for leaf in [[-68, -156, 56], [72, -152, 54], [0, -196, 74], [-34, -172, 60], [38, -180, 58], [4, -140, 46]]:
+				ci.draw_circle(Vector2(leaf[0], leaf[1]), leaf[2], Color(0.17, 0.27, 0.15, a))
+			for leaf in [[-78, -172, 30], [-12, -224, 40], [52, -196, 32], [-28, -192, 28]]:
+				ci.draw_circle(Vector2(leaf[0], leaf[1]), leaf[2], Color(0.27, 0.39, 0.20, a))
+		"old_camp":
+			var wood := Color8(92, 70, 48)
+			ellipse(ci, Vector2(0, 4), 74, 16, SHADOW)
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(-66, 0), Vector2(-44, -46), Vector2(2, -46), Vector2(-14, 0)]), Color8(94, 100, 62))   # sagging leaf roof
+			ci.draw_line(Vector2(-44, -46), Vector2(-66, 2), wood, 4.0)
+			ci.draw_line(Vector2(2, -46), Vector2(-14, 2), wood, 4.0)
+			ci.draw_line(Vector2(-44, -46), Vector2(4, -46), wood, 4.0)
+			for i in 8:                                                    # a long cold fire ring
+				var p := Vector2(24, -4) + Vector2(cos(i * TAU / 8.0) * 15.0, sin(i * TAU / 8.0) * 8.0)
+				ci.draw_rect(Rect2(p.round() - Vector2(3, 3), Vector2(7, 6)), Color8(118, 116, 108))
+			ci.draw_line(Vector2(17, -6), Vector2(31, -1), Color8(40, 34, 30), 3.0)
+			ci.draw_rect(Rect2(46, -20, 20, 18), Color8(122, 92, 58))     # a crate
+			ci.draw_rect(Rect2(46, -20, 20, 4), Color8(148, 114, 74))
 
 
 static func bubble(ci: CanvasItem, anchor: Vector2, s: String) -> void:

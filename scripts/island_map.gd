@@ -9,7 +9,7 @@ extends RefCounted
 
 const O = preload("res://scripts/objects.gd")
 const T = preload("res://scripts/tune.gd")
-const ISLANDS := {"big": preload("res://scripts/islands/big_island.gd"), "small": preload("res://scripts/islands/small_island.gd")}
+const ISLANDS := {"big": preload("res://scripts/islands/big_island.gd"), "small": preload("res://scripts/islands/small_island.gd"), "sector1": preload("res://scripts/islands/sector1_island.gd")}
 const Decor = preload("res://scripts/island_decor.gd")
 const DecorArt = preload("res://scripts/decor_art.gd")
 
@@ -64,6 +64,12 @@ var chunks := {}                    # Vector2i -> ArrayMesh (built when first ne
 var _overview: ArrayMesh = null    # the whole island in one mesh, for zoomed-out views
 var decor                           # island_decor.gd: trees, palms, bushes, rocks, grass
 var stocks := {}                    # "res:group" -> {res, portions}: what each food or water place holds when full
+var border := PackedVector2Array()  # sector 1: the line nobody crosses
+var sector := PackedVector2Array()  # sector 1: the ground inside the line. Empty = the whole island.
+var lake_key := ""                  # the water stock you drink from along the lake shore
+var bags: Array = []                # wreck bags to search
+var landmarks: Array = []           # places to find
+var no_build: Array = []            # [[pos, radius]]: nothing can be built here
 var walls := {}                     # square (Vector2i of T.WALL_SIZE) -> true: finished walls, set by the world
 var _layers: Array = []             # [{polys, color, edge}] in drawing order (built with the first chunk)
 
@@ -80,6 +86,8 @@ func _init(which := "big") -> void:
 	id = which
 	D = ISLANDS[which].data()
 	scale = D.scale
+	border = D.get("border", PackedVector2Array())
+	sector = D.get("sector", PackedVector2Array())
 	for p in D.LAND:
 		land.append(_entry(_poly(p)))
 	for p in D.RIDGES:
@@ -104,6 +112,14 @@ func _init(which := "big") -> void:
 	for i in range(0, D.SPAWNS.size(), 2):
 		spawns.append(Vector2(D.SPAWNS[i], D.SPAWNS[i + 1]) * scale)
 	_place(D.objects)
+	if D.has("lake_water"):
+		lake_key = "water:%s" % D.lake_water.name
+		stocks[lake_key] = {"res": "water", "portions": float(D.lake_water.sips) * T.PORTIONS.water}
+	if D.has("no_build_names"):
+		no_build.append([spawns[0], T.NO_BUILD_BEACH])
+		for th in usable:
+			if th.name in D.no_build_names:
+				no_build.append([th.pos, T.NO_BUILD_SPOT])
 	for i in range(0, D.ROUTE.size(), 2):
 		route.append(Vector2(D.ROUTE[i], D.ROUTE[i + 1]) * scale)
 	for i in range(route.size() - 1):
@@ -131,6 +147,15 @@ func _place(objects: Array) -> void:
 		if not th.has("stand"):
 			th["stand"] = th.pos
 		things.append(th)
+		if def.look == "landmark":
+			landmarks.append(th)
+		# outside the sector nothing is stocked, used or drawn as something to use
+		if not inside(th.stand):
+			if def.look == "marker":
+				_cell_add(mark_cells, th.pos, th)
+			continue
+		if def.look == "bag":
+			bags.append(th)
 		if def.has("res"):
 			_stock(th, def.res)
 		if def.has("use"):
@@ -159,12 +184,12 @@ func _stock(th: Dictionary, res: String) -> void:
 	if not stocks.has(key):
 		stocks[key] = {"res": res, "portions": 0.0}
 	stocks[key].portions = maxf(stocks[key].portions, float(th.get("cap", "0")) * T.PORTIONS[res])
-	if walkable_ground(th.stand):
+	if open_ground(th.stand):
 		return
 	# A planned spot out on the water: you stand on the nearest shore, and the bubbles or the pool are just off it.
 	var shore := near_ground(th.stand)
 	th.stand = shore + (shore - th.stand).normalized() * 12.0
-	if not walkable_ground(th.stand):
+	if not open_ground(th.stand):
 		th.stand = shore
 	th.pos = th.stand if res == "berries" else th.stand.move_toward(th.pos, 90.0)
 
@@ -175,9 +200,39 @@ func near_ground(p: Vector2) -> Vector2:
 		var steps := mini(12 + ring, 180)
 		for k in steps:
 			var q := p + Vector2.from_angle(TAU * k / steps) * 30.0 * ring
-			if walkable_ground(q):
+			if open_ground(q):
 				return q
 	return p
+
+
+## Is `p` on this side of the border? Everywhere is, on an island without one.
+func inside(p: Vector2) -> bool:
+	return sector.is_empty() or Geometry2D.is_point_in_polygon(p, sector)
+
+
+## Ground you can stand on and get to: inside the border.
+func open_ground(p: Vector2) -> bool:
+	return walkable_ground(p) and inside(p)
+
+
+## May something be built at `p`?
+func build_banned(p: Vector2) -> bool:
+	return no_build.any(func(a): return p.distance_to(a[0]) < a[1])
+
+
+## The closest point of the lake's edge, and whether you can drink from there.
+func lake_edge(p: Vector2) -> Vector2:
+	var poly := _poly(D.LAKE)
+	var best := Vector2.INF
+	for i in poly.size():
+		var q := Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])
+		if p.distance_squared_to(q) < p.distance_squared_to(best):
+			best = q
+	return best
+
+
+func at_lake(p: Vector2) -> bool:
+	return lake_key != "" and inside(p) and p.distance_to(lake_edge(p)) <= T.LAKE_REACH
 
 
 ## The `n`th usable thing of a use ("palm", "wreck" ...), or {}.
@@ -227,7 +282,14 @@ func in_crossing(p: Vector2) -> bool:
 
 ## May a survivor stand here? The ground must allow it and no tree trunk may be in the way.
 func walkable(p: Vector2) -> bool:
-	return walkable_ground(p) and not decor.blocked(p) and not walled(p)
+	return open_ground(p) and not decor.blocked(p) and not walled(p) and not _in_lone_tree(p)
+
+
+func _in_lone_tree(p: Vector2) -> bool:
+	for th in landmarks:
+		if th.def.get("block", 0.0) > 0.0 and p.distance_to(th.pos) < th.def.block:
+			return true
+	return false
 
 
 ## Is a finished wall in the way?
@@ -269,7 +331,8 @@ func move(from: Vector2, delta: Vector2) -> Vector2:
 	if delta == Vector2.ZERO:
 		return from
 	if not walkable(from):          # stuck somewhere odd (a teleport, an old save): let them walk out
-		return from + delta
+		var out := from + delta   # even then, never over the border
+		return from if inside(from) and not inside(out) else out
 	var steps := maxi(1, ceili(delta.length() / STEP_MAX))
 	var step := delta / steps
 	var pos := from
@@ -432,6 +495,8 @@ func draw_overview(ci: CanvasItem, view: Rect2, zoom: float) -> void:
 		for i in range(0, t.size(), 2):
 			pts.append(Vector2(t[i], t[i + 1]) * scale)
 		ci.draw_polyline(pts, C_TRAIL, maxf(TRAIL_WIDTH, 1.5 / zoom))
+	if not border.is_empty():
+		ci.draw_polyline(border, Color("e5322d"), 3.0 / zoom)
 	for a in area_points:
 		_map_text(ci, a.pos, a.name, zoom, 11, Color(1, 1, 1, 0.85))
 	for i in spawns.size():
@@ -539,9 +604,38 @@ func draw(ci: CanvasItem, view: Rect2, t: float) -> void:
 	for c in crossings:
 		if c.kind == "bridge":
 			_bark(ci, c, view)
+	_fence(ci, view.grow(64.0))
 	for c in crossings:
 		if fv.has_point(c.pos):
 			_label(ci, c.pos + Vector2(0, -34), "%s (%s)" % [c.name, "fallen tree" if c.kind == "bridge" else "ford"], Color("fff3c4"))
+
+
+## The border: a plain post-and-rail barrier, only the stretch near the screen.
+func _fence(ci: CanvasItem, view: Rect2) -> void:
+	if border.is_empty():
+		return
+	var box := PackedVector2Array([view.position, Vector2(view.end.x, view.position.y), view.end, Vector2(view.position.x, view.end.y)])
+	const GAP := 36.0
+	for i in border.size() - 1:
+		var a := border[i]
+		var b := border[i + 1]
+		var dir := (b - a).normalized()
+		for part in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), box):
+			var t0: float = floorf((part[0] - a).dot(dir) / GAP) * GAP
+			var t1: float = (part[-1] - a).dot(dir)
+			if t0 > t1:
+				var swap := t0
+				t0 = floorf(t1 / GAP) * GAP
+				t1 = swap
+			var t := maxf(0.0, t0)
+			while t <= t1:
+				var p := (a + dir * t).round()
+				var q := (a + dir * minf(t + GAP, a.distance_to(b))).round()
+				ci.draw_line(p + Vector2(0, -16), q + Vector2(0, -16), Color8(70, 50, 34), 5.0)
+				ci.draw_line(p + Vector2(0, -6), q + Vector2(0, -6), Color8(70, 50, 34), 5.0)
+				ci.draw_rect(Rect2(p + Vector2(-4, -22), Vector2(8, 24)), Color8(104, 76, 48))
+				ci.draw_rect(Rect2(p + Vector2(-4, -22), Vector2(8, 4)), Color8(138, 106, 70))
+				t += GAP
 
 
 ## Bark streaks and moss on a fallen-tree bridge, only the stretch near the screen.

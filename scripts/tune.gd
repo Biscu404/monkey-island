@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 15                # 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 16                # 16: sector 1, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -208,7 +208,7 @@ const TIME_COOK := 5.0
 const AP_DEFAULT_ON := true
 const AP_REFILL_CHOICES := [6, 12, 24]   # hours between refills, offered in the menu
 const AP_REFILL_HOURS := 6
-const AP_START := 40                # a brand new player
+const AP_START := 70                # a brand new player
 const AP_REFILL := 5                # added at every refill, no upper limit
 const AP_AFTER_DEATH := 10          # a new survivor keeps the player's points, but never fewer than this
 const AP_TEST_GRANT := 10           # the host/admin test key
@@ -326,6 +326,33 @@ const KEEP_XP := 0.25               # share of each skill's XP a new survivor ke
 # --- Test build (turn off for a release): area name, S1 -> S4 walk timer, a key that jumps between the spawns ---
 const TEST_BUILD := true
 const TEST_ZONE := 700.0            # world units: inside this distance of S1 or S4 counts as "at" it
+
+# --- Sector 1: the southwest of the big island (scripts/islands/sector1_island.gd) -----------------
+# Points written as Vector2 or numbers in pairs are in the plan's units (times MAP_SCALE = world units).
+const SECTOR_SPEED := 10.0          # a new sector 1 island runs at this time speed
+# Biscu's red line, from the west coast to the south coast. Nobody can cross it.
+const SECTOR_BORDER := [4055, 9671, 4315, 9571, 5418, 8929, 6862, 8468, 7864, 8127, 8265, 8127, 9468, 8468, 11072, 8729,
+	12476, 8829, 12616, 8929, 12536, 9431, 12616, 9832, 12977, 10834, 13117, 12438, 13238, 13641, 13378, 14844, 13518, 16047]
+const SECTOR_CROSS_CLEAR := 700.0   # no ford or bridge this close to the line
+const SECTOR_SPAWN := 6             # everyone starts at this beach spawn (S7, Crash Beach); 0 is S1
+const SECTOR_SPAWN_SPREAD := 220.0  # world units around it
+const SECTOR_SPAWN_APART := 60.0    # and this far from each other where there is room
+const SECTOR_WEST_FISH := Vector2(5130, 9500)   # the West Bay fishing spot, moved to a bank inside the line
+const SECTOR_LAKE := {"name": "Central Lake", "sips": 20}   # the lake shore gives water from this one stock
+const LAKE_REACH := 45.0            # world units from the lake's edge
+# one thing in each bag from the wreck, once
+const SECTOR_BAGS := {"Bag 5": "fishing_rod", "Bag 6": "can", "Bag 7": "rope", "Bag 8": "bottle"}
+# places to find: nothing announces them
+const SECTOR_LANDMARKS := {"whale_bones": Vector2(3150, 14300), "lone_tree": Vector2(8250, 10950), "old_camp": Vector2(7300, 12900)}
+# no building here (fighting is fine): the start beach, and one water spot and one food spot by it
+const NO_BUILD_BEACH := 700.0       # world units around the start
+const NO_BUILD_SPOT := 220.0
+const SECTOR_OPEN_SPOTS := ["Crash Beach rain pool", "Crash Beach"]   # the rain pool and the coconut palm
+# smoke of a burning campfire that is off your screen, shown at the screen's edge
+const SMOKE_RANGE := 14000.0        # world units: it fades out to nothing at this distance
+const SMOKE_ALPHA := 0.75
+const SMOKE_EDGE := 34.0            # screen pixels in from the edge
+const LONE_TREE_BLOCK := 42.0
 
 const ISLAND_RADIUS := 560.0          # legacy: only the old island art (scripts/art.gd, unused now) reads it
 

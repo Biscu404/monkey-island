@@ -522,7 +522,7 @@ func _coconut_palm_leaves(d: Dictionary, rect: Rect2, rule: Dictionary, second: 
 			side = -side
 		for at in [th.pos + Vector2(46.0 * side, 12.0), th.pos + Vector2(-46.0 * side, 12.0)]:
 			at = at.round()
-			if map.walkable_ground(at):
+			if map.open_ground(at):
 				if rect.has_point(at):
 					d.mats.append([at, rule.item, _rand(int(at.x), int(at.y), 80)])
 				break
@@ -564,7 +564,7 @@ func _beach_near(from: Vector2) -> Vector2:
 
 
 func _flint_can_lie(p: Vector2) -> bool:
-	if ground_at(p) != "sand" or not map.walkable_ground(p) or near_crossing(p, 40.0) or _is_bare(p):
+	if ground_at(p) != "sand" or not map.open_ground(p) or near_crossing(p, 40.0) or _is_bare(p):
 		return false
 	return not _use_at.any(func(at): return p.distance_squared_to(at) < T.MAT_CLEAR * T.MAT_CLEAR)
 
@@ -584,7 +584,7 @@ func _add_spot(d: Dictionary, rule: Dictionary, p: Vector2) -> void:
 		return
 	if rule.has("near") and not _near(p, rule.near, rule.within):
 		return
-	if near_crossing(p, 40.0) or _is_bare(p) or not map.walkable_ground(p):
+	if near_crossing(p, 40.0) or _is_bare(p) or not map.open_ground(p):
 		return
 	for at in _use_at:
 		if p.distance_squared_to(at) < T.MAT_CLEAR * T.MAT_CLEAR:
