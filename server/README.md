@@ -59,7 +59,7 @@ below are the same. Any other Linux host (Hetzner, DigitalOcean, ~€4-6/month) 
 
 - Logs: `ssh -i ~/.ssh/monkey_island_oracle ubuntu@IP sudo journalctl -u monkey-island -f`
 - Restart: `ssh -i ~/.ssh/monkey_island_oracle ubuntu@IP sudo systemctl restart monkey-island`
-- Which island: `MI_ISLAND=small` or `MI_ISLAND=big` in `/var/lib/monkey-island/server.env`, then restart. Each island
+- Which island: `MI_ISLAND=small`, `MI_ISLAND=big` or `MI_ISLAND=sector1` in `/var/lib/monkey-island/server.env`, then restart. Each island
   keeps its own save (`small.save`, `big.save`), so switching loses nothing.
 - The saves are `/var/lib/monkey-island/*.save` (plain text). Copy them off to back them up;
   delete one and restart for a fresh island.

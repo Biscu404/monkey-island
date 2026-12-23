@@ -584,7 +584,7 @@ func _run() -> void:
 	check(w.S.speed == sp, "a listed name with no key yet isn't trusted as admin")
 	w.points["Cat"] = 7
 	w._join_player(54, "Tom", "key-cat")
-	check(w.points["Tom"] == 7 and not w.points.has("Cat"), "a new name keeps your points, not a fresh 40")
+	check(w.points["Tom"] == 7 and not w.points.has("Cat"), "a new name keeps your points, not a fresh start")
 	w._join_player(55, "Cat", "key-cat")
 	check(w.points["Cat"] == 7 and not w.points.has("Tom"), "and they come back with the old name")
 	w._save()
@@ -673,6 +673,7 @@ func _run() -> void:
 	load("res://tests/playtest_checks.gd").new().run(self)
 	load("res://tests/fire_checks.gd").new().run(self)
 	load("res://tests/draw_checks.gd").new().run(self)
+	await load("res://tests/sector_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 
@@ -686,25 +687,25 @@ func _check_points() -> void:
 	var rex: Dictionary = w.S.players["Rex"]
 	pip.peer = 0
 	rex.peer = 0
-	check(w.points["Pip"] == 40 and w.S.ap_on and w.S.ap_hours == 6, "new player: 40 points, action points mode, refill every 6 hours")
+	check(w.points["Pip"] == 70 and w.S.ap_on and w.S.ap_hours == 6, "new player: 70 points, action points mode, refill every 6 hours")
 
 	w.set_ap(true, 6)
 	w.S.ap_clock = 0.0
 	w.S.speed = 1.0
 	w._advance_points(6.0 * hour - 10.0)
-	check(w.points["Pip"] == 40, "no refill before the time is up")
+	check(w.points["Pip"] == 70, "no refill before the time is up")
 	w._advance_points(20.0)
-	check(w.points["Pip"] == 45, "+5 at the refill")
+	check(w.points["Pip"] == 75, "+5 at the refill")
 	w._advance_points(18.0 * hour)
-	check(w.points["Pip"] == 60, "three refills add 15, with no limit on saving")
+	check(w.points["Pip"] == 90, "three refills add 15, with no limit on saving")
 	w.S.ap_clock = 6.0 * hour - 1.0
 	w.S.speed = 600.0
 	w._simulate(0.02)
-	check(w.points["Pip"] == 65, "the admin time speed brings refills sooner")
+	check(w.points["Pip"] == 95, "the admin time speed brings refills sooner")
 	w.S.speed = 1.0
 	pip.asleep = true
 	w._advance_points(6.0 * hour)
-	check(w.points["Pip"] == 70, "a sleeping player is refilled too")
+	check(w.points["Pip"] == 100, "a sleeping player is refilled too")
 	pip.asleep = false
 
 	# fishing costs a point per try; you are told when you can't pay
@@ -745,7 +746,7 @@ func _check_points() -> void:
 	w.respawn_at.clear()
 	w._join_player(70, "Pip")
 	w.S.players["Pip"].peer = 0
-	check(w.points["Pip"] == 10, "the new survivor does not get a fresh 40")
+	check(w.points["Pip"] == 10, "the new survivor does not get a fresh start")
 
 	# points are private, saved with the world, and refill while the island is closed
 	w.S.ap_clock = 0.0
@@ -827,7 +828,7 @@ func _check_islands() -> void:
 				note.call(t[1], t[0])
 	var missing: Array = []
 	for kind in World.IslandMap.O.KINDS:
-		if not World.IslandMap.O.KINDS[kind].get("built", false) and nearest.get(kind, INF) > 1300.0:
+		if not World.IslandMap.O.KINDS[kind].get("built", false) and not World.IslandMap.O.KINDS[kind].get("sector_only", false) and nearest.get(kind, INF) > 1300.0:
 			missing.append(kind)
 	check(missing.is_empty(), "the small island has every kind of object within 10 s of the spawn %s" % ("" if missing.is_empty() else str(missing)))
 	var far := 0.0

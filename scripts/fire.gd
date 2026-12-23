@@ -224,7 +224,7 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 		"burn":
 			e["burn"] = float(T.BURN_SECS[e.get("kind", "leaf_stash")])
 			for q in w.S.players.values():
-				if q.name != p.name and q.pos.distance_to(e.pos) <= T.SMOKE_RANGE:
+				if q.name != p.name and q.pos.distance_to(e.pos) <= T.SMELL_RANGE:
 					w._tell(q, "You smell smoke nearby...")
 		"clay":
 			_spend(w, p, i)

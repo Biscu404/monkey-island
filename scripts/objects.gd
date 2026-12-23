@@ -1,11 +1,12 @@
 extends RefCounted
 ## Every kind of object on an island, defined ONCE: how it looks, what it blocks and what you can do with it.
 ## Both islands use these. To add a new kind: add it here, then name it in an area rule (islands/rules.gd) or place
-## it in an island's object list (islands/*.gd). Every kind must also be on the small test island (self-test).
+## it in an island's object list (islands/*.gd). Every kind must also be on the small test island (self-test), except
+## the ones marked sector_only.
 ##
 ##   look       how it is drawn: tree, palm, roof, flat, young (a small tree you can cut) | grove_palm, spring, fishing,
 ##              wreck, item, stash (things with a state) | material (a spot to pick up from) |
-##              build (made by survivors) | marker (a planned spot) | none
+##              build (made by survivors) | marker (a planned spot) | bag | landmark | none
 ##   block      radius around its foot that stops you walking (0 = walk through)
 ##   clear      no trunk or leaves grow this close to a placed one
 ##   use        what E does there (the world.gd action); reach = extra reach for big things
@@ -36,6 +37,11 @@ const KINDS := {
 	"wreck": {"look": "wreck", "use": "wreck", "reach": 40.0, "clear": 280.0, "build_gap": T.STASH_GAP + 50.0},
 	"loose_branch": {"look": "item", "item": "branch"},
 	"loose_stone": {"look": "item", "item": "stone"},
+	"bag": {"look": "bag", "sector_only": true, "use": "bag", "clear": 90.0, "build_gap": T.STASH_GAP},   # one thing inside, once
+	# places to find (sector 1)
+	"whale_bones": {"look": "landmark", "sector_only": true, "clear": 260.0, "build_gap": 160.0},
+	"lone_tree": {"look": "landmark", "sector_only": true, "clear": 260.0, "block": T.LONE_TREE_BLOCK, "build_gap": 120.0},
+	"old_camp": {"look": "landmark", "sector_only": true, "clear": 110.0, "build_gap": 120.0},
 	"stash": {"look": "stash", "use": "stash", "built": true},   # built by survivors, never placed
 	"campfire": {"look": "build", "built": true},
 	"leaf_wall": {"look": "build", "built": true},

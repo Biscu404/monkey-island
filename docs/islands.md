@@ -8,6 +8,7 @@ Both islands are built from the same pieces.
 | `scripts/islands/rules.gd` | what grows where ("forest: one giant tree per 64 units, never closer than 96") |
 | `scripts/islands/big_island.gd` | the big island: the shape from `map_data.gd` plus the list of placed objects |
 | `scripts/islands/small_island.gd` | the small test island (about 30 s across), one of every kind near the spawn |
+| `scripts/islands/sector1_island.gd` | sector 1: the big island closed along the red line; border, start, bags and places are numbers in `tune.gd` |
 
 ## Adding a new kind of object
 1. Define it in `objects.gd`.

@@ -37,6 +37,11 @@ const ITEM_ART := {
 	"bottle": preload("res://art/items/bottle.png"), "fish": preload("res://art/items/fish.png"),
 	"big_fish": preload("res://art/items/big_fish.png"),
 }
+const LANDMARK_ART := {
+	"whale_bones": preload("res://art/landmarks/whale_skeleton.png"),
+	"lone_tree": preload("res://art/landmarks/lone_tree.png"), "old_camp": preload("res://art/landmarks/old_camp.png"),
+}
+const LANDMARK_FOOT := {"whale_bones": 16.0, "lone_tree": 20.0, "old_camp": 38.0}   # how far below the spot each picture ends
 const SPRING := preload("res://art/spots/spring.png")
 const SPRING_EMPTY := preload("res://art/spots/spring_empty.png")
 const FISH_SPOT := preload("res://art/spots/fish.png")   # four frames side by side
@@ -398,7 +403,8 @@ const SKIN := {"O": Color8(28, 24, 22), "H": Color8(52, 40, 32), "S": Color8(170
 	"F": Color8(44, 36, 30)}
 
 
-static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color) -> void:
+## `lie` = lay the figure on its side around that point (`top_left` is then measured from it).
+static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color, lie := Vector2.INF) -> void:
 	var u := 2.0
 	for j in rows.size():
 		var row: String = rows[j]
@@ -410,7 +416,10 @@ static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Di
 			if tint.a > 0:
 				col = col.lerp(Color(tint.r, tint.g, tint.b), tint.a)
 			var x := (row.length() - 1 - i) if flip else i
-			ci.draw_rect(Rect2(top_left + Vector2(x * u, j * u), Vector2(u, u)), col)
+			var at := top_left + Vector2(x * u, j * u)
+			if lie != Vector2.INF:
+				at = lie + Vector2(at.y, -at.x - u)
+			ci.draw_rect(Rect2(at, Vector2(u, u)), col)
 
 
 static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep: bool, hurt: float, phase: float, moving: bool, swing: float, t: float, dead := false, downed := false) -> void:
@@ -431,9 +440,7 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 			ci.draw_texture_rect(DOWN, at, false, Color.WHITE.lerp(Color(tint, 1.0), tint.a))
 			ci.draw_texture_rect(DOWN_SHIRT, at, false, shirt.lerp(Color(tint, 1.0), tint.a))
 		else:
-			ci.draw_set_transform(c, -PI / 2.0)
-			_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint)
-			ci.draw_set_transform(Vector2.ZERO)
+			_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint, c)
 		if dead:
 			var g := p + Vector2(22, -4)
 			ci.draw_line(g, g + Vector2(0, -16), Color("6b5a43"), 3.0)
@@ -459,6 +466,27 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 		var k := 1.0 - swing / 0.25
 		var a0 := -1.2 + k * 1.6
 		ci.draw_arc(c + Vector2(face * 6, 2), 24, a0 if face > 0 else PI - a0 - 1.0, (a0 if face > 0 else PI - a0 - 1.0) + 1.0, 10, Color(0.9, 0.88, 0.8, 0.7 * (1.0 - k)), 3.0)
+
+
+## A bag from the wreck, flat and open once it has been searched.
+static func bag(ci: CanvasItem, empty: bool) -> void:
+	ellipse(ci, Vector2(0, 2), 14, 4, SHADOW)
+	if empty:
+		ci.draw_rect(Rect2(-14, -6, 28, 8), Color8(94, 70, 48))
+		ci.draw_rect(Rect2(-10, -5, 20, 3), Color8(48, 36, 28))
+		ci.draw_rect(Rect2(10, -12, 8, 6), Color8(118, 90, 60))
+		return
+	ci.draw_rect(Rect2(-13, -16, 26, 18), Color8(130, 92, 58))
+	ci.draw_rect(Rect2(-13, -16, 26, 6), Color8(158, 116, 74))
+	ci.draw_rect(Rect2(-6, -22, 12, 6), Color8(92, 66, 44), false, 2.0)
+	ci.draw_rect(Rect2(-2, -12, 4, 6), Color8(196, 168, 110))
+
+
+## The places to find (placeholder art), drawn with their foot at the origin.
+static func landmark(ci: CanvasItem, kind: String, faint := false) -> void:
+	var tex: Texture2D = LANDMARK_ART[kind]
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2(Vector2(-size.x / 2.0, LANDMARK_FOOT[kind] - size.y), size), false, Color(1, 1, 1, 0.45 if faint and kind == "lone_tree" else 1.0))
 
 
 static func bubble(ci: CanvasItem, anchor: Vector2, s: String) -> void:
