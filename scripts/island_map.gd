@@ -12,6 +12,7 @@ const T = preload("res://scripts/tune.gd")
 const ISLANDS := {"big": preload("res://scripts/islands/big_island.gd"), "small": preload("res://scripts/islands/small_island.gd")}
 const Decor = preload("res://scripts/island_decor.gd")
 const DecorArt = preload("res://scripts/decor_art.gd")
+const STONE := preload("res://art/ground/stepping_stone.png")
 
 const CHUNK := 12288.0              # world units: terrain is cut into squares this big and only the ones near the screen are drawn
 const STEP_MAX := 6.0               # a move is checked in steps this small, so nothing can be skipped through a wall
@@ -22,16 +23,16 @@ const TILE := 512.0                 # one repeat of the ground grain (256 art px
 const WATER_TILE := 256.0
 
 # muted colours taken from the game's own ground art
-const SEA := Color8(42, 74, 86)
-const C_HALO := Color8(84, 128, 124)
-const C_SAND := Color8(214, 195, 150)
-const C_EDGE := Color8(154, 141, 108)
-const C_GRASS := Color8(106, 130, 74)
-const C_MEADOW := Color8(124, 142, 78)
+const SEA := Color8(42, 74, 88)
+const C_HALO := Color8(121, 174, 162)
+const C_SAND := Color8(224, 200, 146)
+const C_EDGE := Color8(196, 230, 214)
+const C_GRASS := Color8(112, 138, 68)
+const C_MEADOW := Color8(134, 152, 72)
 const C_FOREST := Color8(56, 76, 48)
 const C_RIDGE := Color8(122, 118, 104)
 const C_VOLCANO := Color8(128, 92, 72)
-const C_WATER := Color8(78, 122, 122)
+const C_WATER := Color8(76, 136, 134)
 const C_TRAIL := Color8(178, 156, 112)
 const C_REEF := Color8(156, 108, 98)
 
@@ -65,6 +66,7 @@ var _overview: ArrayMesh = null    # the whole island in one mesh, for zoomed-ou
 var decor                           # island_decor.gd: trees, palms, bushes, rocks, grass
 var stocks := {}                    # "res:group" -> {res, portions}: what each food or water place holds when full
 var walls := {}                     # square (Vector2i of T.WALL_SIZE) -> true: finished walls, set by the world
+var _stones: Array = []             # middle of each stepping stone
 var _layers: Array = []             # [{polys, color, edge}] in drawing order (built with the first chunk)
 
 
@@ -378,7 +380,7 @@ func _build_layers() -> void:
 		reef.append(_poly(p))
 	var deck := []
 	var shallow := []
-	var stones := []
+	_stones.clear()
 	for c in crossings:
 		if c.kind == "bridge":
 			# a fallen tree: a long deck across the river, wider than a person, with a rail line down the middle
@@ -388,7 +390,7 @@ func _build_layers() -> void:
 			shallow.append(c.poly)
 			for k in range(-4, 5):
 				for side in [-1.0, 1.0]:
-					stones.append(_circle(c.pos + c.n * (k * c.hl / 5.0) + c.t * c.hw * 0.55 * side, 26.0, 8))
+					_stones.append(c.pos + c.n * (k * c.hl / 5.0) + c.t * c.hw * 0.55 * side)
 	_layers = [
 		{"polys": halo, "color": C_HALO, "edge": Color(0, 0, 0, 0)},
 		{"polys": sand, "color": C_SAND, "edge": C_EDGE},
@@ -400,12 +402,11 @@ func _build_layers() -> void:
 		{"polys": volcano, "color": C_VOLCANO, "edge": Color8(90, 62, 50)},
 		{"polys": crater, "color": Color8(96, 52, 40), "edge": Color(0, 0, 0, 0)},
 		{"polys": crater_in, "color": Color8(176, 120, 76), "edge": Color(0, 0, 0, 0)},
-		{"polys": river_polys, "color": C_WATER, "edge": Color8(52, 90, 94)},
-		{"polys": _one(D.LAKE), "color": C_WATER, "edge": Color8(52, 90, 94)},
+		{"polys": river_polys, "color": C_WATER, "edge": Color8(121, 174, 162)},
+		{"polys": _one(D.LAKE), "color": C_WATER, "edge": Color8(121, 174, 162)},
 		{"polys": _one(D.LAKE_ISLET), "color": C_SAND, "edge": Color8(52, 90, 94)},
 		{"polys": reef, "color": C_REEF, "edge": Color8(112, 74, 70)},
 		{"polys": shallow, "color": Color8(112, 150, 140), "edge": Color(0, 0, 0, 0)},
-		{"polys": stones, "color": Color8(112, 112, 102), "edge": Color(0, 0, 0, 0)},
 		{"polys": deck, "color": Color8(112, 88, 60), "edge": Color8(66, 48, 32)},
 	]
 
@@ -527,6 +528,9 @@ func draw(ci: CanvasItem, view: Rect2, t: float) -> void:
 				chunks[k] = _chunk_mesh(k)
 			ci.draw_mesh(chunks[k], DecorArt.GRAIN)
 	decor.draw_ground(ci, view)
+	for at in _stones:
+		if w.has_point(at):
+			ci.draw_texture_rect(STONE, Rect2((at - STONE.get_size()).round(), STONE.get_size() * 2.0), false)
 	# markers, from the small squares around the screen
 	var g0 := Vector2i((view.position / CELL).floor())
 	var g1 := Vector2i((view.end / CELL).floor())
