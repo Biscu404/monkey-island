@@ -8,10 +8,11 @@ The real island server is explained in `server/README.md`.
 | Key | Does |
 |---|---|
 | WASD / arrows | move |
-| E | pick coconut, search wreck, drink at spring, take from stash, pick up, fish (on the jetty) |
+| E | pick up materials, add them to an outline, cook on or feed a campfire, pick coconut, search wreck, drink at spring, take from stash, pick up, fish (on the jetty) |
 | 1 / 2 | select that slot; press the selected slot's number again to eat or drink it |
 | R | store the selected item in the stash you're next to |
-| B | build your stash (one each) |
+| B | build: pick 1 campfire, 2 leaf stash (one each) or 3 leaf wall, then left-click where the outline goes (right click or B cancels) |
+| X | break a campfire or wall you're next to (slow and loud), or remove your own empty outline |
 | Q | drop the selected item |
 | G | give the selected item to the nearest survivor (1.5 s, they see it coming) |
 | Left mouse (or F) | strike where you aim: tap = light; keep holding ~0.6 s and it charges into a heavy (red wedge, "HEAVY!" pop), let go to swing it; breaks guard |
@@ -24,7 +25,9 @@ The real island server is explained in `server/README.md`.
 | K | skills: all 8 skills and what every level gives. Fishing levels 1-4 work now; the rest is the plan |
 | H | show controls, Esc back to menu |
 
-**Action points:** whoever hosts picks "Action points" or "Real time" in the menu, and a refill time of 6, 12 or 24 hours. A new player has 40 points and gets 5 at each refill, also while asleep or while the island is closed. Fishing costs 1 point per finished cast. Fighting and everything else is free. After dying you keep your points, with at least 10. Refills follow the time speed, so at x60 a 6 hour refill takes 6 minutes. Costs are in `AP_COSTS` in `scripts/tune.gd`.
+**Action points:** whoever hosts picks "Action points" or "Real time" in the menu, and a refill time of 6, 12 or 24 hours. A new player has 40 points and gets 5 at each refill, also while asleep or while the island is closed. Fishing costs 1 point per finished cast. Placing an outline costs points too: campfire 2, leaf stash 1, leaf wall 1. Fighting and everything else is free. After dying you keep your points, with at least 10. Refills follow the time speed, so at x60 a 6 hour refill takes 6 minutes. Costs are in `AP_COSTS` in `scripts/tune.gd`.
+
+**Materials and building:** branches, stones, palm leaves, vines, moss and dry grass lie around the island; picking one up takes a few seconds and is free. One per slot. Anyone can add to an outline, nobody can take anything back. A campfire burns one branch every 6 game hours and, once out, needs a branch and then dry grass. A raw fish feeds 70% of what a cooked one does.
 
 **Fishing:** walk to the jetty on the south-east beach and press E. A cast takes about 10 s and half come up empty. Each fish gives 10 Fishing XP. Raw fish rots in about a day.
 

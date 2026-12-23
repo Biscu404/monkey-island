@@ -63,6 +63,7 @@ var bounds := Rect2()
 var chunks := {}                    # Vector2i -> ArrayMesh (built when first needed)
 var _overview: ArrayMesh = null    # the whole island in one mesh, for zoomed-out views
 var decor                           # island_decor.gd: trees, palms, bushes, rocks, grass
+var walls := {}                     # square (Vector2i of T.WALL_SIZE) -> true: finished walls, set by the world
 var _layers: Array = []             # [{polys, color, edge}] in drawing order (built with the first chunk)
 
 
@@ -194,7 +195,22 @@ func in_crossing(p: Vector2) -> bool:
 
 ## May a survivor stand here? The ground must allow it and no tree trunk may be in the way.
 func walkable(p: Vector2) -> bool:
-	return walkable_ground(p) and not decor.blocked(p)
+	return walkable_ground(p) and not decor.blocked(p) and not walled(p)
+
+
+## Is a finished wall in the way?
+func walled(p: Vector2) -> bool:
+	if walls.is_empty():
+		return false
+	var k := Vector2i((p / T.WALL_SIZE).floor())
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var c := k + Vector2i(x, y)
+			if walls.has(c):
+				var d: Vector2 = (p - (Vector2(c) + Vector2(0.5, 0.5)) * T.WALL_SIZE).abs()
+				if d.x < T.WALL_BLOCK and d.y < T.WALL_BLOCK:
+					return true
+	return false
 
 
 ## On land, not on a mountain, the volcano or the lake, and not in a river unless on a ford or bridge (trees aside).
