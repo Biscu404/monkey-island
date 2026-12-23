@@ -8,11 +8,11 @@ The real island server is explained in `server/README.md`.
 | Key | Does |
 |---|---|
 | WASD / arrows | move |
-| E | pick up materials, add them to an outline, cook on or feed a campfire, pick coconuts or berries, search wreck, drink, take from stash, pick up, fish |
-| 1 / 2 | select that slot; press the selected slot's number again to eat or drink it |
+| E | pick up materials, add them to an outline, cook on or feed a campfire, pick coconuts or berries, search wreck, drink, take from stash, pick up, open the crafting table's menu, fish. Point at an item with the mouse to take exactly that one |
+| 1 / 2 | select that slot; press the number again to eat or drink it, or, for anything else, to select nothing and use your fists |
 | R | store the selected item in the stash you're next to |
-| B | build: pick 1 campfire, 2 leaf stash (one each) or 3 leaf wall, then left-click where the outline goes (right click or B cancels) |
-| X | break a campfire or wall you're next to (slow and loud), or remove your own empty outline |
+| B | what you can place or make without a table; pick one, then left-click where the outline goes (right click or B cancels) |
+| X | break a campfire or wall you're next to (slow and loud), or remove your own unfinished outline (points come back, the parts drop) |
 | Q | drop the selected item |
 | G | give the selected item to the nearest survivor (1.5 s, they see it coming) |
 | Left mouse (or F) | strike where you aim: tap = light; keep holding ~0.6 s and it charges into a heavy (red wedge, "HEAVY!" pop), let go to swing it; breaks guard |
@@ -26,29 +26,29 @@ The real island server is explained in `server/README.md`.
 | K | skills: all 8 skills and what every level gives. Fishing levels 1-4 work now; the rest is the plan |
 | H (hold) | show controls, Esc back to menu |
 
-**Action points:** whoever hosts picks "Action points" or "Real time" in the menu, and a refill time of 6, 12 or 24 hours. A new player has 40 points and gets 5 at each refill, also while asleep or while the island is closed. Fishing costs 1 point per finished cast. Placing an outline costs points too: campfire 2, leaf stash 1, leaf wall 1. Fighting and everything else is free. After dying you keep your points, with at least 10. Refills follow the time speed, so at x60 a 6 hour refill takes 6 minutes. Costs are in `AP_COSTS` in `scripts/tune.gd`.
+**Action points:** whoever hosts picks "Action points" or "Real time" in the menu, and a refill time of 6, 12 or 24 hours. A new player has 40 points and gets 5 at each refill, also while asleep or while the island is closed. Fishing costs 1 point per finished cast. Placing an outline costs points too: campfire 2, leaf stash 1, leaf wall 1. They come back if you remove an unfinished one with X, or if nobody touches it for a game day. Fighting and everything else is free. After dying you keep your points, with at least 10. Refills follow the time speed, so at x60 a 6 hour refill takes 6 minutes. Costs are in `AP_COSTS` in `scripts/tune.gd`.
 
-**Materials and building:** branches, stones, palm leaves, vines, moss and dry grass lie around the island; picking one up takes a few seconds and is free. One per slot. Anyone can add to an outline, nobody can take anything back. The outline fills in as materials go in, and standing close shows what is still missing. A campfire burns one branch every 6 game hours and, once out, needs a branch and then dry grass. A raw fish feeds 70% of what a cooked one does.
+**Materials and building:** branches, stones, palm leaves, vines, moss and dry grass lie around the island; picking one up takes a few seconds and is free. One per slot. Anyone can add to an outline. Only its owner can remove it, which drops the parts. The outline fills in as materials go in, and standing close shows what is still missing. A campfire burns one branch every 6 game hours and, once out, needs a branch and then dry grass. A raw fish feeds 70% of what a cooked one does.
 
 **Food and water:** coconuts (20 food), berries (10, spoil after 2 game days) and fish (25 when cooked, 17.5 raw) share one supply. The island grows 110% of the food its survivors burn, counting everyone who played in the last 3 game days, and the spots together hold about a day and a half of it (in a small group, at least one portion each). A spot can be picked or fished empty and fills again over time. Drinking is free and separate: an empty drinking spot fills in 6 game hours.
 
 **Offline:** while your survivor sleeps, hunger and thirst drop at a third of the speed and stop at 10. Time only passes while the island is running (the server, or whoever hosts).
 
-**Fishing:** stand by bubbling water and press E. A cast takes about 10 s and half come up empty. Each fish gives 10 Fishing XP. Raw fish rots in about a day.
+**Fishing:** near bubbling water, press E. You can walk around inside the faint ring while the line is out; leaving it stops the fishing. A cast takes about 10 s and half come up empty. Each fish gives 10 Fishing XP. Raw fish rots in about a day.
 
 The island server runs all the time and saves by itself. When you quit, your survivor sleeps where you left them.
 All numbers (drain rates, loot, timings) are in `scripts/tune.gd`.
 Rules self-test: `Godot_v4.8-stable_win64_console.exe --headless --path "D:\Monkey Island" -s res://tests/selftest.gd`
 
-**Fighting:** aim with the mouse. A quick punch shows a wedge for about a third of a second before it lands, so you can see it coming. Guard beats strike, heavy beats guard, step beats heavy. Stamina (green bar) pays for strikes, blocks and steps, and its cap shrinks when you are hungry or thirsty. You fight with the selected item: anything that isn't a weapon (or an empty slot) fights like a fist; a branch (long reach) and a stone (slow, hard) are weapons as well as building materials, and two of each lie near the starting beach. At 0 HP you are downed, not dead: you bleed out in 90 s unless someone revives, robs or finishes you. All combat numbers are in `scripts/tune.gd`.
+**Fighting:** aim with the mouse. A quick punch shows a wedge for about a third of a second before it lands, so you can see it coming. Guard beats strike, heavy beats guard, step beats heavy. Stamina (green bar) pays for strikes, blocks and steps, and its cap shrinks when you are hungry or thirsty. You fight with the selected item: anything that isn't a weapon (or an empty slot) fights like a fist; a branch, a stone and both axes are weapons. You have 100 health and damage is a small random range (quick / heavy): fists 2-5 / 6-10, branch 4-6 / 8-12, stone 5-7 / 10-14, flint axe 8-11 / 16-22, stone axe 10-14 / 20-28. The shield covers the quarter circle in front of you and you turn slowly behind it. At 0 HP you are downed, not dead: you bleed out unless someone revives, robs or finishes you. You get 90 s the first time, then 60 s, then 30 s, and 90 s again after 10 minutes without a fight. A revive gives no immunity. All combat numbers are in `scripts/tune.gd`.
 
 ## Debug menu (F1)
 
-For testing. It works for the host of an island (and offline practice) and for island admins; the host checks every request. Four tabs: **Player** (endless points, can't be hurt, walk through things, 10 slots, walking speed, fill or empty your bars, points, give), **Items** (any item, free building, remove a build), **World** (time speed and pause, time of day, refill or empty spots, a test survivor, info on screen, reset the island) and **Places** (teleport, map, beaches). "Debug on" shows while a cheat is active; **Turn all cheats off** ends them. Cheats never survive a restart. The online island can't be reset from the menu.
+For testing. It works for the host of an island (and offline practice) and for island admins; the host checks every request. Four tabs: **Player** (endless points, can't be hurt, walk through things, 10 slots, walking speed, fill or empty your bars, points, give), **Items** (any item, in alphabetical order with a search box, free building, remove a build), **World** (time speed and pause, time of day, refill or empty spots, a test survivor that stands still, guards, or attacks with quick or heavy hits, cheap (A) or expensive (B) prices for the whole island, info on screen, reset the island) and **Places** (teleport, map, beaches). "Debug on" shows while a cheat is active; **Turn all cheats off** ends them. Cheats never survive a restart. The online island can't be reset from the menu.
 
 ## Tools and crafting
-- **B** opens what you can make: Buildings and Items. Click a picture, then click the ground. **Tab** switches group.
+- **B** opens what you can make without a table (fibre, flint axe, fishing rod) and every building. **E** on a crafting table opens planks, rope and the stone axe. Click a picture, then click the ground. **Tab** switches group.
 - Bring the parts to the yellow outline one at a time with **E**. A finished item lies there to pick up.
-- Fibre = vine + palm leaf. Rope = 3 fibre. Planks = 1 log, next to a crafting table.
+- Fibre = vine + palm leaf. Rope = 2 fibre (3 at prices B). Planks = 1 log. The flint axe is the first axe (about 30 uses); the stone axe cuts twice as fast (about 60).
 - With an axe selected, **E** fells a small tree (2 logs, sometimes resin). It grows back in 3 game days.
 - Fishing needs a rod in your selected slot.
