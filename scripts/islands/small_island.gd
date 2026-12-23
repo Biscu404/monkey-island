@@ -20,6 +20,9 @@ static func data() -> Dictionary:
 		"scale": 1.0, "rules": Rules.RULES,
 		"bare": [[SPAWN, 520.0], [BUILD_GROUND, 420.0]],    # nothing grows here: the object row and the building ground
 		"test_ground": BUILD_GROUND,
+		# extra dry grass along the top of the south beach: the random rule alone leaves this small beach nearly bare
+		"mat_spots": [["dry_grass", Vector2(1950, 3012)], ["dry_grass", Vector2(2170, 3020)], ["dry_grass", Vector2(2205, 3072)],
+			["dry_grass", Vector2(2392, 3018)], ["dry_grass", Vector2(2610, 3032)], ["dry_grass", Vector2(2690, 2998)]],
 		"HALO": [halo], "LAND": [land], "ISLETS": [], "GRASS": [grass],
 		"MEADOW": [PackedFloat32Array([2780,2030, 3080,1920, 3420,2020, 3520,2320, 3400,2620, 3080,2720, 2780,2580, 2680,2300])],
 		"FORESTS": [PackedFloat32Array([900,1500, 1350,1150, 1800,1300, 1850,1900, 1750,2600, 1250,2700, 900,2250])],
@@ -50,8 +53,8 @@ static func data() -> Dictionary:
 		{"kind": "berry_bush", "pos": Vector2(2060, 2360), "name": "Test berries", "cap": "4"},
 		{"kind": "water_mark", "pos": Vector2(2130, 2470), "name": "Test pool", "cap": "6"},
 		{"kind": "fishing_mark", "pos": Vector2(2800, 1800), "stand": Vector2(2810, 1910), "name": "Test far shore", "cap": "3"},
-		{"kind": "loose_stick", "pos": SPAWN + Vector2(120, -50)},
-		{"kind": "loose_rock", "pos": SPAWN + Vector2(170, -20)},
+		{"kind": "loose_branch", "pos": SPAWN + Vector2(120, -50)},
+		{"kind": "loose_stone", "pos": SPAWN + Vector2(170, -20)},
 		# one of each piece of scenery, in a row just north of the spawn
 		{"kind": "giant_tree", "pos": Vector2(1960, 2000)},
 		{"kind": "palm", "pos": Vector2(2760, 2130)},

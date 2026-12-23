@@ -17,6 +17,7 @@ DRY, DRY_D, DRY_L = (188, 160, 96), (146, 120, 70), (214, 192, 128)
 FISH, FISH_D = (176, 126, 74), (122, 82, 50)
 FLAME, FLAME_M, FLAME_L = (206, 92, 46), (232, 142, 58), (250, 208, 110)
 ASH, CHAR = (150, 146, 138), (52, 44, 38)
+RUST, RUST_D, SEED = (166, 92, 40), (120, 64, 30), (248, 236, 196)
 
 
 def outline(img):
@@ -85,10 +86,13 @@ def moss():
 
 
 def dry_grass():
+    """Rust-brown stems with pale seed heads on a dark patch: the sand is pale yellow, so the tuft must not be."""
     img, d = canvas(16, 16)
-    for x0, x1, y1, c in ((7, 2, 5, DRY_D), (8, 4, 2, DRY), (8, 8, 1, DRY_L), (9, 12, 3, DRY), (9, 14, 7, DRY_D), (7, 5, 6, DRY_L), (9, 10, 6, DRY_L)):
-        d.line((x0, 13, x1, y1), fill=c)
-    d.line((6, 11, 10, 11), fill=WOOD_D)
+    d.ellipse((2, 11, 13, 15), fill=(92, 62, 36))
+    for x0, x1, y1, c in ((6, 1, 6, RUST_D), (7, 3, 2, RUST), (8, 8, 1, RUST), (9, 12, 2, RUST), (10, 14, 6, RUST_D), (7, 5, 4, RUST_D), (9, 10, 4, RUST_D)):
+        d.line((x0, 13, x1, y1), fill=c, width=1)
+    for x, y in ((1, 5), (3, 1), (8, 0), (12, 1), (14, 5)):
+        d.rectangle((x, y, x, y + 1), fill=SEED)
     return outline(img)
 
 
@@ -195,6 +199,94 @@ def fished_out():
     return img
 
 
+# --- unfinished builds: one picture per material put in, plus a faint outline of the whole thing ---------------
+
+def fire_stones(spots):
+    img, d = canvas(24, 24)
+    for x, y in spots:
+        d.ellipse((x - 2, y - 2, x + 3, y + 1), fill=STONE if (x + y) % 2 else STONE_D)
+    return outline(img)
+
+
+def fire_log(line, col):
+    img, d = canvas(24, 24)
+    d.line(line, fill=col, width=2)
+    return outline(img)
+
+
+def fire_grass():
+    img, d = canvas(24, 24)
+    for x1, y1 in ((8, 13), (10, 10), (12, 9), (14, 11), (16, 14)):
+        d.line((12, 18, x1, y1), fill=DRY_L if x1 % 4 else DRY)
+    return outline(img)
+
+
+def half(img, left):
+    """Keeps one half of a picture."""
+    w, h = img.size
+    ImageDraw.Draw(img).rectangle((w // 2, 0, w, h) if left else (0, 0, w // 2 - 1, h), fill=(0, 0, 0, 0))
+    return img
+
+
+def wall_leaves():
+    img, d = canvas(16, 24)
+    d.rectangle((0, 7, 15, 22), fill=LEAF_D)
+    r = random.Random(9)
+    for _ in range(20):
+        x, y = r.randint(0, 13), r.randint(5, 19)
+        d.ellipse((x, y, x + 3, y + 2), fill=r.choice((LEAF, LEAF, LEAF_L)))
+    return outline(img)
+
+
+def wall_post(x):
+    img, d = canvas(16, 24)
+    d.line((x, 5, x, 22), fill=WOOD, width=2)
+    return outline(img)
+
+
+def wall_vine():
+    img, d = canvas(16, 24)
+    d.line((0, 14, 15, 13), fill=WOOD_L, width=2)
+    return outline(img)
+
+
+def wall_moss():
+    img, d = canvas(16, 24)
+    for x, y in ((4, 8), (9, 17), (6, 19), (10, 9)):
+        d.ellipse((x, y, x + 3, y + 2), fill=MOSS_L)
+    return outline(img)
+
+
+FIRE_PARTS = {
+    "stone_1": lambda: fire_stones(((3, 17), (6, 15), (7, 20), (12, 21))),
+    "stone_2": lambda: fire_stones(((16, 15), (19, 17), (17, 20))),
+    "branch_1": lambda: fire_log((6, 19, 17, 15), WOOD_D),
+    "branch_2": lambda: fire_log((6, 15, 17, 19), WOOD),
+    "dry_grass_1": fire_grass,
+}
+STASH_PARTS = {"palm_leaf_1": lambda: half(stash(), True), "palm_leaf_2": lambda: half(stash(), False)}
+WALL_PARTS = {
+    "palm_leaf_1": wall_leaves, "branch_1": lambda: wall_post(2), "branch_2": lambda: wall_post(13),
+    "vine_1": wall_vine, "moss_1": wall_moss,
+}
+
+
+def silhouette(parts):
+    """A thin pale line round every part, so what is still missing shows where it will go."""
+    pics = [paint() for paint in parts.values()]
+    img, _ = canvas(*pics[0].size)
+    px = img.load()
+    w, h = img.size
+    for pic in pics:
+        a = pic.load()
+        for y in range(h):
+            for x in range(w):
+                if a[x, y][3] and any(not (0 <= x + i < w and 0 <= y + j < h) or not a[x + i, y + j][3]
+                                      for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    px[x, y] = (255, 244, 190, 170)
+    return img
+
+
 ART = {
     "items/berries": berries, "spots/berry_bush": lambda: bush(True), "spots/berry_bush_empty": lambda: bush(False),
     "spots/water_pool": lambda: pool(True), "spots/water_pool_empty": lambda: pool(False), "spots/fish_empty": fished_out,
@@ -204,6 +296,11 @@ ART = {
     "builds/campfire_lit": lambda: fire(True), "builds/campfire_out": lambda: fire(False),
     "builds/leaf_stash": stash, "builds/leaf_wall": wall,
 }
+
+for kind, parts in (("campfire", FIRE_PARTS), ("leaf_stash", STASH_PARTS), ("leaf_wall", WALL_PARTS)):
+    ART["builds/%s_outline" % kind] = lambda parts=parts: silhouette(parts)
+    for part, paint in parts.items():
+        ART["builds/%s_part_%s" % (kind, part)] = paint
 
 if __name__ == "__main__":
     for name, paint in ART.items():

@@ -45,19 +45,19 @@ func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 	w._on_cmd(99, "slot", 7)
 	check(bob.sel == 1, "a slot that doesn't exist is ignored")
 
-	# fighting: stick selected, stick carried but not selected, something that is no weapon, empty slot
+	# fighting: branch selected, branch carried but not selected, something that is no weapon, empty slot
 	fresh(ann, bob)
 	ann.pos = bob.pos + Vector2(-70, 0)
 	bob.aim = Vector2(-1, 0)
-	bob.slots = [{"type": "coconut", "born": w.S.time}, {"type": "stick", "born": 0.0}]
-	check(w._weapon(bob).label == "Fists", "a stick in the other slot doesn't count")
+	bob.slots = [{"type": "coconut", "born": w.S.time}, {"type": "branch", "born": 0.0}]
+	check(w._weapon(bob).label == "Fists", "a branch in the other slot doesn't count")
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
 	sim(T.FIST.wind + 0.05)
-	check(ann.hp == 100.0, "with a coconut selected you can't reach like a stick")
+	check(ann.hp == 100.0, "with a coconut selected you can't reach like a branch")
 	sim(1.0)
 	w._on_cmd(99, "slot", 1)
-	check(w._weapon(bob).label == "Stick" and w._fight_item(bob) == "stick", "selecting the stick fights with it")
+	check(w._weapon(bob).label == "Branch" and w._fight_item(bob) == "branch", "selecting the branch fights with it")
 	bob.sel = 0
 	bob.slots[0] = null
 	check(w._weapon(bob).label == "Fists" and w._fight_item(bob) == "", "an empty slot is bare hands")
@@ -68,9 +68,9 @@ func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 	w._on_cmd(99, "strike_up", 0)
 	sim(0.1)
 	w._on_cmd(99, "slot", 0)
-	check(bob.sel == 0 and w._fight_item(bob) == "stick", "switching mid-swing keeps the stick in this swing")
-	sim(T.WEAPONS.stick.wind)
-	check(near(ann.hp, 100.0 - T.WEAPONS.stick.damage), "that swing still hits like a stick")
+	check(bob.sel == 0 and w._fight_item(bob) == "branch", "switching mid-swing keeps the branch in this swing")
+	sim(T.WEAPONS.branch.wind)
+	check(near(ann.hp, 100.0 - T.WEAPONS.branch.damage), "that swing still hits like a branch")
 	sim(1.0)
 	check(w._fight_item(bob) == "" and w._weapon(bob).label == "Fists", "afterwards you are bare handed")
 	ann.hp = 100.0
@@ -80,11 +80,11 @@ func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 	sim(0.1)
 	w._on_cmd(99, "slot", 1)
 	sim(T.FIST.wind)
-	check(ann.hp == 100.0, "drawing the stick mid-punch doesn't lengthen that punch")
+	check(ann.hp == 100.0, "drawing the branch mid-punch doesn't lengthen that punch")
 
 	# drop and give act on the selected slot only
 	fresh(ann, bob)
-	bob.slots = [{"type": "can", "born": 0.0}, {"type": "rock", "born": 0.0}]
+	bob.slots = [{"type": "can", "born": 0.0}, {"type": "stone", "born": 0.0}]
 	bob.sel = 1
 	var on_ground: int = w.S.ground.size()
 	w._on_cmd(99, "drop", 0)
@@ -212,12 +212,12 @@ func _run() -> void:
 	check(bob.slots[0] != null and w.S.stashes[0].items.is_empty(), "Bob can steal from Ann's stash")
 
 	# --- combat: strike / guard / step (the server decides every hit; sim() runs the host for real-time-free seconds)
-	var sticks := 0
-	var rocks := 0
+	var branches := 0
+	var stones := 0
 	for g in w.S.ground:
-		sticks += int(g.item.type == "stick")
-		rocks += int(g.item.type == "rock")
-	check(sticks == 2 and rocks == 2, "two sticks and two rocks lie near the start")
+		branches += int(g.item.type == "branch")
+		stones += int(g.item.type == "stone")
+	check(branches == 2 and stones == 2, "two branches and two stones lie near the start")
 
 	ann.pos = w.map.spring + Vector2(0, 20)
 	bob.pos = ann.pos + Vector2(20, 0)
@@ -318,20 +318,20 @@ func _run() -> void:
 	sim(T.FIST.wind + 0.05)
 	check(ann.hp == 100.0, "fists can't reach 70 units")
 	sim(1.0)
-	bob.slots[1] = {"type": "stick", "born": 0.0}
+	bob.slots[1] = {"type": "branch", "born": 0.0}
 	w._on_cmd(99, "slot", 1)
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
-	sim(T.WEAPONS.stick.wind + 0.05)
-	check(near(ann.hp, 100.0 - T.WEAPONS.stick.damage), "a stick reaches further and hits harder")
+	sim(T.WEAPONS.branch.wind + 0.05)
+	check(near(ann.hp, 100.0 - T.WEAPONS.branch.damage), "a branch reaches further and hits harder")
 	sim(1.0)   # let the swing finish
 	bob.slots[1] = null
 	bob.sel = 0
 	bob.slots[0] = {"type": "can", "born": 0.0}
 	check(w._weapon(bob).label == "Fists", "any other held item fights like a fist")
-	bob.slots[0] = {"type": "rock", "born": 0.0}
+	bob.slots[0] = {"type": "stone", "born": 0.0}
 	w._on_cmd(99, "slot", 0)
-	check(bob.act == "", "a rock can't be eaten")
+	check(bob.act == "", "a stone can't be eaten")
 	await _slot_checks(ann, bob)
 
 	fresh(ann, bob)   # stamina: a hungry fighter has less of it, and an empty one can't strike
@@ -588,6 +588,7 @@ func _run() -> void:
 	await process_frame
 	await load("res://tests/materials_checks.gd").new().run(self)
 	load("res://tests/food_checks.gd").new().run(self)
+	await load("res://tests/feedback_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 

@@ -13,7 +13,7 @@ The same picture is used on the ground, in the survivor's hand and in the item s
 | `art/materials/palm_leaf.png` | 16x16 | one palm frond | beside a palm trunk |
 | `art/materials/vine.png` | 16x16 | a few hanging vine strands with small leaves | at the foot of forest trees |
 | `art/materials/moss.png` | 16x16 | a soft clump of moss | on rocks and tree roots |
-| `art/materials/dry_grass.png` | 16x16 | a tied tuft of yellow grass (must stand out from green tufts) | at the top of beaches, by the volcano |
+| `art/materials/dry_grass.png` | 16x16 | a rust-brown tuft with pale seed heads on a dark patch (must stand out from sand and from green tufts) | at the top of beaches, by the volcano |
 
 ## Cooked fish
 | File | Size (px) | What it shows | How it is seen |
@@ -34,13 +34,28 @@ Berry patches, the planned drinking spots and fished-out water. The middle of th
 | `art/spots/fish_empty.png` | 32x16 | still water, no bubbles | a fished-out spot |
 
 ## Builds
-The bottom middle of the file is where it stands. An unfinished outline is the same picture, faded, with a ring or square round it.
+The bottom middle of the file is where it stands.
 
 | File | Size (px) | What it shows | How it is seen |
 |---|---|---|---|
 | `art/builds/campfire_lit.png` | 24x24 | ring of stones, crossed branches, flames | burning; the game adds the warm glow itself |
 | `art/builds/campfire_out.png` | 24x24 | the same ring with ash and charred wood | after the wood runs out |
-| `art/builds/leaf_stash.png` | 24x20 | a small box covered with palm leaves | the owner's name and item count are written above it |
+| `art/builds/leaf_stash.png` | 24x20 | a small box covered with palm leaves | the owner and item count show in the prompt when you stand by it |
 | `art/builds/leaf_wall.png` | 16x24 | one section of woven leaf wall between two branch posts | repeated side by side and one behind another, so its left and right edges must join; it stands on a square 16 px wide |
+
+## Unfinished builds
+While a build is being filled, the game draws a faint outline and then one picture for each material already put in, stacked in the order below (first is at the back). Each file is the same size as the finished picture and lines up with it.
+
+| Files in `art/builds/` | Size (px) | What each shows |
+|---|---|---|
+| `campfire_outline.png`, `leaf_stash_outline.png`, `leaf_wall_outline.png` | as the build | a thin pale line where every part will go |
+| `campfire_part_stone_1.png`, `campfire_part_stone_2.png` | 24x24 | left half, right half of the stone ring |
+| `campfire_part_branch_1.png`, `campfire_part_branch_2.png` | 24x24 | one log, the crossing log |
+| `campfire_part_dry_grass_1.png` | 24x24 | a tuft of dry grass in the middle |
+| `leaf_stash_part_palm_leaf_1.png`, `leaf_stash_part_palm_leaf_2.png` | 24x20 | left half, right half of the stash |
+| `leaf_wall_part_palm_leaf_1.png` | 16x24 | the woven leaves |
+| `leaf_wall_part_branch_1.png`, `leaf_wall_part_branch_2.png` | 16x24 | left post, right post |
+| `leaf_wall_part_vine_1.png` | 16x24 | the vine that ties it |
+| `leaf_wall_part_moss_1.png` | 16x24 | moss stuffed in the gaps |
 
 The wind, firelight flicker and shadows are not part of the files. A file of another size also works (it is drawn at the same 2 units per pixel), but check the wall still joins up.
