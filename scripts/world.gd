@@ -295,7 +295,7 @@ func srv_input(dir: Vector2, aim: Vector2) -> void:
 	if not p.is_empty():
 		p.input = dir.limit_length(1.0)
 		if aim.length() > 0.1:
-			p.aim = aim.normalized()
+			_set_aim(p, aim.normalized())
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -815,9 +815,13 @@ func _simulate(dt: float) -> void:
 func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 	if not p.has("cs"):
 		_combat_init(p)
+	if not p.down:   # time without a fight: after enough of it, the time to be saved is the long one again
+		p.calm_t += dt
+		if p.calm_t >= T.BLEED_CALM:
+			p.downs = 0
 	if p.down:   # bleeding out keeps ticking even if the player left (no escaping by logging off)
 		p.down_t += dt
-		if p.down_t >= T.BLEED_OUT:
+		if p.down_t >= bleed_time(p):
 			_die(p, "bled out")
 			return
 	if p.asleep:   # offline: hungry and thirsty at a third of the speed, never below the floor, never fatal
@@ -1899,7 +1903,8 @@ func _combat_defaults() -> Dictionary:
 		"stam": T.STAM_MAX, "stam_wait": 0.0, "aim": Vector2(1, 0), "step_dir": Vector2.ZERO,
 		"buf": "", "buf_t": 0.0,
 		"sel": 0, "swing_item": "",
-		"down": false, "down_t": 0.0, "down_by": "", "immune_from": "", "immune_t": 0.0,
+		"down": false, "down_t": 0.0, "down_by": "", "downs": 0, "bleed": T.BLEED_OUT[0], "calm_t": 0.0,
+		"want_aim": Vector2.ZERO,
 	}
 
 
@@ -1916,6 +1921,11 @@ func _weapon(p: Dictionary) -> Dictionary:
 	return T.WEAPONS.get(_fight_item(p), T.FIST)
 
 
+## "2-5 / 6-10": quick and heavy damage.
+static func damage_text(w: Dictionary) -> String:
+	return "%d-%d / %d-%d" % [w.quick[0], w.quick[1], w.heavy[0], w.heavy[1]]
+
+
 ## 1.0 when well fed and watered, down to 0 when starving or parched.
 func _need_factor(p: Dictionary) -> float:
 	return clampf(minf(p.hunger, p.thirst) / T.STAM_NEED_FULL, 0.0, 1.0)
@@ -1923,6 +1933,28 @@ func _need_factor(p: Dictionary) -> float:
 
 func _stam_cap(p: Dictionary) -> float:
 	return T.STAM_MAX * lerpf(T.STAM_HUNGRY_FLOOR, 1.0, _need_factor(p))
+
+
+## How much of the front the shield covers, in degrees.
+func guard_arc(_p: Dictionary) -> float:
+	return T.GUARD_ARC
+
+
+## How fast you can turn while guarding, in degrees a second.
+func guard_turn(_p: Dictionary) -> float:
+	return T.GUARD_TURN
+
+
+## Seconds this survivor has to be saved, now that they are down.
+func bleed_time(p: Dictionary) -> float:
+	return float(p.get("bleed", T.BLEED_OUT[0]))
+
+
+## Where the player points. A raised shield follows it at its own speed (_tick_combat); anything else at once.
+func _set_aim(p: Dictionary, aim: Vector2) -> void:
+	p["want_aim"] = aim
+	if p.get("cs", "") != "guard":
+		p.aim = aim
 
 
 func _move_mult(p: Dictionary) -> float:
@@ -1943,6 +1975,14 @@ func _enter(p: Dictionary, state: String, secs: float) -> void:
 	p.cs = state
 	p.cs_t = 0.0
 	p.cs_len = secs
+	if state != "guard":
+		_face_wanted(p)
+
+
+## Out of a guard you face where you point again.
+func _face_wanted(p: Dictionary) -> void:
+	if p.get("want_aim", Vector2.ZERO) != Vector2.ZERO:
+		p.aim = p.want_aim
 
 
 func _spend(p: Dictionary, amount: float) -> void:
@@ -1958,7 +1998,6 @@ func _fx(kind: String, pos: Vector2, n := 0) -> void:
 func _tick_combat(p: Dictionary, dt: float) -> void:
 	p.guard_t += dt
 	p.guard_cd = maxf(0.0, p.guard_cd - dt)
-	p.immune_t = maxf(0.0, p.immune_t - dt)
 	p.buf_t -= dt
 	if p.buf_t <= 0.0:
 		p.buf = ""
@@ -1998,6 +2037,9 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 		"guard":
 			if not p.want_guard:
 				_lower_guard(p)
+			elif p.want_aim != Vector2.ZERO:
+				var most := deg_to_rad(guard_turn(p)) * dt
+				p.aim = p.aim.rotated(clampf(p.aim.angle_to(p.want_aim), -most, most))
 	if p.cs == "":
 		if p.buf == "strike":
 			p.buf = ""
@@ -2018,6 +2060,7 @@ func _raise_guard(p: Dictionary) -> void:
 func _lower_guard(p: Dictionary) -> void:
 	p.cs = ""
 	p.guard_cd = T.GUARD_RELOWER
+	_face_wanted(p)
 
 
 func _press_strike(p: Dictionary) -> void:
@@ -2062,7 +2105,7 @@ func _resolve_strike(p: Dictionary) -> void:
 	var w := _weapon(p)
 	var heavy: bool = p.heavy
 	var reach: float = w.reach
-	var dmg: float = w.damage * (T.HEAVY_DAMAGE_MULT if heavy else 1.0)
+	var range_: Array = w.heavy if heavy else w.quick
 	_enter(p, "recover", w.recover * (T.HEAVY_RECOVER_MULT if heavy else 1.0))
 	p.swing = 0.2
 	var aim: Vector2 = p.aim
@@ -2077,7 +2120,9 @@ func _resolve_strike(p: Dictionary) -> void:
 		if d > 8.0 and absf(aim.angle_to(v)) > deg_to_rad(w.arc) * 0.5:
 			continue
 		any = true
-		_land(p, q, dmg, heavy)
+		p.calm_t = 0.0
+		q.calm_t = 0.0
+		_land(p, q, float(randi_range(range_[0], range_[1])), heavy)
 	if not any:
 		_fx("miss", p.pos + aim * reach * 0.8)
 
@@ -2093,12 +2138,8 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
 	if t.cs == "step" and t.cs_t < T.STEP_IFRAMES:
 		_fx("dodge", spot)
 		return
-	if t.immune_t > 0.0 and t.immune_from == a.name:
-		_fx("immune", spot)
-		_tell(a, "%s was just revived: you can't hurt them for a while." % t.name)
-		return
 	var facing: float = t.aim.dot(dir)
-	if t.cs == "guard" and absf(t.aim.angle_to(dir)) <= deg_to_rad(T.GUARD_ARC) * 0.5:
+	if t.cs == "guard" and absf(t.aim.angle_to(dir)) <= deg_to_rad(guard_arc(t)) * 0.5:
 		if not heavy and t.guard_t <= T.PARRY_WINDOW:
 			_enter(a, "stagger", T.PARRY_STAGGER)   # parry: the attacker is staggered
 			a.want_strike = false
@@ -2144,6 +2185,9 @@ func _down(t: Dictionary, a: Dictionary) -> void:
 	t.down = true
 	t.down_t = 0.0
 	t.down_by = a.name
+	t.bleed = T.BLEED_OUT[mini(t.downs, T.BLEED_OUT.size() - 1)]
+	t.downs += 1
+	t.calm_t = 0.0
 	t.cs = ""
 	t.act = ""
 	t.want_strike = false
@@ -2151,7 +2195,7 @@ func _down(t: Dictionary, a: Dictionary) -> void:
 	t.buf = ""
 	t.input = Vector2.ZERO
 	_fx("down", t.pos)
-	_tell(t, "You're down! Bleeding out in %d s unless someone helps you." % int(T.BLEED_OUT))
+	_tell(t, "You're down! Bleeding out in %d s unless someone helps you." % int(bleed_time(t)))
 	_tell(a, "You knocked %s down. [E] rob  [C] revive  [X] finish off" % t.name)
 	_tell_near(t, "%s was knocked down by %s." % [t.name, a.name])
 	print("[mi] down %s by %s" % [t.name, a.name])
@@ -2192,9 +2236,8 @@ func _finish_downed(p: Dictionary, kind: String, t: Dictionary, slot: int) -> vo
 			q.hp = T.REVIVE_HP
 			q.stam = T.STAM_MAX * T.REVIVE_STAM_FRAC
 			q.cs = ""
-			q.immune_from = q.down_by   # whoever knocked them down can't hurt them for a while
-			q.immune_t = T.REVIVE_IMMUNITY
-			_tell(q, "%s revived you. %s can't hurt you for a while." % [p.name, q.down_by])
+			q.calm_t = 0.0
+			_tell(q, "%s revived you." % p.name)
 			_tell(p, "You revived %s." % q.name)
 			print("[mi] revive %s by %s" % [q.name, p.name])
 		"finish":
@@ -2252,7 +2295,7 @@ func _physics_process(dt: float) -> void:
 		var me := _player_of(1)
 		if not me.is_empty():
 			me.input = dir
-			me.aim = my_aim
+			_set_aim(me, my_aim)
 	elif my_name != "":
 		send_timer -= dt
 		if dir != last_dir or send_timer <= 0 or (my_aim.distance_to(last_aim) > 0.08 and send_timer <= 0.1):
@@ -2932,7 +2975,7 @@ func _draw_combat(p: Dictionary, at: Vector2) -> void:
 				var bk: float = (p.cs_t - T.HEAVY_HOLD) / 0.3
 				draw_arc(at + Vector2(0, -18), 14.0 + bk * 40.0, 0.0, TAU, 24, Color(1.0, 0.45, 0.2, 1.0 - bk), 4.0)
 		"guard":
-			var half := deg_to_rad(T.GUARD_ARC) * 0.5
+			var half := deg_to_rad(guard_arc(p)) * 0.5
 			var ready: bool = p.guard_t <= T.PARRY_WINDOW   # bright while a hit would be a parry
 			draw_arc(c, 26.0, a0 - half, a0 + half, 14, Color(1, 0.95, 0.5, 0.95) if ready else Color(0.45, 0.75, 1.0, 0.85), 5.0)
 		"step":
@@ -2980,7 +3023,7 @@ func _draw_overlay() -> void:
 			var bw := 40.0
 			var br := Rect2(head + Vector2(-bw / 2, -22), Vector2(bw, 6))
 			Art.round_rect(ci, br.grow(1.5), Color(0, 0, 0, 0.5), 4)
-			Art.round_rect(ci, Rect2(br.position, Vector2(bw * clampf(1.0 - p.down_t / T.BLEED_OUT, 0, 1), 6)), Color("ff3b30"), 3)
+			Art.round_rect(ci, Rect2(br.position, Vector2(bw * clampf(1.0 - p.down_t / bleed_time(p), 0, 1), 6)), Color("ff3b30"), 3)
 			Art.text(ci, head + Vector2(0, -26), "bleeding out", 9, Color("ffb4ab"))
 		if p.act != "":
 			var w := 40.0
@@ -3168,7 +3211,7 @@ func _draw_hud() -> void:
 	hud.draw_line(Vector2(cap_x, 104), Vector2(cap_x, 120), Color(1, 1, 1, 0.8), 2.0)
 	if me.down:
 		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3), "YOU'RE DOWN", 34, Color("ff5d73"), Color(0, 0, 0, 0.6))
-		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3 + 30), "Bleeding out in %d s. Someone can revive you, rob you or finish you off." % maxi(0, int(ceil(T.BLEED_OUT - me.down_t))), 16, Color.WHITE, Color(0, 0, 0, 0.6))
+		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3 + 30), "Bleeding out in %d s. Someone can revive you, rob you or finish you off." % maxi(0, int(ceil(bleed_time(me) - me.down_t))), 16, Color.WHITE, Color(0, 0, 0, 0.6))
 
 	# clock & speed
 	var hours: float = fmod(S.time, T.DAY) / 3600.0
@@ -3211,7 +3254,7 @@ func _draw_hud() -> void:
 		_draw_test_hud(me, size)
 	if fight_until > clock:
 		var wp := _weapon(me)
-		_pill(hud, Vector2(mid, base.y - 22), "Fighting with: %s (reach %d, wind-up %.2f s, hit %d)" % [wp.label, int(wp.reach), wp.wind, int(wp.damage)], 11, Color.WHITE)
+		_pill(hud, Vector2(mid, base.y - 22), "Fighting with: %s (reach %d, wind-up %.2f s, hit %s)" % [wp.label, int(wp.reach), wp.wind, damage_text(wp)], 11, Color.WHITE)
 
 	if build_mode != "":
 		_draw_build_menu(size)

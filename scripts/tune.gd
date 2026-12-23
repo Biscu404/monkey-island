@@ -210,14 +210,14 @@ const STASH_GAP := 70.0             # min distance from other props
 # (and the player who stepped gets a long free hit on a missed heavy). All times in real seconds.
 # You fight with the selected slot's item if it is listed in WEAPONS, else with your fists. reach = world units from
 # your feet, arc = degrees of the swing (centred on where you aim), wind = visible wind-up before
-# the hit lands, recover = time after the hit before you can act again, damage = HP (bars go 0..100).
-const FIST := {"label": "Fists", "reach": 32.0, "arc": 100.0, "wind": 0.30, "recover": 0.35, "damage": 20.0}
+# the hit lands, recover = time after the hit before you can act again.
+# quick / heavy = the smallest and biggest damage of that hit: every hit rolls a whole number in between (health is 100).
+const FIST := {"label": "Fists", "reach": 32.0, "arc": 100.0, "wind": 0.30, "recover": 0.35, "quick": [2, 5], "heavy": [6, 10]}
 const WEAPONS := {
-	"branch": {"label": "Branch", "reach": 78.0, "arc": 70.0, "wind": 0.40, "recover": 0.40, "damage": 26.0},
-	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.65, "recover": 0.60, "damage": 42.0},
-	# a little better than a branch, and clearly not twice as good
-	"stone_axe": {"label": "Stone axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "damage": 32.0},
-	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "damage": 34.0},
+	"branch": {"label": "Branch", "reach": 66.0, "arc": 70.0, "wind": 0.40, "recover": 0.40, "quick": [4, 6], "heavy": [8, 12]},
+	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.65, "recover": 0.60, "quick": [5, 7], "heavy": [10, 14]},
+	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [8, 11], "heavy": [16, 22]},
+	"stone_axe": {"label": "Stone axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [10, 14], "heavy": [20, 28]},
 }
 # Strike button: tap = light (lands after the weapon's wind-up, or when you let go if you held a bit longer).
 # Hold it HEAVY_HOLD seconds and the strike charges into a heavy (red, "HEAVY!" pop). Let go to swing it
@@ -226,7 +226,6 @@ const HEAVY_HOLD := 0.60
 const HEAVY_RELEASE_WIND := 0.70
 const HEAVY_MAX_HOLD := 1.60
 const HEAVY_RECOVER_MULT := 1.5
-const HEAVY_DAMAGE_MULT := 1.5
 const BACK_MULT := 1.5              # hit from behind (more than ~110 degrees off their aim)
 const BACK_DOT := -0.35
 const KNOCKBACK := 36.0
@@ -235,7 +234,9 @@ const HURT_FLASH := 0.5            # seconds a hit survivor stays red
 const BLOCK_PUSH := 10.0
 const HIT_STUN := 0.30              # a hit interrupts a wind-up and staggers this long
 const HEAVY_HIT_STUN := 0.5
-const GUARD_ARC := 140.0            # guard covers this many degrees in front; hits from the sides/back ignore it
+# The shield. Both are the base numbers a later Defence skill can improve (world.guard_arc / world.guard_turn).
+const GUARD_ARC := 90.0             # guard covers this many degrees in front; hits from the sides/back ignore it
+const GUARD_TURN := 150.0           # degrees a second you can turn while guarding (without it you turn at once)
 const PARRY_WINDOW := 0.45          # guard raised less than this long ago when a light hit lands = parry (the shield is yellow, then blue)
 const GUARD_RELOWER := 0.4          # after lowering the guard you can't raise it again for this long (no parry spam)
 const PARRY_STAGGER := 1.0          # the parried attacker can't act this long
@@ -262,13 +263,13 @@ const STAM_REGEN_DELAY := 0.9
 const STAM_NEED_FULL := 50.0        # food and water at/above this = full stamina
 const STAM_HUNGRY_FLOOR := 0.4      # stamina cap (and regen speed floor of 0.5x) when food or water is at 0
 # Knockout: 0 HP in a fight = downed (not dead).
-const BLEED_OUT := 90.0             # real seconds until a downed survivor dies if nobody acts
+const BLEED_OUT := [90.0, 60.0, 30.0]   # real seconds to be saved: the first time down, the second, the third and later
+const BLEED_CALM := 600.0           # real seconds without a fight and it starts over at the first number
 const REVIVE_TIME := 4.0
 const FINISH_TIME := 3.0
 const TIME_ROB := 1.0
 const REVIVE_HP := 30.0
 const REVIVE_STAM_FRAC := 0.5
-const REVIVE_IMMUNITY := 600.0      # real seconds the revived survivor can't be hurt by whoever downed them
 const FX_TTL := 0.8                 # how long a hit/miss/block/parry marker stays in snapshots
 
 # --- Map ------------------------------------------------------------------------

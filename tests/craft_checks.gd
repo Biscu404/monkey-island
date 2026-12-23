@@ -183,8 +183,7 @@ func _tools() -> void:
 		check(_item(k).uses == (60 if k == "flint_axe" else 30), "%s lasts %d uses" % [k, T.TOOLS[k].uses])
 	check(T.TOOLS.flint_axe.chop * 2.0 == T.TOOLS.stone_axe.chop and T.TOOLS.stone_axe.chop == 15.0, "a flint axe cuts twice as fast")
 	for k in ["stone_axe", "flint_axe"]:
-		var dps := func(x: Dictionary) -> float: return x.damage / (x.wind + x.recover)
-		check(dps.call(T.WEAPONS[k]) > dps.call(T.WEAPONS.branch) and dps.call(T.WEAPONS[k]) < 1.5 * dps.call(T.WEAPONS.branch), "%s is a little better than a branch in a fight" % k)
+		check(T.WEAPONS[k].quick[0] > T.WEAPONS.stone.quick[1] and T.WEAPONS[k].heavy[0] > T.WEAPONS.stone.heavy[1], "%s hits harder than a stone" % k)
 		ann.slots = [_item(k), null]
 		check(w._weapon(ann).label == T.ITEMS[k].label, "a selected %s is what you fight with" % k)
 	ann.slots = [_item("fishing_rod"), null]
