@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 19                # 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 20                # 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -81,6 +81,8 @@ const ITEMS := {
 	"plank": {"label": "Plank", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	# coconut leftovers, fire and clay
 	"shell": {"label": "Coconut shell", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"empty_can": {"label": "Empty can", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"cutlass": {"label": "Old fire axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"shell_water": {"label": "Shell of water", "food": 0.0, "water": 25.0, "spoil_days": 0.0},
 	"husk": {"label": "Husk", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"tinder": {"label": "Tinder", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
@@ -100,6 +102,7 @@ const ITEMS := {
 }
 # What the card says an item is for, when you point at it.
 const ITEM_USE := {
+	"empty_can": "Two on a rope make an alarm.", "cutlass": "Still sharp.",
 	"coconut": "Drag a stone onto it to crack it.", "berries": "A small snack.", "can": "A good meal that never rots.",
 	"bottle": "Water you can carry.", "half_coconut": "A bite and a sip. Leaves a shell and husk.",
 	"shell": "Fill it at a drinking spot.", "shell_water": "Two drinks, then it cracks. Puts out fires.",
@@ -114,7 +117,7 @@ const ITEM_USE := {
 	"palm_leaf": "Stashes, leaf walls and fibre.", "vine": "Leaf walls and fibre.", "moss": "Leaf walls.",
 	"dry_grass": "Campfires, torches, tinder.", "flint": "The flint axe. Drag it onto a branch: a pen.", "log": "Planks, crafting table, log walls.",
 	"resin": "Chests, torches. Lets a log wall burn.", "fibre": "Rope, tools and the crafting table.",
-	"rope": "Log walls, chests, the stone axe.", "plank": "Chests.",
+	"rope": "Walls, alarms, bridges. Ties up the knocked down.", "plank": "Chests and plank tiles.",
 	"stone_axe": "The strong axe: fells small trees fast.", "flint_axe": "A simple axe: fells small trees.",
 	"fishing_rod": "Fishing.",
 }
@@ -196,6 +199,28 @@ const MAT_RULES := [
 	{"item": "dry_grass", "salt": 70, "grid": 180.0, "ground": ["grass", "sand"], "near": "volcano", "within": 500.0, "chance": 0.4},
 ]
 
+# --- Tying up (rope on a knocked-down survivor) ---------------------------------
+const TIE_SECS := 90.0              # real seconds until the knots give by themselves
+const TIE_AGAIN := 120.0            # once free, nobody can tie you again for this long
+const TIME_TIE := 2.0
+const TIME_CUT := 3.0               # cutting somebody loose
+# --- Rattle alarms: rope between two points -------------------------------------
+const ALARMS := {
+	"shell": {"rattles": 1, "range": 600.0, "sound": "shells rattling", "fx": "rattle"},
+	"can": {"rattles": 4, "range": 1100.0, "sound": "cans clanking", "fx": "clank"},
+}
+const ALARM_MIN := 40.0             # shortest and longest rope (world units)
+const ALARM_MAX := 192.0
+const ALARM_AGAIN := 1.5            # seconds before the same rope can rattle again
+const ALARM_PER_PLAYER := 4
+const TIME_ALARM := 3.0             # setting it again
+# --- Plank tiles and bridges (a tile is one WALL_SIZE square) -------------------
+const BRIDGE_SPAN := 6              # water tiles in a row without a support
+const DECK_FOOT := 6.0              # a tile is "under your feet" this far past its edge
+const TIME_BREAK_PLANK := 20.0      # slow and loud
+const TIME_BREAK_SUPPORT := 40.0
+const BRIDGE_NOISE_RANGE := 1200.0
+
 # --- Building -------------------------------------------------------------------
 # Choose, place the outline, then bring the materials. Whoever places the outline pays the points.
 # "makes" = an item recipe: the finished blueprint becomes that many of the item, lying there to pick up.
@@ -216,6 +241,11 @@ const BUILDS := {
 	"fishing_rod": {"label": "Fishing rod", "points": 1, "cost": {"branch": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
 	"torch": {"label": "Torch", "points": 1, "cost": {"branch": 1, "resin": 1, "dry_grass": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
 	"sign": {"label": "Sign", "use": "Draw on it with a dipped pen.", "points": 1, "cost": {"plank": 2}, "gap": 40.0, "breakable": true},
+	# deck = laid on a square (scripts/bridge.gd). line = strung between two points (scripts/traps.gd)
+	"plank_tile": {"label": "Plank tile", "use": "A floor on land, a bridge over water.", "points": 1, "cost": {"plank": 2, "rope": 1}, "gap": 0.0, "breakable": true, "deck": 1, "break": TIME_BREAK_PLANK},
+	"bridge_support": {"label": "Bridge support", "use": "Holds a bridge: one on each bank, one in the water.", "points": 2, "cost": {"log": 4, "stone": 4, "rope": 2}, "gap": 0.0, "breakable": true, "deck": 2, "break": TIME_BREAK_SUPPORT},
+	"shell_alarm": {"label": "Shell alarm", "use": "Rattles once when someone walks through.", "points": 1, "cost": {"rope": 1, "shell": 2}, "gap": 0.0, "breakable": true, "line": "shell"},
+	"can_alarm": {"label": "Can alarm", "use": "Clanks four times, loud.", "points": 1, "cost": {"rope": 1, "empty_can": 2}, "gap": 0.0, "breakable": true, "line": "can"},
 }
 # Two sets of prices, picked for the whole island in the debug menu. The costs above are A (cheap, the default);
 # B replaces these ones. A blueprint keeps the price it was placed with.
@@ -325,6 +355,8 @@ const WEAPONS := {
 	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.65, "recover": 0.60, "quick": [5, 7], "heavy": [10, 14]},
 	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [8, 11], "heavy": [16, 22]},
 	"stone_axe": {"label": "Stone axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [10, 14], "heavy": [20, 28]},
+	# one on the whole island, lying on the islet. The game never speaks of it.
+	"cutlass": {"label": "Old fire axe", "reach": 76.0, "arc": 100.0, "wind": 0.38, "recover": 0.40, "quick": [16, 20], "heavy": [30, 40]},
 }
 # Strike button: tap = light (lands after the weapon's wind-up, or when you let go if you held a bit longer).
 # Hold it HEAVY_HOLD seconds and the strike charges into a heavy (red, "HEAVY!" pop). Let go to swing it

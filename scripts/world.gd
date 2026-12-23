@@ -17,6 +17,8 @@ const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
 const Fire = preload("res://scripts/fire.gd")
 const Drawing = preload("res://scripts/drawing.gd")
+const Bridge = preload("res://scripts/bridge.gd")
+const Traps = preload("res://scripts/traps.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 
 const SAVE_PATH := "user://island.save"
@@ -37,6 +39,8 @@ var is_admin := false   # may change the island's time speed (T)
 var admins := []        # host only: names allowed to change the time speed (server/admins.txt)
 
 var S := {}             # the whole game state (host: authoritative, client: last snapshot)
+var deck := {}          # square -> what is laid there (bridge.gd). Host: S.deck. Never in a snapshot
+var line_from := Vector2.INF   # client: the first end of the alarm being strung
 var peer_names := {}    # host only: peer id -> player name
 var respawn_at := {}    # host only: player name -> real ms when they may start a new survivor
 var keys := {}          # host only: player name -> secret key (kept out of the snapshots)
@@ -107,6 +111,7 @@ var glow_tex: GradientTexture2D
 const BUILD_GROUPS := [   # B: what you can make anywhere
 	["Buildings", ["campfire", "leaf_stash", "leaf_wall", "crafting_table", "log_wall", "chest", "sign"]],
 	["Items", ["fibre", "flint_axe", "fishing_rod", "torch"]],
+	["Bridges and alarms", ["plank_tile", "bridge_support", "shell_alarm", "can_alarm"]],
 ]
 const TABLE_GROUPS := [["Crafting table", ["plank", "rope", "stone_axe"]]]   # E at a table
 var menu_table := false   # client: the menu open is the crafting table's
@@ -297,6 +302,7 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 		cl_kick.rpc_id(id, "You died. You can start a new survivor in %d s." % maxi(left, 1))
 		return
 	cl_welcome.rpc_id(id, nm, _is_admin(nm))
+	cl_deck.rpc_id(id, deck_packed())
 	points_sent.erase(id)   # tell them their balance with the next snapshot
 	print("[mi] ", nm, " joined (peer ", id, ")")
 
@@ -332,6 +338,7 @@ func cl_state(packed: PackedByteArray) -> void:
 		_use_island(state.get("island", "big"))
 	S = state
 	map.decor.cut = S.get("cut", {})
+	map.deck = deck
 
 
 ## A client draws and names the same island the host is on.
@@ -341,8 +348,48 @@ func _use_island(which: String) -> void:
 		return
 	map.decor.finish()
 	map = IslandMap.get_map(which)
+	map.deck = deck
+	_wet.clear()
 	map.build_overview()
 	map.decor.cut = S.get("cut", {})
+
+
+## The whole deck, as x, y, kind triples: sent once, to someone who has just joined.
+@rpc("authority", "call_remote", "reliable")
+func cl_deck(packed: PackedInt32Array) -> void:
+	deck.clear()
+	for i in range(0, packed.size(), 3):
+		deck[Vector2i(packed[i], packed[i + 1])] = packed[i + 2]
+	if not deck.is_empty():
+		print("[mi] bridges and floors: %d squares" % deck.size())
+
+
+## One square laid (kind) or taken up (0).
+@rpc("authority", "call_remote", "reliable")
+func cl_deck_change(c: Vector2i, kind: int) -> void:
+	if kind == 0:
+		deck.erase(c)
+	else:
+		deck[c] = kind
+
+
+func deck_packed() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for c in deck:
+		out.append_array([c.x, c.y, deck[c]])
+	return out
+
+
+func _send_deck(c: Vector2i, kind: int) -> void:
+	if is_inside_tree() and multiplayer.get_peers().size() > 0:
+		cl_deck_change.rpc(c, kind)
+
+
+## What goes to the players 20 times a second: everything but the deck.
+func snapshot() -> PackedByteArray:
+	var out := S.duplicate()
+	out.erase("deck")
+	return var_to_bytes(out).compress(FileAccess.COMPRESSION_DEFLATE)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -415,7 +462,7 @@ func srv_teleport(at: Vector2) -> void:
 
 func _on_teleport(peer: int, at: Vector2) -> void:
 	var p := _player_of(peer)
-	if p.is_empty() or p.asleep or p.down or not at.is_finite():
+	if p.is_empty() or p.asleep or p.down or Traps.tied(p) or not at.is_finite():
 		return
 	if not _may_cheat(p, peer, "Only an island admin can teleport."):
 		return
@@ -477,6 +524,8 @@ func _new_world() -> Dictionary:
 		"fx": [],
 		"builds": [],         # outlines, campfires and walls (finished stashes are in "stashes")
 		"bags": {},           # wreck bags already searched (name -> true)
+		"deck": {},           # plank tiles and bridge supports, by square (bridge.gd)
+		"alarms": [],         # finished rattle alarms (traps.gd)
 		"picked": {},         # material spot (Vector2i) -> world time it was picked
 		"cut": {},            # small tree (Vector2i of its foot) -> world time it was felled
 		"prices": "A",        # which set of building costs (T.PRICES_B)
@@ -497,6 +546,17 @@ func _load_or_new() -> void:
 ## What every island needs after it is made or loaded.
 func _fresh_island() -> void:
 	S["island"] = island_id
+	deck = S.deck
+	map.deck = deck
+	if is_inside_tree() and multiplayer.get_peers().size() > 0:   # a reset island: everyone starts its deck again
+		cl_deck.rpc(deck_packed())
+	if not S.get("prize_made", false) and not map.islet.is_empty():   # one, once, ever
+		var middle := Vector2.ZERO
+		for at in map.islet.poly:
+			middle += at / map.islet.poly.size()
+		S.ground.append({"id": S.next_id, "pos": map.near_walkable(middle), "item": {"type": "cutlass", "born": 0.0}})
+		S.next_id += 1
+		S["prize_made"] = true
 	_fill_new_spots()
 	if not S.get("weapons_seeded", false):   # new island, or an old one that never had weapons
 		for th in map.things:
@@ -550,7 +610,7 @@ func _load_save() -> void:
 		points = S.get("points", {})
 		S.erase("points")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "stock", "prices", "bags"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "stock", "prices", "bags", "deck", "alarms"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		for b in S.builds:   # blueprints from before they remembered their own price
@@ -841,7 +901,10 @@ func _simulate(dt: float) -> void:
 	S.time += gdt
 	_advance_points(gdt)   # refills follow the time speed, like everything else
 	for p in S.players.values():
+		var was: Vector2 = p.pos
 		_tick_player(p, dt, gdt)
+		if p.pos != was:
+			Traps.walked(self, was, p.pos)
 	for f in S.fx:
 		f.ttl -= dt
 	S.fx = S.fx.filter(func(f): return f.ttl > 0.0)
@@ -857,7 +920,7 @@ func _simulate(dt: float) -> void:
 	if snap_timer <= 0:
 		snap_timer = 1.0 / T.SNAPSHOT_HZ
 		if multiplayer.get_peers().size() > 0:
-			cl_state.rpc(var_to_bytes(S).compress(FileAccess.COMPRESSION_DEFLATE))
+			cl_state.rpc(snapshot())
 		_send_points()
 	save_timer += dt
 	if save_timer > T.SAVE_EVERY:
@@ -877,6 +940,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		if p.down_t >= bleed_time(p):
 			_die(p, "bled out")
 			return
+	Traps.tick(self, p, dt)
 	if p.asleep:   # offline: hungry and thirsty at a third of the speed, never below the floor, never fatal
 		var k := T.OFFLINE_RATE / T.DAY * gdt
 		p.hunger = maxf(minf(p.hunger, T.OFFLINE_FLOOR), p.hunger - T.HUNGER_PER_DAY * k)
@@ -888,7 +952,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		Debug.dummy_tick(self, p, dt)
 	_tick_combat(p, dt)
 	var dir: Vector2 = p.input
-	if p.down or p.cs == "step":
+	if p.down or p.cs == "step" or Traps.tied(p):
 		dir = Vector2.ZERO
 	var walking := dir.length() > 0.1
 	if walking:
@@ -902,7 +966,8 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		_tell(p, "You walked away from the water.")
 	if p.act != "" and (not walking or p.act == "fish"):
 		if p.act == "break":
-			_break_noise(p, dt)
+			if not _break_noise(p, dt):
+				return
 		elif p.act == "chop":
 			_chop_noise(p, dt)
 		p.act_t += dt
@@ -1071,6 +1136,8 @@ func _spoil() -> void:
 
 ## A tree never comes back on top of a survivor or anything built: it waits until the stump is free.
 func _room_to_grow(at: Vector2) -> bool:
+	if deck.has(Bridge.cell(at)):
+		return false
 	for list in [S.players.values(), S.builds, S.stashes]:
 		for e in list:
 			if at.distance_to(e.pos) < T.TREE_ROOM:
@@ -1218,15 +1285,19 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 			return picked
 	var best := {}
 	var bd: float = T.INTERACT_RANGE
-	for q in S.players.values():   # a downed survivor can be robbed
-		if q.name != me_name and q.get("down", false):
+	for q in S.players.values():   # a downed or tied survivor can be robbed
+		if q.name != me_name and (q.get("down", false) or Traps.tied(q)):
 			var d := pos.distance_to(q.pos)
 			if d < bd:
 				bd = d
 				best = {"kind": "downed", "id": 0, "name": q.name}
+	var litter := {}   # an empty can at your feet only when there is nothing else there
 	for g in S.ground:
 		var d := pos.distance_to(g.pos)
-		if d < bd:
+		if g.item.type == "empty_can":
+			if d < T.INTERACT_RANGE:
+				litter = {"kind": "ground", "id": g.id}
+		elif d < bd:
 			bd = d
 			best = {"kind": "ground", "id": g.id}
 	for st in S.stashes:
@@ -1251,6 +1322,11 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		if best.is_empty() or d < bd:
 			bd = d
 			best = {"kind": "build", "id": b.id}
+	for e in S.get("alarms", []):   # only one with something to do to it, so a rope never gets in the way
+		var d := Traps.distance(e, pos)
+		if d < bd and not me.is_empty() and not Traps.use(self, me, e).is_empty():
+			bd = d
+			best = {"kind": "alarm", "id": e.id}
 	for s in spots_near(pos, minf(bd, T.INTERACT_RANGE)):
 		var d := pos.distance_to(s.pos)
 		if s.ready and d < bd:
@@ -1276,7 +1352,7 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		for b in S.builds:
 			if b.kind == "crafting_table" and b.done and pos.distance_to(b.pos) < T.INTERACT_RANGE:
 				table = {"kind": "table", "id": b.id}
-		return table
+		return table if not table.is_empty() else litter
 	return best
 
 
@@ -1388,7 +1464,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 	var p := _player_of(peer)
 	if p.is_empty() or p.asleep:
 		return
-	if p.down:
+	if p.down or Traps.tied(p):
 		return
 	if p.cs != "" and cmd not in ["strike_down", "strike_up", "guard_down", "guard_up", "step", "slot", "speed", "tp", "ap_give", "ap_zero"]:
 		return   # busy fighting
@@ -1416,10 +1492,18 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			_press_step(p)
 		"revive", "finish":
 			var q := downed_near(p)
+			if not q.is_empty() and Traps.tied(q):
+				if cmd == "revive":
+					_start(p, "cut", T.TIME_CUT, "Cutting %s loose" % q.name, {"name": q.name})
+					return
+				q = {}   # a tied survivor can't be finished off
 			if q.is_empty():
 				var b := break_target(p) if cmd == "finish" else {}
 				if not b.is_empty():
-					_start(p, "break", float(T.BUILDS[b.kind].get("break", T.TIME_BREAK)) if b.done else T.TIME_ADD, "Breaking" if b.done else "Removing", {"id": b.id})
+					if b.has("cell") and Bridge.break_error(self, b.cell) != "":
+						_tell(p, Bridge.break_error(self, b.cell))
+						return
+					_start(p, "break", float(T.BUILDS[b.kind].get("break", T.TIME_BREAK)) if b.done else T.TIME_ADD, "Breaking" if b.done else "Removing", {"id": b.id} if not b.has("cell") else {"id": -1, "cell": b.cell})
 				else:
 					_tell(p, "Nobody downed within reach.")
 			elif cmd == "revive":
@@ -1461,13 +1545,17 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			if t.kind == "wreck" and _held_type(p) == "torch" and Fire.plane_smoulders(self):
 				_start(p, "torch_plane", T.TIME_ADD, "Lighting the torch", t)
 				return
-			if t.kind not in ["water", "build", "tree", "table"] and _free_slot(p) < 0:   # logs fall on the ground
+			if t.kind not in ["water", "build", "tree", "table", "alarm", "downed"] and _free_slot(p) < 0:   # logs fall on the ground
 				_tell(p, "Your hands are full! (%d slots) Eat something, drop (Q) or store (R)." % p.slots.size())
 				return
 			match t.kind:
 				"downed":
 					var q: Dictionary = S.players.get(t.name, {})
-					if q.is_empty() or _first_filled(q) < 0:
+					if not q.is_empty() and q.down and _held_type(p) == "rope":
+						_start(p, "tie", T.TIME_TIE, "Tying %s up" % t.name, {"name": t.name, "slot": _sel(p)})
+					elif _free_slot(p) < 0:
+						_tell(p, "Your hands are full! (%d slots) Eat something, drop (Q) or store (R)." % p.slots.size())
+					elif q.is_empty() or _first_filled(q) < 0:
 						_tell(p, "%s has nothing on them." % t.name)
 					else:
 						_start(p, "rob", T.TIME_ROB, "Robbing %s" % t.name, {"name": t.name})
@@ -1475,6 +1563,10 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 				"tree": _start(p, "chop", T.TOOLS[_held_type(p)].chop, "Chopping", {"key": t.key, "pos": t.pos, "slot": _sel(p)})
 				"spot": _start(p, "gather", T.MATERIALS[t.item].secs, "Picking up %s" % T.ITEMS[t.item].label.to_lower(), t)
 				"build": _use_build(p, _find_by_id(S.builds, t.id))
+				"alarm":
+					var u := Traps.use(self, p, _find_by_id(S.alarms, t.id))
+					if not u.is_empty():
+						_start(p, u.act, T.TIME_ALARM if u.act == "reset" else T.TIME_ADD, Traps.LABELS[u.act], {"id": t.id})
 				"palm":
 					if stock_left(map.thing("palm", t.id).key) <= 0:
 						_tell(p, "No coconuts on this palm right now.")
@@ -1615,7 +1707,7 @@ func table_near(at: Vector2) -> bool:
 
 ## Where an outline really goes: walls snap to squares so they line up.
 func snap_build(kind: String, at: Vector2) -> Vector2:
-	if not _is_wall(kind):
+	if not _is_wall(kind) and not T.BUILDS[kind].has("deck"):
 		return at.round()
 	return (at / T.WALL_SIZE).floor() * T.WALL_SIZE + Vector2.ONE * T.WALL_SIZE * 0.5
 
@@ -1624,6 +1716,11 @@ func snap_build(kind: String, at: Vector2) -> Vector2:
 func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 	if p.pos.distance_to(at) > T.BUILD_REACH:
 		return "Too far away: place it closer to you."
+	if T.BUILDS[kind].has("deck"):
+		var c := Bridge.cell(at)
+		if S.builds.any(func(b): return T.BUILDS[b.kind].has("deck") and Bridge.cell(b.pos) == c):
+			return "There is already an outline there."
+		return Bridge.place_error(self, T.BUILDS[kind].deck, c)
 	if T.BUILDS[kind].has("stash"):
 		var field := "chest" if kind == "chest" else "stash"
 		var id: int = p.get(field, 0)
@@ -1652,26 +1749,30 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 	return ""
 
 
-func _send_build(kind: String, at: Vector2) -> void:
+func _send_build(kind: String, at: Vector2, to := Vector2.INF) -> void:
 	if is_host:
-		_on_build(1, kind, at)
+		_on_build(1, kind, at, to)
 	else:
-		srv_build.rpc_id(1, kind, at)
+		srv_build.rpc_id(1, kind, at, to)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func srv_build(kind: String, at: Vector2) -> void:
+func srv_build(kind: String, at: Vector2, to: Vector2) -> void:
 	if is_host:
-		_on_build(multiplayer.get_remote_sender_id(), kind, at)
+		_on_build(multiplayer.get_remote_sender_id(), kind, at, to)
 
 
 ## Puts an outline on the ground. Whoever places it pays the points; anyone can then fill it.
-func _on_build(peer: int, kind: String, at: Vector2) -> void:
+func _on_build(peer: int, kind: String, at: Vector2, to := Vector2.INF) -> void:
 	var p := _player_of(peer)
-	if p.is_empty() or p.asleep or p.down or p.cs != "" or not T.BUILDS.has(kind) or not at.is_finite():
+	if p.is_empty() or p.asleep or p.down or Traps.tied(p) or p.cs != "" or not T.BUILDS.has(kind) or not at.is_finite():
 		return
-	at = snap_build(kind, at)
-	var why := place_error(p, kind, at)
+	var line: bool = T.BUILDS[kind].has("line")
+	if line and not to.is_finite():
+		return
+	var from := at.round()
+	at = ((at + to) / 2.0).round() if line else snap_build(kind, at)
+	var why := Traps.line_error(self, p, from, to.round()) if line else place_error(p, kind, at)
 	if why != "":
 		_tell(p, why)
 		return
@@ -1683,6 +1784,9 @@ func _on_build(peer: int, kind: String, at: Vector2) -> void:
 	var paid := 0 if free or Debug.on(p, "ap") else ap_cost(kind)
 	var b := {"id": S.next_id, "kind": kind, "pos": at, "owner": p.name, "cost": cost_of(kind).duplicate(), "need": cost_of(kind).duplicate(),
 		"paid": paid, "placed": S.time, "done": false, "fuel": 0.0, "out": false}
+	if line:
+		b["a"] = from
+		b["b"] = to.round()
 	S.next_id += 1
 	S.builds.append(b)
 	if kind == "leaf_stash":
@@ -1704,7 +1808,7 @@ func need_text(b: Dictionary) -> String:
 		if n > 0:
 			var word: String = T.ITEMS[k].label.to_lower()
 			if n > 1:
-				word = {"branch": "branches", "palm_leaf": "palm leaves"}.get(k, word if k in ["moss", "dry_grass", "fibre", "flint", "resin"] else word + "s")
+				word = {"branch": "branches", "palm_leaf": "palm leaves", "shell": "coconut shells", "empty_can": "empty cans"}.get(k, word if k in ["moss", "dry_grass", "fibre", "flint", "resin"] else word + "s")
 			out.append("%d %s" % [n, word])
 	return ", ".join(out)
 
@@ -1817,6 +1921,11 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 	if left == 1 and _is_wall(b.kind) and _someone_in(b.pos):
 		_tell(p, "Someone is standing there.")
 		return
+	if left == 1 and T.BUILDS[b.kind].has("deck"):   # the bridge may have changed since the outline
+		var why := Bridge.place_error(self, T.BUILDS[b.kind].deck, Bridge.cell(b.pos))
+		if why != "":
+			_tell(p, why)
+			return
 	if left == 1 and T.BUILDS[b.kind].get("table", false) and not b.get("no_table", false) and not table_near(b.pos):
 		_tell(p, "The crafting table is gone.")
 		return
@@ -1847,6 +1956,14 @@ func _complete(b: Dictionary) -> void:
 		for n in def.makes:
 			_drop_at(b.pos, _new_item(b.kind))
 		return
+	if def.has("deck"):
+		S.builds.erase(b)
+		Bridge.lay(self, Bridge.cell(b.pos), def.deck)
+		return
+	if def.has("line"):
+		S.builds.erase(b)
+		Traps.string_up(self, b)
+		return
 	_tell_all("%s's %s is finished." % [b.owner, def.label.to_lower()])
 	if b.kind == "campfire":
 		b.fuel = b.cost.branch * T.FIRE_BRANCH_HOURS * 3600.0
@@ -1876,10 +1993,22 @@ func break_target(p: Dictionary) -> Dictionary:
 		if may and d < bd:
 			bd = d
 			best = b
-	return best
+	if not best.is_empty():
+		return best
+	for e in S.get("alarms", []):
+		if Traps.distance(e, p.pos) < bd:
+			bd = Traps.distance(e, p.pos)
+			best = {"id": e.id, "kind": e.kind, "pos": e.pos, "done": true}
+	return best if not best.is_empty() else Bridge.target(self, p)
 
 
 func _break(p: Dictionary, b: Dictionary) -> void:
+	if b.has("cell"):
+		Bridge.take_up(self, p, b.cell)
+		return
+	if not _find_by_id(S.alarms, b.id).is_empty():
+		Traps.take_down(self, p, _find_by_id(S.alarms, b.id))
+		return
 	if break_target(p).get("id", -1) != b.id:
 		return
 	if not b.done:
@@ -1912,16 +2041,31 @@ func _call_off(b: Dictionary) -> void:
 
 
 ## Breaking is loud: a crack everyone around sees, and a warning when it starts.
-func _break_noise(p: Dictionary, dt: float) -> void:
-	var b := _find_by_id(S.builds, p.act_target.id)
+func _break_noise(p: Dictionary, dt: float) -> bool:
+	var b := _break_subject(p.act_target)
 	if b.is_empty() or not b.done:
-		return
+		return true
+	if b.has("cell") and Bridge.stood_on(self, b.cell):   # never under somebody's feet
+		p.act = ""
+		_tell(p, "Someone is standing on it.")
+		return false
 	if p.act_t == 0.0:
+		var far := T.BRIDGE_NOISE_RANGE if b.has("cell") else T.BREAK_NOISE_RANGE
 		for q in S.players.values():
-			if q.name != p.name and q.pos.distance_to(b.pos) <= T.BREAK_NOISE_RANGE:
+			if q.name != p.name and q.pos.distance_to(b.pos) <= far:
 				_tell(q, "You hear something being broken nearby...")
 	if int(p.act_t / T.BREAK_NOISE_EVERY) != int((p.act_t - dt) / T.BREAK_NOISE_EVERY) or p.act_t == 0.0:
 		_fx("crack", b.pos)
+	return true
+
+
+## What a running break is working on: a build, an alarm or a laid square.
+func _break_subject(t: Dictionary) -> Dictionary:
+	if t.has("cell"):
+		var kind: int = deck.get(t.cell, 0)
+		return {} if kind == 0 else {"id": -1, "cell": t.cell, "kind": Bridge.build_name(kind), "pos": Bridge.centre(t.cell), "done": true}
+	var b := _find_by_id(S.builds, t.id)
+	return b if not b.is_empty() else _find_by_id(S.alarms, t.id).merged({"done": true}) if not _find_by_id(S.alarms, t.id).is_empty() else {}
 
 
 ## Chopping is loud too: the same crack everyone nearby sees, and a warning when it starts.
@@ -1986,8 +2130,23 @@ func _finish(p: Dictionary) -> void:
 				return
 			p.slots[slot] = _new_item(t.item)
 			S.picked[t.key] = S.time
-		"add", "break":
+		"add":
 			_finish_build(p, kind, _find_by_id(S.builds, t.id))
+		"break":
+			_finish_build(p, kind, _break_subject(t))
+		"reset", "muffle":
+			if not Traps.finish(self, p, kind, t.id):
+				return
+		"tie", "cut":
+			var q: Dictionary = S.players.get(t.name, {})
+			if q.is_empty() or p.pos.distance_to(q.pos) > T.INTERACT_RANGE * 1.5:
+				_tell(p, "Too late: %s is gone." % t.name)
+				return
+			if kind == "tie":
+				Traps.tie(self, p, q, t.slot)
+			elif Traps.tied(q):
+				Traps.release(self, q, p.name)
+				_tell(p, "You cut %s loose." % q.name)
 		"cook", "feed", "tinder", "ignite", "torch", "burn", "douse", "clay", "resin":
 			if not Fire.finish(self, p, kind, t.id):
 				return
@@ -2249,7 +2408,7 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 	p.stam = minf(p.stam, _stam_cap(p))
 	if p.stam_wait <= 0.0 and p.cs != "guard" and p.cs != "wind":
 		p.stam = minf(_stam_cap(p), p.stam + T.STAM_REGEN * lerpf(0.5, 1.0, _need_factor(p)) * dt)
-	if p.down:
+	if p.down or Traps.tied(p):
 		return
 	match p.cs:
 		"wind":
@@ -2354,7 +2513,7 @@ func _resolve_strike(p: Dictionary) -> void:
 	var aim: Vector2 = p.aim
 	var any := false
 	for q in S.players.values():
-		if q.name == p.name or q.asleep or q.down:
+		if q.name == p.name or q.asleep or q.down or Traps.tied(q):
 			continue
 		var v: Vector2 = q.pos - p.pos
 		var d := v.length()
@@ -2450,7 +2609,7 @@ func downed_near(p: Dictionary) -> Dictionary:
 	var best := {}
 	var bd: float = T.INTERACT_RANGE
 	for q in S.players.values():
-		if q.name == p.name or not q.get("down", false):
+		if q.name == p.name or not (q.get("down", false) or Traps.tied(q)):
 			continue
 		var d: float = p.pos.distance_to(q.pos)
 		if d < bd:
@@ -2461,7 +2620,7 @@ func downed_near(p: Dictionary) -> Dictionary:
 
 func _finish_downed(p: Dictionary, kind: String, t: Dictionary, slot: int) -> void:
 	var q: Dictionary = S.players.get(t.name, {})
-	if q.is_empty() or not q.down or p.pos.distance_to(q.pos) > T.INTERACT_RANGE * 1.5:
+	if q.is_empty() or not (q.down or (kind == "rob" and Traps.tied(q))) or p.pos.distance_to(q.pos) > T.INTERACT_RANGE * 1.5:
 		_tell(p, "Too late: %s isn't down any more." % t.name)
 		return
 	match kind:
@@ -2727,8 +2886,17 @@ func _unhandled_input(event: InputEvent) -> void:
 					build_mode = picked
 					get_viewport().set_input_as_handled()
 					return
-				_send_build(build_mode, make_input_local(event).position)
-				if not _is_wall(build_mode):   # walls come in lines: keep placing
+				var spot: Vector2 = make_input_local(event).position
+				if T.BUILDS[build_mode].has("line"):   # two clicks: one end, then the other
+					if not line_from.is_finite():
+						line_from = spot
+						get_viewport().set_input_as_handled()
+						return
+					_send_build(build_mode, line_from, spot)
+					line_from = Vector2.INF
+				else:
+					_send_build(build_mode, spot)
+				if not (_is_wall(build_mode) or T.BUILDS[build_mode].has("deck")):   # walls and tiles come in rows: keep placing
 					build_mode = ""
 				get_viewport().set_input_as_handled()
 				return
@@ -2887,7 +3055,7 @@ func _press_e() -> void:
 		build_mode = ""
 		return
 	var me: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
-	if not me.is_empty() and not me.down and find_target(me.pos, my_name, pointed).get("kind", "") == "table":
+	if not me.is_empty() and not me.down and not Traps.tied(me) and find_target(me.pos, my_name, pointed).get("kind", "") == "table":
 		_open_menu(true, true)
 		return
 	_interact()
@@ -2953,6 +3121,8 @@ func _process(dt: float) -> void:
 	clock += dt
 	if dedicated:
 		return
+	if build_mode == "":
+		line_from = Vector2.INF
 	_animate_slots(dt)
 	var self_now: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
 	if not self_now.is_empty() and (self_now.cs != "" or self_now.hurt > 0.0 or self_now.down):
@@ -3058,6 +3228,8 @@ func _collect_fx() -> void:
 			"crack": text = "CRACK!"; col = Color("e0b072")
 			"chop": text = "CHOP!"; col = Color("e0b072")
 			"fall": text = "TIMBER!"; col = Color("e0b072")
+			"rattle": text = "rattle!"; col = Color("fff3c4")
+			"clank": text = "CLANK CLANK!"; col = Color("ffd166")
 		var near_me: bool = disp.has(my_name) and disp[my_name].distance_to(f.pos) < 320.0
 		if near_me:
 			match f.kind:
@@ -3083,6 +3255,10 @@ func _draw() -> void:
 	map.draw(self, view, clock)
 	if S.is_empty():
 		return
+	_draw_deck(view)
+	for e in S.get("alarms", []):
+		if view.grow(T.ALARM_MAX).has_point(e.pos):
+			_draw_alarm(e)
 	var near := view.grow(400.0)
 	var here: Array = []   # the usable things near the screen
 	for th in map.usable:
@@ -3195,7 +3371,8 @@ func _draw() -> void:
 				var moving: bool = p.input.length() > 0.1 and not p.asleep
 				var at: Vector2 = disp.get(th[2], p.pos)
 				_local(at)
-				Art.survivor(self, Vector2.ZERO, p.color, p.face, p.asleep or p.down, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down)
+				var tied := Traps.tied(p)
+				Art.survivor(self, Vector2.ZERO, p.color, p.face, p.asleep or p.down or tied, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied)
 				_draw_combat(p, Vector2.ZERO)
 				# a burning torch in the other slot shows too (the selected one is drawn in the hand)
 				if _fight_item(p) != "torch_lit" and p.slots.any(func(it): return it != null and it.type == "torch_lit"):
@@ -3210,6 +3387,52 @@ func _draw() -> void:
 ## Is my survivor behind the crown of something tall standing at `at`? Then it is drawn faint.
 func me_under(at: Vector2, me: Vector2) -> bool:
 	return me.y < at.y and me.y > at.y - 190.0 and absf(me.x - at.x) < 90.0
+
+
+## Plank tiles and supports: only the squares on screen are looked at, however many the island has.
+func _draw_deck(view: Rect2) -> void:
+	if deck.is_empty():
+		return
+	var low := Bridge.cell(view.position)
+	var high := Bridge.cell(view.end)
+	var size := Vector2.ONE * T.WALL_SIZE
+	var found := {"plank_floor": [], "plank_bridge": [], "bridge_support": []}
+	for y in range(low.y, high.y + 1):
+		for x in range(low.x, high.x + 1):
+			var c := Vector2i(x, y)
+			var kind: int = deck.get(c, 0)
+			if kind != 0:
+				found["bridge_support" if kind == Bridge.SUPPORT else ("plank_bridge" if _wet_square(c) else "plank_floor")].append(Vector2(c) * T.WALL_SIZE)
+	for art in found:   # one picture at a time, so the renderer draws each lot in one go
+		var tex: Texture2D = Art.DECK_ART[art]
+		for at in found[art]:
+			var high_px: float = size.x * tex.get_height() / tex.get_width()   # a support stands taller than its square
+			draw_texture_rect(tex, Rect2(at.x, at.y + size.y - high_px, size.x, high_px), false)
+
+
+var _wet := {}   # square -> is it water (asked once: the island never changes)
+
+
+func _wet_square(c: Vector2i) -> bool:
+	if not _wet.has(c):
+		_wet[c] = Bridge.wet(map, c)
+	return _wet[c]
+
+
+func _draw_alarm(e: Dictionary) -> void:
+	_local(e.a)
+	var to: Vector2 = e.b - e.a
+	draw_line(Vector2(0, -8), to + Vector2(0, -8), Art.ROPE, 2.0)
+	Art.alarm_part(self, Vector2.ZERO, "alarm_post")
+	Art.alarm_part(self, to, "alarm_post")
+	var count := maxi(2, int(to.length() / 40.0))
+	for i in count:
+		var at := to * ((i + 0.5) / count) + Vector2(0, -4)
+		if e.quiet:
+			Art.alarm_part(self, at, "alarm_moss")
+		else:
+			Art.alarm_part(self, at + Vector2(0, 0.0 if e.left > 0 else 6.0), "alarm_shell" if e.noise == "shell" else "alarm_can")
+	_local(Vector2.ZERO)
 
 
 func _build_art(b: Dictionary) -> String:
@@ -3227,6 +3450,10 @@ func _draw_build(b: Dictionary) -> void:
 	else:
 		if _is_wall(b.kind):   # the square it will stand on, to line the next one up
 			draw_rect(Rect2(Vector2.ONE * -T.WALL_SIZE / 2.0, Vector2.ONE * T.WALL_SIZE), Color(1, 0.95, 0.7, 0.35), false, 1.0)
+		if T.BUILDS[b.kind].has("deck"):
+			draw_rect(Rect2(Vector2.ONE * -T.WALL_SIZE / 2.0, Vector2.ONE * T.WALL_SIZE), Color(1, 0.95, 0.7, 0.35), false, 1.0)
+		if b.has("a"):
+			draw_dashed_line(b.a - b.pos, b.b - b.pos, Color(1, 0.95, 0.7, 0.8), 2.0, 6.0)
 		Art.build_layer(self, Vector2.ZERO, b.kind, b.kind + "_outline", Color(1, 1, 1, 0.6))
 		for part in build_parts(b):
 			Art.build_layer(self, Vector2.ZERO, b.kind, part)
@@ -3248,7 +3475,19 @@ func _draw_ghost() -> void:
 		return
 	var at := snap_build(build_mode, get_global_mouse_position())
 	var paid := Debug.on(me, "ap") or Debug.on(me, "free")
-	var ok := place_error(me, build_mode, at) == "" and (paid or ap_cost(build_mode) <= maxi(0, shown_points()))
+	var ok := (paid or ap_cost(build_mode) <= maxi(0, shown_points()))
+	if T.BUILDS[build_mode].has("line"):
+		at = get_global_mouse_position()
+		if line_from.is_finite():
+			ok = ok and Traps.line_error(self, me, line_from, at) == ""
+			_local(line_from)
+			draw_dashed_line(Vector2.ZERO, at - line_from, Color(0.6, 1.0, 0.6, 0.9) if ok else Color(1.0, 0.4, 0.4, 0.8), 2.0, 6.0)
+			Art.alarm_part(self, Vector2.ZERO, "alarm_post")
+			_local(Vector2.ZERO)
+		else:
+			ok = ok and me.pos.distance_to(at) <= T.BUILD_REACH and map.walkable(at)
+	else:
+		ok = ok and place_error(me, build_mode, at) == ""
 	_local(at)
 	Art.build(self, Vector2.ZERO, build_mode, Color(0.6, 1.0, 0.6, 0.7) if ok else Color(1.0, 0.4, 0.4, 0.55))
 	_local(Vector2.ZERO)
@@ -3470,7 +3709,7 @@ func _draw_overlay() -> void:
 		# drawn around the head (see _local): far from (0, 0) the bubble and bar shapes would fail to triangulate
 		ci.draw_set_transform(disp.get(nm, p.pos) + Vector2(0, -40))
 		var head := Vector2.ZERO
-		Art.text(ci, head, nm + (" (asleep)" if p.asleep else "") + (" (DOWN)" if p.down else ""), 10, Color("ff8a80") if p.down else Color.WHITE)
+		Art.text(ci, head, nm + (" (asleep)" if p.asleep else "") + (" (DOWN)" if p.down else "") + (" (tied up)" if Traps.tied(p) else ""), 10, Color("ff8a80") if p.down else Color.WHITE)
 		if p.down:
 			var bw := 40.0
 			var br := Rect2(head + Vector2(-bw / 2, -22), Vector2(bw, 6))
@@ -3510,6 +3749,7 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"ground": return _find_by_id(S.ground, t.id).get("pos", Vector2.ZERO)
 		"stash": return _find_by_id(S.stashes, t.id).get("pos", Vector2.ZERO) + Vector2(0, -44)
 		"build", "table": return _find_by_id(S.builds, t.id).get("pos", Vector2.ZERO) + Vector2(0, -40)
+		"alarm": return _find_by_id(S.alarms, t.id).get("pos", Vector2.ZERO) + Vector2(0, -24)
 		"spot": return t.pos + Vector2(0, -16)
 		"tree": return t.pos + Vector2(0, -84)
 		"palm": return map.palms[t.id] + Vector2(10, -88)
@@ -3526,7 +3766,7 @@ func _target_pos(t: Dictionary) -> Vector2:
 
 ## The one prompt on screen: the nearest thing you can use, in one short line. "" = nothing to say.
 func _hint(me: Dictionary) -> String:
-	if me.act != "":
+	if me.act != "" or Traps.tied(me):
 		return ""   # the bar over your head says what you are doing
 	var h := _target_hint(me)
 	if h != "":
@@ -3550,7 +3790,16 @@ func _target_hint(me: Dictionary) -> String:
 		"tree": return "E: chop tree%s" % _cost_note("chop")
 		"build": return _build_hint(me, _find_by_id(S.builds, t.id))
 		"table": return "E: craft"
-		"downed": return "E: rob · C: revive · X: finish off"
+		"downed":
+			var q: Dictionary = S.players[t.name]
+			if Traps.tied(q):
+				return "E: rob · C: cut loose"
+			if _held_type(me) == "rope":
+				return "E: tie up · C: revive · X: finish off"
+			return "E: rob · C: revive · X: finish off"
+		"alarm":
+			var u := Traps.use(self, me, _find_by_id(S.alarms, t.id))
+			return "" if u.is_empty() else ("E: stuff with moss" if u.act == "muffle" else "E: set the alarm")
 		"ground": return "E: pick up %s" % T.ITEMS[_find_by_id(S.ground, t.id).item.type].label.to_lower()
 		"palm":
 			var n := stock_left(map.thing("palm", t.id).key)
@@ -3654,7 +3903,7 @@ func _use_hint(me: Dictionary) -> String:
 	if _sel(me) < 0:
 		return ""
 	var it = me.slots[_sel(me)]
-	if not _usable(it) or me.act != "" or me.cs != "" or me.down:
+	if not _usable(it) or me.act != "" or me.cs != "" or me.down or Traps.tied(me):
 		return ""
 	return "%d again: %s" % [_sel(me) + 1, "drink" if _is_drink(it) else "eat"]
 
@@ -3703,6 +3952,10 @@ func _draw_hud() -> void:
 	if me.down:
 		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3), "YOU'RE DOWN", 34, Color("ff5d73"), Color(0, 0, 0, 0.6))
 		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3 + 30), "Bleeding out in %d s. Someone can revive you, rob you or finish you off." % maxi(0, int(ceil(bleed_time(me) - me.down_t))), 16, Color.WHITE, Color(0, 0, 0, 0.6))
+
+	if Traps.tied(me):
+		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3), "TIED UP", 34, Color("ffd884"), Color(0, 0, 0, 0.6))
+		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3 + 30), "Free in %d s, or when someone cuts you loose. Enter still talks." % maxi(0, int(ceil(float(me.tied)))), 16, Color.WHITE, Color(0, 0, 0, 0.6))
 
 	# clock & speed
 	var hours: float = fmod(S.time, T.DAY) / 3600.0
@@ -3961,7 +4214,7 @@ const TILE_H := 86.0
 func menu_tile(g: int, i: int, size: Vector2) -> Rect2:
 	var count: int = groups()[g][1].size()
 	var left := size.x / 2.0 - count * TILE_W / 2.0
-	return Rect2(Vector2(left + i * TILE_W, size.y - 374 + g * (TILE_H + 18.0)), Vector2(TILE_W - 6.0, TILE_H))
+	return Rect2(Vector2(left + i * TILE_W, size.y - 166 - (maxi(2, groups().size()) - g) * (TILE_H + 18.0)), Vector2(TILE_W - 6.0, TILE_H))
 
 
 ## The recipe the mouse is on, without choosing it.
@@ -3986,7 +4239,10 @@ func menu_pick(at: Vector2, size: Vector2) -> String:
 ## What you can make, in two groups. Each tile is the thing, and what it takes in pictures.
 func _draw_build_menu(size: Vector2) -> void:
 	var first := menu_tile(0, 0, size)
-	var wide := maxf(groups()[0][1].size() * TILE_W + 18.0, 340.0)
+	var most := 0
+	for g in groups():
+		most = maxi(most, g[1].size())
+	var wide := maxf(most * TILE_W + 18.0, 340.0)
 	var panel := Rect2(Vector2((size.x - wide) / 2.0, first.position.y - 22.0), Vector2(wide, groups().size() * (TILE_H + 18.0) + 46.0))
 	Art.round_rect(hud, panel, Color(0.1, 0.15, 0.2, 0.88), 10, SLOT_BORDER, 2)
 	for g in groups().size():

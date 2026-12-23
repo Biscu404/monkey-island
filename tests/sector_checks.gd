@@ -3,6 +3,7 @@ extends RefCounted
 
 const World = preload("res://scripts/world.gd")
 const T = preload("res://scripts/tune.gd")
+const Bridge = preload("res://scripts/bridge.gd")
 
 var t      # the selftest, for check()
 var w
@@ -23,6 +24,7 @@ func run(tree) -> void:
 	_supply()
 	_no_build()
 	_bags_lake_smoke()
+	_islet()
 	w.queue_free()
 	await t.process_frame
 
@@ -203,6 +205,14 @@ func _bags_lake_smoke() -> void:
 	for i in int(T.TIME_SPRING / 0.02) + 5:
 		w._simulate(0.02)
 	t.check(shore != Vector2.INF and p.thirst > 40.0 and w.stock_left(m.lake_key) == sips - 1, "you can drink from the lake shore")
+	# a shell is filled at the shore too
+	p.slots = [w._new_item("shell"), null]
+	p.pos = shore
+	w._on_cmd(301, "interact", null)
+	for i in int(T.TIME_SPRING / 0.02) + 5:
+		w._simulate(0.02)
+	t.check(p.slots[0] != null and p.slots[0].type == "shell_water", "you can fill a shell at the lake shore")
+	p.slots = [null, null]
 	# smoke at the screen's edge
 	w.S.builds.append({"id": 900, "kind": "campfire", "pos": m.spawns[0], "done": true, "out": false, "fuel": 1000.0, "owner": "Cy"})
 	var size := Vector2(1280, 720)
@@ -212,3 +222,42 @@ func _bags_lake_smoke() -> void:
 	t.check(near.size() == 1 and far.size() == 1 and near[0].alpha > far[0].alpha and near[0].at.x < 100.0, "smoke shows at the edge toward the fire and fades with distance")
 	t.check(w.smoke_marks(size, m.spawns[0] + Vector2(T.SMOKE_RANGE + 100.0, 0), 1.5).is_empty(), "too far away: no smoke")
 	w.S.builds.clear()
+
+
+## The islet lies inside the sector, and a bridge from the south bank reaches it.
+func _islet() -> void:
+	var m = w.map
+	var built := false
+	for off in [0, 1, -1, 2, -2, 3, -3, 4, -4]:
+		var at := Vector2(41383 + off * T.WALL_SIZE, 39000)
+		while m.natural_ground(at) and at.y < 40000:
+			at.y += 4.0
+		var c: Vector2i = Bridge.cell(at)
+		while not Bridge.wet(m, c):
+			c.y += 1
+		var water: Array[Vector2i] = []
+		while Bridge.wet(m, c) and water.size() < 12:
+			water.append(c)
+			c.y += 1
+		var bank := c
+		water.reverse()
+		w.deck.clear()
+		if Bridge.place_error(w, Bridge.SUPPORT, bank) != "":
+			continue
+		Bridge.lay(w, bank, Bridge.SUPPORT)
+		var ok := true
+		for i in water.size():
+			var kind: int = Bridge.SUPPORT if i == 3 else Bridge.PLANK
+			ok = ok and Bridge.place_error(w, kind, water[i]) == ""
+			Bridge.lay(w, water[i], kind)
+		var shore_cell: Vector2i = water[-1] + Vector2i.UP   # the islet's own bank needs a support too, to step off
+		ok = ok and Bridge.place_error(w, Bridge.SUPPORT, shore_cell) == ""
+		Bridge.lay(w, shore_cell, Bridge.SUPPORT)
+		var pos := Bridge.centre(bank)
+		for i in (water.size() + 2) * 4:
+			pos = m.move(pos, Vector2(0, -T.WALL_SIZE / 4.0))
+		if ok and m.on_islet(pos) and m.inside(pos):
+			built = true
+			break
+	t.check(built, "a bridge inside sector 1 reaches the islet")
+	w.deck.clear()

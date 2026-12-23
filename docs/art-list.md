@@ -99,7 +99,7 @@ The painter overwrites the PNGs it lists, so stop running it for a file once it 
 | `art/spots/spring.png`, `spring_empty.png` | 56x36 | a spring with water, and dry |
 | `art/spots/fish.png` | 192x24 | four frames of 48x24: rings and bubbles |
 
-Drawn but not in the game yet: `items/fire_axe` (the one-of-a-kind weapon), `sign_written`, `rattle_shells`, `rattle_cans`, `plank_tile` (joins on all sides), `bridge_support`, `items/torch_burnt`, `fire_bow_worn`, `spots/clay_bank`, `survivor/tied`, and `landmarks/whale_skeleton`, `lone_tree`, `old_camp`.
+Drawn but not in the game yet: `sign_written`, `items/torch_burnt`, `fire_bow_worn`, `spots/clay_bank`, and `landmarks/whale_skeleton`, `lone_tree`, `old_camp`.
 
 `art/ground/stepping_stone.png` (28x22) is on the river crossings. `art/survivor/down.png` with `down_shirt.png` (17x14, the shirt grey so the player colour applies) is a knocked-out player; `tied` is the same pair tied up.
 
@@ -149,3 +149,22 @@ The wind, firelight flicker and shadows are not part of the files. A file of ano
 **1 pixel in these files = 4/3 units in the world**, finer than everything above, so a survivor is 26 of them tall. Files are in `art/wreck/A_island_hopper/`: `cockpit`, `body`, `tail`, `wing`, `engine` and `shadow`, plus a `_smoulder` picture of each piece (sooty, shown on the first day; the game adds the smoke). The bottom middle of each file is where it stands (`scripts/plane_layout.gd`).
 
 `B_bush_plane/` and `C_silver_flyer/` are finished and unused, kept for more wrecks in the forest. `tools/plane_art.lua` (Aseprite) draws all three and **overwrites** these files and the layout, so don't run it over art that was replaced by hand. Layered sources: `art/sources/wreck/`.
+
+
+## Rope traps, bridges and the islet (placeholders)
+
+| File | Size (px) | What it shows | How it is seen |
+| --- | --- | --- | --- |
+| `art/items/empty_can.png` | 16x16 | an empty tin | left after eating beans |
+| `art/items/cutlass.png` | 16x16 | the one-of-a-kind cutlass | on the islet |
+| `art/survivor/tied_rope.png` | 18x12 | rope loops | over a tied-up survivor |
+| `art/builds/plank_floor.png` | 16x16 | plank tile on land | from above |
+| `art/builds/plank_bridge.png` | 16x16 | plank tile over water | from above |
+| `art/builds/bridge_support.png` | 16x16 | bridge support | from above |
+| `art/builds/alarm_post.png` | 8x12 | peg holding an alarm rope | each end |
+| `art/builds/alarm_shell.png` | 8x8 | shell half on the rope | along the rope |
+| `art/builds/alarm_can.png` | 8x10 | empty can on the rope | along the rope |
+| `art/builds/alarm_moss.png` | 8x8 | moss stuffed in an alarm | along a muffled rope |
+| `art/builds/shell_alarm.png`, `can_alarm.png` | 24x16 | the whole alarm | build menu |
+
+Each of the four new builds also has `<name>_outline.png` and `<name>_part_<material>_<n>.png` in `art/builds/`.

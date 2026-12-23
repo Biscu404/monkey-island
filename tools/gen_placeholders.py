@@ -715,6 +715,159 @@ for kind, parts in (("sign", SIGN_PARTS), ("campfire", FIRE_PARTS), ("leaf_stash
     for part, paint in parts.items():
         ART["builds/%s_part_%s" % (kind, part)] = paint
 
+# --- alarms, plank tiles, bridge supports, the tied survivor, the cutlass ---
+TIN, TIN_D, TIN_L = (174, 183, 192), (122, 132, 142), (214, 220, 226)
+SHELL_C, SHELL_D, SHELL_L = (112, 72, 40), (78, 48, 26), (150, 104, 62)
+WATER_D = (44, 92, 104)
+ROPE_C, ROPE_D = (176, 146, 92), (128, 104, 62)
+
+
+def empty_can():
+    img, d = canvas(16, 16)
+    d.rectangle((4, 4, 11, 13), fill=TIN)
+    d.rectangle((4, 7, 11, 10), fill=TIN_D)
+    d.ellipse((4, 2, 11, 6), fill=TIN_L)
+    d.ellipse((5, 3, 10, 5), fill=(70, 70, 72))
+    return outline(img)
+
+
+def cutlass():
+    img, d = canvas(16, 16)
+    d.line([(13, 1), (11, 6), (6, 11)], fill=TIN_L, width=2)
+    d.line([(14, 2), (12, 7), (7, 12)], fill=TIN_D, width=1)
+    d.line((3, 9, 8, 14), fill=(202, 166, 84), width=2)
+    d.line((5, 12, 2, 15), fill=WOOD_D, width=2)
+    return outline(img)
+
+
+def deck(bridge):
+    img, d = canvas(16, 16)
+    d.rectangle((0, 0, 15, 15), fill=WOOD)
+    for x in (0, 4, 8, 12):
+        d.line((x, 0, x, 15), fill=WOOD_D)
+        d.line((x + 1, 0, x + 1, 15), fill=WOOD_L)
+    for y in (2, 13):
+        d.line((0, y, 15, y), fill=ROPE_C)
+    if bridge:   # the water shows along the sides
+        d.line((0, 0, 15, 0), fill=WATER_D)
+        d.line((0, 15, 15, 15), fill=WATER_D)
+    return img
+
+
+def support_top():
+    img, d = canvas(16, 16)
+    d.rectangle((0, 0, 15, 15), fill=STONE)
+    d.rectangle((2, 2, 13, 13), fill=WOOD)
+    for y in (5, 9):
+        d.line((2, y, 13, y), fill=WOOD_D)
+    for x, y in ((0, 0), (12, 0), (0, 12), (12, 12)):
+        d.ellipse((x, y, x + 3, y + 3), fill=WOOD_D)
+        d.point((x + 1, y + 1), fill=ROPE_C)
+    return img
+
+
+def alarm_post():
+    img, d = canvas(8, 12)
+    d.rectangle((3, 2, 4, 10), fill=WOOD)
+    d.line((2, 4, 5, 4), fill=ROPE_C)
+    return outline(img)
+
+
+def shell_at(d, x, y):
+    d.pieslice((x, y - 3, x + 6, y + 3), 0, 180, fill=SHELL_C)
+    d.line((x + 1, y, x + 5, y), fill=SHELL_L)
+
+
+def can_at(d, x, y):
+    d.rectangle((x + 1, y, x + 4, y + 5), fill=TIN)
+    d.line((x + 1, y + 2, x + 4, y + 2), fill=TIN_D)
+
+
+def alarm_shell():
+    img, d = canvas(8, 8)
+    d.line((3, 0, 3, 2), fill=ROPE_D)
+    shell_at(d, 1, 3)
+    return outline(img)
+
+
+def alarm_can():
+    img, d = canvas(8, 10)
+    d.line((3, 0, 3, 2), fill=ROPE_D)
+    can_at(d, 1, 3)
+    return outline(img)
+
+
+def alarm_moss():
+    img, d = canvas(8, 8)
+    d.ellipse((1, 1, 6, 6), fill=MOSS)
+    d.ellipse((2, 2, 4, 3), fill=MOSS_L)
+    return outline(img)
+
+
+def alarm_line(img_d):
+    d = img_d
+    d.line((2, 6, 21, 6), fill=ROPE_C)
+
+
+def alarm_posts(d):
+    for x in (1, 21):
+        d.rectangle((x, 4, x + 1, 14), fill=WOOD)
+
+
+def alarm_whole(noise):
+    img, d = canvas(24, 16)
+    alarm_posts(d)
+    alarm_line(d)
+    for x in (5, 13):
+        (shell_at if noise == "shell" else can_at)(d, x, 8)
+    return outline(img)
+
+
+def layer(w, h, draw):
+    def f():
+        img, d = canvas(w, h)
+        draw(d)
+        return outline(img)
+    return f
+
+
+def tied_rope():
+    img, d = canvas(18, 12)
+    for x in (4, 9, 13):
+        d.line((x, 2, x - 1, 9), fill=ROPE_C, width=2)
+        d.point((x, 5), fill=ROPE_D)
+    return outline(img)
+
+
+ALARM_PARTS = lambda noise, at: {
+    "rope_1": layer(24, 16, lambda d: (alarm_posts(d), alarm_line(d))),
+    noise + "_1": layer(24, 16, lambda d: at(d, 5, 8)),
+    noise + "_2": layer(24, 16, lambda d: at(d, 13, 8)),
+}
+ITEM_PARTS["plank_tile"] = {
+    "plank_1": layer(16, 16, lambda d: d.rectangle((1, 1, 7, 14), fill=WOOD)),
+    "plank_2": layer(16, 16, lambda d: d.rectangle((8, 1, 14, 14), fill=WOOD_L)),
+    "rope_1": layer(16, 16, lambda d: [d.line((1, y, 14, y), fill=ROPE_C) for y in (3, 12)]),
+}
+ITEM_PARTS["bridge_support"] = {
+    **{"stone_%d" % (n + 1): layer(16, 16, lambda d, x=1 + (n % 2) * 7, y=11 - (n // 2) * 3: d.rectangle((x, y, x + 5, y + 2), fill=(STONE, STONE_D)[n % 2])) for n in range(4)},
+    **{"log_%d" % (n + 1): layer(16, 16, lambda d, x=2 + n * 3: d.rectangle((x, 1, x + 2, 8), fill=(WOOD, WOOD_D)[n % 2])) for n in range(4)},
+    "rope_1": layer(16, 16, lambda d: d.line((2, 3, 13, 3), fill=ROPE_C)),
+    "rope_2": layer(16, 16, lambda d: d.line((2, 6, 13, 6), fill=ROPE_C)),
+}
+ITEM_PARTS["shell_alarm"] = ALARM_PARTS("shell", shell_at)
+ITEM_PARTS["can_alarm"] = ALARM_PARTS("empty_can", can_at)
+ART.update({
+    "items/empty_can": empty_can, "items/cutlass": cutlass, "survivor/tied_rope": tied_rope,
+    "builds/plank_floor": lambda: deck(False), "builds/plank_bridge": lambda: deck(True), "builds/bridge_support": support_top,
+    "builds/alarm_post": alarm_post, "builds/alarm_shell": alarm_shell, "builds/alarm_can": alarm_can,
+    "builds/alarm_moss": alarm_moss, "builds/shell_alarm": lambda: alarm_whole("shell"), "builds/can_alarm": lambda: alarm_whole("can"),
+})
+for kind in ("plank_tile", "bridge_support", "shell_alarm", "can_alarm"):
+    ART["builds/%s_outline" % kind] = lambda kind=kind: silhouette(ITEM_PARTS[kind])
+    for part, paint in ITEM_PARTS[kind].items():
+        ART["builds/%s_part_%s" % (kind, part)] = paint
+
 if __name__ == "__main__":
     for name, paint in ART.items():
         out = os.path.join(ROOT, "art", name + ".png")
