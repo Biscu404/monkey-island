@@ -14,6 +14,7 @@ const CanopyShader = preload("res://scripts/canopy.gdshader")
 const SkillTree = preload("res://scripts/skill_tree.gd")
 const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
+const Fire = preload("res://scripts/fire.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 
 const SAVE_PATH := "user://island.save"
@@ -102,11 +103,12 @@ var glow_node: Node2D    # warm light round lit fires
 var glow_tex: GradientTexture2D
 const BUILD_GROUPS := [   # B: what you can make anywhere
 	["Buildings", ["campfire", "leaf_stash", "leaf_wall", "crafting_table", "log_wall", "chest"]],
-	["Items", ["fibre", "flint_axe", "fishing_rod"]],
+	["Items", ["fibre", "flint_axe", "fishing_rod", "torch"]],
 ]
 const TABLE_GROUPS := [["Crafting table", ["plank", "rope", "stone_axe"]]]   # E at a table
 var menu_table := false   # client: the menu open is the crafting table's
 var build_group := 0     # client: the row the number keys pick from
+var drag_from := -1      # client: the item slot being dragged with the mouse, -1 = none
 var chat: LineEdit
 var skill_ui: Control
 var debug_ui: Control   # the F1 menu, made the first time it is opened
@@ -505,6 +507,8 @@ func _load_save() -> void:
 		S = v
 		S["fx"] = []
 		_rename_old_items()
+		if not S.wreck.has("steel"):   # islands from before fire: the plane steel is still in the wreck
+			S.wreck["steel"] = T.WRECK_LOOT.steel
 		for k in ["palms", "spring", "food_acc", "water_acc"]:   # from before the food and water spots
 			S.erase(k)
 		for p in S.players.values():
@@ -807,6 +811,7 @@ func _simulate(dt: float) -> void:
 	S.fx = S.fx.filter(func(f): return f.ttl > 0.0)
 	_grow(gdt)
 	_burn(gdt)
+	Fire.tick(self, 0.0 if S.get("paused", false) else dt)
 	spoil_timer -= dt
 	if spoil_timer <= 0:
 		spoil_timer = 1.0
@@ -1035,6 +1040,8 @@ func _new_item(kind: String) -> Dictionary:
 	var it := {"type": kind, "born": S.time}
 	if T.TOOLS.has(kind):
 		it["uses"] = T.TOOLS[kind].uses
+	if kind == "torch_lit":
+		it["left"] = T.TORCH_SECS
 	return it
 
 
@@ -1097,7 +1104,7 @@ func _fight_item(p: Dictionary) -> String:
 
 
 static func _usable(it) -> bool:
-	return it != null and (T.ITEMS[it.type].food > 0.0 or T.ITEMS[it.type].water > 0.0)
+	return it != null and not T.ITEMS[it.type].get("crack", false) and (T.ITEMS[it.type].food > 0.0 or T.ITEMS[it.type].water > 0.0)
 
 
 static func _is_drink(it) -> bool:
@@ -1194,7 +1201,7 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 	var table := {}
 	for b in S.builds:   # an outline to fill, or a campfire (a finished wall has nothing to use)
 		var d := pos.distance_to(b.pos)
-		if d >= T.INTERACT_RANGE or (b.done and b.kind != "campfire"):
+		if d >= T.INTERACT_RANGE or (b.done and b.kind != "campfire" and (me.is_empty() or build_use(me, b).is_empty())):
 			continue
 		if not b.done and not me.is_empty() and build_use(me, b).is_empty():
 			d += T.IDLE_BLUEPRINT   # one you can't add to never gets in front of one you can
@@ -1211,7 +1218,8 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		if d < bd:
 			bd = d
 			best = {"kind": th.use, "id": th.id}
-	if best.is_empty():   # anywhere round a fishing spot
+	# anywhere round a fishing spot. With a rod in hand, fishing also beats the clay and moss growing on the bank
+	if best.is_empty() or (best.kind == "spot" and not me.is_empty() and _held_type(me) == "fishing_rod"):
 		for th in map.usable:
 			if th.use == "fish" and pos.distance_to(th.stand) < T.FISH_AREA:
 				return {"kind": "fish", "id": th.id}
@@ -1383,13 +1391,27 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 				p.sel = arg
 				return
 			var it = p.slots[arg]
+			if it != null and T.ITEMS[it.type].get("crack", false):
+				_tell(p, "Crack it first: drag a stone onto it.")
 			if not _usable(it):
 				p.sel = -1
 			elif p.cs == "":
 				_start(p, "eat", T.TIME_EAT, "Drinking" if _is_drink(it) else "Eating", {"slot": arg})
+		"combine":
+			if arg is int and arg >= 0:
+				Fire.combine(self, p, arg / 100, arg % 100)
 		"interact":
 			var t := find_target(p.pos, p.name, arg if arg is Dictionary else {})
 			if t.is_empty():
+				return
+			if t.kind == "stash" and not t.has("i"):
+				var burn_st := _find_by_id(S.stashes, t.id)
+				var u := Fire.use(self, p, burn_st)
+				if not u.is_empty():
+					Fire.start(self, p, burn_st, u)
+					return
+			if t.kind == "wreck" and _held_type(p) == "torch" and Fire.plane_smoulders(self):
+				_start(p, "torch_plane", T.TIME_ADD, "Lighting the torch", t)
 				return
 			if t.kind not in ["water", "build", "tree", "table"] and _free_slot(p) < 0:   # logs fall on the ground
 				_tell(p, "Your hands are full! (%d slots) Eat something, drop (Q) or store (R)." % p.slots.size())
@@ -1424,7 +1446,8 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					if stock_left(map.thing("water", t.id).key) <= 0:
 						_tell(p, "It's just mud right now. It fills up again in a few hours.")
 					else:
-						_start(p, "water", T.TIME_SPRING, "Drinking", t)
+						var fill := _held_type(p) == "shell"
+						_start(p, "fill" if fill else "water", T.TIME_SPRING, "Filling the shell" if fill else "Drinking", t)
 				"fish":
 					if _tool(p) != "fishing_rod":
 						_tell(p, "You need a fishing rod in your selected slot.")
@@ -1451,6 +1474,9 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			var st := _find_by_id(S.stashes, t.id)
 			if st.items.size() >= stash_slots(st):
 				_tell(p, "That stash is full.")
+				return
+			if _held_type(p) == "torch_lit" or Fire.burning(st):
+				_tell(p, "Not with that fire.")
 				return
 			_start(p, "store", T.TIME_STORE, "Storing", {"id": t.id, "slot": _sel(p)})
 		"give":
@@ -1686,22 +1712,12 @@ func _fire_has_room(b: Dictionary, wood := 1.0) -> bool:
 	return b.fuel <= (T.FIRE_MAX_BRANCHES - wood) * T.FIRE_BRANCH_HOURS * 3600.0
 
 
-## What E would do at this outline or campfire with what you carry: {act, slot}, or {} for nothing.
+## What E would do at this outline, campfire or wall with what you carry: {act, slot}, or {} for nothing.
 func build_use(p: Dictionary, b: Dictionary) -> Dictionary:
 	if not b.done:
 		var i := _slot_with(p, func(k): return b.need.get(k, 0) > 0)
 		return {} if i < 0 else {"act": "add", "slot": i}
-	var fits := func(k: String) -> bool:
-		if T.FUEL.has(k):
-			return _fire_has_room(b, T.FUEL[k])
-		if k == "dry_grass":
-			return b.out and b.fuel > 0.0
-		return T.COOKS_INTO.has(k) and not b.out
-	var i := _slot_with(p, fits)
-	if i < 0:
-		return {}
-	var k: String = p.slots[i].type
-	return {"act": "feed" if T.FUEL.has(k) else ("light" if k == "dry_grass" else "cook"), "slot": i}
+	return Fire.use(self, p, b)
 
 
 func _use_build(p: Dictionary, b: Dictionary) -> void:
@@ -1709,17 +1725,23 @@ func _use_build(p: Dictionary, b: Dictionary) -> void:
 	if use.is_empty():
 		if not b.done:
 			_tell(p, "%s needs %s." % [T.BUILDS[b.kind].label, need_text(b)])
-		elif b.out:
-			_tell(p, "The fire is out. Add a branch, then light it with dry grass." if b.fuel <= 0.0 else "Light it with dry grass.")
-		else:
-			_tell(p, "Hold a raw fish to cook it, or a branch to feed the fire.")
+		elif b.kind == "campfire":
+			_tell(p, _unlit_text(b) if b.out else "Hold a raw fish to cook it, or a branch to feed the fire.")
 		return
-	var secs: float = T.TIME_COOK if use.act == "cook" else T.TIME_ADD
-	var label: String = {"add": "Adding", "cook": "Cooking", "feed": "Feeding the fire", "light": "Lighting the fire"}[use.act]
-	_start(p, use.act, secs, label, {"id": b.id})
+	if use.act == "add":
+		_start(p, "add", T.TIME_ADD, "Adding", {"id": b.id})
+	else:
+		Fire.start(self, p, b, use)
 
 
-## An add, cook, feed, light or break that ran its full time. Checked again: things change while you work.
+## What an unlit campfire is still waiting for.
+func _unlit_text(b: Dictionary) -> String:
+	if b.fuel <= 0.0:
+		return "Needs a branch to burn."
+	return "Light it with a fire bow." if b.get("tinder", false) else "Needs tinder or a lit torch."
+
+
+## An add or a break that ran its full time. Checked again: things change while you work.
 func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 	if b.is_empty():
 		_tell(p, "It's gone.")
@@ -1728,38 +1750,25 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 		_break(p, b)
 		return
 	var use := build_use(p, b)
-	if use.get("act", "") != kind:
-		_tell(p, "Not needed any more." if kind == "add" else "That doesn't work now.")
+	if use.get("act", "") != "add":
+		_tell(p, "Not needed any more.")
 		return
 	var i: int = use.slot
 	var item: String = p.slots[i].type
-	match kind:
-		"add":
-			var left := 0
-			for k in b.need:
-				left += b.need[k]
-			if left == 1 and _is_wall(b.kind) and _someone_in(b.pos):
-				_tell(p, "Someone is standing there.")
-				return
-			if left == 1 and T.BUILDS[b.kind].get("table", false) and not b.get("no_table", false) and not table_near(b.pos):
-				_tell(p, "The crafting table is gone.")
-				return
-			p.slots[i] = null
-			_emptied(p, i)
-			b.need[item] -= 1
-			if left == 1:
-				_complete(b)
-		"cook":
-			p.slots[i].type = T.COOKS_INTO[item]   # same age: cooking doesn't make it keep longer
-			_tell(p, "Cooked!")
-		"feed":
-			p.slots[i] = null
-			_emptied(p, i)
-			b.fuel += T.FIRE_BRANCH_HOURS * 3600.0 * T.FUEL[item]
-		"light":
-			p.slots[i] = null
-			_emptied(p, i)
-			b.out = false
+	var left := 0
+	for k in b.need:
+		left += b.need[k]
+	if left == 1 and _is_wall(b.kind) and _someone_in(b.pos):
+		_tell(p, "Someone is standing there.")
+		return
+	if left == 1 and T.BUILDS[b.kind].get("table", false) and not b.get("no_table", false) and not table_near(b.pos):
+		_tell(p, "The crafting table is gone.")
+		return
+	p.slots[i] = null
+	_emptied(p, i)
+	b.need[item] -= 1
+	if left == 1:
+		_complete(b)
 
 
 func _someone_in(at: Vector2) -> bool:
@@ -1785,6 +1794,7 @@ func _complete(b: Dictionary) -> void:
 	_tell_all("%s's %s is finished." % [b.owner, def.label.to_lower()])
 	if b.kind == "campfire":
 		b.fuel = b.cost.branch * T.FIRE_BRANCH_HOURS * 3600.0
+		b.out = true   # the wood is laid; lighting it is a job of its own
 	elif def.has("stash"):   # from here on it is a stash like any other
 		S.builds.erase(b)
 		S.stashes.append({"id": b.id, "kind": b.kind, "pos": b.pos, "owner": b.owner, "items": []})
@@ -1894,6 +1904,7 @@ func _burn(secs: float) -> void:
 			b.fuel = maxf(0.0, b.fuel - secs)
 			if b.fuel <= 0.0:
 				b.out = true
+				b["tinder"] = false
 
 
 func _wreck_left() -> int:
@@ -1918,8 +1929,24 @@ func _finish(p: Dictionary) -> void:
 				return
 			p.slots[slot] = _new_item(t.item)
 			S.picked[t.key] = S.time
-		"add", "cook", "feed", "light", "break":
+		"add", "break":
 			_finish_build(p, kind, _find_by_id(S.builds, t.id))
+		"cook", "feed", "tinder", "ignite", "torch", "burn", "douse", "clay", "resin":
+			if not Fire.finish(self, p, kind, t.id):
+				return
+		"torch_plane":
+			if _held_type(p) != "torch" or not Fire.plane_smoulders(self):
+				return
+			Fire.light_torch(self, p, _sel(p))
+		"fill":
+			var key: String = map.thing("water", t.id).key
+			if _held_type(p) != "shell" or stock_left(key) <= 0:
+				_tell(p, "Nothing to fill it with." if _held_type(p) == "shell" else "Keep the shell selected.")
+				return
+			var sips := mini(int(T.TOOLS.shell_water.uses), stock_left(key))
+			_take_stock(key, sips)
+			p.slots[_sel(p)] = _new_item("shell_water")
+			p.slots[_sel(p)].uses = sips
 		"chop":
 			if not _finish_chop(p, t):
 				return
@@ -2012,13 +2039,7 @@ func _finish(p: Dictionary) -> void:
 			p.slots[i] = null
 			_emptied(p, i)
 		"eat":
-			var it = p.slots[t.slot]
-			if it == null:
-				return
-			p.hunger = minf(100.0, p.hunger + T.ITEMS[it.type].food)
-			p.thirst = minf(100.0, p.thirst + T.ITEMS[it.type].water)
-			p.slots[t.slot] = null
-			_emptied(p, t.slot)
+			Fire.consume(self, p, t.slot)
 		"rob", "revive", "finish":
 			_finish_downed(p, kind, t, slot)
 	if ap_cost(kind) > 0 and not Debug.on(p, "ap"):   # reached only if it happened: an interrupted or failed action costs nothing
@@ -2623,6 +2644,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			zoom_now = ZOOM_PLAY
 			get_viewport().set_input_as_handled()
 			return
+		if event.button_index == MOUSE_BUTTON_LEFT and _drag_slot(event):
+			get_viewport().set_input_as_handled()
+			return
 		if build_mode != "" and event.pressed and not skill_ui.visible and not chat.visible:
 			if event.button_index == MOUSE_BUTTON_LEFT:
 				var picked := menu_pick(event.position, hud.size)
@@ -2727,6 +2751,43 @@ func _unhandled_input(event: InputEvent) -> void:
 				leave.emit("")
 		_: return
 	get_viewport().set_input_as_handled()
+
+
+## Press on a full item slot, let go on another one: combine the two. A plain click selects the slot.
+## True if this mouse button belonged to the slots, so it is not also a strike or a placed outline.
+func _drag_slot(event: InputEventMouseButton) -> bool:
+	var me: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
+	if me.is_empty() or zoom_now < ZOOM_SIMPLE or skill_ui.visible:
+		drag_from = -1
+		return false
+	var over := slot_at(event.position, me.slots.size(), hud.size)
+	if event.pressed:
+		if over < 0:
+			return false
+		drag_from = over if me.slots[over] != null else -1
+		if drag_from < 0 and over != _sel(me):
+			_send_cmd("slot", over)
+		return true
+	if drag_from < 0:
+		return over >= 0
+	if over >= 0 and over != drag_from:
+		_send_cmd("combine", drag_from * 100 + over)
+	elif over == drag_from and over != _sel(me):
+		_send_cmd("slot", over)
+	drag_from = -1
+	return true
+
+
+## Where item slot `i` of `count` is on screen.
+func slot_rect(i: int, count: int, size: Vector2) -> Rect2:
+	return Rect2(Vector2(size.x / 2.0 - (80 * count - 12) / 2.0 + i * 80, size.y - 106), Vector2(68, 68))
+
+
+func slot_at(at: Vector2, count: int, size: Vector2) -> int:
+	for i in count:
+		if slot_rect(i, count, size).has_point(at):
+			return i
+	return -1
 
 
 ## The rows of the menu that is open.
@@ -3022,10 +3083,13 @@ func _draw() -> void:
 			"wreck":
 				_local(th[2].pos)
 				Art.wreck(self, Vector2.ZERO, _wreck_left(), clock)
+				if Fire.plane_smoulders(self):
+					Art.smoke(self, Vector2(-30, -20), clock)
 				_local(Vector2.ZERO)
 			"stash":
 				_local(th[2].pos)
 				Art.stash(self, Vector2.ZERO, th[2].get("kind", "leaf_stash"))
+				_draw_coating(th[2], th[2].get("kind", "leaf_stash"))
 				_local(Vector2.ZERO)
 			"build":
 				_draw_build(th[2])
@@ -3038,6 +3102,9 @@ func _draw() -> void:
 				_local(at)
 				Art.survivor(self, Vector2.ZERO, p.color, p.face, p.asleep or p.down, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down)
 				_draw_combat(p, Vector2.ZERO)
+				# a burning torch in the other slot shows too (the selected one is drawn in the hand)
+				if _fight_item(p) != "torch_lit" and p.slots.any(func(it): return it != null and it.type == "torch_lit"):
+					Art.item(self, Vector2(-14.0 * p.face, -20), "torch_lit", 1.0)
 				if p.act == "fish":
 					Art.fishing_line(self, Vector2.ZERO, map.thing("fish", p.act_target.id).pos - at, p.act_t / p.act_len, clock)
 				_local(Vector2.ZERO)
@@ -3054,6 +3121,9 @@ func _draw_build(b: Dictionary) -> void:
 	_local(b.pos)
 	if b.done:
 		Art.build(self, Vector2.ZERO, _build_art(b))
+		if b.kind == "campfire" and b.out and b.get("tinder", false):
+			Art.spot(self, Vector2(0, -2), "tinder")
+		_draw_coating(b, b.kind)
 	else:
 		if _is_wall(b.kind):   # the square it will stand on, to line the next one up
 			draw_rect(Rect2(Vector2.ONE * -T.WALL_SIZE / 2.0, Vector2.ONE * T.WALL_SIZE), Color(1, 0.95, 0.7, 0.35), false, 1.0)
@@ -3061,6 +3131,14 @@ func _draw_build(b: Dictionary) -> void:
 		for part in build_parts(b):
 			Art.build_layer(self, Vector2.ZERO, b.kind, part)
 	_local(Vector2.ZERO)
+
+
+## Clay and resin on a wall.
+func _draw_coating(e: Dictionary, kind: String) -> void:
+	if Fire.clayed(self, e):
+		Art.coating(self, kind, "clay")
+	if e.get("resin", false):
+		Art.coating(self, kind, "resin")
 
 
 ## The outline under the mouse while building: green where it can go, red where it can't.
@@ -3084,9 +3162,24 @@ func _draw_glow() -> void:
 	var night := clampf(0.5 + 0.8 * cos(hour / 24.0 * TAU), 0.0, 1.0)
 	var near := _view_rect().grow(T.FIRE_LIGHT)
 	for b in S.builds:
-		if fire_lit(b) and near.has_point(b.pos):
-			var r: float = T.FIRE_LIGHT * (1.0 + 0.04 * sin(clock * 9.0 + b.id) + 0.025 * sin(clock * 23.0))
-			glow_node.draw_texture_rect(glow_tex, Rect2(b.pos + Vector2(0, -8) - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, lerpf(0.16, 0.5, night)))
+		if (fire_lit(b) or Fire.burning(b)) and near.has_point(b.pos):
+			_glow(b.pos + Vector2(0, -8), T.FIRE_LIGHT, night, b.id)
+	for st in S.stashes:
+		if Fire.burning(st) and near.has_point(st.pos):
+			_glow(st.pos + Vector2(0, -8), T.FIRE_LIGHT, night, st.id)
+	for g in S.ground:
+		if g.item.type == "torch_lit" and near.has_point(g.pos):
+			_glow(g.pos, T.TORCH_LIGHT, night, g.id)
+	for nm in S.players:
+		var p: Dictionary = S.players[nm]
+		var at: Vector2 = disp.get(nm, p.pos)
+		if near.has_point(at) and p.slots.any(func(it): return it != null and it.type == "torch_lit") and not _hidden_from_me(nm):
+			_glow(at + Vector2(0, -18), T.TORCH_LIGHT, night, nm.hash() % 100)
+
+
+func _glow(at: Vector2, radius: float, night: float, seed_: int) -> void:
+	var r: float = radius * (1.0 + 0.04 * sin(clock * 9.0 + seed_) + 0.025 * sin(clock * 23.0))
+	glow_node.draw_texture_rect(glow_tex, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, lerpf(0.16, 0.5, night)))
 
 
 ## Zoomed out: the plain map, and only you on it.
@@ -3248,6 +3341,12 @@ func _draw_overlay() -> void:
 			ci.draw_set_transform(_target_pos(under))
 			ci.draw_arc(Vector2.ZERO, 15.0, 0.0, TAU, 24, Color(1, 1, 1, 0.9), 2.0)
 			ci.draw_set_transform(Vector2.ZERO)
+	for e in S.builds + S.stashes:   # fire and smoke, over the leaf roof so everyone near sees them
+		if Fire.burning(e):
+			ci.draw_set_transform(e.pos)
+			Art.flames(ci, clock)
+			Art.smoke(ci, Vector2(0, -24), clock + float(e.id))
+			ci.draw_set_transform(Vector2.ZERO)
 	_draw_floats(ci)
 	var outline := count_target(disp.get(my_name, me.pos)) if not me.is_empty() else {}
 	if not outline.is_empty():
@@ -3346,12 +3445,20 @@ func _target_hint(me: Dictionary) -> String:
 		"berries":
 			var n := stock_left(map.thing("berries", t.id).key)
 			return "E: pick berries (%d)" % n if n > 0 else "Picked bare"
-		"wreck": return "E: search wreck (%d)" % _wreck_left() if _wreck_left() > 0 else "Wreck is empty"
+		"wreck":
+			if _held_type(me) == "torch" and Fire.plane_smoulders(self):
+				return "E: light torch"
+			return "E: search wreck (%d)" % _wreck_left() if _wreck_left() > 0 else "Wreck is empty"
 		"water":
 			var n := stock_left(map.thing("water", t.id).key)
+			if n > 0 and _held_type(me) == "shell":
+				return "E: fill the shell"
 			return "E: drink (%d)" % n if n > 0 else "Dry for now"
 		"stash":
 			var st := _find_by_id(S.stashes, t.id)
+			var u := Fire.use(self, me, st)
+			if not u.is_empty() and not t.has("i"):
+				return _fire_hint(me, st, u)
 			return "E: take · R: store (%s, %d/%d)" % [st.owner, st.items.size(), stash_slots(st)]
 		"fish":
 			if stock_left(map.thing("fish", t.id).key) <= 0:
@@ -3365,16 +3472,28 @@ func _target_hint(me: Dictionary) -> String:
 func _build_hint(me: Dictionary, b: Dictionary) -> String:
 	var use := build_use(me, b)
 	if not use.is_empty():
-		var item: String = T.ITEMS[me.slots[use.slot].type].label.to_lower()
-		match use.act:
-			"add": return "E: add %s" % item
-			"cook": return "E: cook fish"
-			"feed": return "E: add %s (%d h of wood)" % [item, ceili(b.fuel / 3600.0)]
-			"light": return "E: light fire"
+		return _fire_hint(me, b, use)
+	if b.done and b.kind == "campfire" and b.out:
+		return _unlit_text(b)
 	if break_target(me).get("id", -1) == b.id:
 		return "X: break %s" % T.BUILDS[b.kind].label.to_lower() if b.done else "X: remove outline"
-	if b.done and b.out:
-		return "Fire is out"
+	return ""
+
+
+## "E: ..." for what `u` (from build_use or Fire.use) would do at `e`.
+func _fire_hint(me: Dictionary, e: Dictionary, u: Dictionary) -> String:
+	var item: String = T.ITEMS[me.slots[u.slot].type].label.to_lower()
+	match u.act:
+		"add": return "E: add %s" % item
+		"cook": return "E: cook fish"
+		"feed": return "E: add %s (%d h of wood)" % [item, ceili(e.fuel / 3600.0)]
+		"tinder": return "E: lay tinder"
+		"ignite": return "E: light fire%s" % _cost_note("ignite")
+		"torch": return "E: light torch"
+		"burn": return "E: set it alight"
+		"douse": return "E: put it out"
+		"clay": return "E: smear clay"
+		"resin": return "E: smear resin"
 	return ""
 
 
@@ -3427,9 +3546,13 @@ func _going_off(it: Dictionary) -> bool:
 
 ## How worn a tool is: a small bar along the bottom of its slot.
 func _wear_bar(it: Dictionary, r: Rect2) -> void:
-	if not T.TOOLS.has(it.type):
+	var left := 0.0
+	if it.type == "torch_lit":
+		left = clampf(float(it.get("left", T.TORCH_SECS)) / T.TORCH_SECS, 0.0, 1.0)
+	elif T.TOOLS.has(it.type):
+		left = clampf(float(it.get("uses", T.TOOLS[it.type].uses)) / T.TOOLS[it.type].uses, 0.0, 1.0)
+	else:
 		return
-	var left := clampf(float(it.get("uses", T.TOOLS[it.type].uses)) / T.TOOLS[it.type].uses, 0.0, 1.0)
 	var bar := Rect2(r.position + Vector2(9, r.size.y - 12), Vector2(r.size.x - 18, 5))
 	hud.draw_rect(bar, Color(0, 0, 0, 0.35))
 	hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * left, bar.size.y)), Color("ff5d73") if left < 0.25 else Color("7ab648"))
@@ -3479,11 +3602,11 @@ func _draw_hud() -> void:
 
 	# hands: the selected slot is a bit bigger, with a brighter border
 	var count: int = me.slots.size()
-	var base := Vector2(size.x / 2.0 - (80 * count - 12) / 2.0, size.y - 106)
+	var base := slot_rect(0, count, size).position
 	var mid := base.x + (80 * count - 12) / 2.0
 	for i in count:
 		var k := _slot_glow(i)
-		var r := Rect2(base + Vector2(i * 80, 0), Vector2(68, 68)).grow(SLOT_GROW * k)
+		var r := slot_rect(i, count, size).grow(SLOT_GROW * k)
 		Art.round_rect(hud, r, Color(1, 0.97, 0.9, 0.9), 12, SLOT_BORDER.lerp(SLOT_BORDER_SEL, k), roundi(lerpf(3.0, 5.0, k)))
 		var c := r.get_center()
 		Art.text(hud, c + Vector2(-24, -18), str((i + 1) % 10), 13, Color("8a6a3a"), Color(0, 0, 0, 0))
@@ -3493,6 +3616,8 @@ func _draw_hud() -> void:
 				card = item_card(it.type, it)
 			Art.item(hud, c + Vector2(0, -2), it.type, lerpf(2.6, 2.9, k))
 			_wear_bar(it, r)
+			if i == drag_from and not r.has_point(mouse):
+				Art.item(hud, mouse, it.type, 2.6)
 			if _going_off(it):   # a small mark, so the warning stays without words
 				hud.draw_circle(r.position + Vector2(r.size.x - 11, 11), 5.0, Color("8a7a2a"))
 	if name_until > clock and name_slot < count and me.slots[name_slot] != null:
@@ -3560,6 +3685,7 @@ func _draw_hud() -> void:
 			"R  store in stash     B  build and craft",
 			"Axe selected: E chops a small tree. Rod selected: E fishes.",
 			"Q  drop     G  give to the nearest survivor",
+			"Drag one held item onto the other to combine them",
 			"Left mouse  strike (tap = light, hold = heavy: breaks guard)",
 			"Right mouse / V  guard (slow; raise it as a hit lands = parry)",
 			"Space  step (quick dodge, costs stamina)",

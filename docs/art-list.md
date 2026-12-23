@@ -57,6 +57,24 @@ Berry patches, the planned drinking spots and fished-out water. The middle of th
 | `art/spots/water_pool_empty.png` | 32x20 | the same pool as cracked mud | dry, refilling |
 | `art/spots/fish_empty.png` | 32x16 | still water, no bubbles | a fished-out spot |
 
+## Coconuts, fire, torches and clay
+| File | Size (px) | What it shows | How it is seen |
+|---|---|---|---|
+| `art/items/half_coconut.png` | 16x16 | half a coconut, white inside with its water | in hand, in a slot, on the ground |
+| `art/items/shell.png` | 16x16 | the empty half shell | the same |
+| `art/items/shell_water.png` | 16x16 | the shell full of water | the same |
+| `art/materials/husk.png` | 16x16 | a few coarse coconut fibres | left after eating a half |
+| `art/materials/tinder.png` | 16x16 | a loose nest of fine dry shreds | in hand, and on a campfire waiting to be lit |
+| `art/items/fire_bow.png` | 16x16 | a bent branch with a taut string round a stick | in hand and in a slot |
+| `art/materials/steel.png` | 16x16 | a torn piece of bright aircraft metal | from the wreck |
+| `art/items/torch.png` | 16x16 | a stick wrapped with dry grass and resin | in hand and in a slot |
+| `art/items/torch_lit.png` | 16x16 | the same, burning | also held by survivors, with a glow |
+| `art/materials/clay.png` | 16x16 | a red-brown lump of wet clay | at river and lake banks |
+| `art/builds/wall_clay.png` | 16x16 | clay smears, see-through between them | over a clayed wall |
+| `art/builds/wall_resin.png` | 16x16 | a few resin drips, see-through between them | over a log wall with resin |
+| `art/builds/flame.png` | 12x16 | one flame | three of them flicker over anything burning |
+| `art/builds/smoke.png` | 12x12 | a soft see-through puff | rising from burning builds, and from the plane on day 1 |
+
 ## Builds
 The bottom middle of the file is where it stands.
 

@@ -36,7 +36,7 @@ func hurt_by(p: Dictionary, range_: Array, mult := 1.0) -> bool:
 func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 	fresh(ann, bob)
 	check(w._sel(bob) == 0 and bob.slots.size() == T.HAND_SLOTS, "slot 1 is selected at the start")
-	bob.slots = [{"type": "coconut", "born": w.S.time}, {"type": "coconut", "born": w.S.time}]
+	bob.slots = [{"type": "can", "born": w.S.time}, {"type": "can", "born": w.S.time}]
 	bob.hunger = 40.0
 	w._on_cmd(99, "slot", 1)
 	check(bob.sel == 1 and bob.act == "" and bob.slots[1] != null, "the first press only selects, it eats nothing")
@@ -243,16 +243,18 @@ func _run() -> void:
 	ann.pos = w.map.wreck + Vector2(0, 40)
 	w._on_cmd(1, "interact", 0)
 	await wait(T.TIME_SEARCH + 0.3)
-	check(ann.slots[1] != null and ann.slots[1].type in ["can", "bottle"], "searching the wreck gives a can or bottle")
-	check(w._wreck_left() == 15, "wreck loot went down by one")
+	check(ann.slots[1] != null and ann.slots[1].type in T.WRECK_LOOT, "searching the wreck gives a can, a bottle or steel")
+	check(w._wreck_left() == 18, "wreck loot went down by one")
 
 	w._on_cmd(1, "interact", 0)
 	check(ann.act == "", "hands full blocks a third item")
 
 	var before: float = ann.hunger
+	ann.slots[0] = w._new_item("half_coconut")
 	w._on_cmd(1, "slot", 0)   # slot 1 is selected, so this eats
 	await wait(T.TIME_EAT + 0.3)
-	check(ann.hunger > before and ann.slots[0] == null, "eating the coconut fills hunger and empties the slot")
+	check(ann.hunger > before and ann.slots[0].type == "shell", "eating half a coconut fills hunger and leaves the shell")
+	ann.slots[0] = null
 
 	ann.pos = w.map.test_ground + Vector2(0, 120)
 	var held: Array = ann.slots.duplicate()
@@ -664,6 +666,7 @@ func _run() -> void:
 	await load("res://tests/feedback_checks.gd").new().run(self)
 	load("res://tests/debug_checks.gd").new().run(self)
 	load("res://tests/playtest_checks.gd").new().run(self)
+	load("res://tests/fire_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 
@@ -717,7 +720,7 @@ func _check_points() -> void:
 
 	# free things stay free, and fighting works with 0 points
 	w.points["Pip"] = 0
-	pip.slots = [{"type": "coconut", "born": w.S.time}, null]
+	pip.slots = [{"type": "can", "born": w.S.time}, null]
 	w._on_cmd(70, "slot", 0)
 	check(pip.act == "eat", "eating is free")
 	pip.act = ""

@@ -289,7 +289,8 @@ func _fire() -> void:
 	_fill(b)
 	var branch: float = T.FIRE_BRANCH_HOURS * 3600.0
 	check(is_equal_approx(T.FIRE_BRANCH_HOURS, 6.0), "a branch burns 6 game hours")
-	check(w.fire_lit(b) and is_equal_approx(b.fuel, 2.0 * branch), "a new fire burns on the two branches it was built with")
+	check(b.out and is_equal_approx(b.fuel, 2.0 * branch), "a new fire has its two branches laid and is not lit yet")
+	b.out = false   # lighting is checked in fire_checks.gd
 	w._burn(branch)
 	check(w.fire_lit(b) and is_equal_approx(b.fuel, branch), "one branch burned in 6 hours")
 	bob.pos = b.pos + Vector2(30, 0)
@@ -304,9 +305,10 @@ func _fire() -> void:
 	bob.slots = [_item("branch"), null]
 	_interact(61, bob)
 	check(not w.fire_lit(b) and bob.slots[0] == null, "a branch on a dead fire doesn't light it")
-	bob.slots = [_item("dry_grass"), null]
+	bob.slots = [_item("fire_bow"), _item("tinder")]
 	_interact(61, bob)
-	check(w.fire_lit(b) and bob.slots[0] == null, "one dry grass lights it again")
+	_interact(61, bob)
+	check(w.fire_lit(b) and bob.slots[1] == null, "tinder and a fire bow light it again")
 	w.S.speed = 60.0
 	var fuel: float = b.fuel
 	w._simulate(1.0)
@@ -319,6 +321,7 @@ func _cooking() -> void:
 	check(is_equal_approx(T.ITEMS.big_fish.food, 0.7 * T.ITEMS.cooked_big_fish.food), "the same for a big fish")
 	var b := _place("campfire")
 	_fill(b)
+	b.out = false
 	ann.pos = b.pos + Vector2(-30, 0)
 	ann.slots = [_item("fish"), null]
 	var born: float = ann.slots[0].born

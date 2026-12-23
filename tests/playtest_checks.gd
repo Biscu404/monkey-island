@@ -359,7 +359,7 @@ func _building() -> void:
 
 	# the crafting table's own menu
 	_reset()
-	check(w.BUILD_GROUPS[1][1] == ["fibre", "flint_axe", "fishing_rod"] and w.TABLE_GROUPS[0][1] == ["plank", "rope", "stone_axe"], "B and the table each offer their own recipes")
+	check(w.BUILD_GROUPS[1][1] == ["fibre", "flint_axe", "fishing_rod", "torch"] and w.TABLE_GROUPS[0][1] == ["plank", "rope", "stone_axe"], "B and the table each offer their own recipes")
 	for k in w.TABLE_GROUPS[0][1]:
 		check(_place(k).is_empty(), "%s needs a table" % k)
 	b = _place("crafting_table")

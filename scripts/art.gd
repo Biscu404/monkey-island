@@ -26,7 +26,16 @@ const ITEM_ART := {
 	"rope": preload("res://art/materials/rope.png"), "plank": preload("res://art/materials/plank.png"),
 	"stone_axe": preload("res://art/items/stone_axe.png"), "flint_axe": preload("res://art/items/flint_axe.png"),
 	"fishing_rod": preload("res://art/items/fishing_rod.png"),
+	"half_coconut": preload("res://art/items/half_coconut.png"), "shell": preload("res://art/items/shell.png"),
+	"shell_water": preload("res://art/items/shell_water.png"), "husk": preload("res://art/materials/husk.png"),
+	"tinder": preload("res://art/materials/tinder.png"), "fire_bow": preload("res://art/items/fire_bow.png"),
+	"steel": preload("res://art/materials/steel.png"), "clay": preload("res://art/materials/clay.png"),
+	"torch": preload("res://art/items/torch.png"), "torch_lit": preload("res://art/items/torch_lit.png"),
 }
+# flames, smoke and what is smeared on a wall
+const FLAME := preload("res://art/builds/flame.png")
+const SMOKE := preload("res://art/builds/smoke.png")
+const COATING := {"clay": preload("res://art/builds/wall_clay.png"), "resin": preload("res://art/builds/wall_resin.png")}
 const PLACE_ART := {
 	"berry_bush": preload("res://art/spots/berry_bush.png"), "berry_bush_empty": preload("res://art/spots/berry_bush_empty.png"),
 	"water_pool": preload("res://art/spots/water_pool.png"), "water_pool_empty": preload("res://art/spots/water_pool_empty.png"),
@@ -41,6 +50,7 @@ const BUILD_ART := {
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
 	"flint_axe": preload("res://art/items/flint_axe.png"), "fishing_rod": preload("res://art/items/fishing_rod.png"),
+	"torch": preload("res://art/items/torch.png"),
 }
 # An unfinished build: a faint outline, plus one picture per material that has been put in. [material, which one],
 # listed back to front. Files: art/builds/<kind>_part_<material>_<n>.png and <kind>_outline.png.
@@ -57,11 +67,12 @@ const BUILD_PARTS := {
 	"stone_axe": [["branch", 1], ["stone", 1], ["fibre", 1]],
 	"flint_axe": [["branch", 1], ["flint", 1], ["fibre", 1]],
 	"fishing_rod": [["branch", 1], ["fibre", 1]],
+	"torch": [["branch", 1], ["resin", 1], ["dry_grass", 1], ["fibre", 1]],
 }
 # how far below its spot the image ends
 const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
 	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0,
-	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0}
+	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0}
 
 const SHADOW := Color(0, 0, 0, 0.16)
 const INK := Color("3b2f2f")
@@ -302,6 +313,28 @@ static func spot(ci: CanvasItem, p: Vector2, kind: String) -> void:
 static func stash(ci: CanvasItem, p: Vector2, kind := "leaf_stash") -> void:
 	ellipse(ci, p + Vector2(0, 4), 22, 7, SHADOW)
 	build(ci, p, kind)
+
+
+## Clay or resin smeared on the wall standing on the origin.
+static func coating(ci: CanvasItem, kind: String, what: String) -> void:
+	var r := build_rect(Vector2.ZERO, kind)
+	var tex: Texture2D = COATING[what]
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).round(), size), false)
+
+
+static func flames(ci: CanvasItem, t: float) -> void:
+	for i in 3:
+		var size := FLAME.get_size() * (1.7 + 0.35 * sin(t * 11.0 + i * 2.1))
+		ci.draw_texture_rect(FLAME, Rect2(Vector2(-18.0 + i * 16.0, -6.0 - (i % 2) * 8.0) - Vector2(size.x / 2.0, size.y), size), false)
+
+
+## A column of smoke rising from `p`.
+static func smoke(ci: CanvasItem, p: Vector2, t: float) -> void:
+	for i in 4:
+		var k := fmod(t * 0.3 + i / 4.0, 1.0)
+		var size := SMOKE.get_size() * (1.6 + 2.2 * k)
+		ci.draw_texture_rect(SMOKE, Rect2(p + Vector2(sin(k * 6.0 + i) * 9.0, -k * 110.0) - size / 2.0, size), false, Color(1, 1, 1, 0.75 * (1.0 - k)))
 
 
 static var _layers := {}   # file -> texture, for unfinished builds
