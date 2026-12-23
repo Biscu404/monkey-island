@@ -73,7 +73,7 @@ Berry patches, the planned drinking spots and fished-out water. The middle of th
 | `art/builds/wall_clay.png` | 16x16 | clay smears, see-through between them | over a clayed wall |
 | `art/builds/wall_resin.png` | 16x16 | a few resin drips, see-through between them | over a log wall with resin |
 | `art/builds/flame.png` | 12x16 | one flame | three of them flicker over anything burning |
-| `art/builds/smoke.png` | 12x12 | a soft see-through puff | rising from burning builds, and from the plane on day 1 |
+| `art/builds/smoke.png` | 12x12 | a soft see-through puff | rising from burning builds |
 
 ## Builds
 The bottom middle of the file is where it stands.
@@ -116,3 +116,8 @@ While a build is being filled, the game draws a faint outline and then one pictu
 Fibre, rope, planks, both axes and the rod have the same yellow blueprint: `art/builds/<name>_outline.png` and `<name>_part_<material>_<n>.png`, all 16x16. The finished thing is the item picture above.
 
 The wind, firelight flicker and shadows are not part of the files. A file of another size also works (it is drawn at the same 2 units per pixel), but check the wall still joins up.
+
+## The crashed plane
+**1 pixel in these files = 4/3 units in the world**, finer than everything above, so a survivor is 26 of them tall. Files are in `art/wreck/A_island_hopper/`: `cockpit`, `body`, `tail`, `wing`, `engine` and `shadow`, plus a `_smoulder` picture of each piece (sooty, shown on the first day; the game adds the smoke). The bottom middle of each file is where it stands (`scripts/plane_layout.gd`).
+
+`B_bush_plane/` and `C_silver_flyer/` are finished and unused, kept for more wrecks in the forest. `tools/plane_art.lua` (Aseprite) draws all three and **overwrites** these files and the layout, so don't run it over art that was replaced by hand. Layered sources: `art/sources/wreck/`.

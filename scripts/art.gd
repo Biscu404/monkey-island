@@ -187,35 +187,38 @@ static func palm(ci: CanvasItem, p: Vector2, coconuts: int, t: float) -> void:
 		ci.draw_rect(Rect2(c.snapped(Vector2(2, 2)), Vector2(2, 2)), Color8(104, 80, 54))
 
 
-static func wreck(ci: CanvasItem, p: Vector2, remaining: int, t: float) -> void:
-	ellipse(ci, p + Vector2(0, 26), 95, 18, SHADOW)
-	var body := Color8(170, 172, 166)
-	var edge := Color8(112, 116, 116)
-	# loose wing in the sand
-	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-20, 14), p + Vector2(40, 14), p + Vector2(70, 44), p + Vector2(-10, 44)]), Color8(140, 144, 140))
-	# tail fin lying apart
-	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-118, 20), p + Vector2(-92, -18), p + Vector2(-78, -16), p + Vector2(-84, 22)]), Color8(128, 70, 58))
-	# fuselage
-	ci.draw_circle(p + Vector2(48, -4), 22, edge)
-	ci.draw_rect(Rect2(p + Vector2(-62, -26), Vector2(112, 44)), edge)
-	ci.draw_circle(p + Vector2(48, -4), 20, body)
-	ci.draw_rect(Rect2(p + Vector2(-60, -24), Vector2(110, 40)), body)
-	ci.draw_rect(Rect2(p + Vector2(-60, -2), Vector2(120, 6)), Color8(128, 70, 58))
-	for i in 5:
-		ci.draw_circle(p + Vector2(-44 + i * 18, -12), 5, Color8(60, 82, 92))
-		ci.draw_circle(p + Vector2(-45 + i * 18, -13.5), 1.8, Color(0.8, 0.85, 0.8, 0.5))
-	# torn back end
-	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-62, -26), p + Vector2(-70, -14), p + Vector2(-65, -6), p + Vector2(-72, 4), p + Vector2(-62, 18)]), Color8(70, 72, 72))
-	# crates spilled out = loot left
-	for i in mini(remaining, 5):
-		var c := p + Vector2(-50 + i * 20, 30 + (i % 2) * 6)
-		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 12)), Color8(122, 94, 64))
-		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 3)), Color8(90, 68, 46))
-	# smoke while there's still stuff to find
-	if remaining > 0:
+# The crashed plane lies in separate pieces (art/wreck, scripts/plane_layout.gd). Its pixels are
+# finer than the rest of the world's: a survivor is 26 of them tall.
+const PLANE_UNIT := 4.0 / 3.0
+const PLANE_DIR := "res://art/wreck/A_island_hopper/"
+const PLANE_SMOKE := {"cockpit": Vector2(-150, 2), "engine": Vector2(-146, -62), "body": Vector2(-48, -48)}   # where it smokes on day 1
+
+static var _plane_art := {}
+
+
+## One piece of the plane (or its "shadow") around the wreck spot `p`. On the first day it is
+## sooty and smoulders.
+static func plane_piece(ci: CanvasItem, p: Vector2, piece: Array, fresh: bool, t: float) -> void:
+	var name: String = piece[0]
+	var file: String = name + ("_smoulder" if fresh and name != "shadow" else "")
+	if not _plane_art.has(file):
+		_plane_art[file] = load(PLANE_DIR + file + ".png")
+	var tex: Texture2D = _plane_art[file]
+	var size := Vector2(tex.get_size())
+	ci.draw_texture_rect(tex, Rect2(p + (Vector2(piece[1], piece[2]) - Vector2(floorf(size.x / 2.0), size.y)) * PLANE_UNIT, size * PLANE_UNIT), false)
+	if fresh and PLANE_SMOKE.has(name):
 		for i in 3:
 			var k := fmod(t * 0.35 + i / 3.0, 1.0)
-			ci.draw_circle(p + Vector2(-66 + sin(k * 6.0 + i) * 6.0, -30 - k * 60.0), 6 + k * 10, Color(0.6, 0.6, 0.65, 0.35 * (1.0 - k)))
+			ci.draw_circle(p + PLANE_SMOKE[name] + Vector2(sin(k * 6.0 + i) * 6.0, -k * 60.0), 7 + k * 13, Color(0.33, 0.32, 0.35, 0.6 * (1.0 - k)))
+
+
+## Crates spilled out of the plane = loot left.
+static func wreck_crates(ci: CanvasItem, p: Vector2, remaining: int) -> void:
+	for i in mini(remaining, 5):
+		var c := p + Vector2(-46 + i * 20, 74 + (i % 2) * 6)
+		ellipse(ci, c + Vector2(2, 5), 9, 3, SHADOW)
+		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 12)), Color8(122, 94, 64))
+		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 3)), Color8(90, 68, 46))
 
 
 static func spring(ci: CanvasItem, p: Vector2, charges: int, full: int, t: float) -> void:
