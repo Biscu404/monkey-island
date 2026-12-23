@@ -116,7 +116,7 @@ func _table() -> Dictionary:
 
 func _recipes() -> void:
 	var want := {
-		"fibre": [{"vine": 1, "palm_leaf": 1}, 0, 1], "rope": [{"fibre": 3}, 0, 1], "plank": [{"log": 1}, 0, 2],
+		"fibre": [{"vine": 1, "palm_leaf": 1}, 0, 1], "rope": [{"fibre": 2}, 0, 1], "plank": [{"log": 1}, 0, 2],
 		"stone_axe": [{"branch": 1, "stone": 1, "fibre": 1}, 1, 1], "flint_axe": [{"branch": 1, "flint": 1, "fibre": 1}, 1, 1],
 		"fishing_rod": [{"branch": 1, "fibre": 1}, 1, 1],
 		"crafting_table": [{"log": 2, "fibre": 1}, 2, 0], "log_wall": [{"log": 3, "rope": 1}, 2, 0], "chest": [{"plank": 4, "rope": 1, "resin": 1}, 3, 0],
@@ -147,16 +147,17 @@ func _recipes() -> void:
 
 	# a half-made item can be called off by whoever placed it: what went in comes back
 	_reset()
-	var b := _place("rope")
-	ann.slots = [_item("fibre"), null]
+	var b := _place("fibre")
+	ann.slots = [_item("vine"), null]
 	ann.pos = b.pos + Vector2(-40, 0)
 	_interact(ann)
 	bob.pos = b.pos + Vector2(40, 0)
 	w._on_cmd(61, "finish", 0)
 	check(bob.act != "break", "someone else can't call off your item")
+	bob.act = ""
 	w._on_cmd(1, "finish", 0)
 	w._finish(ann)
-	check(w.S.builds.is_empty() and _on_ground("fibre") == 1, "calling off a half-made item drops its parts")
+	check(w.S.builds.is_empty() and _on_ground("vine") == 1, "calling off a half-made item drops its parts")
 
 
 func _flint() -> void:
@@ -180,8 +181,8 @@ func _tools() -> void:
 	_reset()
 	check(not w.S.ground.any(func(g): return T.TOOLS.has(g.item.type)) and w.S.players.values().all(func(p): return p.slots.all(func(i): return i == null)), "nobody starts with a tool")
 	for k in T.TOOLS:
-		check(_item(k).uses == (60 if k == "flint_axe" else 30), "%s lasts %d uses" % [k, T.TOOLS[k].uses])
-	check(T.TOOLS.flint_axe.chop * 2.0 == T.TOOLS.stone_axe.chop and T.TOOLS.stone_axe.chop == 15.0, "a flint axe cuts twice as fast")
+		check(_item(k).uses == (60 if k == "stone_axe" else 30), "%s lasts %d uses" % [k, T.TOOLS[k].uses])
+	check(T.TOOLS.stone_axe.chop * 2.0 == T.TOOLS.flint_axe.chop and T.TOOLS.flint_axe.chop == 15.0, "a stone axe cuts twice as fast")
 	for k in ["stone_axe", "flint_axe"]:
 		check(T.WEAPONS[k].quick[0] > T.WEAPONS.stone.quick[1] and T.WEAPONS[k].heavy[0] > T.WEAPONS.stone.heavy[1], "%s hits harder than a stone" % k)
 		ann.slots = [_item(k), null]
@@ -206,14 +207,14 @@ func _trees() -> void:
 	var beside: Vector2 = tree.pos + Vector2(-30, 0)
 	ann.pos = beside
 	check(w.find_target(ann.pos, "Ann").get("kind", "") != "tree", "without an axe, E ignores the tree")
-	ann.slots = [_item("stone_axe"), _item("can")]
+	ann.slots = [_item("flint_axe"), _item("can")]
 	check(w.find_target(ann.pos, "Ann").get("kind", "") == "tree", "with an axe selected, E aims at it (even with full hands)")
 	w.points["Ann"] = 0
 	w._on_cmd(1, "interact", 0)
 	check(ann.act == "", "cutting a tree takes a point")
 	w.points["Ann"] = 5
 	w._on_cmd(1, "interact", 0)
-	check(ann.act == "chop" and ann.act_len == 15.0 and w.points["Ann"] == 5, "a stone axe needs 15 s, charged when the tree falls")
+	check(ann.act == "chop" and ann.act_len == 15.0 and w.points["Ann"] == 5, "a flint axe needs 15 s, charged when the tree falls")
 	for i in 100:
 		w._simulate(0.02)
 	check(w.S.fx.any(func(f): return f.kind == "chop"), "chopping is loud")
@@ -226,7 +227,7 @@ func _trees() -> void:
 	check(w.S.cut.has(tree.key) and _on_ground("log") == 2 and w.points["Ann"] == 4, "it falls: 2 logs and 1 point")
 	check(ann.slots[0].uses == 29, "the axe wore once")
 	check(w.map.walkable(tree.pos), "a stump doesn't block")
-	ann.slots = [_item("flint_axe"), null]
+	ann.slots = [_item("stone_axe"), null]
 	check(w.find_target(beside, "Ann").get("kind", "") != "tree", "a stump can't be cut")
 
 	var days: float = T.TREE_REGROW_DAYS * T.DAY
@@ -251,9 +252,9 @@ func _trees() -> void:
 
 	ann.pos = beside
 	w.S.ground.clear()   # the logs lie at the stump, closer than the tree
-	ann.slots = [_item("flint_axe"), null]
+	ann.slots = [_item("stone_axe"), null]
 	w._on_cmd(1, "interact", 0)
-	check(ann.act == "chop" and ann.act_len == 7.5, "a flint axe needs half the time")
+	check(ann.act == "chop" and ann.act_len == 7.5, "a stone axe needs half the time")
 	ann.act = ""
 
 	var resin := 0
@@ -302,15 +303,15 @@ func _builds() -> void:
 	check(_place("chest", Vector2(-60, -40)).is_empty(), "one chest each, outline included")
 	_fill(b)
 	var chest: Dictionary = w.S.stashes[0]
-	check(chest.kind == "chest" and w.stash_slots(chest) == 2 * T.STASH_SLOTS, "a chest holds twice as much as a leaf stash")
+	check(chest.kind == "chest" and w.stash_slots(chest) == T.CHEST_SLOTS and T.CHEST_SLOTS == 12 and T.LEAF_STASH_SLOTS == 3, "a chest holds 12, a leaf stash 3")
 	ann.pos = w.map.test_ground + Vector2(0, -80)
 	check(not _place("leaf_stash", Vector2(-20, -60)).is_empty(), "you can have a leaf stash too")
-	for i in 2 * T.STASH_SLOTS:
+	for i in T.CHEST_SLOTS:
 		ann.pos = chest.pos + Vector2(-20, 0)
 		ann.slots = [_item("can"), null]
 		w._on_cmd(1, "store", 0)
 		w._finish(ann)
-	check(chest.items.size() == 2 * T.STASH_SLOTS, "and takes all of them")
+	check(chest.items.size() == T.CHEST_SLOTS, "and takes all of them")
 	bob.pos = chest.pos + Vector2(20, 0)
 	_interact(bob, 61)
 	check(bob.slots[0] != null and bob.slots[0].type == "can", "it can be stolen from")
@@ -337,10 +338,10 @@ func _builds() -> void:
 	check(ann.slots[0] == null and is_equal_approx(b.fuel - fuel, 2.0 * T.FIRE_BRANCH_HOURS * 3600.0), "resin burns as long as 2 branches")
 
 	# the menu: two groups, every recipe in one of them, tiles don't overlap
-	var all: Array = w.BUILD_GROUPS[0][1] + w.BUILD_GROUPS[1][1]
+	var all: Array = w.BUILD_GROUPS[0][1] + w.BUILD_GROUPS[1][1] + w.TABLE_GROUPS[0][1]
 	check(all.size() == T.BUILDS.size() and all.all(func(k): return T.BUILDS.has(k)), "every recipe is in the build menu")
 	var size := Vector2(1280, 720)
-	check(not w.menu_tile(0, 0, size).intersects(w.menu_tile(1, 0, size)) and w.menu_pick(w.menu_tile(1, 4, size).get_center(), size) == "flint_axe", "a click picks the tile under the mouse")
+	check(not w.menu_tile(0, 0, size).intersects(w.menu_tile(1, 0, size)) and w.menu_pick(w.menu_tile(1, 1, size).get_center(), size) == "flint_axe", "a click picks the tile under the mouse")
 
 
 func _saving() -> void:
@@ -370,7 +371,7 @@ func _saving() -> void:
 	w._load_or_new()
 	ann = w.S.players["Ann"]
 	check(w.S.cut.is_empty() and not w.map.walkable(tree.pos), "an old save loads, with every tree standing")
-	check(w.stash_slots(w.S.stashes[0]) == T.STASH_SLOTS, "an old stash is still a leaf stash")
+	check(w.stash_slots(w.S.stashes[0]) == T.LEAF_STASH_SLOTS, "an old stash is still a leaf stash")
 	old.stashes[0].pos = tree.pos
 	f = FileAccess.open(SAVE, FileAccess.WRITE)
 	f.store_string(var_to_str(old))

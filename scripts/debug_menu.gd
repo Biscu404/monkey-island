@@ -13,6 +13,7 @@ var toggles := {}        # p.dbg key -> switch
 var walk_buttons := {}   # multiplier -> Button
 var speed_buttons := {}  # speed -> Button
 var pause_button: Button
+var price_buttons := {}   # price set -> Button
 var info_button: Button
 var points_buttons: Array = []
 var places_box: VBoxContainer
@@ -154,6 +155,10 @@ func _world_tab(box: VBoxContainer) -> void:
 	var hours := _row(box)
 	for h in T.DEBUG_HOURS:
 		_button(hours, h[0], world._send_debug.bind("hour", h[1]))
+	var prices := _row(box, "Prices")
+	for key in T.PRICE_SETS:
+		price_buttons[key] = _button(prices, T.PRICE_SETS[key], world._send_debug.bind("prices", key))
+		price_buttons[key].toggle_mode = true
 	var spots := _row(box, "All spots")
 	_button(spots, "Refill", world._send_debug.bind("spots", true))
 	_button(spots, "Empty", world._send_debug.bind("spots", false))
@@ -217,6 +222,8 @@ func _process(_dt: float) -> void:
 	for s in speed_buttons:
 		speed_buttons[s].set_pressed_no_signal(world.S.speed == s)
 	_show(pause_button, world.S.get("paused", false))
+	for key in price_buttons:
+		price_buttons[key].set_pressed_no_signal(world.S.get("prices", "A") == key)
 	_show(info_button, world.dbg_info)
 	for b in points_buttons:
 		b.disabled = not world.S.get("ap_on", false)

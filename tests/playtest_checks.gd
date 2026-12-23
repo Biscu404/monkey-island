@@ -31,6 +31,7 @@ func run(selftest) -> void:
 	bob.peer = 0
 	_fighting()
 	_items()
+	_building()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
@@ -190,6 +191,136 @@ func _items() -> void:
 					strays += 1
 					bad += int(not island.decor.mats_in(Rect2(m[0] - Vector2.ONE, Vector2.ONE * 2.0)).has(m))
 	check(strays > 0 and bad == 0, "spots that lie over the edge of their square are still found where they are (%d)" % strays)
+
+
+# --- building, crafting and prices ----------------------------------------------
+
+func _place(kind: String, at := Vector2(60, 0), p := {}) -> Dictionary:
+	var who: Dictionary = ann if p.is_empty() else p
+	var n: int = w.S.builds.size()
+	w._on_build(1 if who.name == "Ann" else 61, kind, who.pos + at)
+	return w.S.builds[-1] if w.S.builds.size() > n else {}
+
+
+func _put(b: Dictionary, kind: String) -> void:
+	ann.slots = [_item(kind), null]
+	ann.sel = 0
+	ann.pos = b.pos + Vector2(-40, 0)
+	w._on_cmd(1, "interact", 0)
+	w._finish(ann)
+
+
+func _count(kind: String) -> int:
+	return w.S.ground.filter(func(g): return g.item.type == kind).size()
+
+
+func _building() -> void:
+	bob.peer = 61
+	w.peer_names[61] = "Bob"
+	# calling off your own blueprint
+	_reset()
+	var b := _place("chest")
+	_put(b, "plank")
+	_put(b, "resin")
+	check(w.points["Ann"] == 37, "the chest blueprint was paid")
+	w._on_cmd(1, "finish", 0)
+	w._finish(ann)
+	check(w.S.builds.is_empty() and w.points["Ann"] == 40 and _count("plank") == 1 and _count("resin") == 1, "X removes your half-filled blueprint: points back, parts on the ground")
+
+	# untouched ones vanish after a game day
+	_reset()
+	b = _place("leaf_wall")
+	var used := _place("campfire", Vector2(0, -70))
+	_put(used, "stone")
+	w.S.time += T.BLUEPRINT_DAYS * T.DAY - 60.0
+	w._spoil()
+	check(w.S.builds.size() == 2, "not gone before a game day")
+	w.S.time += 120.0
+	w._spoil()
+	check(w.S.builds.size() == 1 and w.S.builds[0].kind == "campfire" and w.points["Ann"] == 40 - 2, "then the untouched one vanishes and gives its points back")
+
+	# nobody is in anybody's way
+	_reset()
+	bob.pos = ann.pos + Vector2(0, 60)
+	b = _place("leaf_stash", Vector2(0, 0), bob)
+	ann.pos = b.pos + Vector2(-50, 0)
+	check(w.place_error(ann, "campfire", b.pos) == "" and w.map.walkable(b.pos), "somebody else's blueprint blocks neither building nor walking")
+	var mine := _place("campfire", Vector2(50, 0))
+	for k in ["branch", "branch", "stone", "stone", "dry_grass"]:
+		_put(mine, k)
+	check(mine.done and not w.S.builds.any(func(x): return x.owner == "Bob") and w.points["Bob"] == 40, "finishing on top of it returns Bob's points")
+
+	# the crafting table's own menu
+	_reset()
+	check(w.BUILD_GROUPS[1][1] == ["fibre", "flint_axe", "fishing_rod"] and w.TABLE_GROUPS[0][1] == ["plank", "rope", "stone_axe"], "B and the table each offer their own recipes")
+	for k in w.TABLE_GROUPS[0][1]:
+		check(_place(k).is_empty(), "%s needs a table" % k)
+	b = _place("crafting_table")
+	_put(b, "log")
+	_put(b, "log")
+	_put(b, "fibre")
+	ann.pos = b.pos + Vector2(-40, 0)
+	ann.slots = [null, null]
+	check(w.find_target(ann.pos, "Ann").get("kind", "") == "table", "E at a table is the table")
+	w.my_name = "Ann"
+	w._press_e()
+	check(w.menu_table and w.build_mode == "plank" and ann.act == "", "and opens its menu")
+	w._press_e()
+	check(w.build_mode == "", "E closes it")
+	w.S.ground.append({"id": 720, "pos": ann.pos, "item": _item("can")})
+	check(w.find_target(ann.pos, "Ann").get("kind", "") == "ground", "an item by the table is picked up, the table doesn't get in the way")
+	w.S.ground.clear()
+
+	# two sets of prices
+	_reset()
+	var cheap := {"rope": {"fibre": 2}, "flint_axe": {"branch": 1, "flint": 1, "fibre": 1}, "stone_axe": {"branch": 1, "stone": 1, "fibre": 1},
+		"crafting_table": {"log": 2, "fibre": 1}, "log_wall": {"log": 3, "rope": 1}, "chest": {"plank": 4, "rope": 1, "resin": 1}}
+	var dear := {"rope": {"fibre": 3}, "flint_axe": {"branch": 2, "flint": 2, "fibre": 1}, "stone_axe": {"branch": 2, "stone": 2, "rope": 1},
+		"crafting_table": {"log": 4, "fibre": 2}, "log_wall": {"log": 5, "rope": 2}, "chest": {"plank": 8, "rope": 2, "resin": 2}}
+	check(w.S.prices == "A" and cheap.keys().all(func(k): return w.cost_of(k) == cheap[k]), "prices A, the cheap ones, are the default")
+	b = _place("log_wall")
+	w._on_debug(1, "prices", "B")
+	check(dear.keys().all(func(k): return w.cost_of(k) == dear[k]), "prices B from the debug menu")
+	check(b.cost == cheap.log_wall and w.missing_text(b) == "log 0/3 · rope 0/1", "a blueprint keeps the price it was placed with")
+	var c := _place("chest", Vector2(0, -70))
+	check(c.cost == dear.chest, "a new one gets the new price")
+	_put(c, "plank")
+	check(w.build_parts(c) == ["chest_part_plank_1"], "a dear blueprint fills in picture by picture")
+	w._save()
+	w.S = {}
+	w._load_or_new()
+	ann = w.S.players["Ann"]
+	bob = w.S.players["Bob"]
+	check(w.S.prices == "B" and w.S.builds[1].cost == dear.chest and w.S.builds[0].cost == cheap.log_wall, "prices are saved")
+	w.S.prices = "A"
+
+	# a save from before: rope blueprints were 3 fibre, stashes held 6
+	var old: Dictionary = str_to_var(FileAccess.get_file_as_string(SAVE))
+	old.erase("prices")
+	old.builds = [{"id": 30, "kind": "rope", "pos": w.map.test_ground, "owner": "Ann", "need": {"fibre": 1}, "done": false, "fuel": 0.0, "out": false}]
+	var five: Array = []
+	for i in 5:
+		five.append({"type": "can", "born": 0.0})
+	old.stashes = [{"id": 31, "kind": "leaf_stash", "pos": w.map.test_ground + Vector2(100, 0), "owner": "Ann", "items": five}]
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	f.store_string(var_to_str(old))
+	f.close()
+	w._load_or_new()
+	ann = w.S.players["Ann"]
+	bob = w.S.players["Bob"]
+	check(w.S.prices == "A" and w.S.builds[0].cost == {"fibre": 3} and w.missing_text(w.S.builds[0]) == "fibre 2/3", "an old blueprint loads with its old price")
+	var st: Dictionary = w.S.stashes[0]
+	check(st.items.size() == 5 and w.stash_view_cells(st, Vector2(1280, 720)).size() == 5, "nothing stored in an old stash is lost, and all of it shows")
+	ann.asleep = false
+	ann.peer = 1
+	ann.slots = [_item("can"), null]
+	ann.pos = st.pos + Vector2(-20, 0)
+	w._on_cmd(1, "store", 0)
+	check(ann.act == "", "but nothing more goes in while it holds more than 3")
+	ann.slots = [null, null]
+	w._on_cmd(1, "interact", {"kind": "stash", "id": 31, "i": 4})
+	w._finish(ann)
+	check(ann.slots[0] != null and st.items.size() == 4, "and it can be taken out")
 
 
 # --- fighting ------------------------------------------------------------------

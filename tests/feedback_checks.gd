@@ -68,7 +68,7 @@ func _progress() -> void:
 		for part in Art.BUILD_PARTS[kind]:
 			wanted[part[0]] = maxi(wanted.get(part[0], 0), part[1])
 			check(ResourceLoader.exists("res://art/builds/%s_part_%s_%d.png" % [kind, part[0], part[1]]), "%s has a picture for %s %d" % [kind, part[0], part[1]])
-		check(wanted == T.BUILDS[kind].cost, "%s has one picture per material it costs" % kind)
+		check(wanted == T.BUILDS[kind].cost or wanted == T.PRICES_B.get(kind), "%s has one picture per material it costs" % kind)
 		check(ResourceLoader.exists("res://art/builds/%s_outline.png" % kind), "%s has an outline picture" % kind)
 
 	_reset()

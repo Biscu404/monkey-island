@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 14                # 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 15                # 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -106,8 +106,8 @@ const FLINT_SHARE := 1.0 / 7.0      # of the stone spots on beach sand: this sha
 # --- Tools: take a slot, work while it is selected, wear out ---------------------
 # uses = trees felled (axe) or casts (rod). chop = real seconds to fell a small tree.
 const TOOLS := {
-	"stone_axe": {"uses": 30, "chop": 15.0},
-	"flint_axe": {"uses": 60, "chop": 7.5},
+	"stone_axe": {"uses": 60, "chop": 7.5},      # the strong one
+	"flint_axe": {"uses": 30, "chop": 15.0},     # the simple first axe
 	"fishing_rod": {"uses": 30},
 }
 
@@ -149,19 +149,33 @@ const MAT_RULES := [
 # break = seconds to break by hand. table = only next to a crafting table.
 const BUILDS := {
 	"campfire": {"label": "Campfire", "use": "Light and cooking.", "points": 2, "cost": {"branch": 2, "stone": 2, "dry_grass": 1}, "gap": 44.0, "breakable": true},
-	"leaf_stash": {"label": "Leaf stash", "use": "Keeps a few things. One each.", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false, "stash": STASH_SLOTS},
+	"leaf_stash": {"label": "Leaf stash", "use": "Keeps a few things. One each.", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false, "stash": LEAF_STASH_SLOTS},
 	"leaf_wall": {"label": "Leaf wall", "use": "A weak wall.", "points": 1, "cost": {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1}, "gap": 16.0, "breakable": true, "wall": true},
 	"crafting_table": {"label": "Crafting table", "use": "Planks, rope and the stone axe.", "points": 2, "cost": {"log": 2, "fibre": 1}, "gap": 44.0, "breakable": true},
 	"log_wall": {"label": "Log wall", "use": "A strong wall.", "points": 2, "cost": {"log": 3, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": TIME_BREAK * 4.0},
-	"chest": {"label": "Chest", "use": "Keeps many things. One each.", "points": 3, "cost": {"plank": 4, "rope": 1, "resin": 1}, "gap": 70.0, "breakable": false, "stash": STASH_SLOTS * 2},
+	"chest": {"label": "Chest", "use": "Keeps many things. One each.", "points": 3, "cost": {"plank": 4, "rope": 1, "resin": 1}, "gap": 70.0, "breakable": false, "stash": CHEST_SLOTS},
 	"fibre": {"label": "Fibre", "points": 0, "cost": {"vine": 1, "palm_leaf": 1}, "gap": 24.0, "breakable": false, "makes": 1},
-	"rope": {"label": "Rope", "points": 0, "cost": {"fibre": 3}, "gap": 24.0, "breakable": false, "makes": 1},
+	"rope": {"label": "Rope", "points": 0, "cost": {"fibre": 2}, "gap": 24.0, "breakable": false, "makes": 1, "table": true},
 	"plank": {"label": "Planks", "points": 0, "cost": {"log": 1}, "gap": 24.0, "breakable": false, "makes": 2, "table": true},
-	"stone_axe": {"label": "Stone axe", "points": 1, "cost": {"branch": 1, "stone": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
+	"stone_axe": {"label": "Stone axe", "points": 1, "cost": {"branch": 1, "stone": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1, "table": true},
 	"flint_axe": {"label": "Flint axe", "points": 1, "cost": {"branch": 1, "flint": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
 	"fishing_rod": {"label": "Fishing rod", "points": 1, "cost": {"branch": 1, "fibre": 1}, "gap": 24.0, "breakable": false, "makes": 1},
 }
-const TABLE_RANGE := 110.0          # planks are made this close to a crafting table
+# Two sets of prices, picked for the whole island in the debug menu. The costs above are A (cheap, the default);
+# B replaces these ones. A blueprint keeps the price it was placed with.
+const PRICES_B := {
+	"rope": {"fibre": 3},
+	"flint_axe": {"branch": 2, "flint": 2, "fibre": 1},
+	"stone_axe": {"branch": 2, "stone": 2, "rope": 1},
+	"crafting_table": {"log": 4, "fibre": 2},
+	"log_wall": {"log": 5, "rope": 2},
+	"chest": {"plank": 8, "rope": 2, "resin": 2},
+}
+const PRICE_SETS := {"A": "A: cheap", "B": "B: expensive"}
+const OLD_COSTS := {"rope": {"fibre": 3}}   # blueprints saved before the two price sets, where they differ from A
+const BLUEPRINT_DAYS := 1.0         # a blueprint nothing was ever put into vanishes after this many game days
+const IDLE_BLUEPRINT := 24.0        # E treats a blueprint you have nothing for as this much farther off
+const TABLE_RANGE := 110.0          # table recipes are made this close to a crafting table
 const FUEL := {"branch": 1.0, "resin": 2.0}   # how many branches' worth of fire each one is
 const BUILD_REACH := 135.0          # how far from your feet an outline can be placed
 const BUILD_COUNT_RANGE := 110.0    # this close to an outline shows what it still needs
@@ -215,7 +229,8 @@ const MOVE_SPEED := 130.0
 const INTERACT_RANGE := 60.0
 const GIVE_RANGE := 60.0
 const CHAT_RANGE := 380.0
-const STASH_SLOTS := 6
+const LEAF_STASH_SLOTS := 3         # items a leaf stash holds (one stored before it got smaller stays in it)
+const CHEST_SLOTS := 12
 const HAND_SLOTS := 2               # item slots a survivor carries; keys 1..HAND_SLOTS select them
 const STASH_GAP := 70.0             # min distance from other props
 

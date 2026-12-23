@@ -93,6 +93,9 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 			if arg is int and arg >= 0 and arg < 24:
 				var at: float = floorf(w.S.time / T.DAY) * T.DAY + arg * 3600.0
 				w.S.time = at if at > w.S.time else at + T.DAY
+		"prices":
+			if arg is String and T.PRICE_SETS.has(arg):
+				w.S["prices"] = arg
 		"spots":
 			if arg is bool:
 				_spots(w, arg)
@@ -214,6 +217,7 @@ static func _reset(w) -> void:
 	w.S.next_id = old.next_id   # markers already seen on other screens keep their own numbers
 	w.S.ap_on = old.ap_on
 	w.S.ap_hours = old.ap_hours
+	w.S.prices = old.get("prices", "A")
 	w.peer_names.clear()
 	w.points.clear()
 	w.points_sent.clear()
