@@ -3263,12 +3263,8 @@ func _draw_place(th: Dictionary, art: String) -> void:
 
 ## A fishing spot: bubbling water by the shore (no pier), with rings where the fish are.
 func _draw_fish_spot(at: Vector2) -> void:
-	for i in 4:
-		var k := fmod(clock * 0.45 + i / 4.0, 1.0)
-		draw_arc(at, 8.0 + k * 40.0, 0.0, TAU, 24, Color(1, 1, 1, 0.6 * (1.0 - k)), 2.0)
-	for i in 5:
-		var a := clock * 1.7 + i * 1.9
-		draw_circle(at + Vector2(cos(a) * 18.0, sin(a * 1.3) * 11.0), 2.0 + (i % 2), Color(1, 1, 1, 0.55))
+	var f := int(clock * 4.0) % 4
+	draw_texture_rect_region(Art.FISH_SPOT, Rect2((at - Vector2(48, 24)).round(), Vector2(96, 48)), Rect2(f * 48, 0, 48, 24))
 
 
 ## Placeholder combat visuals everyone sees: the wind-up wedge, the guard shield, the step streak.

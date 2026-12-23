@@ -22,16 +22,16 @@ const TILE := 512.0                 # one repeat of the ground grain (256 art px
 const WATER_TILE := 256.0
 
 # muted colours taken from the game's own ground art
-const SEA := Color8(42, 74, 86)
-const C_HALO := Color8(84, 128, 124)
-const C_SAND := Color8(214, 195, 150)
-const C_EDGE := Color8(154, 141, 108)
-const C_GRASS := Color8(106, 130, 74)
-const C_MEADOW := Color8(124, 142, 78)
+const SEA := Color8(42, 74, 88)
+const C_HALO := Color8(121, 174, 162)
+const C_SAND := Color8(224, 200, 146)
+const C_EDGE := Color8(196, 230, 214)
+const C_GRASS := Color8(112, 138, 68)
+const C_MEADOW := Color8(134, 152, 72)
 const C_FOREST := Color8(56, 76, 48)
 const C_RIDGE := Color8(122, 118, 104)
 const C_VOLCANO := Color8(128, 92, 72)
-const C_WATER := Color8(78, 122, 122)
+const C_WATER := Color8(76, 136, 134)
 const C_TRAIL := Color8(178, 156, 112)
 const C_REEF := Color8(156, 108, 98)
 
@@ -400,8 +400,8 @@ func _build_layers() -> void:
 		{"polys": volcano, "color": C_VOLCANO, "edge": Color8(90, 62, 50)},
 		{"polys": crater, "color": Color8(96, 52, 40), "edge": Color(0, 0, 0, 0)},
 		{"polys": crater_in, "color": Color8(176, 120, 76), "edge": Color(0, 0, 0, 0)},
-		{"polys": river_polys, "color": C_WATER, "edge": Color8(52, 90, 94)},
-		{"polys": _one(D.LAKE), "color": C_WATER, "edge": Color8(52, 90, 94)},
+		{"polys": river_polys, "color": C_WATER, "edge": Color8(121, 174, 162)},
+		{"polys": _one(D.LAKE), "color": C_WATER, "edge": Color8(121, 174, 162)},
 		{"polys": _one(D.LAKE_ISLET), "color": C_SAND, "edge": Color8(52, 90, 94)},
 		{"polys": reef, "color": C_REEF, "edge": Color8(112, 74, 70)},
 		{"polys": shallow, "color": Color8(112, 150, 140), "edge": Color(0, 0, 0, 0)},
