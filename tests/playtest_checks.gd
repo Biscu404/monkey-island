@@ -2,6 +2,8 @@ extends RefCounted
 ## What Biscu asked for after playing: one section per group. Run by selftest.gd, on the small test island.
 
 const World = preload("res://scripts/world.gd")
+const Debug = preload("res://scripts/debug.gd")
+const DebugMenu = preload("res://scripts/debug_menu.gd")
 const T = preload("res://scripts/tune.gd")
 
 const SAVE := "user://selftest_playtest.save"
@@ -33,6 +35,7 @@ func run(selftest) -> void:
 	_items()
 	_building()
 	_world()
+	_debug()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
@@ -243,6 +246,58 @@ func _world() -> void:
 	_tick(ann, 0.04)
 	check(ann.act == "", "leaving the area stops the fishing")
 	ann.input = Vector2.ZERO
+
+
+# --- debug menu -----------------------------------------------------------------
+
+func _debug() -> void:
+	var labels: Array = Debug.item_list().map(func(k): return T.ITEMS[k].label.to_lower())
+	var sorted := labels.duplicate()
+	sorted.sort()
+	check(labels == sorted and labels.size() == T.ITEMS.size(), "the item list is in alphabetical order")
+	var menu = DebugMenu.new()
+	menu.world = w
+	t.root.add_child(menu)
+	menu.filter_items("AXE")
+	var shown: Array = menu.item_rows.keys().filter(func(k): return menu.item_rows[k].visible)
+	check(shown.size() == 2 and "flint_axe" in shown and "stone_axe" in shown, "the search finds both axes and nothing else")
+	menu.filter_items("")
+	check(menu.item_rows.values().all(func(r): return r.visible), "an empty search shows everything")
+	check(menu.search != null and menu.search.focus_mode != Control.FOCUS_NONE, "the search box can be typed in")
+	menu.free()
+
+	# the test survivor's four ways
+	_reset()
+	bob.peer = 0
+	bob.asleep = true
+	ann.asleep = false
+	ann.peer = 1
+	w._on_debug(1, "dummy_mode", "guard")
+	var d: Dictionary = w.S.players.get(Debug.DUMMY, {})
+	check(not d.is_empty() and d.dummy_mode == "guard", "choosing what it does places it too")
+	d.pos = ann.pos + Vector2(30, 0)
+	_tick(d, 0.1)
+	check(d.cs == "guard", "guard: it holds its shield up")
+	w._on_debug(1, "dummy_mode", "still")
+	_tick(d, 2.0)
+	check(d.cs == "" and ann.hp == 100.0, "still: it does nothing")
+	for mode in ["quick", "heavy"]:
+		_tick(d, 2.0)
+		ann.hp = 100.0
+		ann.pos = d.pos + Vector2(-30, 0)   # knocked back by the last one
+		d.dummy_t = 0.0
+		d.stam = T.STAM_MAX
+		w._on_debug(1, "dummy_mode", mode)
+		var heavy := false
+		for i in 100:
+			w._tick_player(d, 0.02, 0.0)
+			heavy = heavy or (d.cs == "wind" and d.heavy)
+			if ann.hp < 100.0:
+				break
+		var r: Array = T.FIST[mode]
+		check(100.0 - ann.hp >= r[0] and 100.0 - ann.hp <= r[1] and heavy == (mode == "heavy"), "%s: it swings that way (%d damage)" % [mode, 100.0 - ann.hp])
+	w._on_debug(1, "dummy", false)
+	check(not w.S.players.has(Debug.DUMMY), "and it can be removed")
 
 
 # --- building, crafting and prices ----------------------------------------------

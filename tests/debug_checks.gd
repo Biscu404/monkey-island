@@ -161,7 +161,7 @@ func _items() -> void:
 	check(ann.slots[0].type == "stone_axe" and ann.slots[0].uses == T.TOOLS.stone_axe.uses, "debug: give a tool, ready to use")
 	dbg("give", ["log", 10])
 	check(ann.slots[1].type == "log" and w.S.ground.size() == 9, "debug: what doesn't fit lands at your feet")
-	check(Debug.item_list() == T.ITEMS.keys() and not Debug.item_list().has("stick") and not Debug.item_list().has("rock"), "debug: the list is every item in the game, no stick or rock")
+	check(Debug.item_list().size() == T.ITEMS.size() and Debug.item_list().all(func(k): return T.ITEMS.has(k)) and not Debug.item_list().has("stick") and not Debug.item_list().has("rock"), "debug: the list is every item in the game, no stick or rock")
 	check(Debug.places(w.map).any(func(p): return p.pos.distance_to(w.map.wreck) < 80.0), "debug: the wreck is in the list of places")
 
 	_reset_people()

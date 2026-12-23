@@ -842,6 +842,8 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		return
 	p.hurt = maxf(0.0, p.hurt - dt)
 	p.swing = maxf(0.0, p.swing - dt)
+	if p.get("dummy", false):
+		Debug.dummy_tick(self, p, dt)
 	_tick_combat(p, dt)
 	var dir: Vector2 = p.input
 	if p.down or p.cs == "step":
@@ -2435,7 +2437,7 @@ func _physics_process(dt: float) -> void:
 	if dedicated:
 		return
 	var dir := Vector2.ZERO
-	if not chat.has_focus() and not skill_ui.visible:
+	if not _typing() and not skill_ui.visible:
 		dir.x = float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
 		dir.y = float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
 	if walk_test and is_host:
@@ -2593,6 +2595,11 @@ func _nearest_other() -> Dictionary:
 	return best
 
 
+## Is a text box taking the keyboard (chat, or the debug menu's search)? No game key acts while one is.
+func _typing() -> bool:
+	return is_inside_tree() and get_viewport().gui_get_focus_owner() is LineEdit
+
+
 ## Let go of strike and guard (opening a menu, chat, or leaving the window must not leave them stuck on).
 func _release_combat() -> void:
 	if my_name != "":
@@ -2638,6 +2645,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			var strike: bool = event.button_index == MOUSE_BUTTON_LEFT
 			_send_cmd(("strike_" if strike else "guard_") + ("down" if event.pressed else "up"))
 			get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and _typing():
 		return
 	if event is InputEventKey and not event.pressed:
 		if event.physical_keycode == KEY_F:
@@ -2790,6 +2799,15 @@ func _input(event: InputEvent) -> void:
 		chat.release_focus()
 		chat.hide()
 		get_viewport().set_input_as_handled()
+		return
+	var box := get_viewport().gui_get_focus_owner()
+	if not box is LineEdit or box == chat:
+		return
+	if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+		box.release_focus()   # Esc leaves the search box, not the island
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and not box.get_global_rect().has_point(event.position):
+		box.release_focus()
 
 
 func _process(dt: float) -> void:
@@ -3534,7 +3552,7 @@ func _draw_hud() -> void:
 	_draw_card(card, mouse, size)
 
 	# help
-	if Input.is_physical_key_pressed(KEY_H) and not chat.visible and not skill_ui.visible:
+	if Input.is_physical_key_pressed(KEY_H) and not chat.visible and not _typing() and not skill_ui.visible:
 		var lines := [
 			"WASD / arrows  move",
 			"E  interact (pick, search, drink, take, fish)",
@@ -3574,7 +3592,7 @@ func _draw_debug_hud(me: Dictionary) -> void:
 	if Debug.active(S, me):
 		_pill(hud, Vector2(70, y), "Debug on", 16, Color("ff8a80"))
 		y += 28.0
-	if not dbg_info or Input.is_physical_key_pressed(KEY_H):
+	if not dbg_info or (Input.is_physical_key_pressed(KEY_H) and not _typing()):
 		return
 	var lines := ["%d fps" % Engine.get_frames_per_second(), "Position %d, %d" % [int(me.pos.x), int(me.pos.y)]]
 	for th in map.usable:
