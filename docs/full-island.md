@@ -25,7 +25,8 @@ Mountains, volcano, lake, sea and rivers block. Fords (320 wide) and bridges (14
 ## Spawns, features
 - 8 beach spawns (S1..S8) from the plan; new survivors and respawns pick a random one.
 - 5 coconut groves, the cockpit (wreck, Crash Beach), the Great Forest spring and the Central Lake fishing spot (south shore, no pier) replace the old island's palms, wreck, spring and jetty.
-- Planned resource spots, volcano, plane parts and the pirate camp are placeholder markers only.
+- Every planned berry patch, fishing spot and drinking spot works (see the settings under "Food supply" in `scripts/tune.gd`). A planned spot out on the water is used from the nearest shore: the Reef Gulf, West river mouth and Hook Bay fishing spots and the North spring are 13 to 34 s of walking from their planned points.
+- Crab rocks, volcano, plane parts and the pirate camp are placeholder markers only.
 
 ## Test build (T.TEST_BUILD, tune.gd)
 - Admins and whoever hosts can zoom out: **M** shows the whole island and goes back, the mouse wheel or **- =** zoom in steps. Past 0.7 zoom the island is drawn as a plain map with only your own dot. **Left click** on that map teleports you there (checked by the server; water or rock lands on the nearest ground), and the S1 to S4 timer starts over. `--map-view` starts a test run like that.

@@ -15,7 +15,7 @@ Items marked **(guess)** are my calls, not agreed yet. Change them freely. All n
 - **Hands:** exactly 2 slots, one item each, no stacking.
 - **Food and water:**
   - Plane wreck: finite opening loot (8 cans of beans, 8 water bottles). Searching takes 4 s and gives one random item.
-  - Palms grow coconuts, the spring refills sips. Supply per world day = awake players × daily need × season multiplier (0.85). Sleeping players don't count **(guess)**.
+  - Coconuts, berries and fish share one supply: 110% of the food the survivors burn (awake and asleep), for everyone who played in the last 3 days. Spots empty and refill. Water spots refill on their own in 6 hours and are not part of the supply. No seasons yet.
   - Coconuts spoil 3 world days after picking. Cans and bottles never spoil **(guess)**.
 - **Actions take time and show a bar:** pick coconut 3 s, search wreck 4 s, drink at spring 3 s, eat/drink 2 s, build stash 3 s, take/store 1 s. Moving cancels an action. Getting hit interrupts it.
 - **Stash:** one per player **(guess)**, 6 items, anyone can take from it (theft is allowed).
@@ -24,7 +24,7 @@ Items marked **(guess)** are my calls, not agreed yet. Change them freely. All n
 - **Admins:** names in `server/admins.txt` (tied to their PC's key) change the island's time speed with T / Shift+T.
 - **Combat (strike / guard / step):** the server decides every hit. Strike = ~0.45 s visible wind-up wedge, then a hit in the aimed arc; hold ~0.6 s to charge a heavy (let go to swing; breaks guard). Guard blocks light strikes from the front (costs stamina), raised just as a light hit lands (0.25 s window) it is a parry that staggers the attacker; walking slows. Step = short dodge with brief invulnerability, costs stamina. Guard beats strike, heavy beats guard, step beats heavy (and leaves the heavy attacker stuck recovering). Hits from behind do x1.5 and ignore guard. Any held item fights like a fist; stick (reach) and rock (slow, hard) are test weapons. Stamina is shared by all of it and capped by food/water. 0 HP = downed (bleeds out in 90 s): others can rob, revive (revived is immune to whoever downed them for 10 min) or finish off (permadeath). Numbers: `scripts/tune.gd`.
 - **Chat:** Enter to talk. Speech bubbles only reach players within shouting range.
-- **Sleeping:** when you disconnect your body stays, asleep and protected (can't be hit, doesn't get hungry **(guess)**). Your stash is not protected. Press Play again to wake it. Your name is tied to a secret key saved on your PC, so nobody else can wake your body; they get Name2.
+- **Sleeping:** when you disconnect your body stays, asleep and protected (can't be hit, gets hungry and thirsty at a third of the speed, stopping at 10). Your stash is not protected. Press Play again to wake it. Your name is tied to a secret key saved on your PC, so nobody else can wake your body; they get Name2.
 - **Multiplayer:** one island server (the same game run headless with `--server`, server-authoritative). It runs 24/7 on a free Oracle Cloud server (`server/README.md`). Everyone's game has its address built in: open it, type a name, press Play. No IPs, no hosting, no VPN. Offline practice = a private island on your own PC.
 - **Persistence:** the island keeps running while players are offline, as long as the server is up. It saves every 20 s and on shutdown. See `server/README.md`.
 

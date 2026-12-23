@@ -31,15 +31,23 @@ static func data() -> Dictionary:
 	}
 	# positions below are WORLD units. Order matters where two things are in reach: palms, wreck, spring, fishing.
 	var objects: Array = []
+	var planned := {}   # "Type/name" -> the planned number of palms, sips ...
+	for e in M.SITES:
+		planned["%s/%s" % [e[0], e[1]]] = e[4]
 	for i in range(0, M.PALMS.size(), 2):
-		objects.append({"kind": "coconut_palm", "pos": Vector2(M.PALMS[i], M.PALMS[i + 1]) * s, "name": M.PALM_NAMES[i / 2]})
+		objects.append({"kind": "coconut_palm", "pos": Vector2(M.PALMS[i], M.PALMS[i + 1]) * s, "name": M.PALM_NAMES[i / 2], "cap": planned["Coconuts/" + M.PALM_NAMES[i / 2]]})
 	objects.append({"kind": "wreck", "pos": M.WRECK * s, "name": "Cockpit (Crash Beach)"})
-	objects.append({"kind": "spring", "pos": M.SPRING * s, "name": "Great Forest spring"})
-	objects.append({"kind": "fishing_spot", "pos": M.FISH_SHORE * s - M.FISH_OUT * 95.0, "stand": M.FISH_SHORE * s + M.FISH_OUT * 50.0, "name": "Central Lake"})
+	objects.append({"kind": "spring", "pos": M.SPRING * s, "name": "Great Forest spring", "cap": planned["Drinking water/Great Forest spring"]})
+	objects.append({"kind": "fishing_spot", "pos": M.FISH_SHORE * s - M.FISH_OUT * 95.0, "stand": M.FISH_SHORE * s + M.FISH_OUT * 50.0, "name": "Central Lake", "cap": planned["Fishing/Central Lake spot 1"]})
 	var s1 := Vector2(M.SPAWNS[0], M.SPAWNS[1]) * s      # loose weapons beside the first beach
 	for w in [["loose_stick", Vector2(170, -60)], ["loose_stick", Vector2(235, -20)], ["loose_rock", Vector2(212, -80)], ["loose_rock", Vector2(148, -10)]]:
 		objects.append({"kind": w[0], "pos": s1 + w[1]})
 	for e in M.SITES:
-		objects.append({"kind": SITE_KINDS[e[0]], "pos": Vector2(e[2], e[3]) * s, "name": e[1], "cap": e[4], "unit": e[5], "hidden": e[1] in NOT_DRAWN})
+		var o := {"kind": SITE_KINDS[e[0]], "pos": Vector2(e[2], e[3]) * s, "name": e[1], "cap": e[4], "unit": e[5], "hidden": e[1] in NOT_DRAWN}
+		if o.hidden:
+			o.kind = "area_mark"   # the real spring, fishing spot or wreck stands there
+		elif e[0] == "Fishing":
+			o["group"] = e[1].get_slice(" spot", 0)   # one stock of fish per place, shared by its spots
+		objects.append(o)
 	d["objects"] = objects
 	return d

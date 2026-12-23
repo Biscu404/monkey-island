@@ -40,12 +40,16 @@ static func data() -> Dictionary:
 	}
 	d["objects"] = [
 		# food: three coconut palms and the wreck on the south beach
-		{"kind": "coconut_palm", "pos": Vector2(1750, 3050), "name": "West beach"},
-		{"kind": "coconut_palm", "pos": Vector2(2080, 3130), "name": "South beach"},
-		{"kind": "coconut_palm", "pos": Vector2(2800, 3060), "name": "East beach"},
+		{"kind": "coconut_palm", "pos": Vector2(1750, 3050), "name": "West beach", "cap": "4"},
+		{"kind": "coconut_palm", "pos": Vector2(2080, 3130), "name": "South beach", "cap": "4"},
+		{"kind": "coconut_palm", "pos": Vector2(2800, 3060), "name": "East beach", "cap": "4"},
 		{"kind": "wreck", "pos": Vector2(2450, 3090), "name": "Test wreck"},
-		{"kind": "spring", "pos": Vector2(1930, 2180), "name": "Test spring"},
-		{"kind": "fishing_spot", "pos": Vector2(2580, 1800), "stand": Vector2(2580, 1915), "name": "Test lake"},
+		{"kind": "spring", "pos": Vector2(1930, 2180), "name": "Test spring", "cap": "5"},
+		{"kind": "fishing_spot", "pos": Vector2(2580, 1800), "stand": Vector2(2580, 1915), "name": "Test lake", "cap": "8"},
+		# the other food and water spots
+		{"kind": "berry_bush", "pos": Vector2(2060, 2360), "name": "Test berries", "cap": "4"},
+		{"kind": "water_mark", "pos": Vector2(2130, 2470), "name": "Test pool", "cap": "6"},
+		{"kind": "fishing_mark", "pos": Vector2(2800, 1800), "stand": Vector2(2810, 1910), "name": "Test far shore", "cap": "3"},
 		{"kind": "loose_stick", "pos": SPAWN + Vector2(120, -50)},
 		{"kind": "loose_rock", "pos": SPAWN + Vector2(170, -20)},
 		# one of each piece of scenery, in a row just north of the spawn
@@ -57,7 +61,7 @@ static func data() -> Dictionary:
 		{"kind": "grass_tuft", "pos": Vector2(2420, 2220)},
 	]
 	# every planned-spot mark, in two rows south of the spawn
-	var marks := [["berry_bush", "Berries"], ["crab_rocks", "Crab rocks"], ["fishing_mark", "Fishing mark"], ["water_mark", "Water mark"],
+	var marks := [["crab_rocks", "Crab rocks"],
 		["aircraft_part", "Plane part"], ["luggage", "Luggage"], ["ruins", "Ruins"], ["wreck_piece", "Wreck piece"],
 		["cover_rock", "Cover rock"], ["debris", "Debris"], ["palm_mark", "Palm mark"], ["islet_mark", "Islet mark"],
 		["pass_mark", "Pass mark"], ["coconut_mark", "Coconut note"], ["area_mark", "Area note"]]

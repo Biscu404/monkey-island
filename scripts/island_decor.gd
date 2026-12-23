@@ -75,7 +75,7 @@ func _init(m) -> void:
 		var def: Dictionary = th.def
 		if def.get("clear", 0.0) > 0.0:
 			_keep_clear.append([th.pos, def.clear])
-		if def.look == "fishing":
+		if def.has("res") and th.stand != th.pos:
 			_keep_clear.append([th.stand, def.clear])
 		if def.look in O.SCENERY:
 			var k := _cell_of(th.pos)

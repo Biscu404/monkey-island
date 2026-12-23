@@ -8,7 +8,7 @@ The real island server is explained in `server/README.md`.
 | Key | Does |
 |---|---|
 | WASD / arrows | move |
-| E | pick up materials, add them to an outline, cook on or feed a campfire, pick coconut, search wreck, drink at spring, take from stash, pick up, fish (on the jetty) |
+| E | pick up materials, add them to an outline, cook on or feed a campfire, pick coconuts or berries, search wreck, drink, take from stash, pick up, fish |
 | 1 / 2 | select that slot; press the selected slot's number again to eat or drink it |
 | R | store the selected item in the stash you're next to |
 | B | build: pick 1 campfire, 2 leaf stash (one each) or 3 leaf wall, then left-click where the outline goes (right click or B cancels) |
@@ -29,7 +29,11 @@ The real island server is explained in `server/README.md`.
 
 **Materials and building:** branches, stones, palm leaves, vines, moss and dry grass lie around the island; picking one up takes a few seconds and is free. One per slot. Anyone can add to an outline, nobody can take anything back. A campfire burns one branch every 6 game hours and, once out, needs a branch and then dry grass. A raw fish feeds 70% of what a cooked one does.
 
-**Fishing:** walk to the jetty on the south-east beach and press E. A cast takes about 10 s and half come up empty. Each fish gives 10 Fishing XP. Raw fish rots in about a day.
+**Food and water:** coconuts (20 food), berries (10, spoil after 2 game days) and fish (25 when cooked, 17.5 raw) share one supply. The island grows 110% of the food its survivors burn, counting everyone who played in the last 3 game days, and the spots together hold about a day and a half of it (in a small group, at least one portion each). A spot can be picked or fished empty and fills again over time. Drinking is free and separate: an empty drinking spot fills in 6 game hours.
+
+**Offline:** while your survivor sleeps, hunger and thirst drop at a third of the speed and stop at 10. Time only passes while the island is running (the server, or whoever hosts).
+
+**Fishing:** stand by bubbling water and press E. A cast takes about 10 s and half come up empty. Each fish gives 10 Fishing XP. Raw fish rots in about a day.
 
 The island server runs all the time and saves by itself. When you quit, your survivor sleeps where you left them.
 All numbers (drain rates, loot, timings) are in `scripts/tune.gd`.

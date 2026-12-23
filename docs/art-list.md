@@ -1,4 +1,4 @@
-# Art list: materials and first builds
+# Art list: materials, first builds, food and water
 
 Every file below is a placeholder. To use new art, replace the file and keep its name: nothing else changes.
 The camera looks down at an angle. **1 pixel in the file = 2 units in the world** (a survivor is about 34 units, so about 17 pixels, tall). Transparent background, muted island colours, thin dark outline. `python tools/gen_placeholders.py` repaints only files that are missing, so your art is safe.
@@ -20,6 +20,18 @@ The same picture is used on the ground, in the survivor's hand and in the item s
 |---|---|---|---|
 | `art/items/cooked_fish.png` | 16x16 | a browned fish with grill marks | in hand and in a slot |
 | `art/items/cooked_big_fish.png` | 16x16 | the same, bigger | in hand and in a slot |
+
+## Food and water places
+Berry patches, the planned drinking spots and fished-out water. The middle of the file is the spot. (A fishing spot with fish in it is drawn by the game as rings and bubbles, and coconuts and the two forest springs keep their old look.)
+
+| File | Size (px) | What it shows | How it is seen |
+|---|---|---|---|
+| `art/items/berries.png` | 16x16 | a handful of dark red berries with a leaf | in hand and in a slot |
+| `art/spots/berry_bush.png` | 32x24 | a low bush full of berries | a berry patch with something to pick |
+| `art/spots/berry_bush_empty.png` | 32x24 | the same bush with no berries | picked bare |
+| `art/spots/water_pool.png` | 32x20 | a small rock pool of clear water | a drinking spot with water |
+| `art/spots/water_pool_empty.png` | 32x20 | the same pool as cracked mud | dry, refilling |
+| `art/spots/fish_empty.png` | 32x16 | still water, no bubbles | a fished-out spot |
 
 ## Builds
 The bottom middle of the file is where it stands. An unfinished outline is the same picture, faded, with a ring or square round it.
