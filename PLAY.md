@@ -24,6 +24,8 @@ The real island server is explained in `server/README.md`.
 | T / Shift+T | time speed x1 / x10 / x60 / x600 (admin mode only) |
 | P / O | testing, admin mode only: +10 action points / points to 0 |
 | F1 | player or admin mode, and the debug menu (host and admins only) |
+| M | your own map (a dipped pen in hand draws on it) |
+| - and = / mouse wheel | admin mode only: zoom out over the island, click to teleport |
 | K | skills: all 8 skills and what every level gives. Fishing levels 1-4 work now; the rest is the plan |
 | H (hold) | show controls, Esc back to menu |
 
@@ -38,6 +40,8 @@ The real island server is explained in `server/README.md`.
 **Torches:** B, then Torch: branch, resin, dry grass, fibre. Light it at any fire, or at the smoking plane on day 1. It burns for 4 minutes and also lights campfires without tinder. With a lit torch selected, E sets a leaf wall or leaf stash alight; it takes a minute to burn and everyone nearby sees the smoke. Log walls only burn after someone smears resin on them. E with a bottle or a full shell selected puts a fire out.
 
 **Clay:** dig it up at lake and river banks. E on a wall with clay selected makes it fireproof for 3 game days.
+
+**Drawing:** drag flint onto a branch for a pen (you keep the flint), then drag charcoal onto the pen. Charcoal comes from a campfire that burned out: E with an empty hand selected, two pieces per fire. A pen draws 2048 pixels and then breaks; erasing is free. **M** opens your own map, which takes no slot, is yours alone and stays with you when you die. Without a dipped pen in your selected slot you can only look. A **sign** (B, two planks) is drawn on the same way with E; everyone sees it, one person draws at a time. A hit closes the drawing screen.
 
 **Food and water:** coconuts (20 food), berries (10, spoil after 2 game days) and fish (25 when cooked, 17.5 raw) share one supply. The island grows 110% of the food its survivors burn, counting everyone who played in the last 3 game days, and the spots together hold about a day and a half of it (in a small group, at least one portion each). A spot can be picked or fished empty and fills again over time. Drinking is free and separate: an empty drinking spot fills in 6 game hours.
 

@@ -619,7 +619,96 @@ ART.update({
 ITEM_PARTS["torch"] = {"branch_1": part16(torch_stick), "resin_1": part16(torch_resin), "dry_grass_1": part16(torch_grass),
                        "fibre_1": part16(torch_tie)}
 
-for kind, parts in (("campfire", FIRE_PARTS), ("leaf_stash", STASH_PARTS), ("leaf_wall", WALL_PARTS),
+# --- drawing on maps and signs (art/ui is the drawing screen) ------------------------------------------------------
+def charcoal():
+    img, d = canvas(16, 16)
+    d.polygon([(2, 11), (4, 7), (9, 6), (11, 9), (9, 12), (4, 13)], fill=CHAR)
+    d.polygon([(8, 8), (11, 4), (14, 6), (13, 10), (11, 11)], fill=(34, 30, 28))
+    d.line((4, 8, 8, 7), fill=(96, 90, 86))
+    d.point((12, 6), fill=(96, 90, 86))
+    return outline(img)
+
+
+def pen(dipped):
+    def paint():
+        img, d = canvas(16, 16)
+        d.line((3, 13, 12, 4), fill=WOOD, width=2)
+        d.line((4, 11, 11, 4), fill=WOOD_L)
+        d.polygon([(11, 3), (14, 1), (13, 5)], fill=(34, 30, 28) if dipped else CUT)
+        if dipped:
+            d.line((10, 5, 11, 6), fill=(34, 30, 28))
+        return outline(img)
+    return paint
+
+
+def sign_post(d):
+    d.rectangle((10, 13, 13, 21), fill=WOOD_D)
+    d.line((11, 13, 11, 21), fill=WOOD)
+
+
+def sign_top(d):
+    d.rectangle((2, 3, 21, 8), fill=WOOD_L)
+    d.line((3, 4, 20, 4), fill=CUT)
+    d.line((2, 8, 21, 8), fill=WOOD_D)
+    sign_post(d)
+
+
+def sign_bottom(d):
+    d.rectangle((2, 9, 21, 14), fill=WOOD)
+    d.line((3, 10, 20, 10), fill=WOOD_L)
+    d.line((2, 14, 21, 14), fill=WOOD_D)
+    for x in (4, 19):
+        d.point((x, 6), fill=WOOD_D)
+        d.point((x, 12), fill=WOOD_D)
+
+
+SIGN_PARTS = {"plank_1": lambda: art(24, 24, sign_top), "plank_2": lambda: art(24, 24, sign_bottom)}
+
+
+def planks(w, h, step, base, dark, light, line, seed):
+    img = Image.new("RGBA", (w, h), base + (255,))
+    d = ImageDraw.Draw(img)
+    r = random.Random(seed)
+    for y in range(0, h, step):
+        d.line((0, y, w, y), fill=light)
+        d.line((0, y + step - 2, w, y + step - 2), fill=dark)
+        d.line((0, y + step - 1, w, y + step - 1), fill=line)
+        for _ in range(w * step // 90):
+            x, gy = r.randrange(w), y + 2 + r.randrange(step - 5)
+            d.line((x, gy, x + 3 + r.randrange(14), gy), fill=dark if r.randrange(3) else light)
+        for x in (3, w - 5):
+            d.rectangle((x, y + step // 2 - 1, x + 1, y + step // 2), fill=line)
+            d.point((x, y + step // 2 - 1), fill=light)
+    return img
+
+
+def map_paper():
+    w, h = 256, 160
+    img = Image.new("RGBA", (w, h), (217, 192, 138, 255))
+    d = ImageDraw.Draw(img)
+    r = random.Random(7)
+    for _ in range(w * h // 14):
+        x, y = r.randrange(w), r.randrange(h)
+        d.line((x, y, x + r.randrange(3), y), fill=r.choice([(207, 180, 124), (227, 205, 156), (210, 184, 129)]))
+    edge = (182, 152, 96)
+    for x in range(0, w, 2):
+        d.rectangle((x, 0, x + 1, r.randrange(3)), fill=edge)
+        d.rectangle((x, h - 1 - r.randrange(3), x + 1, h - 1), fill=edge)
+    for y in range(0, h, 2):
+        d.rectangle((0, y, r.randrange(3), y + 1), fill=edge)
+        d.rectangle((w - 1 - r.randrange(3), y, w - 1, y + 1), fill=edge)
+    return img
+
+
+ART.update({
+    "materials/charcoal": charcoal, "items/pen": pen(False), "items/pen_charcoal": pen(True),
+    "builds/sign": lambda: whole(SIGN_PARTS),
+    "ui/draw_frame": lambda: planks(220, 192, 24, (122, 92, 62), (84, 64, 42), (150, 118, 80), (34, 30, 26), 3),
+    "ui/sign_board": lambda: planks(128, 76, 19, (182, 152, 96), (150, 118, 80), (196, 166, 116), (84, 64, 42), 5),
+    "ui/map_paper": map_paper,
+})
+
+for kind, parts in (("sign", SIGN_PARTS), ("campfire", FIRE_PARTS), ("leaf_stash", STASH_PARTS), ("leaf_wall", WALL_PARTS),
                     ("crafting_table", TABLE_PARTS), ("log_wall", LOG_WALL_PARTS), ("chest", CHEST_PARTS),
                     *ITEM_PARTS.items()):
     ART["builds/%s_outline" % kind] = lambda parts=parts: silhouette(parts)

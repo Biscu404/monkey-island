@@ -7,7 +7,7 @@ const T = preload("res://scripts/tune.gd")
 ## What the bar over your head says.
 const LABELS := {"add": "Adding", "cook": "Cooking", "feed": "Feeding the fire", "tinder": "Laying tinder",
 	"ignite": "Lighting the fire", "torch": "Lighting the torch", "burn": "Setting it alight", "douse": "Putting it out",
-	"clay": "Smearing clay", "resin": "Smearing resin"}
+	"clay": "Smearing clay", "resin": "Smearing resin", "charcoal": "Taking charcoal"}
 
 
 static func is_water(kind: String) -> bool:
@@ -144,8 +144,20 @@ static func _use_of(w, p: Dictionary, e: Dictionary, i: int) -> String:
 	return ""
 
 
+## Charcoal pieces left in a campfire that burned out. A doused fire still has its wood, so it has none.
+static func charcoal_in(e: Dictionary) -> int:
+	if e.get("kind", "") != "campfire" or not e.get("done", false) or not e.out or e.fuel > 0.0 or burning(e):
+		return 0
+	return int(e.get("char", T.CHARCOAL_PER_FIRE))
+
+
 ## {act, slot} for what E would do, {} for nothing. The selected slot wins; lighting a fire comes before feeding it.
+## With an empty hand selected, a burnt-out campfire gives charcoal before anything in the other slot is used.
 static func use(w, p: Dictionary, e: Dictionary) -> Dictionary:
+	var free: int = w._free_slot(p)
+	var take := {"act": "charcoal", "slot": free} if free >= 0 and charcoal_in(e) > 0 else {}
+	if not take.is_empty() and (w._sel(p) < 0 or p.slots[w._sel(p)] == null):
+		return take
 	var order: Array = [w._sel(p)] + range(p.slots.size())
 	var later := {}
 	for i in order:
@@ -156,7 +168,7 @@ static func use(w, p: Dictionary, e: Dictionary) -> Dictionary:
 			return {"act": act, "slot": i}
 		if act != "" and later.is_empty():
 			later = {"act": act, "slot": i}
-	return later
+	return later if not later.is_empty() else take
 
 
 static func start(w, p: Dictionary, e: Dictionary, u: Dictionary) -> void:
@@ -177,6 +189,10 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 		w._tell(p, "That doesn't work now.")
 		return false
 	var i: int = u.slot
+	if act == "charcoal":
+		e["char"] = charcoal_in(e) - 1
+		p.slots[i] = w._new_item("charcoal")
+		return true
 	var item: String = p.slots[i].type
 	match act:
 		"cook":

@@ -16,6 +16,7 @@ const SkillTree = preload("res://scripts/skill_tree.gd")
 const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
 const Fire = preload("res://scripts/fire.gd")
+const Drawing = preload("res://scripts/drawing.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 
 const SAVE_PATH := "user://island.save"
@@ -23,6 +24,7 @@ const SAVE_PATHS := {"big": SAVE_PATH, "small": "user://test_island.save"}   # e
 
 var island_id := "big"   # host: which island this is; a client learns it from the first snapshot
 
+var drawing := Drawing.new()   # maps and signs: its own file, with its own calls between host and screens
 var is_host := false
 var dedicated := false
 var save_path := SAVE_PATH
@@ -103,7 +105,7 @@ var build_mode := ""     # client: the kind whose outline follows the mouse, "" 
 var glow_node: Node2D    # warm light round lit fires
 var glow_tex: GradientTexture2D
 const BUILD_GROUPS := [   # B: what you can make anywhere
-	["Buildings", ["campfire", "leaf_stash", "leaf_wall", "crafting_table", "log_wall", "chest"]],
+	["Buildings", ["campfire", "leaf_stash", "leaf_wall", "crafting_table", "log_wall", "chest", "sign"]],
 	["Items", ["fibre", "flint_axe", "fishing_rod", "torch"]],
 ]
 const TABLE_GROUPS := [["Crafting table", ["plank", "rope", "stone_axe"]]]   # E at a table
@@ -132,6 +134,9 @@ func setup_server(path: String, speed: float) -> void:
 
 
 func _ready() -> void:
+	drawing.w = self
+	drawing.name = "Drawing"
+	add_child(drawing)
 	map = IslandMap.get_map(island_id)
 	if dedicated:
 		_load_or_new()
@@ -202,6 +207,7 @@ func _ready() -> void:
 	skill_ui = SkillTree.new()
 	skill_ui.world = self
 	layer.add_child(skill_ui)
+	drawing.make_screen(layer)
 
 	if show_ip:
 		var list := []
@@ -254,6 +260,7 @@ func _on_server_disconnected() -> void:
 func _on_peer_disconnected(id: int) -> void:
 	if not peer_names.has(id):
 		return
+	drawing.close(id)
 	var p: Dictionary = S.players[peer_names[id]]
 	p.asleep = true
 	p.peer = 0
@@ -537,6 +544,8 @@ func _load_save() -> void:
 			S["legacy"] = {}
 		keys = S.get("keys", {})
 		S.erase("keys")
+		drawing.from_save(S.get("pics", {}))
+		S.erase("pics")
 		points = S.get("points", {})
 		S.erase("points")
 		var blank := _new_world()   # saves from before action points
@@ -578,6 +587,7 @@ func _save() -> void:
 	var out := S.duplicate()
 	out["keys"] = keys
 	out["points"] = points
+	out["pics"] = drawing.to_save()
 	var real := ProjectSettings.globalize_path(save_path)
 	DirAccess.make_dir_recursive_absolute(real.get_base_dir())
 	var f := FileAccess.open(real + ".tmp", FileAccess.WRITE)
@@ -756,9 +766,11 @@ func _move_points(nm: String, key: String) -> void:
 	if key == "":
 		return
 	for other in keys:
-		if other != nm and keys[other] == key and points.has(other):
-			points[nm] = int(points.get(nm, 0)) + int(points[other])
-			points.erase(other)
+		if other != nm and keys[other] == key:
+			drawing.move_map(other, nm)
+			if points.has(other):
+				points[nm] = int(points.get(nm, 0)) + int(points[other])
+				points.erase(other)
 
 
 ## Counts `secs` towards the next refill and pays everyone, awake or not, for each one passed.
@@ -829,6 +841,7 @@ func _simulate(dt: float) -> void:
 	_grow(gdt)
 	_burn(gdt)
 	Fire.tick(self, 0.0 if S.get("paused", false) else dt)
+	drawing.tick()
 	spoil_timer -= dt
 	if spoil_timer <= 0:
 		spoil_timer = 1.0
@@ -1164,6 +1177,7 @@ func _die(p: Dictionary, cause: String) -> void:
 	var peer: int = p.peer
 	var msg := "You died: %s. Your skills are gone for good. Press Play to start a new survivor." % cause
 	if peer != 0:
+		drawing.close(peer)
 		peer_names.erase(peer)
 		if peer == 1 and not dedicated:
 			leave.emit.call_deferred(msg)
@@ -1218,7 +1232,7 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 	var table := {}
 	for b in S.builds:   # an outline to fill, or a campfire (a finished wall has nothing to use)
 		var d := pos.distance_to(b.pos)
-		if d >= T.INTERACT_RANGE or (b.done and b.kind != "campfire" and (me.is_empty() or build_use(me, b).is_empty())):
+		if d >= T.INTERACT_RANGE or (b.done and b.kind not in ["campfire", "sign"] and (me.is_empty() or build_use(me, b).is_empty())):
 			continue
 		if not b.done and not me.is_empty() and build_use(me, b).is_empty():
 			d += T.IDLE_BLUEPRINT   # one you can't add to never gets in front of one you can
@@ -1735,6 +1749,9 @@ func build_use(p: Dictionary, b: Dictionary) -> Dictionary:
 
 
 func _use_build(p: Dictionary, b: Dictionary) -> void:
+	if b.done and b.kind == "sign":
+		drawing._on_open(p.peer, "sign", b.id)
+		return
 	var use := build_use(p, b)
 	if use.is_empty():
 		if not b.done:
@@ -1919,6 +1936,7 @@ func _burn(secs: float) -> void:
 			if b.fuel <= 0.0:
 				b.out = true
 				b["tinder"] = false
+				b["char"] = T.CHARCOAL_PER_FIRE
 
 
 func _wreck_left() -> int:
@@ -2358,6 +2376,7 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
 	var amount: float = dmg * (T.BACK_MULT if behind else 1.0)
 	t.hp -= amount
 	t.hurt = T.HURT_FLASH
+	drawing.interrupt(t, a.name)
 	t.pos = map.move(t.pos, -dir * T.KNOCKBACK * (T.HEAVY_KNOCK_MULT if heavy else 1.0))
 	if t.act != "":
 		_tell(t, "%s hit you! Your %s was interrupted." % [a.name, String(t.act_label).to_lower()])
@@ -2472,7 +2491,7 @@ func _physics_process(dt: float) -> void:
 	if dedicated:
 		return
 	var dir := Vector2.ZERO
-	if not _typing() and not skill_ui.visible:
+	if not _typing() and not skill_ui.visible and not drawing.is_open():
 		dir.x = float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
 		dir.y = float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
 	if walk_test and is_host:
@@ -2646,6 +2665,12 @@ func _release_combat() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if dedicated:
 		return
+	if drawing.is_open():   # the drawing screen has the mouse itself; keys do nothing else while it is up
+		if event is InputEventKey:
+			if event.pressed and not event.echo:
+				drawing.screen.key_press(event)
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton:
 		if event.pressed and can_zoom() and not skill_ui.visible and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			_set_zoom(zoom_target * (ZOOM_STEP if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / ZOOM_STEP))
@@ -2736,8 +2761,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				_toast("Switch to admin mode first (F1).")
 			else:
 				_toast("Only island admins can change the time speed.")
-		KEY_M:
-			toggle_map()
+		KEY_M:   # your own map; from the zoomed-out island (admins: - and =) it takes you back
+			if zoom_now < ZOOM_SIMPLE:
+				toggle_map()
+			else:
+				drawing.ask_map()
 		KEY_F1:
 			toggle_debug()
 		KEY_MINUS, KEY_KP_SUBTRACT:
@@ -2942,7 +2970,7 @@ func _update_pointing() -> void:
 		build_mode = ""   # walked away from the table
 	var was := looked_id
 	looked_id = 0
-	if S.is_empty() or not S.players.has(my_name) or zoom_now < ZOOM_SIMPLE or build_mode != "" or skill_ui.visible:
+	if S.is_empty() or not S.players.has(my_name) or zoom_now < ZOOM_SIMPLE or build_mode != "" or skill_ui.visible or drawing.is_open():
 		return
 	var me: Dictionary = S.players[my_name]
 	var mouse := hud.get_local_mouse_position()
@@ -3510,6 +3538,8 @@ func _build_hint(me: Dictionary, b: Dictionary) -> String:
 		return _fire_hint(me, b, use)
 	if b.done and b.kind == "campfire" and b.out:
 		return _unlit_text(b)
+	if b.done and b.kind == "sign":
+		return "E: draw on the sign" if drawing.pen_slot(me) >= 0 else "E: look at the sign"
 	if break_target(me).get("id", -1) == b.id:
 		return "X: break %s" % T.BUILDS[b.kind].label.to_lower() if b.done else "X: remove outline"
 	return ""
@@ -3517,6 +3547,8 @@ func _build_hint(me: Dictionary, b: Dictionary) -> String:
 
 ## "E: ..." for what `u` (from build_use or Fire.use) would do at `e`.
 func _fire_hint(me: Dictionary, e: Dictionary, u: Dictionary) -> String:
+	if u.act == "charcoal":
+		return "E: take charcoal"
 	var item: String = T.ITEMS[me.slots[u.slot].type].label.to_lower()
 	match u.act:
 		"add": return "E: add %s" % item
@@ -3677,7 +3709,7 @@ func _draw_hud() -> void:
 	_draw_debug_hud(me)
 
 	# context hint (the build menu has the screen to itself)
-	var hint := _hint(me) if build_mode == "" else ""
+	var hint := _hint(me) if build_mode == "" and not drawing.is_open() else ""
 	if hint != "":
 		_pill(hud, Vector2(size.x / 2.0, size.y - 148), hint, 17, Color("fff3c4"))
 
@@ -3718,6 +3750,7 @@ func _draw_hud() -> void:
 		var lines := [
 			"WASD / arrows  move",
 			"E  interact (pick, search, drink, take, fish)",
+			"M  your map (a dipped pen in hand draws on it)",
 			"1 / 2  select a slot; press it again to eat or drink",
 			"R  store in stash     B  build and craft",
 			"Axe selected: E chops a small tree. Rod selected: E fishes.",
@@ -3736,7 +3769,7 @@ func _draw_hud() -> void:
 		if T.TEST_BUILD and map.spawns.size() > 1 and can_zoom():
 			lines.append("J / Shift+J  jump between spawns (test build)")
 		if can_zoom():
-			lines.append("M  map (click it to teleport)   wheel or - =  zoom (admins)")
+			lines.append("Wheel or - =  zoom out, click to teleport (admins)")
 		if can_zoom():
 			lines.append("T  time speed (admins)")
 		if may_admin():

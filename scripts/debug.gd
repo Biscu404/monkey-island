@@ -283,6 +283,7 @@ static func _reset(w) -> void:
 	w.points_sent.clear()
 	w.respawn_at.clear()
 	w.map.walls.clear()
+	w.drawing.clear()
 	w._fresh_island()
 	for peer in here:
 		w._join_player(peer, here[peer], w.keys.get(here[peer], ""))
