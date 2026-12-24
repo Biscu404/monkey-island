@@ -7,6 +7,9 @@
     "peck": {"row": 2, "loop": true, "ms": [300, 120, 100, 120, 100]},
     "flap": {"row": 3, "loop": true, "ms": [80, 80, 80, 80]},
     "sleep": {"row": 4, "loop": true, "ms": [900, 900]},
-    "dead": {"row": 5, "loop": false, "ms": [600]}
+    "dead": {"row": 5, "loop": false, "ms": [600]},
+    "preen": {"row": 6, "loop": true, "ms": [200, 140, 140, 140, 500]},
+    "shake": {"row": 7, "loop": false, "ms": [150, 70, 70, 70, 70, 600]},
+    "happy_hop": {"row": 8, "loop": false, "ms": [120, 120, 120, 120, 500]}
   }
 }
