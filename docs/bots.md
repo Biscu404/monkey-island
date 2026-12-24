@@ -1,12 +1,12 @@
 # Island bots
 
-A bot is a computer-controlled survivor run by the server. Bots are **off by default** and only run on the small
-test island.
+A bot is a computer-controlled survivor run by the server. Bots are **off by default** and run on the small
+test island and on Sector 1.
 
 ## Turning them on
-- **F1 menu** (admin mode, the World tab): Bots 0, 4, 10, 20, 30 or 50, for the host of a test island only.
+- **F1 menu** (admin mode, the World tab): Bots 0, 4, 10, 20, 30 or 50, for the host, on either of those islands.
   "Bot reasons" steps through the bots and shows the chosen one's panel and route.
-- **Command line:** `--bots N` (with `--island small`). An online server ignores bots unless it was started with this,
+- **Command line:** `--bots N` (with `--island small` or `--island sector1`). An online server ignores bots unless it was started with this,
   and then allows 4 at most.
 
 Bots carry a small robot mark beside their name.
@@ -45,7 +45,7 @@ of those within 5% of the best is chosen at random. Being attacked interrupts at
 
 **Speech.** A short line only when its mood changes, at most one every 20 s.
 
-**Routes.** A grid over the small island. A cell is solid if its middle cannot be stood on or a trunk or wall comes
+**Routes.** A grid over the island (on Sector 1, inside the line only; see below). A cell is solid if its middle cannot be stood on or a trunk or wall comes
 near any part of it. The cells round a change are looked at again when a wall or bridge changes or a tree is cut or
 grows back. A bot that gets nowhere for 2 s plans again, then gives that goal up for a while. A place with no way to it
 is given up at once.
@@ -80,7 +80,7 @@ The goal scores themselves are in `brain.gd` (`decide`).
 
 ## Not in this version
 Crafting beyond cracking coconuts, building, fishing, stealing from stashes, trading, alliances, gossip, filling the
-island automatically, the big island, Sector 1. Bots never give things away.
+island automatically, the whole big island. Bots never give things away.
 
 ## Five-stage results
 The small test island, three seeds at each stage, three game days each (72 minutes of game time, run headless as
@@ -289,3 +289,31 @@ None of these are done: they change the game's balance, so they are Biscu's call
   this branch) requires.
 - Fixed during the stages: a bot holding two coconuts could never free a slot for a stone and starved; thirsty bots
   wandered off looking for water they already knew was dry; time spent dead was counted as waiting to think.
+
+## Sector 1
+Sector 1 is about 35 times wider than the test island, so three things differ there:
+- **Route grid.** Only land and water are worked out when bots are switched on. Trunks and walls are looked at
+  along the routes bots actually take. Switching bots on still freezes the game for about 6 seconds.
+- **Known places.** Bots are told where the food and water inside the line are, the lake shore nearest the start
+  included. A sight of 600 units is too short to find places thousands of units apart.
+- **Stones** are looked for in the decoration around the bot rather than in a list of the whole island.
+
+### Results (seed 1, two game days, time speed 10, every bot thinking as if a player were near)
+
+| Bots | Deaths | Never died | Sips of water left at day 0 / 1 / 2 | Average step | 99th percentile | Update size |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4 | 0 | 4 of 4 | 36 / 36 / 33 | 0.7 ms | 1.9 ms | 2.0 KB |
+| 10 | 0 | 10 of 10 | 36 / 32 / 26 | 1.4 ms | 3.6 ms | 3.4 KB |
+| 20 | 0 | 20 of 20 | 36 / 10 / 3 | 2.8 ms | 8.6 ms | 6.1 KB |
+| 30 | 10 (hunger and thirst) | 20 of 30 | 36 / 1 / 2 | 4.3 ms | 18.3 ms | 8.9 KB |
+
+- One seed, two days. The 50-bot run was stopped before it finished, so there is no Sector 1 figure for 50.
+- **Water carries about 10 comfortably.** At 20 nobody died, but the water was nearly gone by the end of day 2, so a
+  longer run is needed to know whether they last. At 30 it runs out.
+- Food did not run short.
+- Timings were taken while other work was running on the same PC, two runs at a time.
+- **Open: single slow steps of 2 to 3 seconds** were seen in every run. The cause is not found yet. One guess is the
+  route grid being relabelled after a bot gets stuck; a probe for that was stopped before it could tell.
+- Not yet done on Sector 1: looking at the bots in a window, more seeds, and the full `tools\check.bat` since the
+  Sector 1 change (the bot checks alone passed).
+
