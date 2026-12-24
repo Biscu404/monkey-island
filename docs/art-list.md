@@ -204,3 +204,7 @@ The `art/builds/rope_*` and `plank_*` part pictures are no longer drawn on the g
 | `art/ui/slot.png` | 68x68 | a hollow carved in wood | each item slot |
 | `art/ui/slot_on.png` | 68x68 | the same with a gold rim | the selected slot |
 | `art/ui/slot_tray.png` | 64x64, nine-piece | the board the slots sit in | behind the slots |
+
+## Sound symbols
+
+`art/ui/noise_<shape>.png`, 16x16, drawn twice as big: help, fall, plank, can, shell, axe, fight, talk, step. `tools/noise_symbols.lua` (Aseprite) draws them and **overwrites** them, so don't run it over art that was changed by hand. They must be told apart by shape, not only colour.
