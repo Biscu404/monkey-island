@@ -107,8 +107,12 @@ func _starts() -> void:
 		var shore: Vector2 = m.near_walkable(m.lake_edge(from))
 		var drink: float = walk.call(from, water + [shore])
 		var eat: float = walk.call(from, food)
-		t.check(drink <= 110.0 and eat <= 100.0, "start %d: water in %d s, food in %d s on foot" % [i + 1, int(minf(drink, 999.0)), int(minf(eat, 999.0))])
+		t.check(drink <= 80.0 and eat <= 100.0, "start %d: water in %d s, food in %d s on foot" % [i + 1, int(minf(drink, 999.0)), int(minf(eat, 999.0))])
 		t.check(w.S.ground.any(func(g): return g.item.type == "branch" and g.pos.distance_to(from) < 300.0) and w.S.ground.any(func(g): return g.item.type == "stone" and g.pos.distance_to(from) < 300.0), "start %d: a loose branch and stone in sight" % [i + 1])
+	var sips := {"Grove spring": 4, "Ford 1": 6, "Crash Beach rain pool": 6}
+	for spot in T.SECTOR_WATER:   # that each can be walked to is checked with every other spot, in _border
+		var found: Array = m.usable.filter(func(th): return th.use == "water" and th.name == spot)
+		t.check(found.size() == 1 and found[0].pos.distance_to(T.SECTOR_WATER[spot] * m.scale) < 300.0 and w.stock_cap(found[0].key) == sips[spot] * T.PORTIONS.water, "%s has moved and holds the same sips" % spot)
 	w.S.together = true
 	var same := true
 	for i in 8:

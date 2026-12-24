@@ -624,6 +624,8 @@ const SECTOR_SPAWNS := [
 	Vector2(7600, 9600),         # Berry Meadow
 	Vector2(9850, 12750),        # South Meadows
 ]
+# drinking spots moved closer to Hook Bay, West Bay and South Meadows (sector 1 only)
+const SECTOR_WATER := {"Grove spring": Vector2(6250, 13000), "Ford 1": Vector2(5400, 9250), "Crash Beach rain pool": Vector2(11150, 13850)}
 const SECTOR_RAIN_POOL := {"name": "South Beach rain pool", "pos": Vector2(8250, 14650), "sips": 4}
 const SECTOR_SPAWN_SPREAD := 220.0  # world units around it
 const SECTOR_SPAWN_APART := 60.0    # and this far from each other where there is room

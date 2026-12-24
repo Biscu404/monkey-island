@@ -50,6 +50,8 @@ static func data() -> Dictionary:
 			o.pos += (start - first) * s   # the loose weapons lie by this start instead
 		elif o.kind == "fishing_mark" and o.name == "West river mouth spot 1":
 			o.pos = T.SECTOR_WEST_FISH * s
+		elif o.kind == "water_mark" and T.SECTOR_WATER.has(o.name):
+			o.pos = T.SECTOR_WATER[o.name] * s
 		elif o.kind == "luggage" and T.SECTOR_BAGS.has(o.name):
 			o.kind = "bag"
 		objects.append(o)

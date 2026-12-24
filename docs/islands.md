@@ -11,7 +11,7 @@ Both islands are built from the same pieces.
 | `scripts/islands/sector1_island.gd` | sector 1: the big island closed along the red line; border, start, bags and places are numbers in `tune.gd` |
 
 ## Where survivors start
-Sector 1 has seven starts (`SECTOR_SPAWNS` in `tune.gd`), Crash Beach first. Each has a loose branch and stone, and nothing can be built within 700 units of one. A small rain pool at South Beach gives that start water.
+Sector 1 has seven starts (`SECTOR_SPAWNS` in `tune.gd`), Crash Beach first. Each has a loose branch and stone, and nothing can be built within 700 units of one. A small rain pool at South Beach gives that start water. Grove spring, Ford 1 and the Crash Beach rain pool are moved a little in sector 1 (`SECTOR_WATER`), nearer to Hook Bay, West Bay and South Meadows.
 
 - **First start:** the start where the fewest awake survivors started, a tie by chance. The host can pick "All together" in the menu, which puts every first survivor on Crash Beach.
 - **After a death:** a random start at least 12,000 units (`RESPAWN_FROM_BODY`) in a straight line from the body, else the farthest one. This also holds on the other islands.
