@@ -1,0 +1,158 @@
+# Materials, items and recipes
+
+Written 2026-12-24 from the code of the combined test version (the branch of [PR 42](https://github.com/Biscu404/monkey-island/pull/42), protocol 28). The numbers live in `scripts/tune.gd`; if this page and that file disagree, the file is right. All numbers are test dials.
+
+## How things are made
+
+- **Ground blueprint:** press **B**, pick on the wheel, click the ground. Stand by the yellow blueprint and press **E** to add each part you carry, or drag the item from its slot onto it. A finished small thing goes into your hands. A finished build stays where it is.
+- **Crafting table:** planks, rope and the stone axe are made only here, through the menu (**E** at the table).
+- Nothing is made straight in the hands, and items are never dragged onto each other.
+- **X** removes your unfinished blueprint: the parts drop and the points come back. A blueprint nobody ever put anything into vanishes after 1 game day.
+- **What the wheel shows:** a new survivor sees fibre, flint axe and fishing rod. The rest appears once you have held one of its parts.
+
+## Materials on the island
+
+Picked up with **E**, free of action points, one per slot.
+
+| Material | Where | Seconds to pick up | Grows back (game days) |
+|---|---|---|---|
+| Branch | under trees, forest floor | 2 | 0.5 |
+| Stone | beaches, by the mountains and volcano | 3 | 0.5 |
+| Flint | one third of the beach stone spots; 3 spots by every spawn that never stay empty | 3 | 0.5 |
+| Leaf | beside palms | 3 | 0.25 |
+| Vine | foot of forest trees | 4 | 0.25 |
+| Moss | forest trees, near water, on rocks | 2.5 | 0.5 |
+| Dry grass | top of beaches, near the volcano | 2 | 0.5 |
+| Clay | banks of rivers and lakes | 4 | 0.5 |
+
+60% of spots have something with one survivor awake, 8% more for each other one.
+
+| Other material | Where it comes from |
+|---|---|
+| Log | felled trees |
+| Resin | sometimes from a felled small tree (1 in 3) |
+| Charcoal | the black pile on a campfire that burned out (2 pieces) |
+| Plane steel | the wreck (3 pieces) |
+| Coconut shell, husk | eating a coconut half |
+| Empty can | eating canned beans (drops at your feet) |
+| White feather | a killed or snared chicken (2) |
+| Red claw | eating a cooked crab, or a guard crab that died |
+
+## Recipes: small things
+
+| Thing | Parts | Where | Points | Notes |
+|---|---|---|---|---|
+| Fibre | vine + leaf | ground | 0 | |
+| Flint axe | branch + flint + fibre | ground | 1 | 30 uses, 8 swings for a small tree |
+| Fishing rod | branch + fibre | ground | 1 | 30 casts |
+| Torch | branch + resin + dry grass + fibre | ground | 1 | burns 4 minutes once lit |
+| Fire bow | branch + fibre | ground | 0 | lights 5 fires |
+| Two coconut halves | coconut + stone (stone comes back) | ground | 0 | |
+| Tinder | husk, dry grass or branch + stone (stone comes back) | ground | 0 | |
+| Pen (dry) | branch + flint (flint comes back) | ground | 0 | |
+| Charcoal pen | pen + charcoal, or dip a pen in the pile on a burnt-out fire | ground or at the fire | 0 | draws 5000 pixels |
+| Quill pen | white feather + charcoal | ground | 0 | black, lasts twice as long |
+| Red pen | pen + red claw | ground | 0 | |
+| Rod lure | fishing rod + white feather | ground | 0 | next 10 casts catch 65% instead of 50% |
+| Hook rod | fishing rod + red claw | ground | 0 | 60 casts |
+| Snips | red claw + fibre | ground | 0 | cut ties and take down traps fast and silently |
+| Plank (2) | log | table | 0 | |
+| Rope | 2 fibre | table | 0 | |
+| Stone axe | branch + 2 stones + rope | table | 1 | 60 uses, 6 swings for a small tree |
+
+## Recipes: builds
+
+All are ground blueprints.
+
+| Build | Parts | Points | What it does |
+|---|---|---|---|
+| Campfire | 2 branches, 2 stones | 2 | light and cooking |
+| Leaf stash | 2 leaves | 1 | holds 3 items, one per survivor |
+| Leaf wall | 2 branches, vine, moss, leaf | 1 | weak wall |
+| Crafting table | 2 logs, fibre | 2 | planks, rope, stone axe |
+| Log wall | 3 logs, rope | 2 | strong wall |
+| Chest | 4 planks, rope, resin | 3 | holds 12 items, one per survivor |
+| Sign | 2 planks | 1 | draw on it with a dipped pen |
+| Plank tile | 2 planks, rope | 1 | floor on land, bridge over water |
+| Bridge support | 4 logs, 4 stones, 2 rope | 2 | holds a bridge; up to 6 water tiles between supports |
+| Shell alarm | rope, 2 shells | 1 | rattles once (heard 600 units) |
+| Can alarm | rope, 2 empty cans | 1 | clanks 4 times (heard 1100 units) |
+| Snare | rope, branch | 1 | catches chickens and feet, 2 per survivor |
+
+The wheel's groups are Tools, Fire, Camp, Building and Animals.
+
+**Expensive prices (B),** switched for the whole island in the F1 menu: rope 3 fibre; flint axe 2 branches, 2 flint, fibre; stone axe 2 branches, 2 stones, 2 rope; crafting table 4 logs, 2 fibre; log wall 5 logs, 2 rope; chest 8 planks, 2 rope, 2 resin.
+
+**Breaking by hand (X):** half of what went in drops. Campfire, leaf wall, sign, table, alarms and snare 8 s; plank tile 20 s; log wall 32 s; bridge support 40 s. Stashes and chests cannot be broken this way. It is loud.
+
+## Fire
+
+- A finished campfire is laid but not lit. Put **tinder** on it, then light it with a **fire bow**, or with **flint and plane steel**, or with a **burning torch** (no tinder needed). Lighting costs 1 point.
+- One branch burns 6 game hours; resin counts as two; up to 8 can wait on a fire.
+- Cooks raw fish, big fish, raw meat and live crab (5 s).
+- Burnt out: leaves charcoal. A doused fire (bottle or full shell) leaves none.
+- A torch is lit at any fire, or at the smoking plane on day 1.
+- A burning torch sets a leaf wall or leaf stash alight (gone in 60 s). A log wall burns only after resin is smeared on it (150 s). Survivors nearby smell smoke. A stash's contents are left on the ground.
+- **Clay** on a wall fireproofs it for 3 game days.
+
+## Trees
+
+Select an axe and swing at the trunk (left mouse). No bar: the tree shakes and throws chips.
+
+| Tree | Swings (stone / flint) | Points | Gives | Back after |
+|---|---|---|---|---|
+| Small | 6 / 8 | 1 | 2 logs, 2 to 4 leaves, sometimes resin | 3 game days |
+| Giant (two survivors) | 12 / 16 each | 3 each | 20 logs, 2 to 4 leaves, a stump and a hole in the leaf roof | 10 game days |
+
+- A giant falls to the side of the first cut. It leans and drops leaves first, then takes 40 health from anyone under it. The trunk breaks above the roots, and the stump stays.
+- One survivor can do at most half of a giant.
+- No cutting for 5 s after a fight. A cut left for 10 minutes closes up.
+- A small tree wears the axe by 1, a giant by 5.
+
+## Animals (part 1: chickens, crabs, the snare)
+
+- **Chickens:** two flocks of 4 (South Meadows, Berry Meadow edge). Faster than you, so creep (hold guard) or use a snare. A hit kills one: 2 feathers, and raw meat if the food share allows. They roost out of reach from 20:00 to 06:00 and return after 1 game day.
+- **Crabs:** at the crab rocks (Southwest hook, South beach). Press E from behind to catch one alive; from the front it pinches.
+- **Bait:** berries for chickens; berries, fish or meat for crabs.
+- **Snare:** within reach of a flock and with nobody awake nearby, it catches a chicken in 2 game hours (1 with berries). Anyone walking over a set snare is held for 2 s, with a loud snap.
+- **Guard crab:** store a live crab in your stash. It pinches the first other person who takes from it, who yelps, and it runs off. It needs food and water every 3 game days.
+
+Boar, parrot and monkey are not built.
+
+## Food and water
+
+| Item | Food | Water | Keeps (game days) |
+|---|---|---|---|
+| Coconut (split it first) | 20 | 5 | 3 |
+| Coconut half | 10 | 2.5 | 3 |
+| Berries | 10 | 0 | 2 |
+| Canned beans | 35 | 0 | forever |
+| Water bottle | 0 | 35 | forever |
+| Raw / cooked fish | 17.5 / 25 | 0 | 1 |
+| Raw / cooked big fish | 35 / 50 | 0 | 1 |
+| Raw / cooked meat | 17.5 / 25 | 0 | 1 |
+| Live / cooked crab | 10.5 / 15 | 0 | 2 / 1 |
+| Shell of water (2 drinks) | 0 | 25 each | forever |
+
+- All food spots share one supply: the island grows **110%** of the food its survivors burn, counting everyone who played in the last 3 game days. Spots hold about a day and a half of it.
+- Water is outside that budget: an empty drinking spot fills in 6 game hours, and a sip gives 25.
+- The wreck holds 8 cans, 8 bottles and 3 pieces of steel, once.
+
+## Weapons
+
+You fight with the selected item. Anything not listed fights like fists.
+
+| Weapon | Quick / heavy damage (health is 100) |
+|---|---|
+| Fists | 2-5 / 6-10 |
+| Branch | 4-6 / 8-12 |
+| Stone | 5-7 / 10-14 |
+| Flint axe | 8-9 / 15-19 |
+| Stone axe | 10-14 / 20-28 |
+| Old fire axe (only one on the island, on the lake islet; the game never mentions it) | 14-18 / 27-35 |
+
+## Rope uses
+
+- **Tying up:** E on a knocked-down survivor with rope selected. They stop bleeding and are free after 90 s; then they cannot be tied again for 2 minutes. Someone can cut them loose with C (3 s, 1 s with snips). A tied survivor cannot be finished off, but can be robbed.
+- **Alarms:** two clicks, one for each end (40 to 192 units), up to 4 per survivor. Moss muffles one until it is set again.
+- **Bridges:** start from a support on the bank.

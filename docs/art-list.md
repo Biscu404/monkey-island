@@ -27,7 +27,7 @@ In the hand, in the item slot and on the ground. The wear bar is drawn by the ga
 
 | File | Size (px) | What it shows | How it is seen |
 |---|---|---|---|
-| `art/items/stone_axe.png` | 16x16 | a handle with a grey stone head, tied with fibre | the strong axe: cuts twice as fast |
+| `art/items/stone_axe.png` | 16x16 | a handle with a grey stone head, tied with fibre | the strong axe: fells faster than the flint axe |
 | `art/items/flint_axe.png` | 16x16 | the same with a dark flint head | the simple first axe: cuts small trees |
 | `art/items/fishing_rod.png` | 16x16 | a thin pole with a line and hook | needed to fish |
 
