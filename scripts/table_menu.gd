@@ -9,7 +9,7 @@ const Art = preload("res://scripts/art.gd")
 const Craft = preload("res://scripts/craft.gd")
 const Ui = preload("res://scripts/ui_art.gd")
 
-const PANEL := Vector2(760, 520)
+const PANEL := Vector2(760, 504)
 const CARD := Vector2(196, 72)
 const SPOT := 64.0
 const SLOT := 68.0
@@ -31,8 +31,8 @@ static func layout(w, b: Dictionary, size: Vector2, pick: String, slot_count: in
 	var cards: Array = []
 	var ids := Craft.table_ids()
 	for i in ids.size():
-		cards.append({"id": ids[i], "rect": Rect2(panel.position + Vector2(28, 92 + i * (CARD.y + 10)), CARD)})
-	var board := Rect2(panel.position + Vector2(244, 68), Vector2(488, 320))
+		cards.append({"id": ids[i], "rect": Rect2(panel.position + Vector2(28, 24 + i * (CARD.y + 10)), CARD)})
+	var board := Rect2(panel.position + Vector2(244, 24), Vector2(488, 320))
 
 	var id := shown(w, b, pick)
 	var kinds: Array = []
@@ -64,7 +64,7 @@ static func layout(w, b: Dictionary, size: Vector2, pick: String, slot_count: in
 	var x := panel.get_center().x - (slot_count * step - (step - width)) / 2.0
 	var slots: Array = []
 	for i in slot_count:
-		slots.append(Rect2(Vector2(x + i * step, panel.end.y - 104).round(), Vector2(width, width)))
+		slots.append(Rect2(Vector2(x + i * step, panel.end.y - 112).round(), Vector2(width, width)))
 	return {"panel": panel, "cards": cards, "board": board, "spots": spots, "ready": ready, "slots": slots}
 
 
@@ -91,10 +91,6 @@ static func draw(w, hud: CanvasItem, me: Dictionary, b: Dictionary, size: Vector
 	var panel: Rect2 = l.panel
 	var id := shown(w, b, pick)
 	Ui.frame(hud, panel)
-	var title := Rect2(panel.position + Vector2(panel.size.x / 2.0 - 130, 18), Vector2(260, 40))
-	Ui.paper(hud, title)
-	Art.text(hud, title.get_center() + Vector2(0, 7), "Crafting table", 20, Ui.INK, Color(0, 0, 0, 0))
-
 	for c in l.cards:
 		var r: Rect2 = c.rect
 		var here: bool = c.id == id
@@ -146,14 +142,13 @@ static func draw(w, hud: CanvasItem, me: Dictionary, b: Dictionary, size: Vector
 		hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(me.act_t / me.act_len, 0.0, 1.0), bar.size.y)), Ui.GOLD)
 	elif made.is_empty():
 		var cost := Craft.points(w, id)
-		line = "Click a slot, or press E, to put a part on" + ("" if cost == 0 else "  ·  %d point%s" % [cost, "" if cost == 1 else "s"])
+		line = "Drag or click a slot, or press E, to put a part on" + ("" if cost == 0 else "  ·  %d point%s" % [cost, "" if cost == 1 else "s"])
 	Art.text(hud, Vector2(panel.get_center().x, board.end.y + 20), line, 12, Ui.LIGHT)
 
+	Ui.tray(hud, l.slots)
 	for i in me.slots.size():
 		var r: Rect2 = l.slots[i]
-		var sel: bool = i == w._sel(me)
-		Art.round_rect(hud, r.grow(3.0) if sel else r, Color(1, 0.97, 0.9, 0.95), 12, w.SLOT_BORDER_SEL if sel or r.has_point(mouse) else w.SLOT_BORDER, 4 if sel else 3)
-		if me.slots[i] != null:
+		Ui.slot(hud, r, i + 1, i == w._sel(me) or r.has_point(mouse))
+		if me.slots[i] != null and w.drag_slot != i:
 			Ui.item(hud, r.get_center(), me.slots[i].type, 3 if r.size.x >= 60 else 2)
-		hud.draw_string(ThemeDB.fallback_font, r.position + Vector2(7, 15), str((i + 1) % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8a6a3a"))
-	Art.text(hud, Vector2(panel.get_center().x, panel.end.y - 16), "E: add or take     Esc or B: close", 11, Ui.LIGHT_SOFT)
+	Art.text(hud, Vector2(panel.get_center().x, panel.end.y - 13), "E: add or take     Esc or B: close", 11, Ui.LIGHT_SOFT)

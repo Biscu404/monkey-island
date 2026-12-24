@@ -147,7 +147,7 @@ static func fits(w, b: Dictionary, item: String) -> String:
 		return ""
 	for id in variants(b.kind):
 		var cost := parts(w, id)
-		if cost.get(item, 0) > 0 and b.cost.keys().all(func(k): return cost.get(k, 0) >= b.cost[k] - b.need.get(k, 0)):
+		if cost.get(item, 0) > b.cost.get(item, 0) - b.need.get(item, 0) and b.cost.keys().all(func(k): return cost.get(k, 0) >= b.cost[k] - b.need.get(k, 0)):
 			return id
 	return ""
 
@@ -296,6 +296,30 @@ static func table_finish(w, p: Dictionary, b: Dictionary, act: String, arg: Dict
 
 ## A half-made thing in a hand, a stash or on the ground is turned back into its parts, and the points come back.
 static func unmake_old(w) -> void:
+	for b in w.S.builds:
+		if b.done or b.has("quantity"):
+			continue
+		# the same material taken twice: the extra one comes back
+		for k in b.need:
+			while b.need[k] < 0:
+				var extra: Array = b.get("parts", []).filter(func(it): return it.type == k)
+				var back: Dictionary = extra.back() if not extra.is_empty() else w._new_item(k)
+				b.get("parts", []).erase(back)
+				w._drop_at(b.pos, back)
+				b.need[k] += 1
+		# a campfire from when it took dry grass: the grass comes back, and it needs only wood and stone
+		if b.kind == "campfire" and b.get("cost", {}).has("dry_grass"):
+			for n in int(b.cost.dry_grass) - int(b.need.get("dry_grass", 0)):
+				w._drop_at(b.pos, w._new_item("dry_grass"))
+			b.cost.erase("dry_grass")
+			b.need.erase("dry_grass")
+			if b.has("parts"):
+				b["parts"] = b.parts.filter(func(it): return it.type != "dry_grass")
+			if b.need.values().all(func(n): return n <= 0):
+				b.done = true
+				b.erase("parts")
+				b.fuel = b.cost.branch * T.FIRE_BRANCH_HOURS * 3600.0
+				b.out = true
 	# batch blueprints: what was put in comes back onto the ground, and the points that were not used up
 	for b in w.S.builds.duplicate():
 		if not b.has("quantity"):

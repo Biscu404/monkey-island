@@ -89,7 +89,7 @@ const BUILD_ART := {
 # An unfinished build: a faint outline, plus one picture per material that has been put in. [material, which one],
 # listed back to front. Files: art/builds/<kind>_part_<material>_<n>.png and <kind>_outline.png.
 const BUILD_PARTS := {
-	"campfire": [["stone", 1], ["stone", 2], ["branch", 1], ["branch", 2], ["dry_grass", 1]],
+	"campfire": [["stone", 1], ["stone", 2], ["branch", 1], ["branch", 2]],
 	"leaf_stash": [["palm_leaf", 1], ["palm_leaf", 2]],
 	"leaf_wall": [["palm_leaf", 1], ["branch", 1], ["branch", 2], ["vine", 1], ["moss", 1]],
 	"crafting_table": [["log", 1], ["log", 2], ["fibre", 1]],

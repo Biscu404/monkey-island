@@ -41,34 +41,37 @@ static func on(p: Dictionary, key: String) -> bool:
 
 
 static func walk_mult(p: Dictionary) -> float:
-	return float(p.get("dbg", {}).get("walk", 1))
+	return float(p.get("dbg", {}).get("walk", 1.0))
+
+
+static func slot_count(p: Dictionary) -> int:
+	return int(p.get("dbg", {}).get("slots", T.HAND_SLOTS))
 
 
 ## Is any cheat running, for `me` or for the whole island? Drives the "Debug on" sign.
 static func active(S: Dictionary, me: Dictionary) -> bool:
+	if walk_mult(me) != 1.0 or slot_count(me) != T.HAND_SLOTS:
+		return true
 	for k in me.get("dbg", {}):
-		if k == "walk":
-			if me.dbg[k] != 1:
-				return true
-		elif me.dbg[k]:
+		if k != "walk" and k != "slots" and me.dbg[k]:
 			return true
 	return S.get("paused", false) or S.players.values().any(func(q): return q.get("dummy", false))
 
 
 static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 	match what:
-		"god", "ap", "free":
+		"god", "ap", "free", "nohunger", "nothirst":
 			if arg is bool:
 				_flag(p, what, arg)
 		"walk":
-			if arg is int and arg in T.DEBUG_WALK:
-				_flag(p, "walk", arg)
+			if (arg is int or arg is float) and arg >= 1.0 and arg <= T.DEBUG_WALK_MAX:
+				_flag(p, "walk", float(arg))
 		"noclip":
 			if arg is bool:
 				_noclip(w, p, arg)
-		"ten":
-			if arg is bool:
-				_ten(w, p, arg)
+		"slots":
+			if arg is int and arg >= T.HAND_SLOTS and arg <= T.DEBUG_SLOTS:
+				_slots(w, p, arg)
 		"need":
 			if arg is Array and arg.size() == 2 and arg[1] is bool:
 				_need(p, str(arg[0]), arg[1])
@@ -145,7 +148,7 @@ static func clear(w, p: Dictionary) -> void:
 	if not p.has("dbg"):
 		return
 	_noclip(w, p, false)   # first: what drops next should land where you can reach it
-	_ten(w, p, false)
+	_slots(w, p, T.HAND_SLOTS)
 	p.erase("dbg")
 
 
@@ -169,9 +172,8 @@ static func _noclip(w, p: Dictionary, on_now: bool) -> void:
 		p.pos = to if w.map.walkable(to) else w.map.spawns[w.map.nearest_spawn(p.pos)]
 
 
-static func _ten(w, p: Dictionary, on_now: bool) -> void:
-	_flag(p, "ten", on_now)
-	var count: int = T.DEBUG_SLOTS if on_now else T.HAND_SLOTS
+static func _slots(w, p: Dictionary, count: int) -> void:
+	_flag(p, "slots", count)
 	for i in range(count, p.slots.size()):
 		if p.slots[i] != null:
 			w._drop_at(p.pos, p.slots[i])

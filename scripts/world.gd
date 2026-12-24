@@ -62,8 +62,10 @@ var map                 # the island: where you can walk, what places are called
 var clock := 0.0
 var pointed := {}       # client: the item under the mouse (see _pointed), {} = none
 var looked_id := 0      # client: the stash opened under the mouse, 0 = none
-var name_slot := 0      # client: the slot whose item name is showing
-var name_until := 0.0
+var held_seen := ""     # client: the selected slot and what is in it, to notice a change
+var held_until := 0.0   # the prompt says what you can do with it until then
+var drag_slot := -1     # client: the slot whose item is being dragged, -1 = none
+var drag_from := Vector2.ZERO
 var fight_until := 0.0  # client: the "Fighting with" line shows until then
 var ips := ""
 
@@ -1009,16 +1011,21 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 			_finish(p)
 	if p.cs != "" and absf(p.aim.x) > 0.2:
 		p.face = signf(p.aim.x)   # fighters look where they aim
-	if Debug.on(p, "god") or p.get("dummy", false):   # no hunger, no thirst, no harm
+	if p.get("dummy", false):
 		return
 	# survival runs on world time
-	p.hunger = maxf(0.0, p.hunger - T.HUNGER_PER_DAY / T.DAY * gdt)
-	p.thirst = maxf(0.0, p.thirst - T.THIRST_PER_DAY / T.DAY * gdt)
+	var fed := Debug.on(p, "nohunger")
+	var watered := Debug.on(p, "nothirst")
+	if not fed:
+		p.hunger = maxf(0.0, p.hunger - T.HUNGER_PER_DAY / T.DAY * gdt)
+	if not watered:
+		p.thirst = maxf(0.0, p.thirst - T.THIRST_PER_DAY / T.DAY * gdt)
 	if p.down:
 		return
-	var empty := int(p.hunger <= 0.0) + int(p.thirst <= 0.0)
+	var empty := int(p.hunger <= 0.0 and not fed) + int(p.thirst <= 0.0 and not watered)
 	if empty > 0:
-		p.hp -= T.STARVE_HP_PER_DAY / T.DAY * gdt * empty
+		if not Debug.on(p, "god"):
+			p.hp -= T.STARVE_HP_PER_DAY / T.DAY * gdt * empty
 	elif p.hunger > T.REGEN_ABOVE and p.thirst > T.REGEN_ABOVE:
 		p.hp = minf(100.0, p.hp + T.REGEN_HP_PER_DAY / T.DAY * gdt)
 	if p.hp <= 0:
@@ -1585,11 +1592,14 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 				return
 			var it = p.slots[arg]
 			if it != null and T.ITEMS[it.type].get("crack", false):
-				_tell(p, "Crack it first: drag a stone onto it.")
+				_tell(p, "Split it first: B, Camp, coconut halves.")
 			if not _usable(it):
 				p.sel = -1
 			elif p.cs == "":
 				_start(p, "eat", T.TIME_EAT, "Drinking" if _is_drink(it) else "Eating", {"slot": arg})
+		"add_to":   # an item dragged onto a blueprint: build * 100 + slot
+			if arg is int and arg >= 0:
+				_add_to(p, arg / 100, arg % 100)
 		"table":   # the crafting table's menu: {id, do, slot, recipe, n}
 			if arg is Dictionary:
 				_use_table(p, arg)
@@ -1957,6 +1967,53 @@ func _use_build(p: Dictionary, b: Dictionary) -> void:
 		_start(p, "add", T.TIME_ADD, "Adding", {"id": b.id})
 	else:
 		Fire.start(self, p, b, use)
+
+
+## Puts the thing in slot `i` into blueprint `id`, the same as selecting it and pressing E there.
+func _add_to(p: Dictionary, id: int, i: int) -> void:
+	if i >= p.slots.size() or p.slots[i] == null or p.cs != "" or p.down or p.asleep or Traps.tied(p):
+		return
+	var b := _find_by_id(S.builds, id)
+	if b.is_empty() or b.done:
+		return
+	if p.pos.distance_to(b.pos) >= T.INTERACT_RANGE:
+		_tell(p, "Get closer to the blueprint first.")
+		return
+	if Craft.fits(self, b, p.slots[i].type) == "":
+		_tell(p, "%s doesn't need %s." % [Craft.def(b.kind).label, T.ITEMS[p.slots[i].type].label.to_lower()])
+		return
+	p.sel = i
+	_start(p, "add", T.TIME_ADD, "Adding", {"id": b.id})
+
+
+## The blueprint under this spot on the island, {} if there is none.
+func blueprint_at(at: Vector2) -> Dictionary:
+	var best := {}
+	var reach := T.WALL_SIZE * 0.8
+	for b in S.builds:
+		if not b.done and at.distance_to(b.pos) < reach:
+			reach = at.distance_to(b.pos)
+			best = b
+	return best
+
+
+## The button came up with an item on the mouse: a click if it hardly moved, else a drop on what is under it.
+func _drop_dragged(at: Vector2, on_island: Vector2) -> void:
+	var i := drag_slot
+	drag_slot = -1
+	var moved := at.distance_to(drag_from) >= T.DRAG_MOVE
+	if table_id != 0:
+		var b := _find_by_id(S.builds, table_id)
+		var me: Dictionary = S.players.get(my_name, {})
+		if b.is_empty() or me.is_empty():
+			return
+		var l := TableMenu.layout(self, b, hud.size, table_pick, me.slots.size())
+		if (not moved and l.slots[i].has_point(at)) or (moved and l.board.has_point(at)):
+			_put_on_table(b, i)
+	elif moved:
+		var b := blueprint_at(on_island)
+		if not b.is_empty():
+			_send_cmd("add_to", b.id * 100 + i)
 
 
 ## A click in a table's menu. `arg` comes from a client: {id, do, slot, recipe, n}.
@@ -2764,7 +2821,7 @@ func _on_chat(peer: int, msg: String) -> void:
 # =====================================================================
 
 func _toast(msg: String) -> void:
-	toasts.append({"text": msg, "until": clock + 4.0})
+	toasts.append({"text": msg, "until": clock + clampf(2.5 + msg.length() * 0.09, T.MESSAGE_SECS.x, T.MESSAGE_SECS.y)})
 	if toasts.size() > 4:
 		toasts.pop_front()
 
@@ -3024,8 +3081,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var slot := 9 if k == KEY_0 else (k - KEY_1 if k >= KEY_1 and k <= KEY_9 else -1)
 	if slot >= 0 and slot < (S.players[my_name].slots.size() if S.get("players", {}).has(my_name) else T.HAND_SLOTS):
 		_send_cmd("slot", slot)
-		name_slot = slot
-		name_until = clock + T.ITEM_NAME_SECS
+		held_until = clock + T.PROMPT_HELD_SECS
 		get_viewport().set_input_as_handled()
 		return
 	match k:
@@ -3095,6 +3151,9 @@ func _craft_click(event: InputEventMouseButton) -> bool:
 	if me.is_empty() or zoom_now < ZOOM_SIMPLE or skill_ui.visible:
 		return false
 	var left := event.button_index == MOUSE_BUTTON_LEFT
+	if left and not event.pressed and drag_slot >= 0:
+		_drop_dragged(event.position, make_input_local(event).position)
+		return true
 	if not left and event.button_index != MOUSE_BUTTON_RIGHT:
 		return false
 	if wheel_open:
@@ -3120,19 +3179,28 @@ func _craft_click(event: InputEventMouseButton) -> bool:
 			elif h.has("ready"):
 				_send_table({"id": table_id, "do": "pickup", "n": h.ready})
 			elif h.has("slot"):
-				_send_cmd("slot", h.slot) if me.slots[h.slot] == null else _put_on_table(b, h.slot)
+				if me.slots[h.slot] == null:
+					_send_cmd("slot", h.slot)
+				else:   # put on when the button comes up, over the slot or over the table
+					drag_slot = h.slot
+					drag_from = event.position
 			elif not h.has("inside"):
 				_close_crafting()
 		return true
 	var over := slot_at(event.position, me.slots.size(), hud.size)
 	if over < 0:
 		return false
-	if left and event.pressed and over != _sel(me):
-		_send_cmd("slot", over)
+	if left and event.pressed:
+		if over != _sel(me):
+			_send_cmd("slot", over)
+		if me.slots[over] != null:
+			drag_slot = over
+			drag_from = event.position
 	return true
 
 
 func _close_crafting() -> void:
+	drag_slot = -1
 	build_mode = ""
 	wheel_open = false
 	table_id = 0
@@ -3589,7 +3657,7 @@ func _draw_alarm(e: Dictionary) -> void:
 	draw_line(Vector2(0, -8), to + Vector2(0, -8), Art.ROPE, 2.0)
 	Art.alarm_part(self, Vector2.ZERO, "alarm_post")
 	Art.alarm_part(self, to, "alarm_post")
-	var count := maxi(2, int(to.length() / 40.0))
+	var count := maxi(3, int(to.length() / 17.0))   # hung close together
 	for i in count:
 		var at := to * ((i + 0.5) / count) + Vector2(0, -4)
 		if e.quiet:
@@ -3855,6 +3923,10 @@ func _draw_overlay() -> void:
 	if S.is_empty():
 		return
 	var ci := overlay
+	if drag_slot >= 0 and table_id == 0:   # where the dragged item would go in
+		var under := blueprint_at(get_local_mouse_position())
+		if not under.is_empty():
+			ci.draw_arc(under.pos, 30.0, 0.0, TAU, 32, Color(1.0, 0.85, 0.4, 0.9), 2.0)
 	# what you'd interact with
 	var me: Dictionary = S.players.get(my_name, {})
 	if not me.is_empty() and me.act == "":
@@ -3945,6 +4017,89 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"wreck": return map.wreck + Vector2(0, -36)
 		"fish": return map.thing("fish", t.id).stand + Vector2(0, -26)
 	return Vector2.ZERO
+
+
+## The prompt's card: {title, rows: [[key, what it does]], notes: [line]}, {} for none. The nearest thing you can
+## use comes first; with nothing in reach, the thing in your hand, for a while after you pick it up or select it.
+func prompt(me: Dictionary) -> Dictionary:
+	if me.act != "" or me.down or Traps.tied(me):
+		return {}
+	var card := {"title": "", "rows": [], "notes": []}
+	var held := _held_type(me)
+	var h := _target_hint(me)
+	if h != "":
+		var t := find_target(me.pos, my_name, pointed)
+		card.title = _target_name(t if not t.is_empty() else break_target(me))
+	else:
+		h = _hint(me)
+		if held == "" or clock >= held_until and h == "":
+			return {}
+		card.title = T.ITEMS[held].label + (" (going off)" if _going_off(me.slots[_sel(me)]) else "")
+		if _use_hint(me) != "":
+			card.rows.append([str(_sel(me) + 1), "Drink" if _is_drink(me.slots[_sel(me)]) else "Eat"])
+		card.notes.append(T.ITEM_USE[held])
+	for piece in h.split(" · ", false):
+		var at := piece.find(": ")
+		if at > 0 and at <= 5:
+			var what := piece.substr(at + 2)
+			card.rows.append([piece.left(at), what.left(1).to_upper() + what.substr(1)])
+		else:
+			card.notes.append(piece)
+	if held != "" and find_target(me.pos, my_name, pointed).is_empty():
+		card.rows.append(["Q", "Drop"])
+	return card
+
+
+## What the thing E or X is about is called.
+func _target_name(t: Dictionary) -> String:
+	if t.is_empty():
+		return ""
+	if not t.has("kind") or not t.kind is String:
+		return ""
+	match t.kind:
+		"spot": return T.ITEMS[t.item].label
+		"ground": return T.ITEMS[_find_by_id(S.ground, t.id).item.type].label
+		"tree": return "Small tree"
+		"build": return Craft.def(_find_by_id(S.builds, t.id).kind).label
+		"table": return T.BUILDS.crafting_table.label
+		"downed": return t.name
+		"alarm": return "Rattle alarm"
+		"palm": return "Coconut palm"
+		"berries": return "Berry bush"
+		"wreck": return "Plane wreck"
+		"bag": return "Bag"
+		"water": return "Water"
+		"stash": return "Stash"
+		"fish": return "Fishing spot"
+	return Craft.def(t.kind).label if T.BUILDS.has(t.kind) else ""
+
+
+## The prompt card, standing with its foot at `foot`. Returns where its top is.
+func _draw_prompt(card: Dictionary, foot: Vector2) -> float:
+	const KEY := 26.0
+	var w := Art.text_width(card.title, 17)
+	for row in card.rows:
+		w = maxf(w, maxf(KEY, Art.text_width(row[0], 14) + 14.0) + 10.0 + Art.text_width(row[1], 15))
+	for note in card.notes:
+		w = maxf(w, Art.text_width(note, 13))
+	var high: float = 16.0 + (24.0 if card.title != "" else 0.0) + card.rows.size() * 27.0 + card.notes.size() * 19.0
+	var r := Rect2((foot - Vector2((w + 36.0) / 2.0, high)).round(), Vector2(w + 36.0, high))
+	Ui.paper(hud, r)
+	var y := r.position.y + 8.0
+	var x := r.position.x + 18.0
+	if card.title != "":
+		Art.text(hud, Vector2(r.get_center().x, y + 18), card.title, 17, Ui.INK, Color(0, 0, 0, 0))
+		y += 24.0
+	for note in card.notes:
+		Art.text(hud, Vector2(r.get_center().x, y + 14), note, 13, Ui.INK_SOFT, Color(0, 0, 0, 0))
+		y += 19.0
+	for row in card.rows:
+		var cap := Rect2(x, y + 2, maxf(KEY, Art.text_width(row[0], 14) + 14.0), 22)
+		Art.round_rect(hud, cap, Ui.INK, 5)
+		Art.text(hud, cap.get_center() + Vector2(0, 5), row[0], 14, Ui.LIGHT, Color(0, 0, 0, 0))
+		hud.draw_string(ThemeDB.fallback_font, Vector2(cap.end.x + 10, y + 18), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Ui.INK)
+		y += 27.0
+	return r.position.y
 
 
 ## The one prompt on screen: the nearest thing you can use, in one short line. "" = nothing to say.
@@ -4159,32 +4314,29 @@ func _draw_hud() -> void:
 	var card: Array = []   # the lines about the item under the mouse (item_card)
 	var mouse := hud.get_local_mouse_position()
 
-	# hands: the selected slot is a bit bigger, with a brighter border
+	# hands: a wooden tray, the selected slot a bit bigger and gold
 	var count: int = me.slots.size()
 	var base := slot_rect(0, count, size).position
 	var mid := base.x + (80 * count - 12) / 2.0
-	for i in (0 if table_id != 0 else count):   # the table menu shows them itself
+	var now_held := "%d %s" % [_sel(me), _held_type(me)]
+	if now_held != held_seen:
+		held_seen = now_held
+		held_until = clock + T.PROMPT_HELD_SECS
+	if table_id == 0:   # the table menu shows them itself
+		Ui.tray(hud, range(count).map(func(i): return slot_rect(i, count, size)))
+	for i in (0 if table_id != 0 else count):
 		var k := _slot_glow(i)
 		var r := slot_rect(i, count, size).grow(SLOT_GROW * k)
-		Art.round_rect(hud, r, Color(1, 0.97, 0.9, 0.9), 12, SLOT_BORDER.lerp(SLOT_BORDER_SEL, k), roundi(lerpf(3.0, 5.0, k)))
+		Ui.slot(hud, slot_rect(i, count, size), i + 1, i == _sel(me), k)
 		var c := r.get_center()
-		Art.text(hud, c + Vector2(-24, -18), str((i + 1) % 10), 13, Color("8a6a3a"), Color(0, 0, 0, 0))
 		var it = me.slots[i]
-		if it != null:
-			if r.has_point(mouse):
+		if it != null and drag_slot != i:
+			if r.has_point(mouse) and drag_slot < 0:
 				card = item_card(it.type, it)
 			Art.item(hud, c + Vector2(0, -2), it.type, lerpf(2.6, 2.9, k))
 			_wear_bar(it, r)
 			if _going_off(it):   # a small mark, so the warning stays without words
 				hud.draw_circle(r.position + Vector2(r.size.x - 11, 11), 5.0, Color("8a7a2a"))
-	if table_id == 0 and name_until > clock and name_slot < count and me.slots[name_slot] != null:
-		var it = me.slots[name_slot]
-		var label: String = T.ITEMS[it.type].label
-		if _going_off(it):
-			label += " (going off)"
-		if name_slot == _sel(me) and _use_hint(me) != "":
-			label += " · " + _use_hint(me)
-		_pill(hud, base + Vector2(name_slot * 80 + 34, 88), label, 11, Color.WHITE)
 	if T.TEST_BUILD:
 		_draw_test_hud(me, size)
 	if fight_until > clock:
@@ -4193,17 +4345,18 @@ func _draw_hud() -> void:
 
 	_draw_debug_hud(me)
 
-	# context hint (the wheel and the table menu have the screen to themselves)
-	var hint := ""
+	# the prompt (the wheel and the table menu have the screen to themselves), and messages above it
+	var top := base.y - 16.0
 	if drawing.is_open() or wheel_open or table_id != 0:
 		pass
 	elif build_mode != "":
 		var cost := Craft.points(self, build_mode)
-		hint = "Click: place the %s%s · right click: cancel" % [Craft.label(build_mode).to_lower(), "" if cost == 0 else " (%d point%s)" % [cost, "" if cost == 1 else "s"]]
-	else:
-		hint = _hint(me)
-	if hint != "":
-		_pill(hud, Vector2(size.x / 2.0, size.y - 148), hint, 17, Color("fff3c4"))
+		var rows := [["Click", "Place it" + ("" if cost == 0 else " (%d point%s)" % [cost, "" if cost == 1 else "s"])], ["Right click", "Cancel"]]
+		top = _draw_prompt({"title": "%s blueprint" % Craft.label(build_mode), "rows": rows, "notes": []}, Vector2(size.x / 2.0, top))
+	elif fight_until <= clock:
+		var what := prompt(me)
+		if not what.is_empty():
+			top = _draw_prompt(what, Vector2(size.x / 2.0, top))
 
 	# stash contents when standing next to one: small at the bottom, or big beside it under the mouse
 	var t := find_target(me.pos, my_name)
@@ -4236,11 +4389,16 @@ func _draw_hud() -> void:
 		Wheel.draw(self, hud, me, size, wheel_group, mouse)
 		card = []
 	# toasts: over the menus, and above the messages nothing is written across a stash's items
-	var y := 62.0 if not table.is_empty() else 130.0
 	if looked.is_empty():
-		for tt in toasts:
-			Art.text(hud, Vector2(size.x / 2.0, y), tt.text, 16, Color.WHITE, Color(0.1, 0.1, 0.2, 0.8))
-			y += 24
+		var above := not table.is_empty() or wheel_open or drawing.is_open()
+		var y := 40.0 if above else top - 14.0
+		for i in toasts.size():   # newest nearest the prompt
+			var tt: Dictionary = toasts[i] if above else toasts[toasts.size() - 1 - i]
+			_pill(hud, Vector2(size.x / 2.0, y), tt.text, 16, Color.WHITE)
+			y += 28.0 if above else -28.0
+	if drag_slot >= 0 and drag_slot < count and me.slots[drag_slot] != null:
+		Art.item(hud, mouse, me.slots[drag_slot].type, 2.9)
+		card = []
 	_draw_card(card, mouse, size)
 
 	# help
