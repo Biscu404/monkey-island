@@ -373,6 +373,7 @@ static func _reset(w) -> void:
 	w.points.clear()
 	w.points_sent.clear()
 	w.respawn_at.clear()
+	w.back_at = 0   # a host waiting to come back washes up on the new island at once
 	w.map.walls.clear()
 	w.drawing.clear()
 	w._fresh_island()
