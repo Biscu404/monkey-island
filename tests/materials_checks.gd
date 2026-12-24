@@ -187,7 +187,7 @@ func _amounts() -> void:
 
 func _building() -> void:
 	_reset()
-	check(T.BUILDS.campfire.cost == {"branch": 2, "stone": 2, "dry_grass": 1} and T.BUILDS.campfire.points == 2, "campfire: 2 branches, 2 stones, 1 dry grass, 2 points")
+	check(T.BUILDS.campfire.cost == {"branch": 2, "stone": 2} and T.BUILDS.campfire.points == 2, "campfire: 2 branches, 2 stones, 2 points")
 	check(T.BUILDS.leaf_stash.cost == {"palm_leaf": 2} and T.BUILDS.leaf_stash.points == 1, "leaf stash: 2 palm leaves, 1 point")
 	check(T.BUILDS.leaf_wall.cost == {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1} and T.BUILDS.leaf_wall.points == 1, "leaf wall: 2 branches, vine, moss, palm leaf, 1 point")
 

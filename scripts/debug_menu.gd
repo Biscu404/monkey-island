@@ -7,14 +7,19 @@ const T = preload("res://scripts/tune.gd")
 const Debug = preload("res://scripts/debug.gd")
 const BotMenu = preload("res://scripts/bots/menu.gd")
 
-const WIDTH := 340.0
+const WIDTH := 292.0
+const HEIGHT := 440.0       # admin mode; it scrolls inside
+const FONT := 12
 
 var world
 var mode_buttons := {}   # admin mode on? -> Button
 var foot: HBoxContainer
 var tabs: TabContainer
 var toggles := {}        # p.dbg key -> switch
-var walk_buttons := {}   # multiplier -> Button
+var walk_slider: HSlider
+var walk_label: Label
+var slots_slider: HSlider
+var slots_label: Label
 var speed_buttons := {}  # speed -> Button
 var pause_button: Button
 var price_buttons := {}   # price set -> Button
@@ -33,11 +38,26 @@ func _ready() -> void:
 	visible = false
 	anchor_left = 1.0
 	anchor_right = 1.0
-	anchor_bottom = 1.0
 	offset_left = -WIDTH - 12.0
 	offset_right = -12.0
 	offset_top = 104.0   # under the clock
-	offset_bottom = -116.0   # above the item slots, all ten of them
+	offset_bottom = offset_top
+	var look := Theme.new()
+	look.default_font_size = FONT
+	for kind in ["Button", "Label", "TabContainer", "TabBar", "LineEdit"]:
+		look.set_font_size("font_size", kind, FONT)
+	for state in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
+		var bs := StyleBoxFlat.new()
+		bs.bg_color = Color("2b3a49") if state != "hover" else Color("3a4d60")
+		if state.ends_with("pressed"):
+			bs.bg_color = Color("3f5a38")
+		bs.set_corner_radius_all(5)
+		bs.content_margin_left = 6.0
+		bs.content_margin_right = 6.0
+		bs.content_margin_top = 2.0
+		bs.content_margin_bottom = 2.0
+		look.set_stylebox(state, "Button", bs)
+	theme = look
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.1, 0.15, 0.2, 0.92)
 	sb.set_corner_radius_all(10)
@@ -75,8 +95,7 @@ func _show_mode() -> void:
 		mode_buttons[admin].set_pressed_no_signal(admin == on_now)
 	tabs.visible = on_now
 	foot.visible = on_now
-	anchor_bottom = 1.0 if on_now else 0.0
-	offset_bottom = -116.0 if on_now else offset_top
+	offset_bottom = offset_top + (HEIGHT if on_now else 0.0)
 
 
 func _tab(title: String) -> VBoxContainer:
@@ -126,7 +145,7 @@ func _row(parent: Control, label := "") -> HBoxContainer:
 	if label != "":
 		var l := Label.new()
 		l.text = label
-		l.custom_minimum_size = Vector2(110, 0)
+		l.custom_minimum_size = Vector2(92, 0)
 		row.add_child(l)
 	return row
 
@@ -135,15 +154,40 @@ func _cheat(parent: Control, key: String, text: String) -> void:
 	toggles[key] = _switch(parent, text, func(v): world._send_debug(key, v))
 
 
+## A slider with its name before it and its value after it.
+func _slider(parent: Control, text: String, lo: float, hi: float, step: float, cb: Callable) -> Array:
+	var row := _row(parent, text)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.focus_mode = Control.FOCUS_NONE
+	s.scrollable = false   # the wheel scrolls the menu, not the value
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.value_changed.connect(cb)
+	row.add_child(s)
+	var l := Label.new()
+	l.custom_minimum_size = Vector2(30, 0)
+	row.add_child(l)
+	return [s, l]
+
+
 func _player_tab(box: VBoxContainer) -> void:
-	_cheat(box, "ap", "Endless action points")
-	_cheat(box, "god", "Can't be hurt, no hunger or thirst")
-	_cheat(box, "noclip", "Walk through walls, trees, water")
-	_cheat(box, "ten", "10 item slots (keys 1-9 and 0)")
-	var walk := _row(box, "Walking speed")
-	for m in T.DEBUG_WALK:
-		walk_buttons[m] = _button(walk, "x%d" % m, world._send_debug.bind("walk", m))
-		walk_buttons[m].toggle_mode = true
+	var cheats := GridContainer.new()
+	cheats.columns = 2
+	box.add_child(cheats)
+	_cheat(cheats, "god", "Can't be hurt")
+	_cheat(cheats, "ap", "Endless points")
+	_cheat(cheats, "nohunger", "No hunger")
+	_cheat(cheats, "nothirst", "No thirst")
+	_cheat(cheats, "noclip", "Walk through")
+	var walk := _slider(box, "Walking speed", 1.0, T.DEBUG_WALK_MAX, 0.5, func(v): world._send_debug("walk", v))
+	walk_slider = walk[0]
+	walk_label = walk[1]
+	var slots := _slider(box, "Item slots", T.HAND_SLOTS, T.DEBUG_SLOTS, 1, func(v): world._send_debug("slots", int(v)))
+	slots_slider = slots[0]
+	slots_label = slots[1]
 	for need in [["Food", "food"], ["Water", "water"], ["Health", "health"]]:
 		var row := _row(box, need[0])
 		_button(row, "Fill", world._send_debug.bind("need", [need[1], true]))
@@ -266,8 +310,10 @@ func _process(_dt: float) -> void:
 	var me: Dictionary = world.S.players[world.my_name]
 	for key in toggles:
 		_show(toggles[key], Debug.on(me, key))
-	for m in walk_buttons:
-		walk_buttons[m].set_pressed_no_signal(Debug.walk_mult(me) == m)
+	walk_slider.set_value_no_signal(Debug.walk_mult(me))
+	walk_label.text = "x%s" % speed_text(Debug.walk_mult(me))
+	slots_slider.set_value_no_signal(Debug.slot_count(me))
+	slots_label.text = str(Debug.slot_count(me))
 	for s in speed_buttons:
 		speed_buttons[s].set_pressed_no_signal(world.S.speed == s)
 	_show(pause_button, world.S.get("paused", false))
