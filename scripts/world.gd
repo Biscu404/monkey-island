@@ -4027,15 +4027,15 @@ func _draw() -> void:
 			else:
 				_draw_breakable(look, m[0], ready)
 			_local(Vector2.ZERO)
-	var lying := screen.grow(SMALL_REACH)
+	var littered := screen.grow(SMALL_REACH)
 	for c in S.corpses:
-		if lying.has_point(c.pos):
+		if littered.has_point(c.pos):
 			_local(c.pos)
 			Art.survivor(self, Vector2.ZERO, c.color, 1.0, true, 0.0, 0.0, false, 0.0, clock, true)
 			_local(Vector2.ZERO)
 			Art.text(self, c.pos + Vector2(0, -30), c.name + " (died)", 11, Color(1, 1, 1, 0.8))
 	for g in S.ground:
-		if lying.has_point(g.pos) and not _concealed(g.pos):
+		if littered.has_point(g.pos) and not _concealed(g.pos):
 			_local(g.pos)
 			Art.ellipse(self, Vector2(0, 7), 7, 3, Art.SHADOW)
 			if g.item.type == "branch":
