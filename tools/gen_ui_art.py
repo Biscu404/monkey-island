@@ -115,6 +115,39 @@ def spot(face, lip):
     return im
 
 
+def socket(rim, rim_lt, face, face_lt):
+    """An item slot: a hollow carved in wood, with a light bed so the thing in it reads."""
+    im = Image.new("RGBA", (34, 34), CLEAR)
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, 33, 33), 6, fill=rim, outline=EDGE)
+    d.line((5, 1, 28, 1), fill=rim_lt)
+    d.line((1, 5, 1, 28), fill=rim_lt)
+    d.rounded_rectangle((3, 3, 30, 30), 4, fill=face, outline=EDGE)
+    d.line((6, 4, 27, 4), fill=PAPER_EDGE)
+    d.line((4, 6, 4, 27), fill=PAPER_EDGE)
+    d.line((6, 29, 27, 29), fill=face_lt)
+    d.line((29, 6, 29, 27), fill=face_lt)
+    return im
+
+
+def tray():
+    """The board the slots sit in: nine-piece, 8 pixel margins, nails in the corners."""
+    rng = random.Random(21)
+    im = Image.new("RGBA", (32, 32), DARK)
+    d = ImageDraw.Draw(im)
+    grain(im, rng, [DEEP, MID], 34, 9, DARK)
+    d.rectangle((0, 0, 31, 31), outline=EDGE)
+    d.line((1, 1, 30, 1), fill=LITE)
+    d.line((1, 1, 1, 30), fill=MID)
+    d.line((1, 30, 30, 30), fill=DEEP)
+    for x, y in ((3, 3), (27, 3), (3, 27), (27, 27)):
+        d.rectangle((x, y, x + 1, y + 1), fill=EDGE)
+        d.point((x, y), fill=PALE)
+    for corner in ((0, 0), (31, 0), (0, 31), (31, 31)):
+        im.putpixel(corner, CLEAR)
+    return im
+
+
 def paper():
     rng = random.Random(11)
     im = Image.new("RGBA", (24, 24), PAPER)
@@ -239,6 +272,9 @@ def main():
     save("ui", "tab_on", plank(56, 18, PAPER, PAPER_LT, PAPER_DK, PAPER_DK, 2))
     save("ui", "table_spot", spot(DARK, LITE))
     save("ui", "table_spot_full", spot(PAPER_DK, PAPER_LT))
+    save("ui", "slot", socket(MID, LITE, PAPER_DK, PAPER))
+    save("ui", "slot_on", socket(GOLD, PAPER_LT, PAPER, PAPER_LT))
+    save("ui", "slot_tray", tray())
     save("ui", "paper", paper())
     save("ui", "wood_frame", wood_frame())
     save("ui", "tabletop", tabletop())

@@ -197,7 +197,7 @@ The `art/builds/rope_*` and `plank_*` part pictures are no longer drawn on the g
 
 ## Animals and their drops
 
-Art only: no game code uses these yet. `tools/animal_art.lua` (Aseprite) draws everything in this section and **overwrites** it, so don't run it over art that was changed by hand: `aseprite -b --script tools/animal_art.lua` from the repo root. Plan: the "Monkey Island animals plan" doc.
+`tools/animal_art.lua` (Aseprite) draws everything in this section and **overwrites** it, so don't run it over art that was changed by hand: `aseprite -b --script tools/animal_art.lua` from the repo root. Plan: the "Monkey Island animals plan" doc.
 
 **Scale:** 1 pixel in these sheets = 4/3 units in the world, the same as the plane (`Art.PLANE_UNIT`), so a survivor is 26 of them tall. At normal zoom that is 2 screen pixels each.
 
@@ -229,3 +229,17 @@ While the monkey plays `carry`, draw the stolen item (16x16 picture, at world sc
 | `art/spots/charge_path.png` | 8x8 | tile of the reddish pixels showing where the boar will charge; repeat it over the path |
 
 Like the other item pictures, the drops are drawn at 2 units per pixel.
+## Item slots (tools/gen_ui_art.py)
+
+| File | Size | What it is | Where |
+|---|---|---|---|
+| `art/ui/slot.png` | 68x68 | a hollow carved in wood | each item slot |
+| `art/ui/slot_on.png` | 68x68 | the same with a gold rim | the selected slot |
+| `art/ui/slot_tray.png` | 64x64, nine-piece | the board the slots sit in | behind the slots |
+
+## Stand-ins for animal part 1
+
+One file each, waiting for real drawings; `tools/gen_animal_standins.py` wrote them (run it from `tools/`, it overwrites them).
+
+- `art/items/`: snips.png, hook_rod.png, pen_quill.png, pen_red.png
+- `art/builds/`: snare.png, snare_sprung.png, and the outline and part pictures for snare, quill_pen, rod_lure, snips, hook_rod, pen_red
