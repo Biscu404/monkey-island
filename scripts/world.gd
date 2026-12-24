@@ -3567,7 +3567,7 @@ func _draw_alarm(e: Dictionary) -> void:
 	draw_line(Vector2(0, -8), to + Vector2(0, -8), Art.ROPE, 2.0)
 	Art.alarm_part(self, Vector2.ZERO, "alarm_post")
 	Art.alarm_part(self, to, "alarm_post")
-	var count := maxi(2, int(to.length() / 40.0))
+	var count := maxi(3, int(to.length() / 17.0))   # hung close together
 	for i in count:
 		var at := to * ((i + 0.5) / count) + Vector2(0, -4)
 		if e.quiet:
