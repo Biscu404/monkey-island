@@ -142,9 +142,9 @@ func _key(code: Key) -> void:
 # --- the checks -------------------------------------------------------------------
 
 func _rule() -> void:
-	check(Craft.table_ids() == ["rope", "plank"], "only woodwork and twisting need the table: rope and planks")
+	check(Craft.table_ids() == ["rope", "plank", "stone_axe"], "rope, planks and the stone axe need the table")
 	check(T.RECIPES.all(func(r): return r.parts.keys().all(func(k): return T.ITEMS.has(k)) and T.ITEMS.has(r.makes)), "every recipe is made of real items")
-	check(Craft.parts(w, "flint_axe") == {"branch": 1, "flint": 1, "fibre": 1} and Craft.parts(w, "stone_axe") == {"branch": 1, "stone": 1, "rope": 1}, "the flint axe takes fibre, the stronger stone axe rope")
+	check(Craft.parts(w, "flint_axe") == {"branch": 1, "flint": 1, "fibre": 1} and Craft.parts(w, "stone_axe") == {"branch": 1, "stone": 2, "rope": 1}, "the flint axe takes fibre, the higher stone axe rope and two stones")
 	var on_wheel: Array = []
 	for g in T.WHEEL:
 		for id in g.ids:
@@ -165,7 +165,7 @@ func _discovery() -> void:
 	first.sort()
 	var starters: Array = T.STARTERS.duplicate()
 	starters.sort()
-	check(first == starters, "a new survivor sees only fibre, the flint axe, a campfire and a leaf stash (%s)" % str(first))
+	check(first == starters, "a new survivor sees only fibre, the flint axe and the fishing rod (%s)" % str(first))
 	ann.slots = [_item("log"), null]
 	Craft.notice(w, ann)
 	check(Craft.discovered(w, ann, "plank") and Craft.discovered(w, ann, "crafting_table") and Craft.discovered(w, ann, "log_wall"), "one part held is enough to see it")
@@ -274,7 +274,7 @@ func _wheel() -> void:
 	_key(KEY_B)
 	check(w.wheel_open, "B opens the wheel")
 	var l := Wheel.layout(size, 0)
-	_click(l.items[T.WHEEL[0].ids.find("stone_axe")].at)
+	_click(l.items[T.WHEEL[0].ids.find("pen_charcoal")].at)
 	check(w.wheel_open and w.build_mode == "", "a '?' can't be picked")
 	_click(l.items[T.WHEEL[0].ids.find("flint_axe")].at)
 	check(not w.wheel_open and w.build_mode == "flint_axe" and ann.cs == "", "picking a thing gives its blueprint, and is no punch")
@@ -333,7 +333,7 @@ func _table_menu() -> void:
 	_key(KEY_E)
 	check(w.table_id == table.id and ann.act == "", "E opens the table's menu")
 	var l := TableMenu.layout(w, table, size, "rope", 2)
-	check(Rect2(Vector2.ZERO, size).encloses(l.panel) and l.cards.size() == 2 and l.spots.size() == 2 and l.slots.size() == 2, "rope and planks, a place for each part, your two slots")
+	check(Rect2(Vector2.ZERO, size).encloses(l.panel) and l.cards.size() == 3 and l.spots.size() == 2 and l.slots.size() == 2, "rope, planks and the stone axe, a place for each part, your two slots")
 	_click(l.slots[0].get_center())
 	_finish()
 	check(table.on.size() == 1 and ann.cs == "", "a click on a slot puts that part on")

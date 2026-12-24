@@ -360,9 +360,9 @@ func _building() -> void:
 
 	# two sets of prices
 	_reset()
-	var cheap := {"rope": {"fibre": 2}, "flint_axe": {"branch": 1, "flint": 1, "fibre": 1}, "stone_axe": {"branch": 1, "stone": 1, "rope": 1},
+	var cheap := {"rope": {"fibre": 2}, "flint_axe": {"branch": 1, "flint": 1, "fibre": 1}, "stone_axe": {"branch": 1, "stone": 2, "rope": 1},
 		"crafting_table": {"log": 2, "fibre": 1}, "log_wall": {"log": 3, "rope": 1}, "chest": {"plank": 4, "rope": 1, "resin": 1}}
-	var dear := {"rope": {"fibre": 3}, "flint_axe": {"branch": 2, "flint": 2, "fibre": 1}, "stone_axe": {"branch": 2, "stone": 2, "rope": 1},
+	var dear := {"rope": {"fibre": 3}, "flint_axe": {"branch": 2, "flint": 2, "fibre": 1}, "stone_axe": {"branch": 2, "stone": 2, "rope": 2},
 		"crafting_table": {"log": 4, "fibre": 2}, "log_wall": {"log": 5, "rope": 2}, "chest": {"plank": 8, "rope": 2, "resin": 2}}
 	check(w.S.prices == "A" and cheap.keys().all(func(k): return w.cost_of(k) == cheap[k]), "prices A, the cheap ones, are the default")
 	b = _place("log_wall")
@@ -414,7 +414,7 @@ func _building() -> void:
 # --- fighting ------------------------------------------------------------------
 
 func _fighting() -> void:
-	var want := {"": [[2, 5], [6, 10]], "branch": [[4, 6], [8, 12]], "stone": [[5, 7], [10, 14]], "flint_axe": [[8, 11], [16, 22]], "stone_axe": [[10, 14], [20, 28]]}
+	var want := {"": [[2, 5], [6, 10]], "branch": [[4, 6], [8, 12]], "stone": [[5, 7], [10, 14]], "flint_axe": [[8, 9], [15, 19]], "stone_axe": [[10, 14], [20, 28]]}
 	for k in want:
 		var wp: Dictionary = T.FIST if k == "" else T.WEAPONS[k]
 		var label: String = wp.label

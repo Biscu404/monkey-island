@@ -15,7 +15,7 @@ The real island server is explained in `server/README.md`.
 | X | break a campfire or wall you're next to (slow and loud), or remove your own unfinished blueprint (points come back, the parts drop) |
 | Q | drop the selected item |
 | G | give the selected item to the nearest survivor (1.5 s, they see it coming) |
-| Left mouse (or F) | strike where you aim: tap = light; keep holding ~0.6 s and it charges into a heavy (red wedge, "HEAVY!" pop), let go to swing it; breaks guard |
+| Left mouse (or F) | strike where you aim: tap = light; keep holding ~0.75 s (an orange ring fills) and it charges into a heavy (red wedge, "HEAVY!" pop), let go and it swings at once; breaks guard |
 | Right mouse (or V) | guard (hold): you walk slowly; raise it just as a hit lands = parry |
 | Space | step: quick dodge in your move direction (backwards if you stand still), costs stamina |
 | E / C / X | next to a downed survivor: rob / revive (4 s) / finish off (3 s, permanent death) |
@@ -40,7 +40,7 @@ The real island server is explained in `server/README.md`.
 
 **Clay:** dig it up at lake and river banks. E on a wall with clay selected makes it fireproof for 3 game days.
 
-**Drawing:** make a pen (B, Tools: branch and flint; you get the flint back), then dip it in charcoal. Charcoal comes from a campfire that burned out: a black pile lies on it. Press E with an empty hand selected to take a piece (two pieces per fire), or press E holding a dry pen to dip it straight in the pile. A pen draws 2048 pixels and then breaks; erasing is free. **M** opens your own map, which takes no slot, is yours alone and stays with you when you die. Without a dipped pen in your selected slot you can only look. A **sign** (B, two planks) is drawn on the same way with E; everyone sees it, one person draws at a time. A hit closes the drawing screen.
+**Drawing:** make a pen (B, Tools: branch and flint; you get the flint back), then dip it in charcoal. Charcoal comes from a campfire that burned out: a black pile lies on it. Press E with an empty hand selected to take a piece (two pieces per fire), or press E holding a dry pen to dip it straight in the pile. A pen draws 5000 pixels and then breaks; erasing is free. **M** opens your own map, which takes no slot, is yours alone and stays with you when you die. Without a dipped pen in your selected slot you can only look. A **sign** (B, two planks) is drawn on the same way with E; everyone sees it, one person draws at a time. A hit closes the drawing screen.
 
 **Food and water:** coconuts (20 food), berries (10, spoil after 2 game days) and fish (25 when cooked, 17.5 raw) share one supply. The island grows 110% of the food its survivors burn, counting everyone who played in the last 3 game days, and the spots together hold about a day and a half of it (in a small group, at least one portion each). A spot can be picked or fished empty and fills again over time. Drinking is free and separate: an empty drinking spot fills in 6 game hours.
 
@@ -52,7 +52,7 @@ The island server runs all the time and saves by itself. When you quit, your sur
 All numbers (drain rates, loot, timings) are in `scripts/tune.gd`.
 Rules self-test: `Godot_v4.8-stable_win64_console.exe --headless --path "D:\Monkey Island" -s res://tests/selftest.gd`
 
-**Fighting:** aim with the mouse. A quick punch shows a wedge for about a third of a second before it lands, so you can see it coming. Guard beats strike, heavy beats guard, step beats heavy. Stamina (green bar) pays for strikes, blocks and steps, and its cap shrinks when you are hungry or thirsty. You fight with the selected item: anything that isn't a weapon (or an empty slot) fights like a fist; a branch, a stone and both axes are weapons. You have 100 health and damage is a small random range (quick / heavy): fists 2-5 / 6-10, branch 4-6 / 8-12, stone 5-7 / 10-14, flint axe 8-11 / 16-22, stone axe 10-14 / 20-28. The shield covers the quarter circle in front of you and you turn slowly behind it. At 0 HP you are downed, not dead: you bleed out unless someone revives, robs or finishes you. You get 90 s the first time, then 60 s, then 30 s, and 90 s again after 10 minutes without a fight. A revive gives no immunity. All combat numbers are in `scripts/tune.gd`.
+**Fighting:** aim with the mouse. A quick punch shows a wedge for about a third of a second before it lands, so you can see it coming. Guard beats strike, heavy beats guard, step beats heavy. Stamina (green bar) pays for strikes, blocks and steps, and its cap shrinks when you are hungry or thirsty. You fight with the selected item: anything that isn't a weapon (or an empty slot) fights like a fist; a branch, a stone and both axes are weapons. You have 100 health and damage is a small random range (quick / heavy): fists 2-5 / 6-10, branch 4-6 / 8-12, stone 5-7 / 10-14, flint axe 8-9 / 15-19, stone axe 10-14 / 20-28. The shield covers the quarter circle in front of you and you turn slowly behind it. At 0 HP you are downed, not dead: you bleed out unless someone revives, robs or finishes you. You get 90 s the first time, then 60 s, then 30 s, and 90 s again after 10 minutes without a fight. A revive gives no immunity. All combat numbers are in `scripts/tune.gd`.
 
 ## Debug menu (F1)
 
@@ -61,7 +61,7 @@ For testing. It works for the host of an island (and offline practice) and for i
 ## Making things
 Press **B** for the wheel, pick a thing, and click the ground: its yellow blueprint lies there. Stand by it and press **E** to add each part you carry. When the last one goes in, the thing is in your hand. **X** removes your blueprint and gives everything back.
 
-- **What the wheel shows:** a new survivor sees fibre, the flint axe, a campfire and a leaf stash. Anything else appears once you have held one of its parts. The rest are "?".
+- **What the wheel shows:** a new survivor sees fibre, the flint axe and the fishing rod. Anything else appears once you have held one of its parts. The rest are "?".
 - **The crafting table:** planks (1 log) and rope (2 fibre, 3 at prices B) are made only there. Press **E** at the table for its menu. **E** or a click on a slot puts a part on; click a part to take it back; click what it made (or press E) to pick it up.
 - **Things already in the world:** hold the item and press E: clay on a wall, tinder on a campfire, a shell at water, a pen at charcoal.
 
@@ -69,7 +69,7 @@ Press **B** for the wheel, pick a thing, and click the ground: its yellow bluepr
 |---|---|
 | Fibre | vine + palm leaf |
 | Flint axe | branch + flint + fibre |
-| Stone axe (cuts twice as fast) | branch + stone + rope |
+| Stone axe (cuts twice as fast; made at the crafting table) | branch + 2 stones + rope |
 | Fishing rod | branch + fibre |
 | Torch | branch + resin + dry grass + fibre |
 | Fire bow | branch + fibre |
