@@ -679,6 +679,7 @@ func _run() -> void:
 	await load("res://tests/sector_checks.gd").new().run(self)
 	load("res://tests/trap_checks.gd").new().run(self)
 	load("res://tests/animal_checks.gd").new().run(self)
+	await load("res://tests/bughunt_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 

@@ -669,9 +669,21 @@ func _fresh_island() -> void:
 	_index_walls()
 
 
+## A save this build can't read is moved out of the way: the new island would be written over it within a minute.
+func _keep_unreadable() -> void:
+	var real := ProjectSettings.globalize_path(save_path)
+	var aside := real + ".unreadable"
+	if FileAccess.file_exists(aside):   # never over an earlier one
+		aside += "-%d" % int(Time.get_unix_time_from_system())
+	var err := DirAccess.rename_absolute(real, aside)
+	print("[mi] couldn't read the island save, kept it as %s (%s)" % [aside, error_string(err)])
+
+
 func _load_save() -> void:
 	var v = str_to_var(FileAccess.get_file_as_string(save_path))
-	if v is Dictionary and v.get("version", 0) == T.SAVE_VERSION:
+	if not (v is Dictionary and v.get("version", 0) == T.SAVE_VERSION):
+		_keep_unreadable()
+	else:
 		S = v
 		S["fx"] = []
 		_rename_old_items()
@@ -1722,7 +1734,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			if not _usable(it):
 				p.sel = -1
 			elif p.cs == "":
-				_start(p, "eat", T.TIME_EAT, "Drinking" if _is_drink(it) else "Eating", {"slot": arg})
+				_start(p, "eat", T.TIME_EAT, "Drinking" if _is_drink(it) else "Eating", {"slot": arg, "item": it})
 		"add_to":   # an item dragged onto a blueprint: build * 100 + slot
 			if arg is int and arg >= 0:
 				_add_to(p, arg / 100, arg % 100)
@@ -2559,6 +2571,8 @@ func _finish(p: Dictionary) -> void:
 			p.slots[i] = null
 			_emptied(p, i)
 		"eat":
+			if t.has("item") and not is_same(p.slots[t.slot], t.item):
+				return   # it left your hand mid-meal: whatever is in that slot now is not your food
 			Fire.consume(self, p, t.slot)
 		"rob", "revive", "finish":
 			_finish_downed(p, kind, t, slot)
