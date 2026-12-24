@@ -3864,10 +3864,12 @@ func _draw() -> void:
 				things.append([st.pos.y, "stash", st])
 			if st.get("owner", "") == my_name and map.decor.grass.covers(st.pos):
 				things.append([st.pos.y + 200.0, "own_stash", st])
-	for tg in map.decor.grass.patches_in(near):
-		for c in map.decor.grass.clumps(tg):
-			if near.has_point(c[1]):
-				things.append([c[1].y, "grass", tg, c])
+	var screen := near.grow(-300.0)   # what the camera really sees
+	for tg in map.decor.grass.patches_in(screen):
+		if not screen.intersects(Rect2(tg.pos - Vector2(tg.rx + 40.0, tg.ry + 90.0), Vector2(tg.rx + 40.0, tg.ry + 90.0) * 2.0)):
+			continue
+		for row in map.decor.grass.rows(tg):
+			things.append([row[0], "grass", tg, row[1]])
 	for b in S.builds:
 		if near.has_point(b.pos) and not (not b.done and b.kind == "leaf_stash" and b.owner != my_name and _concealed(b.pos)):
 			things.append([b.pos.y, "build", b])
@@ -3897,17 +3899,22 @@ func _draw() -> void:
 				_local(th[2].pos)
 				Art.bag(self, S.bags.has(th[2].name))
 				_local(Vector2.ZERO)
-			"grass":
+			"grass":   # one row of a patch: it shakes while someone moves through it
+				var g: Dictionary = th[2]
 				var shake := 0.0
 				for nm in disp:
-					if map.decor.grass.still_for(nm, clock) < 0.3 and disp[nm].distance_squared_to(th[3][1]) < 900.0:
-						shake = roundf(sin(clock * 24.0 + th[3][1].x) * 2.0)
-				map.decor.grass.draw_clump(self, th[2], th[3], shake)
-				if grass_view.get(th[2].key, false):
-					_local(th[3][1])
-					var lick := 3.0 * sin(clock * 11.0 + th[3][1].x)
-					draw_colored_polygon(PackedVector2Array([Vector2(-9, -4), Vector2(lick, -28 - lick), Vector2(9, -4)]), Color(1.0, 0.45, 0.1, 0.85))
-					draw_colored_polygon(PackedVector2Array([Vector2(-4, -4), Vector2(-lick * 0.5, -15), Vector2(4, -4)]), Color(1.0, 0.85, 0.3, 0.9))
+					if map.decor.grass.still_for(nm, clock) < 0.3 and absf(disp[nm].y - th[0]) < 26.0 and TallGrass.inside(g, disp[nm], 10.0):
+						shake = roundf(sin(clock * 24.0 + th[0]) * 2.0)
+				map.decor.grass.draw_row(self, g, th[3], shake)
+				if grass_view.get(g.key, false):
+					for k in [-2, -1, 0, 1, 2]:
+						var foot := Vector2(g.pos.x + k * g.rx * 0.38 + 7.0 * sin(th[0] + k), th[0])
+						if not TallGrass.inside(g, foot):
+							continue
+						_local(foot)
+						var lick := 3.0 * sin(clock * 11.0 + foot.x)
+						draw_colored_polygon(PackedVector2Array([Vector2(-9, -4), Vector2(lick, -28 - lick), Vector2(9, -4)]), Color(1.0, 0.45, 0.1, 0.85))
+						draw_colored_polygon(PackedVector2Array([Vector2(-4, -4), Vector2(-lick * 0.5, -15), Vector2(4, -4)]), Color(1.0, 0.85, 0.3, 0.9))
 					_local(Vector2.ZERO)
 			"own_stash":
 				_local(th[2].pos)

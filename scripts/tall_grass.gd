@@ -8,8 +8,11 @@ const T = preload("res://scripts/tune.gd")
 var decor                    # island_decor.gd
 var map
 var burnt := {}              # square -> true while its fire burns, false once black. Set by the world
+var _patches := {}             # square -> patch or {}: worked out once
+var _lock := Mutex.new()      # scenery asks from background threads too
 var _clumps := {}            # square -> [[piece, foot, mirrored]] (drawing only, main thread)
 var _still := {}             # player name -> [last position, time it stopped]
+var _rows := {}               # [square, burnt] -> [[sort line, mesh]]
 
 
 func _init(d) -> void:
@@ -17,8 +20,21 @@ func _init(d) -> void:
 	map = d.map
 
 
-## The patch grown in square `k` of the grass grid, or {}. Reads nothing that changes: safe on any thread.
+## The patch grown in square `k` of the grass grid, or {}. Safe on any thread.
 func patch(k: Vector2i) -> Dictionary:
+	_lock.lock()
+	var known = _patches.get(k)
+	_lock.unlock()
+	if known != null:
+		return known
+	var g := _grow(k)
+	_lock.lock()
+	_patches[k] = g
+	_lock.unlock()
+	return g
+
+
+func _grow(k: Vector2i) -> Dictionary:
 	for placed in map.D.get("grass_patches", []):   # by hand (the small test island)
 		if Vector2i((placed[0] / T.GRASS_GRID).floor()) == k:
 			return {"key": k, "pos": placed[0], "rx": placed[1], "ry": placed[2]}
@@ -118,20 +134,57 @@ func clumps(g: Dictionary) -> Array:
 				piece = "fern_1"
 			elif roll > 0.78:
 				piece = "tall_grass_seed"
-			out.append([piece, (g.pos + p + Vector2(0, 8)).round(), roll * 7.0 - floorf(roll * 7.0) < 0.5])
+			out.append([piece, (g.pos + p + Vector2(0, 8)).round(), roll * 7.0 - floorf(roll * 7.0) < 0.5, row])
 		y += 22.0
 		row += 1
 	_clumps[g.key] = out
 	return out
 
 
-## One clump, or its burnt stubble. `shake` moves it sideways.
-func draw_clump(ci: CanvasItem, g: Dictionary, c: Array, shake: float) -> void:
+## The patch as one mesh per row of clumps: [[sort line, mesh]], in coordinates round its middle. People walk
+## between the rows, and a whole row is one draw however many clumps it has. Burnt grass is its stubble.
+func rows(g: Dictionary) -> Array:
+	var black := burnt.has(g.key)
+	var key := [g.key, black]
+	if _rows.has(key):
+		return _rows[key]
+	var by_row := {}
+	for c in clumps(g):
+		by_row.get_or_add(c[3], []).append(c)
 	var Scenery = decor.Scenery
-	var piece: String = "tall_grass_burnt" if burnt.has(g.key) else c[0]
-	var r: Rect2 = Scenery.regions[piece]
-	var dst := Rect2(c[1] - Vector2(floorf(r.size.x * 0.5), r.size.y) * 2.0 + Vector2(shake, 0), r.size * 2.0)
-	if c[2]:
-		ci.draw_set_transform(Vector2(dst.position.x * 2.0 + dst.size.x, 0), 0.0, Vector2(-1, 1))
-	ci.draw_texture_rect_region(Scenery.atlas, dst, r)
-	ci.draw_set_transform(Vector2.ZERO)
+	var out: Array = []
+	for row in by_row:
+		var pos := PackedVector2Array()
+		var uv := PackedVector2Array()
+		var idx := PackedInt32Array()
+		var line := 0.0
+		for c in by_row[row]:
+			var r: Rect2 = Scenery.regions["tall_grass_burnt" if black else c[0]]
+			var at: Vector2 = c[1] - g.pos - Vector2(floorf(r.size.x * 0.5), r.size.y) * 2.0
+			var far: Vector2 = at + r.size * 2.0
+			var u: Vector2 = r.position / Vector2(Scenery.atlas.get_size())
+			var v: Vector2 = r.end / Vector2(Scenery.atlas.get_size())
+			if c[2]:   # mirrored
+				var swap := u.x
+				u.x = v.x
+				v.x = swap
+			var n := pos.size()
+			pos.append_array([at, Vector2(far.x, at.y), far, Vector2(at.x, far.y)])
+			uv.append_array([u, Vector2(v.x, u.y), v, Vector2(u.x, v.y)])
+			idx.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+			line += c[1].y
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = pos
+		arrays[Mesh.ARRAY_TEX_UV] = uv
+		arrays[Mesh.ARRAY_INDEX] = idx
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.append([line / by_row[row].size(), mesh])
+	_rows[key] = out
+	return out
+
+
+## One row. `shake` moves it sideways.
+func draw_row(ci: CanvasItem, g: Dictionary, mesh: ArrayMesh, shake: float) -> void:
+	ci.draw_mesh(mesh, decor.Scenery.atlas, Transform2D(0.0, g.pos + Vector2(shake, 0)))
