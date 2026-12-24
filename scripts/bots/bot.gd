@@ -626,6 +626,16 @@ func _do_help(p: Dictionary) -> void:
 		if near.get("name", "") != nm:
 			_give_up("help", "somebody else is in the way")
 			return
+		if w.has_method("starving") and w.call("starving", q):   # where the starving are knocked down, they need food or water in our hand
+			var give := slot_with(p, "food")
+			if give < 0:
+				give = slot_with(p, "drink")
+			if give < 0:
+				_give_up("help", "nothing to give them")
+				return
+			if p.sel != give:
+				w._on_cmd(peer, "slot", give)
+				return
 		w._on_cmd(peer, "revive", 0)
 		if p.act == "":
 			_give_up("help", "could not")
