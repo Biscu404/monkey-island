@@ -17,6 +17,9 @@ static func tie(w, p: Dictionary, q: Dictionary, slot: int) -> void:
 	if not q.down:
 		w._tell(p, "Only someone knocked down can be tied up.")
 		return
+	if q.get("down_cause", "") == "starving":   # a rope would stand them up without a bite to eat
+		w._tell(p, "%s needs food or water, not a rope." % q.name)
+		return
 	if float(q.get("tie_wait", 0.0)) > 0.0:
 		w._tell(p, "%s was tied a moment ago and won't let you again." % q.name)
 		return
@@ -26,6 +29,7 @@ static func tie(w, p: Dictionary, q: Dictionary, slot: int) -> void:
 	p.slots[slot] = null
 	w._emptied(p, slot)
 	q.down = false
+	q["hand"] = 0.0
 	q["tied"] = T.TIE_SECS
 	q.hp = T.REVIVE_HP
 	q.stam = T.STAM_MAX * T.REVIVE_STAM_FRAC

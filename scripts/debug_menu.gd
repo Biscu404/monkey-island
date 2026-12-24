@@ -194,6 +194,7 @@ func _player_tab(box: VBoxContainer) -> void:
 		var row := _row(box, need[0])
 		_button(row, "Fill", world._send_debug.bind("need", [need[1], true]))
 		_button(row, "Empty", world._send_debug.bind("need", [need[1], false]))
+	_button(box, "Starve me (collapse)", world._send_debug.bind("starve"))
 	var pts := _row(box, "Points")
 	points_buttons = [
 		_button(pts, "+%d (P)" % T.AP_TEST_GRANT, world._send_cmd.bind("ap_give", 0)),
@@ -251,6 +252,7 @@ func _world_tab(box: VBoxContainer) -> void:
 	var dummy := _row(box, "Test survivor")
 	_button(dummy, "Place", world._send_debug.bind("dummy", true))
 	_button(dummy, "Remove", world._send_debug.bind("dummy", false))
+	_button(dummy, "Starve", world._send_debug.bind("dummy_starve"))
 	var modes := _row(box, "It does")
 	for mode in T.DUMMY_MODES:
 		dummy_buttons[mode] = _button(modes, T.DUMMY_MODES[mode], world._send_debug.bind("dummy_mode", mode))

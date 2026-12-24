@@ -36,12 +36,13 @@ static func plane_smoulders(w) -> bool:
 
 
 ## Eating or drinking what is in slot `i` ran its full time.
-static func consume(w, p: Dictionary, i: int) -> void:
+static func consume(w, p: Dictionary, i: int, eater := {}) -> void:
 	var it = p.slots[i]
 	if it == null:
 		return
-	p.hunger = minf(100.0, p.hunger + T.ITEMS[it.type].food)
-	p.thirst = minf(100.0, p.thirst + T.ITEMS[it.type].water)
+	var fed: Dictionary = p if eater.is_empty() else eater   # someone collapsed is fed from your hand
+	fed.hunger = minf(100.0, fed.hunger + T.ITEMS[it.type].food)
+	fed.thirst = minf(100.0, fed.thirst + T.ITEMS[it.type].water)
 	if it.type == "shell_water":
 		use_water(w, p, i)
 		return

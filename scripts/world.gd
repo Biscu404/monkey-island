@@ -1037,10 +1037,11 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		p.calm_t += dt
 		if p.calm_t >= T.BLEED_CALM:
 			p.downs = 0
-	if p.down:   # bleeding out keeps ticking even if the player left (no escaping by logging off)
+	p.hand = maxf(0.0, p.hand - dt)
+	if p.down:   # the time to be saved keeps ticking even if the player left (no escaping by logging off)
 		p.down_t += dt
 		if p.down_t >= bleed_time(p):
-			_die(p, "bled out")
+			_die(p, "hunger and thirst" if starving(p) else "bled out")
 			return
 	Traps.tick(self, p, dt)
 	if p.asleep:   # offline: hungry and thirsty at a third of the speed, never below the floor, never fatal
@@ -1096,7 +1097,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 	elif p.hunger > T.REGEN_ABOVE and p.thirst > T.REGEN_ABOVE:
 		p.hp = minf(100.0, p.hp + T.REGEN_HP_PER_DAY / T.DAY * gdt)
 	if p.hp <= 0:
-		_die(p, "hunger and thirst")
+		_collapse(p)
 
 
 func _grow(gdt: float) -> void:
@@ -1602,7 +1603,12 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 	var p := _player_of(peer)
 	if p.is_empty() or p.asleep:
 		return
-	if p.down or Traps.tied(p):
+	if p.down:
+		if cmd == "revive":
+			_call_help(p)
+		if cmd != "slot" or not starving(p):   # someone who collapsed can still eat what they carry
+			return
+	if Traps.tied(p):
 		return
 	if p.cs != "" and cmd not in ["strike_down", "strike_up", "guard_down", "guard_up", "step", "slot", "speed", "tp", "ap_give", "ap_zero"]:
 		return   # busy fighting
@@ -1644,6 +1650,11 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					_start(p, "break", float(Craft.def(b.kind).get("break", T.TIME_BREAK)) if b.done else T.TIME_ADD, "Breaking" if b.done else "Removing", {"id": b.id} if not b.has("cell") else {"id": -1, "cell": b.cell})
 				else:
 					_tell(p, "Nobody downed within reach.")
+			elif cmd == "revive" and starving(q):
+				if _sel(p) < 0 or not _usable(p.slots[_sel(p)]):
+					_tell(p, "Hold food or water to save %s." % q.name)
+					return
+				_start(p, "revive", T.REVIVE_TIME, "Feeding %s" % q.name, {"name": q.name, "slot": _sel(p)})
 			elif cmd == "revive":
 				_start(p, "revive", T.REVIVE_TIME, "Reviving %s" % q.name, {"name": q.name})
 			else:
@@ -1692,7 +1703,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			match t.kind:
 				"downed":
 					var q: Dictionary = S.players.get(t.name, {})
-					if not q.is_empty() and q.down and _held_type(p) == "rope":
+					if not q.is_empty() and q.down and not starving(q) and _held_type(p) == "rope":
 						_start(p, "tie", T.TIME_TIE, "Tying %s up" % t.name, {"name": t.name, "slot": _sel(p)})
 					elif _free_slot(p) < 0:
 						_tell(p, "Your hands are full! (%d slots) Eat something, drop (Q) or store (R)." % p.slots.size())
@@ -2450,7 +2461,10 @@ func _finish(p: Dictionary) -> void:
 			p.slots[i] = null
 			_emptied(p, i)
 		"eat":
+			var had: bool = _usable(p.slots[t.slot])   # robbed mid-bite, there is nothing left to stand up on
 			Fire.consume(self, p, t.slot)
+			if had and starving(p):
+				_stand(p)
 		"rob", "revive", "finish":
 			_finish_downed(p, kind, t, slot)
 	if ap_cost(kind) > 0 and not Debug.on(p, "ap"):   # reached only if it happened: an interrupted or failed action costs nothing
@@ -2493,6 +2507,7 @@ func _combat_defaults() -> Dictionary:
 		"buf": "", "buf_t": 0.0,
 		"sel": 0, "swing_item": "",
 		"down": false, "down_t": 0.0, "down_by": "", "downs": 0, "bleed": T.BLEED_OUT[0], "calm_t": 0.0,
+		"down_cause": "", "starve_downs": 0, "starve_at": 0.0, "hand": 0.0,   # "starving", its own count, and the raised hand
 		"want_aim": Vector2.ZERO,
 	}
 
@@ -2782,24 +2797,71 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
 
 ## 0 HP in a fight: downed, not dead. Anyone can rob, revive or finish them off; they bleed out if nobody does.
 func _down(t: Dictionary, a: Dictionary) -> void:
-	t.hp = 0.0
-	t.down = true
-	t.down_t = 0.0
-	t.down_by = a.name
+	_knock(t, a.name)
+	t.down_cause = ""
 	t.bleed = T.BLEED_OUT[mini(t.downs, T.BLEED_OUT.size() - 1)]
 	t.downs += 1
 	t.calm_t = 0.0
+	_fx("down", t.pos)
+	_tell(t, "You're down! Bleeding out in %d s unless someone helps you." % int(bleed_time(t)))
+	_tell(a, "You knocked %s down. [E] rob  [C] revive  [X] finish off" % t.name)
+	_tell_near(t, "%s was knocked down by %s." % [t.name, a.name])
+	print("[mi] down %s by %s" % [t.name, a.name])
+
+
+func _knock(t: Dictionary, by: String) -> void:
+	t.hp = 0.0
+	t.down = true
+	t.down_t = 0.0
+	t.down_by = by
+	t.hand = 0.0
 	t.cs = ""
 	t.act = ""
 	t.want_strike = false
 	t.want_guard = false
 	t.buf = ""
 	t.input = Vector2.ZERO
-	_fx("down", t.pos)
-	_tell(t, "You're down! Bleeding out in %d s unless someone helps you." % int(bleed_time(t)))
-	_tell(a, "You knocked %s down. [E] rob  [C] revive  [X] finish off" % t.name)
-	_tell_near(t, "%s was knocked down by %s." % [t.name, a.name])
-	print("[mi] down %s by %s" % [t.name, a.name])
+
+
+static func starving(p: Dictionary) -> bool:
+	return p.get("down", false) and p.get("down_cause", "") == "starving"
+
+
+## Hunger or thirst took the last of your health: down, not dead, and quicker to die each time in one game day.
+func _collapse(p: Dictionary) -> void:
+	if S.time - p.starve_at > T.STARVE_DOWN_RESET:
+		p.starve_downs = 0
+	_knock(p, "")
+	p.tied = 0.0   # no rope holds someone who has collapsed, and it would stop them being fed
+	p.down_cause = "starving"
+	p.bleed = T.STARVE_DOWN[mini(p.starve_downs, T.STARVE_DOWN.size() - 1)]
+	p.starve_downs += 1
+	p.starve_at = S.time
+	_fx("down", p.pos)
+	_tell(p, "You collapsed. %d s to eat or drink something." % int(p.bleed))
+	_tell_near(p, "%s collapsed." % p.name)
+	print("[mi] collapse %s" % p.name)
+
+
+## Back on your feet after collapsing: a little health, and a little in both bars.
+func _stand(p: Dictionary) -> void:
+	p.down = false
+	p.down_cause = ""
+	p.hand = 0.0
+	p.act = ""
+	p.cs = ""
+	p.hp = T.STARVE_SAVE_HP
+	p.hunger = maxf(p.hunger, T.STARVE_SAVE_NEED)
+	p.thirst = maxf(p.thirst, T.STARVE_SAVE_NEED)
+	p.stam = T.STAM_MAX * T.REVIVE_STAM_FRAC
+
+
+## C while down: a sound others can hear and follow, and a hand in the air. No name goes with it.
+func _call_help(p: Dictionary) -> void:
+	if p.hand > 0.0:
+		return
+	p.hand = T.NOISE.help.again
+	noise("help", p.pos, p)
 
 
 ## The closest downed survivor (not you) you could rob, revive or finish off.
@@ -2833,7 +2895,20 @@ func _finish_downed(p: Dictionary, kind: String, t: Dictionary, slot: int) -> vo
 				q.slots[i] = null
 				print("[mi] rob %s took from downed %s" % [p.name, q.name])
 		"revive":
+			if starving(q):
+				var i: int = t.get("slot", -1)
+				if i < 0 or i >= p.slots.size() or i != _sel(p) or not _usable(p.slots[i]):
+					_tell(p, "Keep the food or water in your hand.")
+					return
+				Fire.consume(self, p, i, q)
+				_stand(q)
+				_tell(q, "%s saved you." % p.name)
+				_tell(p, "You saved %s." % q.name)
+				print("[mi] saved %s by %s" % [q.name, p.name])
+				return
 			q.down = false
+			q.down_cause = ""
+			q.hand = 0.0
 			q.hp = T.REVIVE_HP
 			q.stam = T.STAM_MAX * T.REVIVE_STAM_FRAC
 			q.cs = ""
@@ -3650,6 +3725,8 @@ func _draw() -> void:
 				var tied := Traps.tied(p)
 				Art.survivor(self, Vector2.ZERO, p.color, p.face, p.asleep or p.down or tied, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied)
 				_draw_combat(p, Vector2.ZERO)
+				if p.down and p.get("hand", 0.0) > 0.0:
+					Art.raised_hand(self, Vector2.ZERO, p.color, clock)
 				# a burning torch in the other slot shows too (the selected one is drawn in the hand)
 				if _fight_item(p) != "torch_lit" and p.slots.any(func(it): return it != null and it.type == "torch_lit"):
 					Art.item(self, Vector2(-14.0 * p.face, -20), "torch_lit", 1.0)
@@ -4013,14 +4090,14 @@ func _draw_overlay() -> void:
 			var bw := 40.0
 			var br := Rect2(head + Vector2(-bw / 2, -22), Vector2(bw, 6))
 			Art.round_rect(ci, br.grow(1.5), Color(0, 0, 0, 0.5), 4)
-			Art.round_rect(ci, Rect2(br.position, Vector2(bw * clampf(1.0 - p.down_t / bleed_time(p), 0, 1), 6)), Color("ff3b30"), 3)
-			Art.text(ci, head + Vector2(0, -26), "bleeding out", 9, Color("ffb4ab"))
+			Art.round_rect(ci, Rect2(br.position, Vector2(bw * clampf(1.0 - p.down_t / bleed_time(p), 0, 1), 6)), Color("e8943a") if starving(p) else Color("ff3b30"), 3)
+			Art.text(ci, head + Vector2(0, -26), "starving" if starving(p) else "bleeding out", 9, Color("ffd9a8") if starving(p) else Color("ffb4ab"))
 		if p.act != "":
 			var w := 40.0
-			var r := Rect2(head + Vector2(-w / 2, -22), Vector2(w, 6))
+			var r := Rect2(head + Vector2(-w / 2, -44 if p.down else -22), Vector2(w, 6))   # above the bar of the time left
 			Art.round_rect(ci, r.grow(1.5), Color(0, 0, 0, 0.5), 4)
 			Art.round_rect(ci, Rect2(r.position, Vector2(w * clampf(p.act_t / p.act_len, 0, 1), 6)), Color("ffd166"), 3)
-			Art.text(ci, head + Vector2(0, -26), p.act_label + "...", 9, Color("fff3c4"))
+			Art.text(ci, head + Vector2(0, -48 if p.down else -26), p.act_label + "...", 9, Color("fff3c4"))
 		if bubbles.has(nm) and bubbles[nm].until > clock:
 			Art.bubble(ci, head + Vector2(0, -12 - (26 if p.act != "" else 0)), bubbles[nm].text)
 		ci.draw_set_transform(Vector2.ZERO)
@@ -4177,6 +4254,9 @@ func _target_hint(me: Dictionary) -> String:
 			var q: Dictionary = S.players[t.name]
 			if Traps.tied(q):
 				return "E: rob · C: cut loose"
+			if starving(q):
+				var can: bool = _sel(me) >= 0 and _usable(me.slots[_sel(me)])
+				return "E: rob · C: %s · X: finish off" % ("feed" if can else "needs food or water")
 			if _held_type(me) == "rope":
 				return "E: tie up · C: revive · X: finish off"
 			return "E: rob · C: revive · X: finish off"
@@ -4336,8 +4416,15 @@ func _draw_hud() -> void:
 	var cap_x := 30.0 + 18.0 + 190.0 * _stam_cap(me) / T.STAM_MAX
 	hud.draw_line(Vector2(cap_x, 104), Vector2(cap_x, 120), Color(1, 1, 1, 0.8), 2.0)
 	if me.down:
-		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3), "YOU'RE DOWN", 34, Color("ff5d73"), Color(0, 0, 0, 0.6))
-		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3 + 30), "Bleeding out in %d s. Someone can revive you, rob you or finish you off." % maxi(0, int(ceil(bleed_time(me) - me.down_t))), 16, Color.WHITE, Color(0, 0, 0, 0.6))
+		var left := maxi(0, int(ceil(bleed_time(me) - me.down_t)))
+		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3), "STARVING" if starving(me) else "YOU'RE DOWN", 34, Color("e8943a") if starving(me) else Color("ff5d73"), Color(0, 0, 0, 0.6))
+		var line := ("%d s left" if starving(me) else "Bleeding out in %d s") % left + " · C: call for help"
+		if starving(me):
+			for i in me.slots.size():
+				if _usable(me.slots[i]):   # one press if it is already the selected slot
+					line += " · %d%s: %s" % [i + 1, "" if _sel(me) == i else " twice", "drink" if _is_drink(me.slots[i]) else "eat"]
+					break
+		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3 + 30), line, 16, Color.WHITE, Color(0, 0, 0, 0.6))
 
 	if Traps.tied(me):
 		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3), "TIED UP", 34, Color("ffd884"), Color(0, 0, 0, 0.6))
