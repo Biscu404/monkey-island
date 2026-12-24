@@ -120,7 +120,7 @@ static func decide(b, p: Dictionary) -> void:
 
 	# explore: curiosity, and a need with nowhere known to meet it
 	var lost := 0.0
-	if thirst > 0.3 and not scores.has("drink"):
+	if thirst > 0.3 and not scores.has("drink") and b.mem.find("water", p.pos, now, false).is_empty():   # known but dry: nothing to look for
 		lost = thirst
 	if hunger > 0.3 and not scores.has("eat") and not scores.has("find_food") and not scores.has("crack"):
 		lost = maxf(lost, hunger)

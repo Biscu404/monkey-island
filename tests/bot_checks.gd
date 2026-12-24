@@ -164,6 +164,19 @@ func _check_needs() -> void:
 	p.slots = [w._new_item("coconut"), w._new_item("coconut")]
 	sim(90.0)
 	check(p.hunger > 35.0, "one with both hands full of coconuts puts one down for a stone (food %d)" % int(p.hunger))
+	p = _put(b, w.map.spawns[0])
+	p.thirst = 0.0
+	p.hunger = 30.0
+	p.slots = [null, null]
+	b.in_sight.clear()
+	b.food_seen.clear()
+	b.mem.places = {}
+	b.mem.see_place("water:0", "water", spring.stand, false, w.S.time)
+	b.mem.see_place("palm:0", "coconut", p.pos + Vector2(900, 0), true, w.S.time)
+	b.blocked_until.clear()
+	b.goal = ""
+	Brain.decide(b, p)
+	check(b.goal == "find_food", "one that knows the water is dry goes for food, not looking for water (%s)" % b.goal)
 
 
 func _check_senses() -> void:
