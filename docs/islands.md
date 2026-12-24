@@ -34,7 +34,7 @@ Giant trees and small trees (`scripts/felling.gd`). Which of the three giants gr
 
 The menu's **Host** button asks which island; the small one is the default. Saves are separate: `island.save` (big, also used by practice) and `test_island.save` (small). Command line: `-- --host --island small`. Practice uses the big island.
 
-Nothing about the trees is stored or sent: every PC grows the same island from the same data and seed. A joining game learns which island from the host's first snapshot .
+Nothing about the trees is stored or sent: every PC grows the same island from the same data and seed. A joining game learns which island from the host's first snapshot.
 
 ## Scenery, tall grass and flat rocks
 Ground patches, the carpet of small plants and the groups (`scripts/scenery.gd`, recipes in `scripts/islands/groups.gd`) and the tall grass (`scripts/tall_grass.gd`) are grown from the seed: nothing is stored or sent. An island's data may add `scenery_areas` ([x, y, radius, mix]), `flat_rocks`, `grass_patches` (by hand, [pos, rx, ry]), `wreck_parts`, `scrap_trail`, `scenery_scenes` and `hide_marks`. Only burnt patches are saved (`S.burnt`) and sent, on joining and on change.

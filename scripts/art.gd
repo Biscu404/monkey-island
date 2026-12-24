@@ -578,6 +578,19 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 		ci.draw_arc(c + Vector2(face * 6, 2), 24, a0 if face > 0 else PI - a0 - 1.0, (a0 if face > 0 else PI - a0 - 1.0) + 1.0, 10, Color(0.9, 0.88, 0.8, 0.7 * (1.0 - k)), 3.0)
 
 
+## A hand in the air over someone lying down who is calling for help, waving a little.
+static func raised_hand(ci: CanvasItem, p: Vector2, col: Color, t: float) -> void:
+	var shirt := Color.from_hsv(col.h, col.s * 0.45, col.v * 0.62)
+	var sway := 2.0 if fmod(t * 2.5, 2.0) < 1.0 else 0.0
+	var at := p.snapped(Vector2(2, 2)) + Vector2(10, -16)
+	ci.draw_rect(Rect2(at + Vector2(-1, -7), Vector2(6, 16)), Color(0.14, 0.1, 0.08, 0.8))
+	ci.draw_rect(Rect2(at + Vector2(0, -6), Vector2(4, 14)), shirt)
+	ci.draw_rect(Rect2(at + Vector2(sway - 3, -17), Vector2(10, 12)), Color(0.14, 0.1, 0.08, 0.8))
+	ci.draw_rect(Rect2(at + Vector2(sway - 2, -12), Vector2(8, 6)), SKIN.S)
+	for f in 3:   # fingers
+		ci.draw_rect(Rect2(at + Vector2(sway - 2 + f * 3, -16), Vector2(2, 4)), SKIN.S)
+
+
 ## A bag from the wreck, flat and open once it has been searched.
 static func bag(ci: CanvasItem, empty: bool) -> void:
 	ellipse(ci, Vector2(0, 2), 14, 4, SHADOW)

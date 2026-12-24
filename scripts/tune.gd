@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 29                # 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares), 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 31                # 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -26,7 +26,7 @@ const DEBUG_SPEEDS := [1.0, 1.5, 10.0, 60.0, 600.0]
 const DEBUG_WALK_MAX := 10.0        # the walking speed slider goes from x1 to this
 const DEBUG_SLOTS := 10             # the most item slots the slider gives (keys 1..9 and 0)
 const DEBUG_HOURS := [["Morning", 8], ["Noon", 12], ["Evening", 18], ["Night", 23]]
-const DUMMY_MODES := {"still": "Still", "guard": "Guard", "quick": "Quick", "heavy": "Heavy", "chop": "Chop"}   # the test survivor
+const DUMMY_MODES := {"still": "Still", "guard": "Guard", "quick": "Quick", "heavy": "Heavy", "chop": "Chop", "save": "Save"}   # the test survivor
 const DUMMY_STRIKE_EVERY := 1.6     # seconds between the test survivor's swings
 const DEBUG_REMOVE_RANGE := 160.0   # "remove closest build" looks this far
 const DEBUG_INFO_RANGE := 500.0     # the info switch lists spots this close
@@ -259,8 +259,8 @@ const TIME_TIE := 2.0
 const TIME_CUT := 3.0               # cutting somebody loose
 # --- Rattle alarms: rope between two points -------------------------------------
 const ALARMS := {
-	"shell": {"rattles": 1, "range": 600.0, "sound": "shells rattling", "fx": "rattle"},
-	"can": {"rattles": 4, "range": 1100.0, "sound": "cans clanking", "fx": "clank"},
+	"shell": {"rattles": 1, "fx": "rattle"},
+	"can": {"rattles": 4, "fx": "clank"},
 }
 const ALARM_MIN := 40.0             # shortest and longest rope (world units)
 const ALARM_MAX := 192.0
@@ -538,6 +538,11 @@ const FINISH_TIME := 3.0
 const TIME_ROB := 1.0
 const REVIVE_HP := 30.0
 const REVIVE_STAM_FRAC := 0.5
+# Collapsing from hunger or thirst (friendly play). Saved with food or water in hand, or by eating your own.
+const STARVE_DOWN := [180.0, 90.0, 45.0]   # real seconds to be saved: the first collapse, the second, the third and later
+const STARVE_DOWN_RESET := DAY             # world seconds after the last collapse before it is 180 again
+const STARVE_SAVE_HP := 15.0
+const STARVE_SAVE_NEED := 15.0              # both bars are at least this afterwards
 const FX_TTL := 0.8                 # how long a hit/miss/block/parry marker stays in snapshots
 
 # --- Map ------------------------------------------------------------------------
@@ -618,3 +623,29 @@ const GRASS_SPREAD := 60.0             # gap a fire can jump to the next patch
 const GRASS_FIRE_MOST := 6             # patches in one fire
 const GRASS_REGROW := 2.0              # game days
 const ROCK_AS_STONE := 80.0            # a flat rock this close is the stone for a half coconut or tinder
+
+# --- Sounds you can see (noise.gd) ----------------------------------------------
+# range: how far it is heard. prio: who keeps a mark when there are too many. again: seconds before the same
+# source sounds again. per: "maker" = one source per survivor, "place" = per spot. loud: you see your own ripple.
+# Ranges for help, fight, talk and step are guesses to playtest; the others are what the game already used.
+const NOISE := {
+	"help": {"range": 2000.0, "prio": 9, "again": 5.0, "per": "maker", "loud": true, "shape": "help", "color": Color("d98470")},
+	"fall": {"range": FALL_HEARD, "prio": 8, "again": 0.5, "per": "place", "loud": true, "shape": "fall", "color": Color("7ba862")},
+	"can": {"range": 1100.0, "prio": 7, "again": 0.5, "per": "place", "loud": true, "shape": "can", "color": Color("93b3b6")},
+	"shell": {"range": 600.0, "prio": 7, "again": 0.5, "per": "place", "loud": true, "shape": "shell", "color": Color("e3c9a8")},
+	"bridge": {"range": BRIDGE_NOISE_RANGE, "prio": 6, "again": 1.0, "per": "place", "loud": true, "shape": "plank", "color": Color("b08a5c")},
+	"fight": {"range": 700.0, "prio": 6, "again": 0.4, "per": "place", "loud": true, "shape": "fight", "color": Color("d9a066")},
+	"break": {"range": BREAK_NOISE_RANGE, "prio": 5, "again": 1.0, "per": "place", "loud": true, "shape": "plank", "color": Color("c9a46b")},
+	"talk": {"range": 600.0, "from": CHAT_RANGE, "prio": 4, "again": 0.5, "per": "maker", "loud": false, "shape": "talk", "color": Color("e9e0c6")},
+	"chop": {"range": CHOP_NOISE_RANGE, "prio": 3, "again": 0.3, "per": "place", "loud": true, "shape": "axe", "color": Color("a9bcc4")},
+	"step": {"range": 250.0, "prio": 1, "again": 1.0, "per": "maker", "loud": false, "shape": "step", "color": Color("c6ab8c")},
+}
+const NOISE_FOOTSTEPS := true       # hidden survivors' steps; false switches them off
+const NOISE_QUIET_WORK := ["chop", "break", "bridge"]   # the Quiet work skill will halve these
+const NOISE_VIEW := Vector2(427, 240)   # half a screen at the play zoom: inside it you get the spot, outside only a direction
+const NOISE_PLACE := 96.0           # noises this close count as one source
+const NOISE_MARKS := 5              # most marks at once
+const NOISE_RIPPLE_SECS := 0.6
+const NOISE_FADE_SECS := 2.5        # an edge mark fades out over this
+const NOISE_EDGE := 34.0            # screen pixels in from the edge
+const LOCAL_FX := ["chop", "bounce", "crack", "rattle", "clank"]   # only sent to those who have the spot on screen

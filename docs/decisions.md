@@ -107,3 +107,9 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 | Weapons, shields and armour. [Proposal](https://claude.ai/artifact/QD5voMW3FmHYtkhHqLd78b), not approved yet | planned |
 | More items. [Proposal](https://claude.ai/artifact/3BDueWTMCpRJeyMMcnmWPt), Biscu is still reviewing it | planned |
 | Sound recordings | parked by Biscu |
+
+## Friendly play, part 1 (2026-12-24)
+- Decided: hunger and thirst no longer kill at once. At 0 health an awake survivor collapses, with 180 s to be saved, then 90 and 45 s if it happens again within a game day.
+- Decided: C while holding food or water saves them. They stand with 15 health and at least 15 in both bars. Eating their own does the same.
+- Decided: C while down calls for help (the "help" noise, 2,000, every 5 s at most), with no name and a raised hand.
+- Claude's call, to check in play: a collapsed survivor can't be tied up, since a rope would stand them up without food.

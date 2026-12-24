@@ -60,6 +60,16 @@ static func active(S: Dictionary, me: Dictionary) -> bool:
 
 static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 	match what:
+		"starve":
+			_starve(w, p)
+		"dummy_starve":
+			if not w.S.players.has(DUMMY):
+				_dummy(w, p)
+			if w.S.players.get(DUMMY, {}).get("dummy", false):
+				_starve(w, w.S.players[DUMMY])
+		"noise":
+			if arg is Array and arg.size() == 2 and arg[1] is int:
+				_noise(w, p, str(arg[0]), arg[1])
 		"god", "ap", "free", "alone", "nohunger", "nothirst":
 			if arg is bool:
 				_flag(p, what, arg)
@@ -206,6 +216,35 @@ static func _need(p: Dictionary, kind: String, full: bool) -> void:
 			p.hp = 100.0 if full else 1.0   # 0 would be a permanent death
 			if full:
 				p.down = false
+				p["down_cause"] = ""
+
+
+## Out of food and water, and collapsed, as if it had just happened.
+static func _starve(w, p: Dictionary) -> void:
+	if p.down:
+		return
+	p.hunger = 0.0
+	p.thirst = 0.0
+	w._collapse(p)
+
+
+## A sound for this screen only, from one side (0 right, 4 below, 8 left, 12 above) or on the spot (-1).
+## "ten" plays ten different ones at once.
+static func _noise(w, p: Dictionary, kind: String, dir: int) -> void:
+	var kinds: Array = T.NOISE.keys()
+	if kind == "ten":
+		for i in 10:
+			_noise(w, p, kinds[i % kinds.size()], (i * 3) % 16)
+		return
+	if not T.NOISE.has(kind):
+		return
+	w.sounds.next_id += 1
+	var ev := {"k": kind, "s": 2, "id": w.sounds.next_id}
+	if dir < 0:
+		ev["at"] = p.pos + Vector2(110, -20)
+	else:
+		ev["d"] = posmod(dir, 16)
+	w.sounds.send(p, ev)
 
 
 static func _remove_build(w, p: Dictionary) -> void:
@@ -269,6 +308,9 @@ static func dummy_tick(w, d: Dictionary, dt: float) -> void:
 	d["dummy_t"] = maxf(0.0, d.get("dummy_t", 0.0) - dt)
 	if mode == "still" or d.down:
 		return
+	if mode == "save":
+		_dummy_save(w, d)
+		return
 	var target := {}
 	var best := INF
 	for q in w.S.players.values():
@@ -288,6 +330,31 @@ static func dummy_tick(w, d: Dictionary, dt: float) -> void:
 		w._press_strike(d)
 		if mode == "quick":
 			d.want_strike = false
+
+
+## The test survivor walks to whoever is down and gets them up, bringing its own berries for the starving.
+static func _dummy_save(w, d: Dictionary) -> void:
+	var target := {}
+	var best := INF
+	for q in w.S.players.values():
+		if q.down and not q.asleep and not q.get("dummy", false) and d.pos.distance_to(q.pos) < best:
+			best = d.pos.distance_to(q.pos)
+			target = q
+	if target.is_empty():
+		return
+	if best > T.INTERACT_RANGE * 0.7:
+		d.input = (target.pos - d.pos).normalized()
+		return
+	if d.act != "":
+		return
+	var slot: int = w._sel(d)
+	if w.starving(target) and (slot < 0 or not w._usable(d.slots[slot])):
+		slot = w._free_slot(d)
+		if slot < 0:
+			slot = 0
+		d.slots[slot] = w._new_item("berries")
+		d.sel = slot
+	w._start(d, "revive", T.REVIVE_TIME, "Saving %s" % target.name, {"name": target.name, "slot": slot})
 
 
 ## A new island, with whoever is connected washing up on it as if for the first time.
