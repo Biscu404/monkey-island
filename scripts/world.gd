@@ -227,7 +227,10 @@ func _ready() -> void:
 	flyer_node.z_index = 5
 	flyer_node.draw.connect(func():
 		if zoom_now >= ZOOM_SIMPLE:
-			map.decor.scenery.draw_flyers(flyer_node, _view_rect(), clock))
+			map.decor.scenery.draw_flyers(flyer_node, _view_rect(), clock)
+			for e in seen:   # parrots sit in the tree tops, so they are over the leaves too
+				if Animals.is_parrot(e.kind) and anims.has(e.id):
+					_draw_animal(e, flyer_node))
 	add_child(flyer_node)
 	fall_view = FallView.new()
 	fall_view.w = self
@@ -4116,7 +4119,7 @@ func _draw() -> void:
 		if near.has_point(at):
 			things.append([at.y, "player", nm])
 	for e in seen:
-		if near.has_point(anims[e.id].draw):
+		if near.has_point(anims[e.id].draw) and not Animals.is_parrot(e.kind):
 			things.append([anims[e.id].draw.y, "animal", e])
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for th in things:
@@ -4275,22 +4278,25 @@ func _draw_alarm(e: Dictionary) -> void:
 	_local(Vector2.ZERO)
 
 
-func _draw_animal(e: Dictionary) -> void:
+func _draw_animal(e: Dictionary, ci: CanvasItem = null) -> void:
+	if ci == null:
+		ci = self
 	var d: Dictionary = anims[e.id]
 	var at: Vector2 = d.draw.round()
 	var up := Vector2(0, -34) if e.st == "sleep" else Vector2.ZERO   # roosting: up out of reach
 	if Animals.is_parrot(e.kind):
 		up = Vector2(0, -T.PARROT_PERCH_UP * (1.8 if e.st == "fly" else 1.0))
-	_local(d.draw)
-	Art.ellipse(self, Vector2(0, 1), 9, 3, Art.SHADOW)
-	_local(Vector2.ZERO)
+	if not Animals.is_parrot(e.kind):
+		_local(d.draw)
+		Art.ellipse(self, Vector2(0, 1), 9, 3, Art.SHADOW)
+		_local(Vector2.ZERO)
 	var tag := Animals.tag_of(e.kind, e.st)
 	var t: float = clock - d.since
 	if tag == "idle" or tag == "perch":
 		var idle := Animals.idle_of(e.kind, e.id, t)
 		tag = idle[0]
 		t = idle[1]
-	Animals.draw_frame(self, e.kind, tag, t, at + up, e.face)
+	Animals.draw_frame(ci, e.kind, tag, t, at + up, e.face)
 
 
 func _build_art(b: Dictionary) -> String:

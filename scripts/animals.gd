@@ -46,16 +46,22 @@ static func _new_animal(w, home: Dictionary) -> Dictionary:
 	return a
 
 
-## Where the `n`th parrot of a home sits: a tree near it (the nearest first), or open ground if there is none.
+## Where the `n`th parrot of a home sits: a seat in the home's tree.
 static func _perch(w, home: Dictionary, n: int) -> Vector2:
-	var trees: Array = w.map.decor.young_near(home.pos, T.PARROT_TREE_RANGE).map(func(tr): return tr[0])
+	if not home.has("tree"):   # the whole home shares one tree: the nearest one there is
+		home["tree"] = _tree_for(w, home.pos)
+		home.pos = home.tree
+	return home.tree + T.PARROT_SEATS[n % T.PARROT_SEATS.size()]
+
+
+## The tree or palm nearest `at`, or `at` itself where there is none.
+static func _tree_for(w, at: Vector2) -> Vector2:
+	var trees: Array = w.map.decor.young_near(at, T.PARROT_TREE_RANGE).map(func(tr): return tr[0])
 	for th in w.map.usable:
-		if th.use == "palm" and th.pos.distance_to(home.pos) < T.PARROT_TREE_RANGE:
+		if th.use == "palm" and th.pos.distance_to(at) < T.PARROT_TREE_RANGE:
 			trees.append(th.pos)
-	trees.sort_custom(func(a, b): return home.pos.distance_squared_to(a) < home.pos.distance_squared_to(b))
-	if n < trees.size():
-		return trees[n] + Vector2(0, 2)   # just in front of the trunk, so it is drawn over the tree
-	return w.map.near_walkable(home.pos + Vector2.from_angle(n * 2.4) * 40.0, 10.0)
+	trees.sort_custom(func(a, b): return at.distance_squared_to(a) < at.distance_squared_to(b))
+	return trees[0] if not trees.is_empty() else at
 
 
 static func alive(w, a: Dictionary) -> bool:
@@ -804,6 +810,7 @@ static func debug(w, p: Dictionary, what: String, arg: Variant) -> void:
 								a = other
 			if a.is_empty():
 				home.pos = at
+				home["tree"] = at
 				a = _new_animal(w, home)
 				home.a.append(a)
 			a.back = 0.0

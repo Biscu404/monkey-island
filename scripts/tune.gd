@@ -336,6 +336,7 @@ const PARROT_HOMES := [["red", "Grove spring", 6990, 12390], ["red", "Grove east
 	["blue", "Crash Beach palms", 9182, 14588], ["blue", "East palms", 10900, 14700], ["blue", "Hook Bay palms", 5600, 14600]]
 const PARROTS_AT_HOME := 3
 const PARROT_TREE_RANGE := 350.0    # they sit in trees this close to their home
+const PARROT_SEATS := [Vector2(-22, 2), Vector2(2, -12), Vector2(24, 4)]   # where each sits in their tree
 const PARROT_PERCH_UP := 40.0       # how high in the tree they are drawn
 const PARROT_FLUSH := 260.0         # somebody walking this close sends them up
 const PARROT_UP_SECS := 4.0
