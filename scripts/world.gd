@@ -30,6 +30,7 @@ const Sounds = preload("res://scripts/noise.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 const Animals = preload("res://scripts/animals.gd")
 const Pose = preload("res://scripts/pose.gd")
+const Parts = preload("res://scripts/island_parts.gd")
 const FALL_SECS := 0.4   # the knocked-down animation, drawing only
 const Felling = preload("res://scripts/felling.gd")
 const FallView = preload("res://scripts/fall_view.gd")
@@ -107,6 +108,8 @@ var fx_ready := false
 var shake := 0.0         # screen shake from nearby hits (presentation only)
 var floats := []        # [{text, pos, color, t0}] rising hit/miss/block words
 var snap_timer := 0.0
+var parts := Parts.new()   # what is only sent when it changes
+var land_timer := 0.0      # until the next look at which land will be needed soon
 var save_timer := 0.0
 var spoil_timer := 0.0
 var bot_timer := 0.0
@@ -404,6 +407,7 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 		cl_kick.rpc_id(id, "You died. You can start a new survivor in %d s." % maxi(left, 1))
 		return
 	cl_welcome.rpc_id(id, nm, _is_admin(nm), _is_owner(nm))
+	cl_parts.rpc_id(id, Parts.pack(Parts.all(S)), true)
 	cl_deck.rpc_id(id, deck_packed())
 	cl_grass.rpc_id(id, grass_now())
 	cl_felled.rpc_id(id, S.cut, S.big)
@@ -436,7 +440,10 @@ func srv_chat(msg: String) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func cl_state(packed: PackedByteArray) -> void:
+	if not parts.ready:
+		return
 	var state: Dictionary = bytes_to_var(packed.decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE))
+	parts.fill(state)
 	if S.is_empty():
 		print("[mi] got island state: ", state.players.size(), " survivors")
 		_use_island(state.get("island", "big"))
@@ -445,6 +452,14 @@ func cl_state(packed: PackedByteArray) -> void:
 	map.decor.big = felled_big
 	map.decor.grass.burnt = grass_view
 	map.deck = deck
+
+
+## What changed in the slow parts of the island (island_parts.gd), or all of them for someone who has just joined.
+@rpc("authority", "call_remote", "reliable")
+func cl_parts(packed: PackedByteArray, everything: bool) -> void:
+	parts.take(Parts.unpack(packed), everything)
+	if not S.is_empty():
+		parts.fill(S)
 
 
 ## A client draws and names the same island the host is on.
@@ -596,7 +611,8 @@ func clear_cut(key: Vector2i) -> void:
 		cl_felled_change.rpc(key, -1.0, false)
 
 
-## What goes to the players 20 times a second: everything but the deck, the felled trees and the burnt grass.
+## What goes to the players 20 times a second: people, the clock and what is happening right now. The deck, the felled
+## trees, the burnt grass and everything in island_parts.gd are sent when they change.
 func snapshot() -> PackedByteArray:
 	var out := S.duplicate()
 	out.erase("deck")
@@ -604,6 +620,9 @@ func snapshot() -> PackedByteArray:
 	out.erase("cut")
 	out.erase("big")
 	out.erase("burnt")
+	for part in Parts.LISTS + Parts.TABLES:
+		out.erase(part)
+	out.players = Parts.light(S.players)
 	if out.has("fx"):
 		out.fx = out.fx.filter(func(f): return not f.kind in T.LOCAL_FX)
 	return var_to_bytes(out).compress(FileAccess.COMPRESSION_DEFLATE)
@@ -1248,6 +1267,7 @@ func _simulate(dt: float) -> void:
 	var gdt: float = 0.0 if S.get("paused", false) else dt * S.speed
 	S.time += gdt
 	sounds.tick(dt)
+	_look_ahead(dt)
 	_advance_points(gdt)   # refills follow the time speed, like everything else
 	if bots != null and gdt > 0.0:
 		bots.step(dt)
@@ -1277,6 +1297,9 @@ func _simulate(dt: float) -> void:
 	if snap_timer <= 0:
 		snap_timer = 1.0 / T.SNAPSHOT_HZ
 		if multiplayer.get_peers().size() > 0:
+			var news := parts.changes(S)
+			if not news.is_empty():
+				cl_parts.rpc(Parts.pack(news), false)
 			cl_state.rpc(snapshot())
 		_send_animals()
 		_send_points()
@@ -1284,6 +1307,26 @@ func _simulate(dt: float) -> void:
 	if save_timer > T.SAVE_EVERY:
 		save_timer = 0
 		_save()
+
+
+## The land people and animals are about to walk on is worked out on other threads (a square takes 34 ms on
+## average, 470 at worst): when it was done inside the step, everyone on the island froze for that long.
+func _look_ahead(dt: float) -> void:
+	land_timer -= dt
+	if land_timer > 0.0:
+		return
+	land_timer = T.LAND_CHECK
+	var decor = map.decor
+	decor.collect()
+	for at in map.spawns:   # somebody may arrive here...
+		decor.ask(Rect2(at, Vector2.ZERO).grow(T.LAND_AHEAD))
+	for p in S.players.values():   # ...or wake up where they fell asleep
+		decor.ask(Rect2(p.pos, Vector2.ZERO).grow(T.LAND_AHEAD))
+		if p.asleep:
+			continue
+		for home in S.homes.values():   # animals start to move at T.HOME_WAKE
+			if p.pos.distance_to(home.pos) < T.HOME_WAKE + T.LAND_AHEAD:
+				decor.ask(Rect2(home.pos, Vector2.ZERO).grow(T.CHICKEN_LEASH))
 
 
 func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
@@ -4493,6 +4536,10 @@ func _hidden_from_me(nm: String) -> bool:
 	if nm == my_name:
 		return false
 	var pos: Vector2 = disp.get(nm, S.players[nm].pos)
+	# Off my screen: nothing of them is drawn, and asking about the leaves over them would work out land far away
+	# in the middle of a frame.
+	if not _view_rect().grow(T.FIRE_LIGHT).has_point(pos):
+		return true
 	var mine: Vector2 = disp.get(my_name, Vector2.INF)
 	if map.decor.grass.hides(nm, pos, clock) and mine.distance_to(pos) > T.GRASS_SEE:
 		return true
