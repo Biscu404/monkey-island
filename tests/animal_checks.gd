@@ -302,34 +302,40 @@ func _parrots() -> void:
 	ann.pos = home.pos + Vector2(600, 0)
 	ann.asleep = false
 	Animals.tick(w, 0.05, 0.0)
-	ann.pos = home.pos + Vector2(200, 0)
+	var a: Dictionary = home.a[0]
+	var trees := {}
+	for one in home.a:
+		trees[one.tree] = true
+	check(trees.size() > 1, "parrots pick their own trees (%d of %d differ)" % [trees.size(), home.a.size()])
+	ann.pos = a.tree + Vector2(200, 0)
 	ann.input = Vector2(-1, 0)
 	ann.cs = "guard"
 	_run(0.2)
-	check(home.a[0].st != "fly", "creeping does not disturb parrots")
+	check(a.st != "fly", "creeping does not disturb parrots")
 	ann.cs = ""
 	_run(0.2)
-	check(home.a[0].st == "fly", "walking in sends them up")
+	check(a.st == "fly", "walking in sends one up")
+	check(home.a.all(func(o): return o.st != "fly" or o.tree.distance_to(ann.pos) < T.PARROT_FLUSH + 20.0), "parrots further off stay where they are")
 	ann.input = Vector2.ZERO
-	_run(T.PARROT_UP_SECS + 0.2)
-	check(home.a[0].st == "rest" and home.rest > 50.0, "they settle, and stay put for a minute")
-	ann.pos = home.pos + Vector2(50, 0)
+	_run(T.PARROT_UP_SECS + 1.0)
+	check(a.st == "rest" and a.rest > 50.0, "it settles, and stays put for a minute")
+	ann.pos = a.tree + Vector2(50, 0)
 	Animals.heard(w, ann, "meet Ann at the old camp tonight")
-	check(home.has("heard") and not home.heard.text.to_lower().contains("ann"), "a parrot keeps part of a line, without names")
-	var n: int = home.heard.text.split(" ").size()
+	check(a.has("heard") and not a.heard.text.to_lower().contains("ann"), "a parrot keeps part of a line, without names")
+	var n: int = a.heard.text.split(" ").size()
 	check(n >= 2 and n <= 6, "two to six words of it")
 	_run(0.2)
-	check(home.has("heard"), "it does not repeat it to the one who said it")
+	check(a.has("heard"), "it does not repeat it to the one who said it")
 	var bob: Dictionary = ann.duplicate(true)
 	bob.name = "Bob"
 	bob.peer = 0
 	w.S.players["Bob"] = bob
-	ann.pos = home.pos + Vector2(600, 0)
+	ann.pos = home.pos + Vector2(900, 0)
 	_run(0.2)
-	check(not home.has("heard"), "the next visitor hears it, once")
+	check(not a.has("heard"), "the next visitor hears it, once")
 	w.S.players = others
 	Animals.heard(w, ann, "too far away to hear")
-	check(not home.has("heard"), "from far off they hear nothing")
+	check(not a.has("heard"), "from far off they hear nothing")
 	w.S.ground.clear()
 	w.S.time += T.DAY * 3.0
 	Animals.tick(w, 0.05, 0.0)
@@ -337,6 +343,20 @@ func _parrots() -> void:
 	Animals.tick(w, 0.05, 0.0)
 	var down: int = w.S.ground.filter(func(g): return g.item.type == "feather_red").size()
 	check(down == T.PARROT_FEATHERS_WAITING, "feathers fall under their tree, at most two waiting (%d)" % down)
+	var old: Vector2 = a.tree
+	ann.pos = old + Vector2(40, 0)
+	ann.input = Vector2.ZERO
+	w.S.chips[Vector2i(old)] = {"pos": old, "giant": false, "side": 1.0, "first": "Ann", "by": {}, "axes": {}, "paid": [], "left": 999.0}
+	_run(0.2)
+	check(a.tree.distance_to(old) > 8.0 and a.st == "fly", "an axe in its tree sends a parrot to another")
+	_run(T.PARROT_UP_SECS + 5.0)
+	check(a.st == "rest" and a.pos.distance_to(a.tree) < 40.0, "it flies there and sits")
+	w.S.chips.erase(Vector2i(old))
+	var second: Vector2 = a.tree
+	w.S.cut[Vector2i(second)] = w.S.time
+	_run(T.PARROT_UP_SECS + 5.0)
+	check(a.tree.distance_to(second) > 8.0 and a.pos.distance_to(second) > 40.0, "it never sits where a tree has fallen")
+	w.S.cut.erase(Vector2i(second))
 	ann.slots = [_item("head_band"), null]
 	ann.slots[0]["color"] = "red"
 	ann.sel = 0

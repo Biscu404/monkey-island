@@ -39,29 +39,65 @@ static func is_parrot(kind: String) -> bool:
 
 static func _new_animal(w, home: Dictionary) -> Dictionary:
 	var at: Vector2 = w.map.near_walkable(home.pos + Vector2.from_angle(randf() * TAU) * randf() * 60.0, 10.0)
-	if is_parrot(home.kind):
-		at = _perch(w, home, home.a.size())
 	var a := {"id": w.S.next_id, "pos": at, "st": "rest", "t": randf() * 2.0, "face": 1.0 if randf() < 0.5 else -1.0, "to": at, "back": 0.0}
 	w.S.next_id += 1
+	if is_parrot(home.kind):
+		_sit(a, _any_tree(w, home))
+		a.pos = a.to
 	return a
 
 
-## Where the `n`th parrot of a home sits: a seat in the home's tree.
-static func _perch(w, home: Dictionary, n: int) -> Vector2:
-	if not home.has("tree"):   # the whole home shares one tree: the nearest one there is
-		home["tree"] = _tree_for(w, home.pos)
-		home.pos = home.tree
-	return home.tree + T.PARROT_SEATS[n % T.PARROT_SEATS.size()]
+## Every parrot is its own bird: its own tree, seat, fright and memory. Some may happen to share a tree.
+static func _sit(a: Dictionary, tree: Vector2) -> void:
+	a["tree"] = tree
+	a.to = tree + T.PARROT_SEATS[int(a.id) % T.PARROT_SEATS.size()]
 
 
-## The tree or palm nearest `at`, or `at` itself where there is none.
-static func _tree_for(w, at: Vector2) -> Vector2:
-	var trees: Array = w.map.decor.young_near(at, T.PARROT_TREE_RANGE).map(func(tr): return tr[0])
+## A tree nobody can sit in: down, on its way down, or with an axe at it.
+static func _spoiled(w, at: Vector2) -> bool:
+	var key := Vector2i(at)
+	return w.S.get("cut", {}).has(key) or w.S.get("chips", {}).has(key) or w.S.get("falls", []).any(func(f): return f.key == key)
+
+
+## The trees and palms within `radius` of `at` that a parrot could sit in.
+static func _trees(w, at: Vector2, radius: float) -> Array:
+	var trees: Array = w.map.decor.young_near(at, radius).map(func(tr): return tr[0])
 	for th in w.map.usable:
-		if th.use == "palm" and th.pos.distance_to(at) < T.PARROT_TREE_RANGE:
+		if th.use == "palm" and th.pos.distance_to(at) < radius:
 			trees.append(th.pos)
-	trees.sort_custom(func(a, b): return at.distance_squared_to(a) < at.distance_squared_to(b))
-	return trees[0] if not trees.is_empty() else at
+	return trees.filter(func(tree): return not _spoiled(w, tree))
+
+
+## A tree at random around their home, looking further where trees are few; the home spot where there are none.
+static func _any_tree(w, home: Dictionary) -> Vector2:
+	var radius: float = T.PARROT_TREE_RANGE
+	var trees := _trees(w, home.pos, radius)
+	while trees.size() < T.PARROT_TREES_WANTED and radius < T.PARROT_MOVE_RANGE:
+		radius += 150.0
+		trees = _trees(w, home.pos, radius)
+	return trees.pick_random() if not trees.is_empty() else home.pos
+
+
+## Its tree is being chopped: up it goes, to one of the nearest other trees with nobody by it. Where none is
+## left, it comes down on open ground, away from whoever is there.
+static func _move_tree(w, home: Dictionary, a: Dictionary, people: Array) -> void:
+	var old: Vector2 = a.tree
+	var trees: Array = _trees(w, old, T.PARROT_MOVE_RANGE).filter(func(at):
+		return at.distance_to(old) > 8.0 and at.distance_to(home.pos) < T.PARROT_MOVE_RANGE)
+	var clear: Array = trees.filter(func(at): return people.all(func(p): return p.pos.distance_to(at) > T.PARROT_FLUSH))
+	if not clear.is_empty():
+		trees = clear
+	trees.sort_custom(func(x, y): return old.distance_squared_to(x) < old.distance_squared_to(y))
+	if not trees.is_empty():
+		_sit(a, trees.slice(0, T.PARROT_TREES_WANTED).pick_random())
+	else:
+		var away := Vector2.RIGHT
+		for p in people:
+			if p.pos.distance_to(old) < T.PARROT_FLUSH:
+				away = p.pos.direction_to(old)
+				break
+		_sit(a, w.map.near_walkable(old + away * T.PARROT_FLUSH, 10.0))
+	flush(w, a)
 
 
 static func alive(w, a: Dictionary) -> bool:
@@ -301,41 +337,44 @@ static func _eat(w, a: Dictionary) -> void:
 
 # --- parrots ---------------------------------------------------------------------
 
-## A home's parrots act together: they fly up screeching when somebody walks in, say what they overheard, and
-## drop a feather now and then. home.up = seconds still in the air, home.rest = before they can be startled again.
+## Each parrot by itself: it flies up screeching when somebody walks near its tree, and says what it overheard.
+## a.up = seconds still in the air, a.rest = before it can be startled again. Only the feathers are the home's.
 static func _parrots(w, home: Dictionary, people: Array, dt: float) -> void:
 	_feathers(w, home)
-	home["rest"] = maxf(0.0, float(home.get("rest", 0.0)) - dt)
-	home["up"] = maxf(0.0, float(home.get("up", 0.0)) - dt)
-	home["talking"] = maxf(0.0, float(home.get("talking", 0.0)) - dt)
-	if home.rest <= 0.0:
-		for p in people:
-			if notice_range(p) == T.NOTICE_WALK and home.pos.distance_to(p.pos) < T.PARROT_FLUSH:
-				flush(w, home)
-				break
-	var n := 0
 	for a in home.a:
 		if not alive(w, a):
 			continue
+		if not a.has("tree"):   # an island saved when they shared one
+			_sit(a, _any_tree(w, home))
+		for left in ["rest", "up", "talking"]:
+			a[left] = maxf(0.0, float(a.get(left, 0.0)) - dt)
+		if _spoiled(w, a.tree):
+			_move_tree(w, home, a, people)
+		if a.rest <= 0.0:
+			for p in people:
+				if notice_range(p) == T.NOTICE_WALK and a.tree.distance_to(p.pos) < T.PARROT_FLUSH:
+					flush(w, a)
+					break
 		var perch: Vector2 = a.to
-		if home.up > 0.0:
-			var turn: float = (T.PARROT_UP_SECS - home.up) * 2.6 + n * TAU / 3.0
-			var next: Vector2 = perch + Vector2.from_angle(turn) * T.PARROT_CIRCLE * Vector2(1.0, 0.45)
+		if a.up > 0.0 or a.pos.distance_to(perch) > 1.0:   # circling, or still on its way
+			var next: Vector2 = perch
+			if a.up > 0.0:
+				var turn: float = (T.PARROT_UP_SECS - a.up) * 2.6 + int(a.id) * 2.1
+				next += Vector2.from_angle(turn) * T.PARROT_CIRCLE * Vector2(1.0, 0.45)
 			a.face = 1.0 if next.x >= a.pos.x else -1.0
-			a.pos = next
+			a.pos = a.pos.move_toward(next, T.PARROT_FLY_SPEED * dt)
 			a.st = "fly"
 		else:
 			a.pos = perch
-			a.st = "talk" if home.talking > 0.0 and n == 0 else "rest"
-		n += 1
-	_gossip(w, home, people)
+			a.st = "talk" if a.talking > 0.0 else "rest"
+		_gossip(w, a, people)
 
 
-static func flush(w, home: Dictionary) -> void:
-	home["up"] = T.PARROT_UP_SECS
-	home["rest"] = T.PARROT_REST_SECS
-	home["talking"] = 0.0
-	w.noise("screech", home.pos)
+static func flush(w, a: Dictionary) -> void:
+	a["up"] = T.PARROT_UP_SECS
+	a["rest"] = T.PARROT_REST_SECS
+	a["talking"] = 0.0
+	w.noise("screech", a.get("tree", a.pos))
 
 
 static func feather_of(kind: String) -> String:
@@ -352,47 +391,54 @@ static func _feathers(w, home: Dictionary) -> void:
 	var due := int((w.S.time - home.feather_at) / step) + 1
 	home.feather_at += due * step
 	var kind := feather_of(home.kind)
-	var waiting: int = w.S.ground.filter(func(g): return g.item.type == kind and g.pos.distance_to(home.pos) < 90.0).size()
+	var trees: Array = home.a.map(func(a): return a.get("tree", home.pos))
+	if trees.is_empty():
+		return
+	var waiting: int = w.S.ground.filter(func(g): return g.item.type == kind and trees.any(func(t): return g.pos.distance_to(t) < 90.0)).size()
 	for i in mini(due, T.PARROT_FEATHERS_WAITING - waiting):
-		w._drop_at(w.map.near_walkable(home.pos + Vector2.from_angle(randf() * TAU) * randf() * 40.0, 8.0), w._new_item(kind))
+		w._drop_at(w.map.near_walkable(trees.pick_random() + Vector2.from_angle(randf() * TAU) * randf() * 40.0, 8.0), w._new_item(kind))
 
 
-## Somebody said `msg`: a parrot close enough keeps part of it, 2 to 6 words in a row, never a name.
+## Somebody said `msg`: each parrot close enough keeps part of it, 2 to 6 words in a row, never a name.
 static func heard(w, p: Dictionary, msg: String) -> void:
 	var names: Array = w.S.players.keys().map(func(n): return str(n).to_lower())
+	var words: Array = Array(msg.split(" ", false)).filter(func(word): return not names.any(func(n): return word.to_lower().contains(n)))
+	if words.size() < 2:
+		return
 	for key in w.S.homes:
 		var home: Dictionary = w.S.homes[key]
-		if not is_parrot(home.kind) or p.pos.distance_to(home.pos) > T.PARROT_EAR:
+		if not is_parrot(home.kind):
 			continue
-		var words: Array = Array(msg.split(" ", false)).filter(func(word): return not names.any(func(n): return word.to_lower().contains(n)))
-		if words.size() < 2:
-			continue
-		var n := randi_range(2, mini(6, words.size()))
-		var from := randi_range(0, words.size() - n)
-		home["heard"] = {"text": " ".join(words.slice(from, from + n)), "by": p.name, "at": w.S.time}
+		for a in home.a:
+			if not a.has("tree") or p.pos.distance_to(a.tree) > T.PARROT_EAR:
+				continue
+			var n := randi_range(2, mini(6, words.size()))
+			var from := randi_range(0, words.size() - n)
+			a["heard"] = {"text": " ".join(words.slice(from, from + n)), "by": p.name, "at": w.S.time}
 
 
 ## The next survivor who is not the one it heard gets to hear it, once. Forgotten after a game day.
-static func _gossip(w, home: Dictionary, people: Array) -> void:
-	var said: Dictionary = home.get("heard", {})
+static func _gossip(w, a: Dictionary, people: Array) -> void:
+	var said: Dictionary = a.get("heard", {})
 	if said.is_empty():
 		return
 	if w.S.time - said.at > T.DAY * T.PARROT_MEMORY_DAYS:
-		home.erase("heard")
+		a.erase("heard")
 		return
-	if home.up > 0.0:
+	if a.get("up", 0.0) > 0.0:
 		return
 	for p in people:
-		if p.name != said.by and not p.get("dummy", false) and home.pos.distance_to(p.pos) < T.PARROT_EAR:
+		if p.name != said.by and not p.get("dummy", false) and a.tree.distance_to(p.pos) < T.PARROT_EAR:
 			w._tell(p, "A parrot says: \"%s\"" % said.text)
-			home["talking"] = T.PARROT_TALK_SECS
-			home.erase("heard")
+			a["talking"] = T.PARROT_TALK_SECS
+			a.erase("heard")
 			return
 
 
 static func forget(w) -> void:
 	for key in w.S.homes:
-		w.S.homes[key].erase("heard")
+		for a in w.S.homes[key].a:
+			a.erase("heard")
 
 
 # --- hunting ---------------------------------------------------------------------
@@ -412,7 +458,7 @@ static func strike(w, p: Dictionary, reach: float, arc: float) -> bool:
 			if d > reach + T.ANIMAL_BODY or (d > 8.0 and absf(p.aim.angle_to(v)) > deg_to_rad(arc) * 0.5):
 				continue
 			if is_parrot(home.kind):
-				flush(w, home)
+				flush(w, a)
 				hit = true
 				continue
 			w._fx("cluck", a.pos)
@@ -810,12 +856,13 @@ static func debug(w, p: Dictionary, what: String, arg: Variant) -> void:
 								a = other
 			if a.is_empty():
 				home.pos = at
-				home["tree"] = at
 				a = _new_animal(w, home)
 				home.a.append(a)
 			a.back = 0.0
 			a.pos = at
 			a.to = at
+			if is_parrot(home.kind):
+				a["tree"] = at
 			a.st = "rest"
 			a.t = 3.0
 		"animal_reset":
