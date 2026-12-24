@@ -30,6 +30,8 @@ Adding an entry inside a `mix` takes its share from the empty rolls (or from the
 ## Trees that can be cut
 Giant trees and small trees (`scripts/felling.gd`). Which of the three giants grows somewhere comes from its position, so nothing is stored; only felled trees are saved and sent. A hand-placed `giant_tree` can name its kind with `species` (0 kapok, 1 strangler fig, 2 sea almond).
 
-## HostingThe menu's **Host** button asks which island; the small one is the default. Saves are separate: `island.save` (big, also used by practice) and `test_island.save` (small). Command line: `-- --host --island small`. The online server and practice use the big island.
+## Hosting
 
-Nothing about the trees is stored or sent: every PC grows the same island from the same data and seed. A joining game learns which island from the host's first snapshot (protocol 8).
+The menu's **Host** button asks which island; the small one is the default. Saves are separate: `island.save` (big, also used by practice) and `test_island.save` (small). Command line: `-- --host --island small`. Practice uses the big island.
+
+Nothing about the trees is stored or sent: every PC grows the same island from the same data and seed. A joining game learns which island from the host's first snapshot .

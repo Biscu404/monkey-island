@@ -18,7 +18,7 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 
 ## Death and respawn (2026-12-16, firm)
 - Permadeath (PR 6): fainting = death, make a new character. Respawn after a cooldown at random preset spawn points. New survivor keeps about 25% of skill XP. Death must have real consequences.
-- PvP knockouts are OK; knocked-out players can be revived; revived players are immune to that attacker.
+- PvP knockouts are OK; knocked-out players can be revived; revived players are immune to that attacker. (The code gives no immunity since 2026-12-23.)
 - No death or theft notices by default (maybe a skill perk).
 - Sleepers get hungry slower. Better need warnings ("getting tired").
 - All food sources share one supply formula.
@@ -77,3 +77,21 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - After playing: dragging an item onto a blueprint is back as a second way to add it. Items onto items stays out.
 - After playing: item slots sit in a wooden tray, the same on the island and at the table, whose title card is gone.
 - After playing: the admin menu is smaller, with no hunger and no thirst as their own switches and sliders for slots and speed.
+
+## Where things stand (2026-12-24)
+**Built** means it is in the combined test version (PR 42; not all of it is on `main`). **Being built** means a chat is on it or it sits on its own branch. **Planned** means not built.
+
+| Decision | State |
+|---|---|
+| Crafting: B wheel, ground blueprints and a crafting table menu. Items are never dragged onto each other; dragging an item onto a blueprint is allowed. The wheel starts with fibre, flint axe and fishing rod. The stone axe is made at the table | built |
+| Big trees need two people. The trunk breaks above the roots | built |
+| Animals come in steps: chicken and crab, then boar, then parrot and monkey. [Plan](https://claude.ai/artifact/9r7Tarqu2dNLjzaZdJ5TjL) | chicken and crab built; boar, parrot, monkey planned |
+| Sector 1 plants and tall grass (PR 44). Fixed hiding places are on hold. [Plan](https://claude.ai/artifact/PySA1fq2guD1rPRjWT6g4i) | being built |
+| Bots, for testing and for filling the island; 4 on the online server at first. [Plan](https://claude.ai/artifact/QsXjHGd6iKGUkmTratye11) | being built |
+| Seeing sounds on screen (PR 45). [Plan](https://claude.ai/artifact/GviLXioh4sjiNZRmZwZvHo) | built, on its own branch |
+| Friendly play, in parts. [Plan](https://claude.ai/artifact/GviLXioh4sjiNZRmZwZvHo) | being built |
+| Night: sunrise 10, day 60, sunset 10, night 20 real minutes. [Plan](https://claude.ai/artifact/39x6af55nYknj2cG9HoNPM) | planned |
+| Eight skills in five prompts, started one at a time by Biscu. At most five slots: 2 at the start, two from levels, one from a worn leather bag. [Plan](https://claude.ai/artifact/P9AjGcHkstoM58PokgFwzX) | planned |
+| Weapons, shields and armour. [Proposal](https://claude.ai/artifact/QD5voMW3FmHYtkhHqLd78b), not approved yet | planned |
+| More items. [Proposal](https://claude.ai/artifact/3BDueWTMCpRJeyMMcnmWPt), Biscu is still reviewing it | planned |
+| Sound recordings | parked by Biscu |

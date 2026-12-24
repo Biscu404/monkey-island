@@ -1,3 +1,5 @@
+> Older research. Bots are now being built from the [bots plan](https://claude.ai/artifact/QsXjHGd6iKGUkmTratye11), which wins where they differ.
+
 # Monkey Island --- Bot Research & Implementation Planning
 
 **Purpose:** Research-only planning document for sharing with another AI

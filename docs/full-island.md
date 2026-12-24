@@ -38,4 +38,4 @@ Mountains, volcano, lake, sea and rivers block. Fords (320 wide) and bridges (14
 ## How it is made
 - `tools/trace_map.py` reads coast, ridges and beaches from the picture by colour; lake, rivers, forests, volcano, reef and trails are hand traced in `gen_island_map.py` (image pixels). `tools/gen_island_map.py` combines them with the site list and writes `scripts/map_data.gd` and `maps/walkable-map.png` (overview). Run `python tools/gen_island_map.py` (writes) or `--check` (only checks). Do not hand-edit map_data.gd.
 - `scripts/island_map.gd` scales the data, does collision (`walkable`, `move`), area names, and draws only what is near the screen (terrain baked per 12,288-unit chunk when first seen).
-- Protocol is now 6 and the save version 2: old servers and old saves do not match. Use the "Host a test island on this PC" button; the server is not redeployed in this step.
+- The save version is 2: saves from before the full-size island do not load. The protocol number is in `scripts/tune.gd`.
