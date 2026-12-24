@@ -44,6 +44,8 @@ var is_admin := false   # may change the island's time speed (T)
 var admins := []        # host only: names allowed to change the time speed (server/admins.txt)
 
 var S := {}             # the whole game state (host: authoritative, client: last snapshot)
+var _sums_of: Object = null
+var _sums := Vector2.ZERO
 var seen: Array = []    # the animals near this screen's survivor, as the host last sent them (animals.gd)
 var anims := {}         # animal id -> {draw, st, since}: smoothing and animation, presentation only
 var deck := {}          # square -> what is laid there (bridge.gd). Host: S.deck. Never in a snapshot
@@ -1132,11 +1134,19 @@ func food_limit(people := -1) -> float:
 	if people < 0:
 		people = supply_people()
 	var day := T.HUNGER_PER_DAY * (T.SUPPLY_PLAY_SHARE + (1.0 - T.SUPPLY_PLAY_SHARE) * T.OFFLINE_RATE)
-	var one_each := 0.0
-	for key in map.stocks:
-		if map.stocks[key].res != "water":
-			one_each += portion_food(key) * _least(key)
-	return maxf(T.SUPPLY_HOLD_DAYS * T.SUPPLY_SHARE * people * day, one_each)
+	return maxf(T.SUPPLY_HOLD_DAYS * T.SUPPLY_SHARE * people * day, _food_sums().x)
+
+
+## Food points over all food spots: x = with each at its least, y = as planned. They depend only on the island's
+## spots, and every spot asks for them on every step, so they are added up once per island.
+func _food_sums() -> Vector2:
+	if _sums_of != map:
+		_sums_of = map
+		_sums = Vector2.ZERO
+		for k in map.stocks:
+			if map.stocks[k].res != "water":
+				_sums += Vector2(portion_food(k) * _least(k), map.stocks[k].portions * portion_food(k))
+	return _sums
 
 
 ## Room a food spot always has: one portion, or two crabs at their rocks.
@@ -1152,12 +1162,8 @@ func stock_cap(key: String, limit := -1.0) -> float:
 		return full
 	if limit < 0.0:
 		limit = food_limit()
-	var one_each := 0.0
-	var planned := 0.0
-	for k in map.stocks:
-		if map.stocks[k].res != "water":
-			one_each += portion_food(k) * _least(k)
-			planned += map.stocks[k].portions * portion_food(k)
+	var one_each := _food_sums().x
+	var planned := _food_sums().y
 	var least := _least(key)
 	return least + (full - least) * clampf((limit - one_each) / (planned - one_each), 0.0, 1.0)
 
