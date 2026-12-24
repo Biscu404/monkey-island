@@ -291,6 +291,15 @@ static func table_finish(w, p: Dictionary, b: Dictionary, act: String, arg: Dict
 
 ## A half-made thing in a hand, a stash or on the ground is turned back into its parts, and the points come back.
 static func unmake_old(w) -> void:
+	# batch blueprints: what was put in comes back onto the ground, and the points that were not used up
+	for b in w.S.builds.duplicate():
+		if not b.has("quantity"):
+			continue
+		for part in b.get("stock", []):
+			w._drop_at(b.pos, part)
+		if w.points.has(b.owner):
+			w.points[b.owner] += int(b.get("paid", 0))
+		w.S.builds.erase(b)
 	for p in w.S.players.values():
 		for i in p.slots.size():
 			var half = p.slots[i]

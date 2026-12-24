@@ -383,6 +383,15 @@ func _old_saves() -> void:
 	w._on_cmd(1, "finish", 0)
 	_finish()
 	check(_ground_count("branch") == 2, "and calling off an old blueprint returns what it had counted")
+	# a batch blueprint from the other build: asks for many, holds what was put in
+	_reset()
+	w.points["Ann"] = 30
+	w.S.builds.append({"id": w.S.next_id, "kind": "pen", "pos": ann.pos, "owner": "Ann", "cost": {"branch": 21, "flint": 21}, "need": {"branch": 20, "flint": 21}, "paid": 5, "quantity": 21, "stock": [_item("branch")], "placed": w.S.time, "done": false, "fuel": 0.0, "out": false})
+	w.S.next_id += 1
+	w._save()
+	w.S = {}
+	w._load_or_new()
+	check(w.S.builds.is_empty() and _ground_count("branch") == 1 and _ground_count("flint") == 0 and w.points["Ann"] == 35, "a batch blueprint gives back only what was put in, and its points")
 
 
 # --- from nothing, in sector 1 ------------------------------------------------------
