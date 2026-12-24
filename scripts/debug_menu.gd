@@ -300,6 +300,7 @@ func _animal_rows(box: VBoxContainer) -> void:
 		_button(row, "Spawn", world._send_debug.bind("animal_add", kind))
 		_button(row, "Bring here", world._send_debug.bind("animal_here", kind))
 	_button(box, "Put all animals back home", world._send_debug.bind("animal_reset", null))
+	_button(box, "Parrots forget what they heard", world._send_debug.bind("parrots_forget", null))
 
 
 func _sounds_tab(box: VBoxContainer) -> void:

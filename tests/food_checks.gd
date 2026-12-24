@@ -144,12 +144,12 @@ func _supply() -> void:
 	w.S.players = saved
 
 
-## One portion at every spot (two crabs at their rocks): the least the island can hold.
+## One portion at every spot: the least the island can hold.
 func _floor() -> float:
 	var out := 0.0
 	for k in w.map.stocks:
 		if w.map.stocks[k].res != "water":
-			out += w.portion_food(k) * w._least(k)
+			out += w.portion_food(k)
 	return out
 
 

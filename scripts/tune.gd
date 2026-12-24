@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 31                # 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 32                # 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -88,7 +88,7 @@ const SUPPLY_SHARE := 1.1           # THE number: the island grows this much of 
 const SUPPLY_HOLD_DAYS := 1.5       # the spots together hold at most this many days of that growth
 const SUPPLY_PLAY_SHARE := 0.04     # guess of a survivor's time spent playing, only used to size what the spots hold
 const SUPPLY_FORGET_DAYS := 3.0     # game days: survivors who haven't played this long stop counting
-const PORTIONS := {"coconut": 2, "berries": 3, "fish": 1, "water": 1, "chicken": 1, "crab": 1}   # per planned palm, bush, fish, sip and animal
+const PORTIONS := {"coconut": 2, "berries": 3, "fish": 1, "water": 1}   # per planned palm, bush, fish and sip
 # --- Water spots: outside the food supply ------------------------------------
 const WATER_REFILL_HOURS := 6.0     # game hours for an empty spot to fill again
 const SPRING_SIP := 25.0            # thirst points per sip
@@ -148,6 +148,9 @@ const ITEMS := {
 	"cooked_crab": {"label": "Cooked crab", "food": 15.0, "water": 0.0, "spoil_days": 1.0},
 	"feather_white": {"label": "White feather", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"red_claw": {"label": "Red claw", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"feather_red": {"label": "Red feather", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"feather_blue": {"label": "Blue feather", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"head_band": {"label": "Head band", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"snips": {"label": "Snips", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"hook_rod": {"label": "Hook rod", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"pen_quill": {"label": "Quill pen", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
@@ -175,7 +178,7 @@ const ITEM_USE := {
 	"fishing_rod": "Fishing.",
 	"meat": "Food. Better cooked.", "cooked_meat": "A good meal.",
 	"crab": "Food, or a guard for your stash. Cook it on a campfire.", "cooked_crab": "A small meal. Leaves a claw.",
-	"feather_white": "A quill pen, or a lure for your rod.", "red_claw": "Snips, a hook rod or red ink.",
+	"feather_white": "A quill pen, a rod lure or a head band.", "feather_red": "A red head band.", "feather_blue": "A blue head band.", "head_band": "Press its number again to wear it.", "red_claw": "Snips, a hook rod or red ink.",
 	"snips": "Cuts ties fast, takes traps down silently.", "hook_rod": "Fishing, and it lasts.",
 	"pen_quill": "Draws on your map and signs, on half the ink.", "pen_red": "Draws in red on your map and signs.",
 }
@@ -317,12 +320,33 @@ const TIME_BREAK_SUPPORT := 40.0
 const BRIDGE_NOISE_RANGE := 1200.0
 
 # --- Animals (scripts/animals.gd). Every number here is a first guess ------------
-# Where flocks live, in the plan's units (times MAP_SCALE). Crabs live at the crab rocks listed below.
-const CHICKEN_HOMES := [["South Meadows", 10700, 12500], ["Berry Meadow edge", 9500, 11900]]
-const FLOCK_SIZE := 4
+# Where flocks live, in the plan's units (times MAP_SCALE). Crabs live at the crab rocks listed below and at
+# more beaches (CRAB_BEACHES). Animals are outside the food supply.
+const CHICKEN_HOMES := [["South Meadows", 10700, 12500], ["Berry Meadow edge", 9500, 11900], ["Big Berry Meadow", 8400, 11000],
+	["Grove edge", 8700, 13200], ["Crash Beach inland", 10300, 14100], ["East meadow", 12000, 11200], ["Lake side", 10900, 10200],
+	["Central Plain", 7600, 9700], ["West fields", 5400, 11200], ["Hook inland", 4700, 13500]]
+const FLOCK_SIZE := 6
 const CRAB_HOMES := ["Southwest hook", "South beach"]   # names of the "Crab rocks" places
-const CRABS_AT_HOME := 3
-const CRABS_LEAST := 2              # a place that is full never holds fewer than this
+const CRAB_BEACHES := [Vector2(8450, 14500), Vector2(9350, 14800), Vector2(11300, 14950), Vector2(6200, 15400),
+	Vector2(3350, 13900), Vector2(13250, 14350), Vector2(4100, 11050), Vector2(5750, 13750)]
+const CRABS_AT_HOME := 5
+const CRAB_BACK_DAYS := 0.5         # game days until a caught crab is replaced
+# parrots: colour, name, x, y
+const PARROT_HOMES := [["red", "Grove spring", 6990, 12390], ["red", "Grove east", 7700, 12800], ["red", "Big Berry Meadow", 8300, 11100],
+	["blue", "Crash Beach palms", 9182, 14588], ["blue", "East palms", 10900, 14700], ["blue", "Hook Bay palms", 5600, 14600]]
+const PARROTS_AT_HOME := 3
+const PARROT_TREE_RANGE := 350.0    # they sit in trees this close to their home
+const PARROT_PERCH_UP := 40.0       # how high in the tree they are drawn
+const PARROT_FLUSH := 260.0         # somebody walking this close sends them up
+const PARROT_UP_SECS := 4.0
+const PARROT_CIRCLE := 60.0
+const PARROT_REST_SECS := 60.0      # before they can be startled again
+const PARROT_EAR := 150.0           # how close you must be to be overheard, or to hear it back
+const PARROT_TALK_SECS := 3.0
+const PARROT_MEMORY_DAYS := 1.0
+const PARROT_FEATHER_DAYS := 0.5
+const PARROT_FEATHERS_WAITING := 2
+const SCREECH_RANGE := 1200.0
 const ANIMAL_STEP := 0.05          # seconds between an animal's moves
 const HOME_WAKE := 1500.0           # a home runs, and its animals are sent, when a waking player is this close
 const HOME_SLEEP := 1800.0          # and stops once everyone is this far
@@ -335,7 +359,9 @@ const BAIT_RANGE := 320.0
 const BAIT_EAT_SECS := 5.0
 const IDLE_EVERY := 4.0             # a calm animal may start an extra idle this often
 const IDLE_EXTRA_PERCENT := 45
-const IDLE_EXTRAS := {"chicken": ["preen", "shake", "happy_hop"], "crab": ["wave", "dance", "bubbles"]}   # rows of their sheets
+const IDLE_EXTRAS := {"chicken": ["preen", "shake", "happy_hop"], "crab": ["wave", "dance", "bubbles"], "parrot_red": ["look", "tilt", "preen", "fluff", "dance"], "parrot_blue": ["look", "tilt", "preen", "fluff", "dance"]}   # rows of their sheets
+const TIME_WEAR := 1.0              # putting on a head band
+const BAND_COLORS := {"white": Color("f0ead8"), "red": Color("c0392b"), "blue": Color("2e6fb5")}
 const CHICKEN_WALK := 35.0
 const CHICKEN_RUN := 175.0          # a survivor walks 130: chasing alone does not work
 const CHICKEN_ROAM := 140.0
@@ -411,6 +437,9 @@ const RECIPES := [
 	{"id": "rod_lure", "makes": "fishing_rod", "onto": "fishing_rod", "label": "Rod lure", "at": "ground", "parts": {"fishing_rod": 1, "feather_white": 1}},
 	{"id": "snips", "makes": "snips", "at": "ground", "parts": {"red_claw": 1, "fibre": 1}},
 	{"id": "hook_rod", "makes": "hook_rod", "at": "ground", "parts": {"fishing_rod": 1, "red_claw": 1}},
+	{"id": "band_white", "makes": "head_band", "color": "white", "at": "ground", "parts": {"feather_white": 1, "fibre": 1}},
+	{"id": "band_red", "makes": "head_band", "color": "red", "at": "ground", "parts": {"feather_red": 1, "fibre": 1}},
+	{"id": "band_blue", "makes": "head_band", "color": "blue", "at": "ground", "parts": {"feather_blue": 1, "fibre": 1}},
 	{"id": "pen_red", "makes": "pen_red", "at": "ground", "parts": {"pen": 1, "red_claw": 1}},
 	{"id": "rope", "makes": "rope", "at": "table", "parts": {"fibre": 2}},
 	{"id": "plank", "makes": "plank", "at": "table", "parts": {"log": 1}, "count": 2},
@@ -423,7 +452,7 @@ const WHEEL := [
 	{"name": "Fire", "ids": ["campfire", "fire_bow", "tinder_husk", "torch"]},
 	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "shell_alarm", "can_alarm"]},
 	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
-	{"name": "Animals", "ids": ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red"]},
+	{"name": "Animals", "ids": ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red", "band_white"]},
 ]
 const STARTERS := ["fibre", "flint_axe", "fishing_rod"]   # a new survivor sees these; the rest appear once one part has been held
 const ITEM_BLUEPRINT_GAP := 24.0    # how close a small thing's blueprint may lie to another one
@@ -685,6 +714,7 @@ const NOISE := {
 	"break": {"range": BREAK_NOISE_RANGE, "prio": 5, "again": 1.0, "per": "place", "loud": true, "shape": "plank", "color": Color("c9a46b")},
 	"snap": {"range": SNARE_SOUND, "prio": 6, "again": 0.5, "per": "place", "loud": true, "shape": "plank", "color": Color("e0d3b0")},
 	"yelp": {"range": YELP_RANGE, "prio": 6, "again": 0.5, "per": "maker", "loud": true, "shape": "talk", "color": Color("e0a08c")},
+	"screech": {"range": SCREECH_RANGE, "prio": 5, "again": 1.0, "per": "place", "loud": true, "shape": "talk", "color": Color("8fd07a")},
 	"talk": {"range": 600.0, "from": CHAT_RANGE, "prio": 4, "again": 0.5, "per": "maker", "loud": false, "shape": "talk", "color": Color("e9e0c6")},
 	"chop": {"range": CHOP_NOISE_RANGE, "prio": 3, "again": 0.3, "per": "place", "loud": true, "shape": "axe", "color": Color("a9bcc4")},
 	"step": {"range": 250.0, "prio": 1, "again": 1.0, "per": "maker", "loud": false, "shape": "step", "color": Color("c6ab8c")},

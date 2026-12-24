@@ -185,6 +185,8 @@ static func finish(w, p: Dictionary, b: Dictionary) -> void:
 	var out: Array = []
 	for n in int(r.get("count", 1)):
 		var it: Dictionary = w._new_item(r.makes)
+		if r.has("color"):
+			it["color"] = r.color
 		if T.ITEMS[r.makes].spoil_days > 0.0:
 			it.born = born   # cracking a coconut doesn't make it keep longer
 		out.append(it)

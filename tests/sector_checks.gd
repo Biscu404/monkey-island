@@ -128,7 +128,7 @@ func _supply() -> void:
 	var all_in: bool = m.usable.all(func(th): return m.inside(th.stand))
 	var keys: Array = m.stocks.keys()
 	keys.sort()
-	t.check(all_in and keys == ["berries:Big Berry Meadow", "chicken:Berry Meadow edge", "chicken:South Meadows", "coconut:Crash Beach", "coconut:Southwest hook", "crab:South beach", "crab:Southwest hook", "fish:Central Lake", "fish:Hook Bay", "fish:West river mouth",
+	t.check(all_in and keys == ["berries:Big Berry Meadow", "coconut:Crash Beach", "coconut:Southwest hook", "fish:Central Lake", "fish:Hook Bay", "fish:West river mouth",
 		"water:Central Lake", "water:Crash Beach rain pool", "water:Ford 1", "water:Grove spring"], "the sector's stocks: %s" % str(keys))
 	for p in w.S.players.values():
 		p.asleep = false
