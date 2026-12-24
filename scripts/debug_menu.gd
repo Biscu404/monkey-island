@@ -5,6 +5,7 @@ extends PanelContainer
 
 const T = preload("res://scripts/tune.gd")
 const Debug = preload("res://scripts/debug.gd")
+const BotMenu = preload("res://scripts/bots/menu.gd")
 
 const WIDTH := 292.0
 const HEIGHT := 440.0       # admin mode; it scrolls inside
@@ -79,6 +80,7 @@ func _ready() -> void:
 	_items_tab(_tab("Items"))
 	_world_tab(_tab("World"))
 	places_box = _tab("Places")
+	_sounds_tab(_tab("Sounds"))
 	foot = HBoxContainer.new()
 	box.add_child(foot)
 	_button(foot, "Turn all cheats off", func():
@@ -193,6 +195,11 @@ func _player_tab(box: VBoxContainer) -> void:
 		var row := _row(box, need[0])
 		_button(row, "Fill", world._send_debug.bind("need", [need[1], true]))
 		_button(row, "Empty", world._send_debug.bind("need", [need[1], false]))
+	_button(box, "Starve me (collapse)", world._send_debug.bind("starve"))
+	var dummy := _row(box, "Test survivor")
+	_button(dummy, "Starve it", world._send_debug.bind("dummy_starve"))
+	dummy_buttons["save"] = _button(dummy, "Saves you", world._send_debug.bind("dummy_mode", "save"))
+	dummy_buttons["save"].toggle_mode = true
 	var pts := _row(box, "Points")
 	points_buttons = [
 		_button(pts, "+%d (P)" % T.AP_TEST_GRANT, world._send_cmd.bind("ap_give", 0)),
@@ -229,6 +236,9 @@ func filter_items(text: String) -> void:
 
 
 func _world_tab(box: VBoxContainer) -> void:
+	var bot_menu := BotMenu.new()
+	bot_menu.world = world
+	box.add_child(bot_menu)
 	var l := Label.new()
 	l.text = "Time speed (T)"
 	box.add_child(l)
@@ -247,19 +257,25 @@ func _world_tab(box: VBoxContainer) -> void:
 	var spots := _row(box, "All spots")
 	_button(spots, "Refill", world._send_debug.bind("spots", true))
 	_button(spots, "Empty", world._send_debug.bind("spots", false))
-	_button(spots, "Regrow grass", world._send_debug.bind("grass", true))
 	var dummy := _row(box, "Test survivor")
 	_button(dummy, "Place", world._send_debug.bind("dummy", true))
 	_button(dummy, "Remove", world._send_debug.bind("dummy", false))
-	var modes := _row(box, "It does")
+	var doing := _row(box, "It does")
+	var modes := HFlowContainer.new()   # five choices don't fit on one line: they wrap
+	modes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	doing.add_child(modes)
 	for mode in T.DUMMY_MODES:
+		if mode == "save":
+			continue   # on the Player tab, next to "Starve me"
 		dummy_buttons[mode] = _button(modes, T.DUMMY_MODES[mode], world._send_debug.bind("dummy_mode", mode))
 		dummy_buttons[mode].toggle_mode = true
-	var trees := _row(box, "Trees")
-	_button(trees, "Regrow trees", world._send_debug.bind("regrow", null))
+	var regrow := _row(box, "Regrow")
+	_button(regrow, "Trees", world._send_debug.bind("regrow", null))
+	_button(regrow, "Grass", world._send_debug.bind("grass", true))
 	hurt_button = _switch(box, "Falling trees hurt", func(v): world._send_debug("tree_hurt", v))
 	_animal_rows(box)
 	info_button = _switch(box, "Show frame rate, position, spots, animals", func(v): world.dbg_info = v)
+	info_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not world.is_host:
 		return
 	reset_ask = _button(box, "Reset the test island...", func():
@@ -280,6 +296,15 @@ func _animal_rows(box: VBoxContainer) -> void:
 		_button(row, "Spawn", world._send_debug.bind("animal_add", kind))
 		_button(row, "Bring here", world._send_debug.bind("animal_here", kind))
 	_button(box, "Put all animals back home", world._send_debug.bind("animal_reset", null))
+
+
+func _sounds_tab(box: VBoxContainer) -> void:
+	_button(box, "Ten at once", world._send_debug.bind("noise", ["ten", 0]))
+	for kind in T.NOISE:
+		var row := _row(box, kind.capitalize())
+		for way in [["Left", 8], ["Right", 0], ["Up", 12], ["Down", 4], ["Here", -1]]:
+			_button(row, way[0], world._send_debug.bind("noise", [kind, way[1]]))
+		row.get_child(0).custom_minimum_size.x = 44
 
 
 func _unask() -> void:

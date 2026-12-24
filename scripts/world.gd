@@ -24,10 +24,15 @@ const TallGrass = preload("res://scripts/tall_grass.gd")
 const Drawing = preload("res://scripts/drawing.gd")
 const Bridge = preload("res://scripts/bridge.gd")
 const Traps = preload("res://scripts/traps.gd")
+const Sounds = preload("res://scripts/noise.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 const Animals = preload("res://scripts/animals.gd")
+const Pose = preload("res://scripts/pose.gd")
+const FALL_SECS := 0.4   # the knocked-down animation, drawing only
 const Felling = preload("res://scripts/felling.gd")
 const FallView = preload("res://scripts/fall_view.gd")
+const Bots = preload("res://scripts/bots/bots.gd")
+const BotPanel = preload("res://scripts/bots/panel.gd")
 
 const SAVE_PATH := "user://island.save"
 const SAVE_PATHS := {"big": SAVE_PATH, "small": "user://test_island.save", "sector1": "user://sector1.save"}   # each island keeps its own save
@@ -45,6 +50,8 @@ var my_name := ""
 var bot := false
 var is_admin := false   # may change the island's time speed (T)
 var admins := []        # host only: names allowed to change the time speed (server/admins.txt)
+var bots                # host only: the computer survivors (scripts/bots/bots.gd), null until there are any
+var bots_wanted := 0    # --bots N
 
 var S := {}             # the whole game state (host: authoritative, client: last snapshot)
 var _sums_of: Object = null
@@ -69,7 +76,11 @@ var ap_choice := {}     # host only: {on, hours} picked in the menu, empty = kee
 var disp := {}          # name -> smoothed draw position
 var walk := {}          # name -> walk animation phase
 var grass_view := {}    # square -> burning: what this PC knows of burnt tall grass
+var fell := {}          # name -> when this screen saw them go down
+var stood := {}         # name -> when they were last drawn on their feet
 var bubbles := {}       # name -> {text, until}
+var sounds: Node         # who hears what, and the marks on screen (noise.gd)
+var near_fx: Array = []  # client: markers sent only to me, waiting to be shown
 var toasts := []        # [{text, until}]
 var map                 # the island: where you can walk, what places are called, how they are drawn (scripts/island_map.gd)
 var clock := 0.0
@@ -177,6 +188,10 @@ func _ready() -> void:
 	drawing.w = self
 	drawing.name = "Drawing"
 	add_child(drawing)
+	sounds = Sounds.new()
+	sounds.w = self
+	sounds.name = "Sounds"
+	add_child(sounds)
 	map = IslandMap.get_map(island_id)
 	if dedicated:
 		_load_or_new()
@@ -185,6 +200,8 @@ func _ready() -> void:
 			S.speed = float(get_meta("speed_override"))
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 		print("[mi] island day %d, time speed x%d, %d survivors on file" % [int(S.time / T.DAY) + 1, int(S.speed), S.players.size()])
+		if bots_wanted > 0:
+			Bots.start_from_line(self, bots_wanted)
 		return
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	map.build_overview()
@@ -281,6 +298,8 @@ func _ready() -> void:
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 		my_name = _join_player(1, wanted_name)
 		print("[mi] hosting as ", my_name)
+		if bots_wanted > 0:
+			Bots.start_from_line(self, bots_wanted)
 	else:
 		multiplayer.connected_to_server.connect(_on_connected)
 		multiplayer.connection_failed.connect(_on_connection_failed)
@@ -441,6 +460,8 @@ func deck_packed() -> PackedInt32Array:
 
 
 func _send_deck(c: Vector2i, kind: int) -> void:
+	if bots != null:
+		bots.terrain_changed(Bridge.centre(c))
 	if is_inside_tree() and multiplayer.get_peers().size() > 0:
 		cl_deck_change.rpc(c, kind)
 
@@ -555,6 +576,8 @@ func snapshot() -> PackedByteArray:
 	out.erase("cut")
 	out.erase("big")
 	out.erase("burnt")
+	if out.has("fx"):
+		out.fx = out.fx.filter(func(f): return not f.kind in T.LOCAL_FX)
 	return var_to_bytes(out).compress(FileAccess.COMPRESSION_DEFLATE)
 
 
@@ -693,7 +716,10 @@ func _on_debug(peer: int, what: String, arg: Variant) -> void:
 			Debug.set_mode(self, p, arg)
 		return
 	if _may_cheat(p, peer, refusal):
-		Debug.run(self, p, what, arg)
+		if what == "bots" or what == "bot_panel":
+			Bots.from_menu(self, p, peer, what, arg)
+		else:
+			Debug.run(self, p, what, arg)
 
 
 # =====================================================================
@@ -775,9 +801,21 @@ func _fresh_island() -> void:
 	_index_walls()
 
 
+## A save this build can't read is moved out of the way: the new island would be written over it within a minute.
+func _keep_unreadable() -> void:
+	var real := ProjectSettings.globalize_path(save_path)
+	var aside := real + ".unreadable"
+	if FileAccess.file_exists(aside):   # never over an earlier one
+		aside += "-%d" % int(Time.get_unix_time_from_system())
+	var err := DirAccess.rename_absolute(real, aside)
+	print("[mi] couldn't read the island save, kept it as %s (%s)" % [aside, error_string(err)])
+
+
 func _load_save() -> void:
 	var v = str_to_var(FileAccess.get_file_as_string(save_path))
-	if v is Dictionary and v.get("version", 0) == T.SAVE_VERSION:
+	if not (v is Dictionary and v.get("version", 0) == T.SAVE_VERSION):
+		_keep_unreadable()
+	else:
 		S = v
 		S["fx"] = []
 		_rename_old_items()
@@ -875,6 +913,8 @@ func _save() -> void:
 	out["keys"] = keys
 	out["points"] = points
 	out["pics"] = drawing.to_save()
+	if bots != null:
+		bots.leave_out_of(out)
 	var real := ProjectSettings.globalize_path(save_path)
 	DirAccess.make_dir_recursive_absolute(real.get_base_dir())
 	var f := FileAccess.open(real + ".tmp", FileAccess.WRITE)
@@ -1011,7 +1051,7 @@ func _player_of(peer: int) -> Dictionary:
 
 
 func _tell(p: Dictionary, msg: String) -> void:
-	if p.asleep or p.peer == 0:
+	if p.asleep or p.peer <= 0:   # 0: nobody there. Below 0: a bot (an rpc_id of -n would reach everyone else)
 		return
 	if p.peer == 1:
 		_toast(msg)
@@ -1129,12 +1169,16 @@ func _refill_in() -> String:
 func _simulate(dt: float) -> void:
 	var gdt: float = 0.0 if S.get("paused", false) else dt * S.speed
 	S.time += gdt
+	sounds.tick(dt)
 	_advance_points(gdt)   # refills follow the time speed, like everything else
+	if bots != null and gdt > 0.0:
+		bots.step(dt)
 	for p in S.players.values():
 		var was: Vector2 = p.pos
 		_tick_player(p, dt, gdt)
 		if p.pos != was:
-			Traps.walked(self, was, p.pos)
+			sounds.stepped(p)
+			Traps.walked(self, was, p.pos, p)
 			if S.players.has(p.name):
 				Animals.walked(self, p, was, p.pos)
 	for f in S.fx:
@@ -1172,10 +1216,11 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		p.calm_t += dt
 		if p.calm_t >= T.BLEED_CALM:
 			p.downs = 0
-	if p.down:   # bleeding out keeps ticking even if the player left (no escaping by logging off)
+	p.hand = maxf(0.0, p.hand - dt)
+	if p.down:   # the time to be saved keeps ticking even if the player left (no escaping by logging off)
 		p.down_t += dt
 		if p.down_t >= bleed_time(p):
-			_die(p, "bled out")
+			_die(p, "hunger and thirst" if starving(p) else "bled out")
 			return
 	Traps.tick(self, p, dt)
 	var snared := float(p.get("snared", 0.0))
@@ -1234,7 +1279,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 	elif p.hunger > T.REGEN_ABOVE and p.thirst > T.REGEN_ABOVE:
 		p.hp = minf(100.0, p.hp + T.REGEN_HP_PER_DAY / T.DAY * gdt)
 	if p.hp <= 0:
-		_die(p, "hunger and thirst")
+		_collapse(p)
 
 
 func _grow(gdt: float) -> void:
@@ -1516,7 +1561,7 @@ func _die(p: Dictionary, cause: String) -> void:
 	if p.get("dummy", false):
 		S.players.erase(p.name)
 		return
-	S.corpses.append({"id": S.next_id, "name": p.name, "pos": p.pos, "color": p.color, "died": S.time})
+	S.corpses.append({"id": S.next_id, "name": p.name, "pos": p.pos, "color": p.color, "died": S.time, "bot": p.get("bot", false)})
 	S.next_id += 1
 	var peer: int = p.peer
 	var msg := "You died: %s. Your skills are gone for good. Press Play to start a new survivor." % cause
@@ -1525,7 +1570,7 @@ func _die(p: Dictionary, cause: String) -> void:
 		peer_names.erase(peer)
 		if peer == 1 and not dedicated:
 			leave.emit.call_deferred(msg)
-		else:
+		elif peer > 0:
 			cl_died.rpc_id(peer, msg)
 	# the next survivor with this name keeps a small part of the skills (the pain, not the wipe)
 	var kept := {}
@@ -1541,6 +1586,8 @@ func _die(p: Dictionary, cause: String) -> void:
 	points[p.name] = maxi(int(points.get(p.name, 0)), T.AP_AFTER_DEATH)
 	respawn_at[p.name] = Time.get_ticks_msec() + int(T.RESPAWN_COOLDOWN * 1000.0)
 	S.players.erase(p.name)   # keys[p.name] stays, so only the same player can reuse the name
+	if bots != null:
+		bots.died(p.name, cause)
 	_tell_all("%s died (%s)." % [p.name, cause])
 	print("[mi] ", p.name, " died: ", cause)
 
@@ -1769,7 +1816,12 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 	var p := _player_of(peer)
 	if p.is_empty() or p.asleep:
 		return
-	if p.down or Traps.tied(p):
+	if p.down:
+		if cmd == "revive":
+			_call_help(p)
+		if cmd != "slot" or not starving(p):   # someone who collapsed can still eat what they carry
+			return
+	if Traps.tied(p):
 		return
 	if p.cs != "" and cmd not in ["strike_down", "strike_up", "guard_down", "guard_up", "step", "slot", "speed", "tp", "ap_give", "ap_zero"]:
 		return   # busy fighting
@@ -1815,6 +1867,11 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					_start(p, "break", secs if b.done else T.TIME_ADD, "Breaking" if b.done else "Removing", {"id": b.id} if not b.has("cell") else {"id": -1, "cell": b.cell})
 				else:
 					_tell(p, "Nobody downed within reach.")
+			elif cmd == "revive" and starving(q):
+				if _sel(p) < 0 or not _usable(p.slots[_sel(p)]):
+					_tell(p, "Hold food or water to save %s." % q.name)
+					return
+				_start(p, "revive", T.REVIVE_TIME, "Feeding %s" % q.name, {"name": q.name, "slot": _sel(p)})
 			elif cmd == "revive":
 				_start(p, "revive", T.REVIVE_TIME, "Reviving %s" % q.name, {"name": q.name})
 			else:
@@ -1837,7 +1894,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			if not _usable(it):
 				p.sel = -1
 			elif p.cs == "":
-				_start(p, "eat", T.TIME_EAT, "Drinking" if _is_drink(it) else "Eating", {"slot": arg})
+				_start(p, "eat", T.TIME_EAT, "Drinking" if _is_drink(it) else "Eating", {"slot": arg, "item": it})
 		"add_to":   # an item dragged onto a blueprint: build * 100 + slot
 			if arg is int and arg >= 0:
 				_add_to(p, arg / 100, arg % 100)
@@ -1867,7 +1924,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			match t.kind:
 				"downed":
 					var q: Dictionary = S.players.get(t.name, {})
-					if not q.is_empty() and q.down and _held_type(p) == "rope":
+					if not q.is_empty() and q.down and not starving(q) and _held_type(p) == "rope":
 						_start(p, "tie", T.TIME_TIE, "Tying %s up" % t.name, {"name": t.name, "slot": _sel(p)})
 					elif _free_slot(p) < 0:
 						_tell(p, "Your hands are full! (%d slots) Eat something, drop (Q) or store (R)." % p.slots.size())
@@ -2434,6 +2491,8 @@ func _index_walls() -> void:
 	for b in S.builds:
 		if _is_wall(b.kind) and b.done:
 			map.walls[Vector2i((b.pos / T.WALL_SIZE).floor())] = true
+	if bots != null:
+		bots.walls_changed()
 
 
 ## What X would break: a campfire or wall within reach, or your own unfinished blueprint.
@@ -2516,13 +2575,9 @@ func _break_noise(p: Dictionary, dt: float) -> bool:
 		p.act = ""
 		_tell(p, "Someone is standing on it.")
 		return false
-	if p.act_t == 0.0:
-		var far := T.BRIDGE_NOISE_RANGE if b.has("cell") else T.BREAK_NOISE_RANGE
-		for q in S.players.values():
-			if q.name != p.name and q.pos.distance_to(b.pos) <= far:
-				_tell(q, "You hear something being broken nearby...")
 	if int(p.act_t / T.BREAK_NOISE_EVERY) != int((p.act_t - dt) / T.BREAK_NOISE_EVERY) or p.act_t == 0.0:
 		_fx("crack", b.pos)
+		noise("bridge" if b.has("cell") else "break", b.pos, p)
 	return true
 
 
@@ -2671,6 +2726,8 @@ func _finish(p: Dictionary) -> void:
 			_emptied(p, t.slot)
 			_tell(p, "You gave %s %s." % [q.name, _a(it.type)])
 			_tell(q, "%s gave you %s." % [p.name, _a(it.type)])
+			if bots != null:
+				bots.event("given", p.name, q.name)
 			print("[mi] give %s -> %s %s" % [p.name, q.name, it.type])
 		"bag":
 			var bag: String = map.thing("bag", t.id).name
@@ -2721,7 +2778,12 @@ func _finish(p: Dictionary) -> void:
 			p.slots[i] = null
 			_emptied(p, i)
 		"eat":
+			if t.has("item") and not is_same(p.slots[t.slot], t.item):
+				return   # it left your hand mid-meal: whatever is in that slot now is not your food
+			var had: bool = _usable(p.slots[t.slot])   # robbed mid-bite, there is nothing left to stand up on
 			Fire.consume(self, p, t.slot)
+			if had and starving(p):
+				_stand(p)
 		"rob", "revive", "finish":
 			_finish_downed(p, kind, t, slot)
 	if ap_cost(kind) > 0 and not Debug.on(p, "ap"):   # reached only if it happened: an interrupted or failed action costs nothing
@@ -2772,6 +2834,7 @@ func _combat_defaults() -> Dictionary:
 		"buf": "", "buf_t": 0.0,
 		"sel": 0, "swing_item": "",
 		"down": false, "down_t": 0.0, "down_by": "", "downs": 0, "bleed": T.BLEED_OUT[0], "calm_t": 0.0,
+		"down_cause": "", "starve_downs": 0, "starve_at": 0.0, "hand": 0.0,   # "starving", its own count, and the raised hand
 		"want_aim": Vector2.ZERO,
 	}
 
@@ -2861,6 +2924,15 @@ func _spend(p: Dictionary, amount: float) -> void:
 func _fx(kind: String, pos: Vector2, n := 0) -> void:
 	S.fx.append({"id": S.next_id, "kind": kind, "pos": pos, "n": n, "ttl": T.FX_TTL})
 	S.next_id += 1
+	if kind in T.LOCAL_FX:
+		sounds.show_fx(S.fx[-1])
+	if bots != null:
+		bots.noise(kind, pos)
+
+
+## Somebody, or something, made a sound here. Those who can hear it see it.
+func noise(kind: String, pos: Vector2, maker := {}, skip: Array = []) -> void:
+	sounds.make(kind, pos, maker, skip)
 
 
 func _tick_combat(p: Dictionary, dt: float) -> void:
@@ -3011,6 +3083,7 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
 	if t.cs == "step" and t.cs_t < T.STEP_IFRAMES:
 		_fx("dodge", spot)
 		return
+	noise("fight", spot, a, [t.name])   # the two in it need no telling
 	var facing: float = t.aim.dot(dir)
 	if t.cs == "guard" and absf(t.aim.angle_to(dir)) <= deg_to_rad(guard_arc(t)) * 0.5:
 		if not heavy and t.guard_t <= T.PARRY_WINDOW:
@@ -3049,30 +3122,81 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
 		t.want_strike = false
 		t.buf = ""
 	_fx("back" if behind else ("heavy" if heavy else "hit"), spot, int(round(amount)))
+	if bots != null:
+		bots.event("hit", a.name, t.name)
 	if t.hp <= 0.0:
 		_down(t, a)
 
 
 ## 0 HP in a fight: downed, not dead. Anyone can rob, revive or finish them off; they bleed out if nobody does.
 func _down(t: Dictionary, a: Dictionary) -> void:
-	t.hp = 0.0
-	t.down = true
-	t.down_t = 0.0
-	t.down_by = a.name
+	_knock(t, a.name)
+	t.down_cause = ""
 	t.bleed = T.BLEED_OUT[mini(t.downs, T.BLEED_OUT.size() - 1)]
 	t.downs += 1
 	t.calm_t = 0.0
+	_fx("down", t.pos)
+	_tell(t, "You're down! Bleeding out in %d s unless someone helps you." % int(bleed_time(t)))
+	_tell(a, "You knocked %s down. [E] rob  [C] revive  [X] finish off" % t.name)
+	_tell_near(t, "%s was knocked down by %s." % [t.name, a.name])
+	if bots != null:
+		bots.event("downed", a.name, t.name)
+	print("[mi] down %s by %s" % [t.name, a.name])
+
+
+func _knock(t: Dictionary, by: String) -> void:
+	t.hp = 0.0
+	t.down = true
+	t.down_t = 0.0
+	t.down_by = by
+	t.hand = 0.0
 	t.cs = ""
 	t.act = ""
 	t.want_strike = false
 	t.want_guard = false
 	t.buf = ""
 	t.input = Vector2.ZERO
-	_fx("down", t.pos)
-	_tell(t, "You're down! Bleeding out in %d s unless someone helps you." % int(bleed_time(t)))
-	_tell(a, "You knocked %s down. [E] rob  [C] revive  [X] finish off" % t.name)
-	_tell_near(t, "%s was knocked down by %s." % [t.name, a.name])
-	print("[mi] down %s by %s" % [t.name, a.name])
+
+
+static func starving(p: Dictionary) -> bool:
+	return p.get("down", false) and p.get("down_cause", "") == "starving"
+
+
+## Hunger or thirst took the last of your health: down, not dead, and quicker to die each time in one game day.
+func _collapse(p: Dictionary) -> void:
+	if S.time - p.starve_at > T.STARVE_DOWN_RESET:
+		p.starve_downs = 0
+	_knock(p, "")
+	p.tied = 0.0   # no rope holds someone who has collapsed, and it would stop them being fed
+	p.down_cause = "starving"
+	p.bleed = T.STARVE_DOWN[mini(p.starve_downs, T.STARVE_DOWN.size() - 1)]
+	p.starve_downs += 1
+	p.starve_at = S.time
+	_fx("down", p.pos)
+	_tell(p, "You collapsed. %d s to eat or drink something." % int(p.bleed))
+	_tell_near(p, "%s collapsed." % p.name)
+	print("[mi] collapse %s" % p.name)
+
+
+## Back on your feet after collapsing: a little health, and a little in both bars.
+func _stand(p: Dictionary) -> void:
+	p.down = false
+	p.down_cause = ""
+	p.hand = 0.0
+	p.act = ""
+	p.cs = ""
+	p.hp = T.STARVE_SAVE_HP
+	p.hunger = maxf(p.hunger, T.STARVE_SAVE_NEED)
+	p.thirst = maxf(p.thirst, T.STARVE_SAVE_NEED)
+	p.stam = T.STAM_MAX * T.REVIVE_STAM_FRAC
+
+
+## C while down: a sound others can hear and follow, and a hand in the air. No name goes with it.
+func _call_help(p: Dictionary) -> void:
+	if p.hand > 0.0:
+		return
+	p.hand = T.NOISE.help.again
+	noise("help", p.pos, p)
 
 
 ## The closest downed survivor (not you) you could rob, revive or finish off.
@@ -3104,15 +3228,34 @@ func _finish_downed(p: Dictionary, kind: String, t: Dictionary, slot: int) -> vo
 			else:
 				p.slots[slot] = q.slots[i]
 				q.slots[i] = null
+				if bots != null:
+					bots.event("robbed", p.name, q.name)
 				print("[mi] rob %s took from downed %s" % [p.name, q.name])
 		"revive":
+			if starving(q):
+				var i: int = t.get("slot", -1)
+				if i < 0 or i >= p.slots.size() or i != _sel(p) or not _usable(p.slots[i]):
+					_tell(p, "Keep the food or water in your hand.")
+					return
+				Fire.consume(self, p, i, q)
+				_stand(q)
+				_tell(q, "%s saved you." % p.name)
+				_tell(p, "You saved %s." % q.name)
+				if bots != null:
+					bots.event("revived", p.name, q.name)
+				print("[mi] saved %s by %s" % [q.name, p.name])
+				return
 			q.down = false
+			q.down_cause = ""
+			q.hand = 0.0
 			q.hp = T.REVIVE_HP
 			q.stam = T.STAM_MAX * T.REVIVE_STAM_FRAC
 			q.cs = ""
 			q.calm_t = 0.0
 			_tell(q, "%s revived you." % p.name)
 			_tell(p, "You revived %s." % q.name)
+			if bots != null:
+				bots.event("revived", p.name, q.name)
 			print("[mi] revive %s by %s" % [q.name, p.name])
 		"finish":
 			_tell(p, "You finished off %s." % q.name)
@@ -3126,12 +3269,13 @@ func _on_chat(peer: int, msg: String) -> void:
 		return
 	print("[mi] chat ", p.name, ": ", msg)
 	for q in S.players.values():
-		if q.asleep or q.peer == 0 or p.pos.distance_to(q.pos) > T.CHAT_RANGE:
+		if q.asleep or q.peer <= 0 or p.pos.distance_to(q.pos) > T.CHAT_RANGE:
 			continue
 		if q.peer == 1:
 			_bubble(p.name, msg)
 		else:
 			cl_bubble.rpc_id(q.peer, p.name, msg)
+	noise("talk", p.pos, p)   # further off: only that someone spoke
 
 
 # =====================================================================
@@ -3650,7 +3794,7 @@ func _process(dt: float) -> void:
 		line_from = Vector2.INF
 	_animate_slots(dt)
 	var self_now: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
-	if not self_now.is_empty() and (self_now.cs != "" or self_now.hurt > 0.0 or self_now.down):
+	if not self_now.is_empty() and (self_now.cs != "" or self_now.hurt > 0.0 or self_now.down) and not starving(self_now):
 		fight_until = clock + T.FIGHT_LINE_SECS
 	if fps_test > 0.0:
 		_fps_tick()
@@ -3780,7 +3924,9 @@ func _stash_area(st: Dictionary) -> Rect2:
 func _collect_fx() -> void:
 	if S.is_empty() or not S.has("fx"):
 		return
-	for f in S.fx:
+	var mine := near_fx
+	near_fx = []
+	for f in S.fx + mine:
 		if fx_seen.has(f.id):
 			continue
 		fx_seen[f.id] = true
@@ -4010,8 +4156,12 @@ func _draw() -> void:
 				if th[2] == my_name and map.decor.grass.hides(my_name, at, clock):
 					_local(Vector2.ZERO)
 					continue   # drawn faded over the grass by hidden_node
-				Art.survivor(self, Vector2.ZERO, p.color, p.face, p.asleep or p.down or tied, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied)
-				_draw_combat(p, Vector2.ZERO)
+				var pose := _pose(th[2], p, moving, tied)
+				var lying: bool = p.asleep or tied or p.down and pose.is_empty()
+				Art.survivor(self, Vector2.ZERO, p.color, p.face, lying, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied, pose)
+				_draw_combat(p, Vector2.ZERO, pose)
+				if p.down and p.get("hand", 0.0) > 0.0:
+					Art.raised_hand(self, Vector2.ZERO, p.color, clock)
 				# a burning torch in the other slot shows too (the selected one is drawn in the hand)
 				if _fight_item(p) != "torch_lit" and p.slots.any(func(it): return it != null and it.type == "torch_lit"):
 					Art.item(self, Vector2(-14.0 * p.face, -20), "torch_lit", 1.0)
@@ -4035,7 +4185,9 @@ func _draw_own_hidden() -> void:
 	var at: Vector2 = disp.get(my_name, p.pos)
 	if map.decor.grass.hides(my_name, at, clock):
 		hidden_node.draw_set_transform(at)
-		Art.survivor(hidden_node, Vector2.ZERO, p.color, p.face, p.asleep or p.down, p.hurt, walk.get(my_name, 0.0), false, 0.0, clock, false, p.down)
+		var tied := Traps.tied(p)
+		var pose := _pose(my_name, p, false, tied)   # eating or working in the grass still moves
+		Art.survivor(hidden_node, Vector2.ZERO, p.color, p.face, p.asleep or tied or p.down and pose.is_empty(), p.hurt, walk.get(my_name, 0.0), false, 0.0, clock, false, p.down or tied, tied, pose)
 
 
 ## Is my survivor behind the crown of something tall standing at `at`? Then it is drawn faint.
@@ -4313,13 +4465,36 @@ func _draw_fish_spot(at: Vector2) -> void:
 	draw_texture_rect_region(Art.FISH_SPOT, Rect2((at - Vector2(48, 24)).round(), Vector2(96, 48)), Rect2(f * 48, 0, 48, 24))
 
 
+## What a survivor's body is doing on this screen (pose.gd), or {} while lying down.
+func _pose(nm: String, p: Dictionary, moving: bool, tied: bool) -> Dictionary:
+	if not p.down:
+		fell.erase(nm)
+		stood[nm] = clock
+	elif not fell.has(nm):   # seen going down: play the fall (not for someone already down when they come into view)
+		fell[nm] = clock if clock - stood.get(nm, -9.0) < 0.25 else -9.0
+	if p.asleep or tied:
+		return {}
+	var fall := -1.0
+	if p.down:
+		var k: float = (clock - fell[nm]) / FALL_SECS
+		if k >= 1.0:
+			return {}
+		fall = k
+	var frame := int(fmod(walk.get(nm, 0.0) / 4.0, 4.0)) if moving else 0
+	return Pose.of(p, moving, frame, clock, _fight_item(p) != "", fall)
+
+
 ## Placeholder combat visuals everyone sees: the wind-up wedge, the guard shield, the step streak.
-func _draw_combat(p: Dictionary, at: Vector2) -> void:
+func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 	if p.asleep or p.down:
 		return
 	var held := _fight_item(p)   # everyone sees what you have in your hand
 	if held != "":
-		Art.item(self, at + Vector2(14.0 * p.face, -12), held, 1.0)
+		var spot := Vector2(14.0 * p.face, -12)
+		if not pose.is_empty():   # in the hand, wherever the pose has it
+			var h: Vector2i = Pose.hand(pose)
+			spot = Vector2((h.x * 2.0 - 11.0) * p.face, h.y * 2.0 - 33.0)
+		Art.item(self, at + spot, held, 0.65 if p.act == "eat" else 1.0)
 	var c := at + Vector2(0, -18)
 	var aim: Vector2 = p.aim
 	var a0 := aim.angle()
@@ -4411,22 +4586,26 @@ func _draw_overlay() -> void:
 		# drawn around the head (see _local): far from (0, 0) the bubble and bar shapes would fail to triangulate
 		ci.draw_set_transform(disp.get(nm, p.pos) + Vector2(0, -40))
 		var head := Vector2.ZERO
-		Art.text(ci, head, nm + (" (asleep)" if p.asleep else "") + (" (DOWN)" if p.down else "") + (" (tied up)" if Traps.tied(p) else ""), 10, Color("ff8a80") if p.down else Color.WHITE)
+		var label: String = nm + (" (asleep)" if p.asleep else "") + (" (DOWN)" if p.down else "") + (" (tied up)" if Traps.tied(p) else "")
+		Art.text(ci, head, label, 10, Color("ff8a80") if p.down else Color.WHITE)
+		if p.get("bot", false):
+			BotPanel.mark(ci, head, label)
 		if p.down:
 			var bw := 40.0
 			var br := Rect2(head + Vector2(-bw / 2, -22), Vector2(bw, 6))
 			Art.round_rect(ci, br.grow(1.5), Color(0, 0, 0, 0.5), 4)
-			Art.round_rect(ci, Rect2(br.position, Vector2(bw * clampf(1.0 - p.down_t / bleed_time(p), 0, 1), 6)), Color("ff3b30"), 3)
-			Art.text(ci, head + Vector2(0, -26), "bleeding out", 9, Color("ffb4ab"))
+			Art.round_rect(ci, Rect2(br.position, Vector2(bw * clampf(1.0 - p.down_t / bleed_time(p), 0, 1), 6)), Color("e8943a") if starving(p) else Color("ff3b30"), 3)
+			Art.text(ci, head + Vector2(0, -26), "starving" if starving(p) else "bleeding out", 9, Color("ffd9a8") if starving(p) else Color("ffb4ab"))
 		if p.act != "":
 			var w := 40.0
-			var r := Rect2(head + Vector2(-w / 2, -22), Vector2(w, 6))
+			var r := Rect2(head + Vector2(-w / 2, -44 if p.down else -22), Vector2(w, 6))   # above the bar of the time left
 			Art.round_rect(ci, r.grow(1.5), Color(0, 0, 0, 0.5), 4)
 			Art.round_rect(ci, Rect2(r.position, Vector2(w * clampf(p.act_t / p.act_len, 0, 1), 6)), Color("ffd166"), 3)
-			Art.text(ci, head + Vector2(0, -26), p.act_label + "...", 9, Color("fff3c4"))
+			Art.text(ci, head + Vector2(0, -48 if p.down else -26), p.act_label + "...", 9, Color("fff3c4"))
 		if bubbles.has(nm) and bubbles[nm].until > clock:
 			Art.bubble(ci, head + Vector2(0, -12 - (26 if p.act != "" else 0)), bubbles[nm].text)
 		ci.draw_set_transform(Vector2.ZERO)
+	sounds.draw_world(ci, cam.get_screen_center_position(), hud.size / 2.0, cam.zoom.x)
 
 
 ## Text on its own dark backing, so it stays readable over anything behind it. `at` is the text's baseline.
@@ -4585,6 +4764,9 @@ func _target_hint(me: Dictionary) -> String:
 			var q: Dictionary = S.players[t.name]
 			if Traps.tied(q):
 				return "E: rob · C: cut loose"
+			if starving(q):
+				var can: bool = _sel(me) >= 0 and _usable(me.slots[_sel(me)])
+				return "E: rob · C: %s · X: finish off" % ("feed" if can else "needs food or water")
 			if _held_type(me) == "rope":
 				return "E: tie up · C: revive · X: finish off"
 			return "E: rob · C: revive · X: finish off"
@@ -4770,8 +4952,15 @@ func _draw_hud_now() -> void:
 		return
 
 	if me.down:
-		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3), "YOU'RE DOWN", 34, Color("ff5d73"), Color(0, 0, 0, 0.6))
-		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3 + 30), "Bleeding out in %d s. Someone can revive you, rob you or finish you off." % maxi(0, int(ceil(bleed_time(me) - me.down_t))), 16, Color.WHITE, Color(0, 0, 0, 0.6))
+		var left := maxi(0, int(ceil(bleed_time(me) - me.down_t)))
+		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3), "STARVING" if starving(me) else "YOU'RE DOWN", 34, Color("e8943a") if starving(me) else Color("ff5d73"), Color(0, 0, 0, 0.6))
+		var line := ("%d s left" if starving(me) else "Bleeding out in %d s") % left + " · C: call for help"
+		if starving(me):
+			for i in me.slots.size():
+				if _usable(me.slots[i]):   # one press if it is already the selected slot
+					line += " · %d%s: %s" % [i + 1, "" if _sel(me) == i else " twice", "drink" if _is_drink(me.slots[i]) else "eat"]
+					break
+		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3 + 30), line, 16, Color.WHITE, Color(0, 0, 0, 0.6))
 
 	if Traps.tied(me):
 		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3), "TIED UP", 34, Color("ffd884"), Color(0, 0, 0, 0.6))
@@ -4906,7 +5095,19 @@ func _draw_hud_now() -> void:
 		Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.55), 10)
 		for i in lines.size():
 			hud.draw_string(ThemeDB.fallback_font, r.position + Vector2(14, 24 + i * 19), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
-	_draw_smoke(size)   # last, so no panel hides it
+	_draw_smoke(size)   # late, so no panel hides it
+	sounds.draw_edge(hud, size, cam.get_screen_center_position(), cam.zoom.x, _hud_boxes(size))
+
+
+## The parts of the screen an edge mark stays out of: the bars, the clock, the area name and the item slots.
+func _hud_boxes(size: Vector2) -> Array:
+	var bars := (222.0 if S.ap_on else 150.0) + (56.0 if admin_on() else 0.0)
+	var out: Array = [Rect2(0, 0, 280, bars), Rect2(size.x - 250, 0, 250, 116)]
+	if T.TEST_BUILD:
+		out.append(Rect2(size.x / 2.0 - 195, 0, 390, 60))
+	var count := Debug.slot_count(S.players.get(my_name, {}))
+	out.append(slot_rect(0, count, size).merge(slot_rect(count - 1, count, size)).grow(16.0))
+	return out
 
 
 ## The panels in the corners. Their numbers move a few times a second at most, so they are drawn on their own

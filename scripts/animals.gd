@@ -495,9 +495,7 @@ static func walked(w, p: Dictionary, was: Vector2, now: Vector2) -> void:
 			p.cs = ""
 		w._fx("snap", b.pos)
 		w._tell(p, "A snare has your foot!")
-		for q in w.S.players.values():
-			if q.name != p.name and q.pos.distance_to(b.pos) <= T.SNARE_SOUND:
-				w._tell(q, "You hear a loud snap %s." % Traps._way(q.pos, b.pos))
+		w.noise("snap", b.pos, p, [p.name])
 
 
 static func snares_of(w, nm: String) -> int:
@@ -552,9 +550,7 @@ static func thief(w, p: Dictionary, st: Dictionary) -> Dictionary:
 		p.hurt = T.HURT_FLASH
 	w._fx("pinch", p.pos)
 	w._tell(p, "A crab pinched you! You yelped.")
-	for q in w.S.players.values():
-		if q.name != p.name and q.pos.distance_to(p.pos) <= T.YELP_RANGE:
-			w._tell(q, "You hear a yelp %s." % Traps._way(q.pos, p.pos))
+	w.noise("yelp", p.pos, p, [p.name])
 	return crab
 
 

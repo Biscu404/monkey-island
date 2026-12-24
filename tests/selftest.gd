@@ -470,6 +470,9 @@ func _run() -> void:
 	cy.hunger = 0.0
 	cy.thirst = 0.0
 	w._tick_player(cy, 0.01, 0.01)
+	check(w.S.players.has("Cy") and cy.down, "starving at 0 health is a collapse first")
+	cy.down_t = w.bleed_time(cy)
+	w._tick_player(cy, 0.01, 0.01)
 	check(not w.S.players.has("Cy") and w.S.corpses.size() == 2, "dying of hunger/thirst/hp 0 is permanent too")
 	w.S.time += T.CORPSE_DAYS * T.DAY + 10.0
 	w._spoil()
@@ -680,6 +683,10 @@ func _run() -> void:
 	await load("res://tests/sector_checks.gd").new().run(self)
 	load("res://tests/trap_checks.gd").new().run(self)
 	load("res://tests/animal_checks.gd").new().run(self)
+	await load("res://tests/bughunt_checks.gd").new().run(self)
+	load("res://tests/noise_checks.gd").new().run(self)
+	load("res://tests/friendly_checks.gd").new().run(self)
+	load("res://tests/pose_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 
