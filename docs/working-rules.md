@@ -4,7 +4,7 @@ These apply to any agent or person working on the game.
 
 ## Process
 - **Do not just agree.** For each idea Biscu brings, give honest pros and cons, then a recommendation.
-- ChatGPT does the art; Claude does the programming.
+- ChatGPT makes the final art later. Claude draws the art for the alpha when Biscu asks (asked on 23 and 24 December; the latter for all tools, items and animations). Claude does the programming.
 - **Plan, approve, build.** For every new thing: 1) an **Opus** chat discusses it, researches it and returns a plan, a to-do list and a full build prompt; 2) Biscu approves or edits the prompt; 3) a **Sonnet** chat builds it. Never build in a planning chat, and never start a build before the prompt is approved.
 - **One simple mechanic at a time.** Keep the game playable at all times, test a lot, grow only from what proves fun. Prototypes can be ugly.
 - Every feature states its goal and which pillar it serves; otherwise it goes in the parking lot. Offer 2-3 options per mechanic.
@@ -35,6 +35,3 @@ These apply to any agent or person working on the game.
 - The name "Monkey Island" is a LucasArts/Disney trademark: rename before any public release.
 - Keep private things (accounts, passwords, personal details) out of the repo.
 - PRs: one branch per task, small commits, follow the repo's PR conventions.
-
-## Open question
-- "ChatGPT does the art" is still written above, but since 22 December Claude has also drawn art (the alpha set, the animals, the plants). Which rule holds now?

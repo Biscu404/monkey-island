@@ -118,7 +118,7 @@ Five systems, added one at a time, none built: raidable camps that give points; 
 
 ## 13. Art and sound
 
-- ChatGPT makes the art and Claude does the programming (see the open question in [working-rules.md](working-rules.md)). Art rules: `art-handoff.md`, `pixel-art-production-plan.md`.
+- **DECIDED:** ChatGPT makes the final art later. Claude draws the art for the alpha when Biscu asks (asked on 23 and 24 December; the latter for all tools, items and animations). Claude does the programming. Art rules: `art-handoff.md`, `pixel-art-production-plan.md`.
 - **DECIDED:** muted-to-tropical pixel art seen from above. The character should not be cute.
 - There is no sound yet.
 

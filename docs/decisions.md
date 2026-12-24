@@ -18,7 +18,7 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 
 ## Death and respawn (2026-12-16, firm)
 - Permadeath (PR 6): fainting = death, make a new character. Respawn after a cooldown at random preset spawn points. New survivor keeps about 25% of skill XP. Death must have real consequences.
-- PvP knockouts are OK; knocked-out players can be revived; revived players are immune to that attacker. (The code gives no immunity since 2026-12-23.)
+- PvP knockouts are OK; knocked-out players can be revived; revived players are immune to that attacker. (Replaced 2026-12-23: a revive gives no immunity.)
 - No death or theft notices by default (maybe a skill perk).
 - Sleepers get hungry slower. Better need warnings ("getting tired").
 - All food sources share one supply formula.
@@ -77,6 +77,11 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - After playing: dragging an item onto a blueprint is back as a second way to add it. Items onto items stays out.
 - After playing: item slots sit in a wooden tray, the same on the island and at the table, whose title card is gone.
 - After playing: the admin menu is smaller, with no hunger and no thirst as their own switches and sliders for slots and speed.
+
+## Decisions of 2026-12-23 and 24 on revives, art and starting points
+- A revive gives no immunity (23 December; replaces the 16 December rule).
+- ChatGPT makes the final art later. Claude draws the art for the alpha when Biscu asks (asked on 23 and 24 December; the latter for all tools, items and animations). Claude does the programming.
+- A new player starts with 70 action points (23 December; replaces 40).
 
 ## Where things stand (2026-12-24)
 **Built** means it is in the combined test version (PR 42; not all of it is on `main`). **Being built** means a chat is on it or it sits on its own branch. **Planned** means not built.
