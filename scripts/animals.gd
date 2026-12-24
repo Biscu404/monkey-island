@@ -657,6 +657,22 @@ static func tag_of(kind: String, st: String) -> String:
 	return {"rest": "idle", "walk": "walk", "eat": "eat", "pinch": "pinch", "hide": "hide"}.get(st, "idle")
 
 
+## A calm animal now and then plays one of its extra idles: any tag in its sheet named "idle..." besides "idle".
+## `t` = seconds it has been calm. Returns [tag, seconds into it].
+static func idle_of(kind: String, id: int, t: float) -> Array:
+	var extras: Array = META[kind].data.tags.keys().filter(func(k): return k != "idle" and k.begins_with("idle"))
+	var turn := int(t / T.IDLE_EVERY)
+	var roll := hash(Vector2i(id, turn))
+	if extras.is_empty() or turn == 0 or roll % 100 >= T.IDLE_EXTRA_PERCENT:
+		return ["idle", t]
+	var tag: String = extras[(roll / 100) % extras.size()]
+	var into := t - turn * T.IDLE_EVERY
+	var length := 0.0
+	for ms in META[kind].data.tags[tag].ms:
+		length += ms / 1000.0
+	return [tag, into] if into < length else ["idle", t]
+
+
 ## One animal frame with its feet on `at`.
 static func draw_frame(ci: CanvasItem, kind: String, tag: String, t: float, at: Vector2, face: float, lean := false, tint := Color.WHITE) -> void:
 	var meta: Dictionary = META[kind].data

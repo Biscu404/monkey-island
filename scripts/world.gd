@@ -1127,9 +1127,14 @@ func food_limit(people := -1) -> float:
 	var day := T.HUNGER_PER_DAY * (T.SUPPLY_PLAY_SHARE + (1.0 - T.SUPPLY_PLAY_SHARE) * T.OFFLINE_RATE)
 	var one_each := 0.0
 	for key in map.stocks:
-		if map.stocks[key].res != "water" and not Animals.KINDS.has(map.stocks[key].res):
-			one_each += portion_food(key)   # animals add no room of their own: they are slices of the same supply
+		if map.stocks[key].res != "water":
+			one_each += portion_food(key) * _least(key)
 	return maxf(T.SUPPLY_HOLD_DAYS * T.SUPPLY_SHARE * people * day, one_each)
+
+
+## Room a food spot always has: one portion, or two crabs at their rocks.
+func _least(key: String) -> int:
+	return T.CRABS_LEAST if map.stocks[key].res == "crab" else 1
 
 
 ## Portions a place holds when full. A food spot holds one portion plus its share of what is left of the island's
@@ -1144,10 +1149,10 @@ func stock_cap(key: String, limit := -1.0) -> float:
 	var planned := 0.0
 	for k in map.stocks:
 		if map.stocks[k].res != "water":
-			one_each += portion_food(k)
+			one_each += portion_food(k) * _least(k)
 			planned += map.stocks[k].portions * portion_food(k)
-	var cap: float = 1.0 + (full - 1.0) * clampf((limit - one_each) / (planned - one_each), 0.0, 1.0)
-	return maxf(cap, T.CRABS_LEAST) if map.stocks[key].res == "crab" else cap
+	var least := _least(key)
+	return least + (full - least) * clampf((limit - one_each) / (planned - one_each), 0.0, 1.0)
 
 
 ## New island, or one saved before a spot existed: it starts full.
@@ -3716,7 +3721,13 @@ func _draw_animal(e: Dictionary) -> void:
 	_local(d.draw)
 	Art.ellipse(self, Vector2(0, 1), 9, 3, Art.SHADOW)
 	_local(Vector2.ZERO)
-	Animals.draw_frame(self, e.kind, Animals.tag_of(e.kind, e.st), clock - d.since, at + up, e.face, e.lean)
+	var tag := Animals.tag_of(e.kind, e.st)
+	var t: float = clock - d.since
+	if tag == "idle":
+		var idle := Animals.idle_of(e.kind, e.id, t)
+		tag = idle[0]
+		t = idle[1]
+	Animals.draw_frame(self, e.kind, tag, t, at + up, e.face, e.lean)
 
 
 func _build_art(b: Dictionary) -> String:
