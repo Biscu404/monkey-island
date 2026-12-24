@@ -246,3 +246,7 @@ One file each, waiting for real drawings; `tools/gen_animal_standins.py` wrote t
 
 - `art/items/`: snips.png, hook_rod.png, pen_quill.png, pen_red.png
 - `art/builds/`: snare.png, snare_sprung.png, and the outline and part pictures for snare, quill_pen, rod_lure, snips, hook_rod, pen_red
+
+## Scenery pieces (sector 1)
+
+One PNG per piece in `art/plants`, `art/wood`, `art/rocks`, `art/debris`, `art/shore`, `art/ground` and `art/movers`; `tools/gen_scenery_art.py` wrote them (running it overwrites them). One art pixel is 2 world units. They are packed into one atlas when the game loads, so a replacement only needs the same file name. There are no `.aseprite` sources yet.

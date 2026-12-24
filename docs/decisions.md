@@ -77,3 +77,10 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - After playing: dragging an item onto a blueprint is back as a second way to add it. Items onto items stays out.
 - After playing: item slots sit in a wooden tray, the same on the island and at the table, whose title card is gone.
 - After playing: the admin menu is smaller, with no hunger and no thirst as their own switches and sliders for slots and speed.
+
+## Sector 1 atmosphere (2026-12-24)
+
+- Players can break only what is made breakable: driftwood, root tangles and rock piles, which are new looks for some branch and stone spots and give the same.
+- Tall grass hides people, items and leaf stashes beyond 100 units, and can be burnt.
+- Fixed hiding places (suitcases, hollow logs, rock gaps) are on hold: Biscu does not want hiding places in a fixed spot, and stashes are being rethought.
+- No sound and no night here; they are planned separately.

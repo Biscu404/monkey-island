@@ -92,3 +92,11 @@ Select an axe and **swing** at the trunk (left mouse button). There is no bar: e
 - No cutting for 5 seconds after a fight. A cut left for 10 minutes closes up.
 - **Testing alone (F1):** "Chop" under Test survivor does the second half, "One axe fells" (Player tab), "Regrow trees" and "Falling trees hurt" (World tab).
 - Fishing needs a rod in your selected slot.
+
+## Tall grass, flat rocks and the wreck trail
+
+- **Hide:** stand still in tall grass for a second and you are hidden from anyone more than a few steps away. Moving, hitting, talking or a lit torch gives you away.
+- **Stashes and items** lying in tall grass can only be seen from close by. You always see a faint ring round your own.
+- **Burn it:** E with a lit torch. The fire spreads to patches close by and takes leaf walls and leaf stashes inside. It grows back in 2 game days.
+- **Flat rock:** E with a dipped pen draws on it like a sign. A coconut half or tinder laid close by needs no stone.
+- **Testing alone (F1):** "Regrow grass" (World tab).
