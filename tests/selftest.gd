@@ -111,21 +111,22 @@ func _timing_checks(ann: Dictionary, bob: Dictionary) -> void:
 	sim(0.08)
 	check(ann.hp < 100.0, "a quick punch has landed by 0.34 s")
 
-	fresh(ann, bob)   # a heavy swings 0.70 s after letting go
+	fresh(ann, bob)   # a heavy is charged at 0.75 s and swings as soon as you let go
 	w._on_cmd(99, "strike_down", 0)
-	sim(0.64)
+	sim(0.70)
+	check(not bob.heavy, "not charged yet at 0.70 s")
+	sim(0.1)
+	check(bob.heavy and ann.hp == 100.0, "charged by 0.80 s, and waiting for you")
 	w._on_cmd(99, "strike_up", 0)
-	sim(0.64)
-	check(bob.cs == "wind" and ann.hp == 100.0, "a heavy has not landed 0.64 s after letting go")
-	sim(0.1)
-	check(ann.hp < 100.0, "a heavy has landed 0.74 s after letting go")
+	sim(0.16)
+	check(ann.hp < 100.0, "a heavy has landed 0.16 s after letting go")
 
-	fresh(ann, bob)   # a heavy you keep holding swings by itself at 2.30 s
+	fresh(ann, bob)   # a heavy you keep holding swings by itself at 2.45 s
 	w._on_cmd(99, "strike_down", 0)
-	sim(2.24)
-	check(ann.hp == 100.0, "a held heavy has not swung at 2.24 s")
-	sim(0.1)
-	check(ann.hp < 100.0, "a held heavy has swung by 2.34 s")
+	sim(2.38)
+	check(ann.hp == 100.0, "a held heavy has not swung at 2.38 s")
+	sim(0.12)
+	check(ann.hp < 100.0, "a held heavy has swung by 2.50 s")
 	w._on_cmd(99, "strike_up", 0)
 
 	fresh(ann, bob)   # the shield stays yellow (parry) for 0.45 s

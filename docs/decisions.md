@@ -69,4 +69,7 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Decided: a new survivor sees fibre, flint axe, campfire and leaf stash; the rest appears once one of its parts has been held.
 - Decided: the crafting table gets a proper menu (planks and rope), and the wheel and menu should look finished. Biscu will judge the table's look after seeing it.
 - Kept from ChatGPT's work: only the new map (M). Its crafting was not used.
+- After playing: a new survivor sees only fibre, flint axe and fishing rod. The stone axe is a higher tier, made at the crafting table with 2 stones.
+- After playing: flint axe and old fire axe slightly weaker. A heavy is released the moment it is charged and takes a little longer to charge.
+- After playing: a pen lasts 5,000 pixels, and the map's paper is 1.75 times as wide and as high.
 

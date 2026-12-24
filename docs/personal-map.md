@@ -27,3 +27,7 @@ At 1920 × 1080 paper measures 1536 × 960. The framed paper covers about 79% an
 Using [Godot MultiplayerPeerExtension](https://docs.godotengine.org/en/stable/classes/class_multiplayerpeerextension.html) with in-memory packets, a client joined the host as peer 7. Both sides matched on drawing bytes and ink as the host granted and revoked palette access. The ordinary client sent a purple request which the host discarded. This exercises the game RPCs independently of UDP transport. A separate local ENet connection attempt timed out.
 
 At 1280 × 720 and 960 × 540 the paper still filled 71.1% of the screen. At 800 × 600 the fixed aspect ratio and side controls reduced the paper to 58%. Tests also covered each colour at every brush width, wipe cancellation and pen breakage.
+
+## Bigger paper (2026-12-24)
+
+After playing, the paper grew to 896 x 560 (1.75 times each way) at the same pixel size, with a fifth zoom step of 14x. Older drawings load centred. With 600 random lines a map is about 23 KB to send (14 KB before), 104,000 characters in the save (66,000), and takes about 54 ms to open (21 ms).

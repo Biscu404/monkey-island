@@ -119,10 +119,15 @@ static func notice(w, p: Dictionary, quiet := false) -> void:
 		var word: String = label(id).to_lower()
 		if discovered(w, p, id) and not before.has(id) and not before.any(func(b): return makes(b) == makes(id)) and not new_names.has(word):
 			new_names.append(word)
-	if new_names.size() > 3:
-		w._tell(p, "%d new things on your wheel (B)." % new_names.size())
-	elif not new_names.is_empty():
-		w._tell(p, "New on your wheel (B): %s." % ", ".join(new_names))
+	var at_table := table_ids().map(func(id): return label(id).to_lower())
+	var on_table := new_names.filter(func(word): return at_table.has(word))
+	var on_wheel := new_names.filter(func(word): return not at_table.has(word))
+	if on_wheel.size() > 3:
+		w._tell(p, "%d new things on your wheel (B)." % on_wheel.size())
+	elif not on_wheel.is_empty():
+		w._tell(p, "New on your wheel (B): %s." % ", ".join(on_wheel))
+	if not on_table.is_empty():
+		w._tell(p, "New at the crafting table: %s." % ", ".join(on_table))
 
 
 static func made(w, p: Dictionary, id: String) -> void:
