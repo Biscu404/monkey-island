@@ -264,6 +264,7 @@ func _guard() -> void:
 	other.hp = 100.0
 	w.S.players["Bob"] = other
 	check(not Animals.thief(w, other, st).is_empty() and other.hp == 100.0 - T.PINCH_DAMAGE and Animals.guard_of(st).is_empty(), "it pinches anybody else once, and is gone")
+	check(w.sounds.recent.keys().any(func(k): return k[0] == "yelp"), "and the yelp is a sound others can see")
 	w.S.players.erase("Bob")
 	Animals.stored(ann, crab)
 	st.items = [crab]

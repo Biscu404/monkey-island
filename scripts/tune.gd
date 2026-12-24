@@ -674,6 +674,8 @@ const NOISE := {
 	"bridge": {"range": BRIDGE_NOISE_RANGE, "prio": 6, "again": 1.0, "per": "place", "loud": true, "shape": "plank", "color": Color("b08a5c")},
 	"fight": {"range": 700.0, "prio": 6, "again": 0.4, "per": "place", "loud": true, "shape": "fight", "color": Color("d9a066")},
 	"break": {"range": BREAK_NOISE_RANGE, "prio": 5, "again": 1.0, "per": "place", "loud": true, "shape": "plank", "color": Color("c9a46b")},
+	"snap": {"range": SNARE_SOUND, "prio": 6, "again": 0.5, "per": "place", "loud": true, "shape": "plank", "color": Color("e0d3b0")},
+	"yelp": {"range": YELP_RANGE, "prio": 6, "again": 0.5, "per": "maker", "loud": true, "shape": "talk", "color": Color("e0a08c")},
 	"talk": {"range": 600.0, "from": CHAT_RANGE, "prio": 4, "again": 0.5, "per": "maker", "loud": false, "shape": "talk", "color": Color("e9e0c6")},
 	"chop": {"range": CHOP_NOISE_RANGE, "prio": 3, "again": 0.3, "per": "place", "loud": true, "shape": "axe", "color": Color("a9bcc4")},
 	"step": {"range": 250.0, "prio": 1, "again": 1.0, "per": "maker", "loud": false, "shape": "step", "color": Color("c6ab8c")},

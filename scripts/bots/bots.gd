@@ -179,6 +179,27 @@ func stone_spots(pos: Vector2, radius: float) -> Array:
 
 
 # =====================================================================
+#  Tall grass: it hides from a bot what it hides from a player
+# =====================================================================
+
+var _still := {}   # name -> [where, since when]; a screen keeps its own copy of this to draw by (tall_grass.gd)
+
+
+## Note who has been standing still. Acting, hitting, being hurt or carrying a lit torch gives you away.
+func watch_still() -> void:
+	for q in w.S.players.values():
+		var busy: bool = q.swing > 0.0 or q.hurt > 0.0 or q.act != "" or q.slots.any(func(it): return it != null and it.type == "torch_lit")
+		var was: Array = _still.get(q.name, [q.pos, now])
+		if busy or was[0].distance_squared_to(q.pos) > 0.04:
+			was = [q.pos, now]
+		_still[q.name] = was
+
+
+func hidden_in_grass(q: Dictionary) -> bool:
+	return _still.has(q.name) and now - _still[q.name][1] >= T.GRASS_HIDE_AFTER and w.map.decor.grass.covers(q.pos)
+
+
+# =====================================================================
 #  Every step
 # =====================================================================
 
@@ -188,6 +209,7 @@ func step(dt: float) -> void:
 	if list.is_empty():
 		return
 	_watch_ground(dt)
+	watch_still()
 	for b in list:
 		if not b.alive:
 			b.dead_for += dt

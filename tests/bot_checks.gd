@@ -216,6 +216,31 @@ func _check_senses() -> void:
 	check(not str(b.mem.places).contains("chest") and not str(b.food_seen).contains("can"), "what is in a closed stash is not known")
 	check(empty.get_slice(",", 0) == full.get_slice(",", 0), "and it changes nothing it decides")
 	w.S.stashes.clear()
+	# tall grass hides a still survivor from a bot, as it does from a player
+	var spot := Vector2.INF
+	for g in w.map.decor.grass.patches_in(w.map.bounds):
+		if spot == Vector2.INF and w.map.decor.grass.covers(g.pos) and w.map.near_walkable(g.pos).distance_to(g.pos) < 1.0 \
+				and w.map.near_walkable(g.pos + Vector2(150, 0)).distance_to(g.pos + Vector2(150, 0)) < 1.0 and not w.map.decor.under_canopy(g.pos + Vector2(0, -16)):
+			spot = g.pos
+	check(spot != Vector2.INF, "there is tall grass to test on")
+	if spot == Vector2.INF:
+		return
+	p.pos = spot + Vector2(150, 0)
+	ann.pos = spot
+	ann.act = ""
+	ann.hurt = 0.0
+	ann.swing = 0.0
+	ann.slots = [null, null]
+	w.bots.watch_still()
+	w.bots.now += T.GRASS_HIDE_AFTER + 0.1
+	w.bots.watch_still()
+	Senses.look(b, p)
+	check(not b.in_sight.has("Ann"), "a bot does not see somebody standing still in tall grass")
+	ann.act = "eat"
+	w.bots.watch_still()
+	Senses.look(b, p)
+	check(b.in_sight.has("Ann"), "but does once they do something")
+	ann.act = ""
 
 
 func _check_memory() -> void:

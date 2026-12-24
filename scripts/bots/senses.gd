@@ -24,6 +24,8 @@ static func look(b, p: Dictionary) -> void:
 	for q in w.S.players.values():
 		if q.name == p.name or not sees(w, p, q.pos):
 			continue
+		if p.pos.distance_to(q.pos) > T.GRASS_SEE and b.mgr.hidden_in_grass(q):
+			continue
 		b.in_sight[q.name] = true
 		var r: Dictionary = b.mem.person(q.name, now)
 		r.pos = q.pos
@@ -52,7 +54,8 @@ static func look(b, p: Dictionary) -> void:
 	b.food_seen.clear()
 	b.stones_seen.clear()
 	for g in w.S.ground:
-		if p.pos.distance_to(g.pos) > T.BOT_SIGHT:
+		var far: float = p.pos.distance_to(g.pos)
+		if far > T.BOT_SIGHT or far > T.GRASS_SEE and w.map.decor.grass.covers(g.pos):
 			continue
 		var it: Dictionary = T.ITEMS[g.item.type]
 		if g.item.type == "stone":

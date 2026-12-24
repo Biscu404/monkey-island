@@ -257,7 +257,6 @@ func _world_tab(box: VBoxContainer) -> void:
 	var spots := _row(box, "All spots")
 	_button(spots, "Refill", world._send_debug.bind("spots", true))
 	_button(spots, "Empty", world._send_debug.bind("spots", false))
-	_button(spots, "Regrow grass", world._send_debug.bind("grass", true))
 	var dummy := _row(box, "Test survivor")
 	_button(dummy, "Place", world._send_debug.bind("dummy", true))
 	_button(dummy, "Remove", world._send_debug.bind("dummy", false))
@@ -270,8 +269,9 @@ func _world_tab(box: VBoxContainer) -> void:
 			continue   # on the Player tab, next to "Starve me"
 		dummy_buttons[mode] = _button(modes, T.DUMMY_MODES[mode], world._send_debug.bind("dummy_mode", mode))
 		dummy_buttons[mode].toggle_mode = true
-	var trees := _row(box, "Trees")
-	_button(trees, "Regrow trees", world._send_debug.bind("regrow", null))
+	var regrow := _row(box, "Regrow")
+	_button(regrow, "Trees", world._send_debug.bind("regrow", null))
+	_button(regrow, "Grass", world._send_debug.bind("grass", true))
 	hurt_button = _switch(box, "Falling trees hurt", func(v): world._send_debug("tree_hurt", v))
 	_animal_rows(box)
 	info_button = _switch(box, "Show frame rate, position, spots, animals", func(v): world.dbg_info = v)
