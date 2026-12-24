@@ -76,4 +76,6 @@ static func data() -> Dictionary:
 	for i in marks.size():
 		var at := Vector2(1900 + (i % 7) * 140 + (i / 7) * 60, 2540 + (i / 7) * 160)
 		d.objects.append({"kind": marks[i][0], "pos": at, "name": marks[i][1], "cap": "", "unit": ""})
+	# a small flock by the building ground and crabs at the crab rocks, so both can be tried in seconds
+	d["animal_homes"] = [["chicken", "Test flock", Vector2(2950, 2420)], ["crab", "Crab rocks", Vector2(1900, 2540)]]
 	return d

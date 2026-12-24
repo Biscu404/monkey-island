@@ -118,6 +118,8 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 				w._tell(p, "Only a test island you host can be reset.")
 			else:
 				_reset(w)
+		"animal_add", "animal_here", "animal_reset":
+			w.Animals.debug(w, p, what, arg)
 		"all_off":
 			clear(w, p)
 			_clear_island(w)

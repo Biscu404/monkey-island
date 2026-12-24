@@ -159,4 +159,5 @@ static func take_down(w, p: Dictionary, e: Dictionary) -> void:
 			used.append(k)
 	for n in used.size() / 2:
 		w._drop_at(p.pos, w._new_item(used[n * 2]))
-	w._tell_near(p, "%s took down a %s." % [p.name, T.BUILDS[e.kind].label.to_lower()])
+	if w._held_type(p) != "snips":
+		w._tell_near(p, "%s took down a %s." % [p.name, T.BUILDS[e.kind].label.to_lower()])

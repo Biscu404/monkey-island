@@ -73,6 +73,7 @@ static func size_of(key: String) -> Vector2i:
 
 ## The pixel value the pen `kind` draws with, 0 if it isn't a dipped pen.
 static func dye_of(kind: String) -> int:
+	kind = T.PEN_SAME_INK.get(kind, kind)
 	for i in T.DYES.size():
 		if T.DYES[i].pen == kind:
 			return i + 1
@@ -271,14 +272,15 @@ func _on_stroke(peer: int, a: Vector2i, b: Vector2i, size: int, erase: bool, col
 	var personal := key.begins_with("map:")
 	if not (T.MAP_SIZES if personal else T.PEN_SIZES).has(size) or p.name != views[peer].name:
 		return
-	if colour != 1 and (not personal or colour < 2 or colour > T.MAP_COLOURS.size() or not w._is_admin(p.name, peer)):
+	var own := dye_of(p.slots[i].type)   # the pen's own ink (its place is the same in DYES and MAP_COLOURS)
+	if colour != 1 and colour != own and (not personal or colour < 2 or colour > T.MAP_COLOURS.size() or not w._is_admin(p.name, peer)):
 		return
 	var last := size_of(key) - Vector2i.ONE
 	a = a.clamp(Vector2i.ZERO, last)
 	b = b.clamp(Vector2i.ZERO, last)
 	var pen: Dictionary = p.slots[i]
 	var brush := size * T.ERASER_MULT if erase else size
-	var value := 0 if erase else (colour if personal else dye_of(pen.type))
+	var value := 0 if erase else (own if not personal or colour == 1 else colour)
 	var budget := _budget(pen, personal)
 	var changed: Array = []
 	var spent := _picture(key).stroke(a, b, brush, value, budget, changed)

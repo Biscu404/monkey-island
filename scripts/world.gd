@@ -24,6 +24,7 @@ const Drawing = preload("res://scripts/drawing.gd")
 const Bridge = preload("res://scripts/bridge.gd")
 const Traps = preload("res://scripts/traps.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
+const Animals = preload("res://scripts/animals.gd")
 
 const SAVE_PATH := "user://island.save"
 const SAVE_PATHS := {"big": SAVE_PATH, "small": "user://test_island.save", "sector1": "user://sector1.save"}   # each island keeps its own save
@@ -43,6 +44,8 @@ var is_admin := false   # may change the island's time speed (T)
 var admins := []        # host only: names allowed to change the time speed (server/admins.txt)
 
 var S := {}             # the whole game state (host: authoritative, client: last snapshot)
+var seen: Array = []    # the animals near this screen's survivor, as the host last sent them (animals.gd)
+var anims := {}         # animal id -> {draw, st, since}: smoothing and animation, presentation only
 var deck := {}          # square -> what is laid there (bridge.gd). Host: S.deck. Never in a snapshot
 var line_from := Vector2.INF   # client: the first end of the alarm being strung
 var peer_names := {}    # host only: peer id -> player name
@@ -388,7 +391,34 @@ func _send_deck(c: Vector2i, kind: int) -> void:
 func snapshot() -> PackedByteArray:
 	var out := S.duplicate()
 	out.erase("deck")
+	out.erase("homes")   # animals go to each player separately, only the ones near them
 	return var_to_bytes(out).compress(FileAccess.COMPRESSION_DEFLATE)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func cl_animals(list: Array) -> void:
+	_see(list)
+
+
+func _see(list: Array) -> void:
+	seen = Animals.unpack(list)
+	var now := {}
+	for e in seen:
+		var d: Dictionary = anims.get(e.id, {"draw": e.pos, "st": e.st, "since": clock})
+		if d.st != e.st:
+			d.st = e.st
+			d.since = clock
+		now[e.id] = d
+	anims = now
+
+
+## Each player is sent the animals near them; this computer's own survivor is just told.
+func _send_animals() -> void:
+	for peer in multiplayer.get_peers():
+		if peer_names.has(peer) and S.players.has(peer_names[peer]):
+			cl_animals.rpc_id(peer, Animals.view(self, S.players[peer_names[peer]].pos))
+	if not dedicated and S.players.has(my_name):
+		_see(Animals.view(self, S.players[my_name].pos))
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -525,6 +555,7 @@ func _new_world() -> Dictionary:
 		"bags": {},           # wreck bags already searched (name -> true)
 		"deck": {},           # plank tiles and bridge supports, by square (bridge.gd)
 		"alarms": [],         # finished rattle alarms (traps.gd)
+		"homes": {},          # flocks and crab places, and the animals in them (animals.gd)
 		"picked": {},         # material spot (Vector2i) -> world time it was picked
 		"cut": {},            # small tree (Vector2i of its foot) -> world time it was felled
 		"prices": "A",        # which set of building costs (T.PRICES_B)
@@ -557,6 +588,7 @@ func _fresh_island() -> void:
 		S.next_id += 1
 		S["prize_made"] = true
 	_fill_new_spots()
+	Animals.init_homes(self)
 	if not S.get("weapons_seeded", false):   # new island, or an old one that never had weapons
 		for th in map.things:
 			if th.def.look == "item":
@@ -594,6 +626,7 @@ func _load_save() -> void:
 			p.want_strike = false
 			p.want_guard = false
 			p.buf = ""
+			p.erase("snared")
 		S.erase("paused")
 		Debug.remove_dummies(self)
 		for p in S.players.values():
@@ -609,7 +642,7 @@ func _load_save() -> void:
 		points = S.get("points", {})
 		S.erase("points")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "stock", "prices", "bags", "deck", "alarms"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "stock", "prices", "bags", "deck", "alarms", "homes"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		Craft.unmake_old(self)   # half-made things in hands, from the dragging system
@@ -931,10 +964,13 @@ func _simulate(dt: float) -> void:
 		_tick_player(p, dt, gdt)
 		if p.pos != was:
 			Traps.walked(self, was, p.pos)
+			if S.players.has(p.name):
+				Animals.walked(self, p, was, p.pos)
 	for f in S.fx:
 		f.ttl -= dt
 	S.fx = S.fx.filter(func(f): return f.ttl > 0.0)
 	_grow(gdt)
+	Animals.tick(self, 0.0 if S.get("paused", false) else dt, gdt)
 	_burn(gdt)
 	Fire.tick(self, 0.0 if S.get("paused", false) else dt)
 	drawing.tick()
@@ -947,6 +983,7 @@ func _simulate(dt: float) -> void:
 		snap_timer = 1.0 / T.SNAPSHOT_HZ
 		if multiplayer.get_peers().size() > 0:
 			cl_state.rpc(snapshot())
+		_send_animals()
 		_send_points()
 	save_timer += dt
 	if save_timer > T.SAVE_EVERY:
@@ -968,6 +1005,9 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 			_die(p, "bled out")
 			return
 	Traps.tick(self, p, dt)
+	var snared := float(p.get("snared", 0.0))
+	if snared > 0.0:
+		p["snared"] = snared - dt
 	if p.asleep:   # offline: hungry and thirsty at a third of the speed, never below the floor, never fatal
 		var k := T.OFFLINE_RATE / T.DAY * gdt
 		p.hunger = maxf(minf(p.hunger, T.OFFLINE_FLOOR), p.hunger - T.HUNGER_PER_DAY * k)
@@ -979,7 +1019,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		Debug.dummy_tick(self, p, dt)
 	_tick_combat(p, dt)
 	var dir: Vector2 = p.input
-	if p.down or p.cs == "step" or Traps.tied(p):
+	if p.down or p.cs == "step" or Traps.tied(p) or snared > 0.0:
 		dir = Vector2.ZERO
 	var walking := dir.length() > 0.1
 	if walking:
@@ -1066,6 +1106,8 @@ func portion_food(key: String) -> float:
 	match map.stocks[key].res:
 		"coconut": return T.ITEMS.coconut.food
 		"berries": return T.ITEMS.berries.food
+		"chicken": return T.ITEMS.cooked_meat.food
+		"crab": return T.ITEMS.cooked_crab.food
 	return T.ITEMS.cooked_fish.food   # a fish counts as the meal it becomes on a fire
 
 
@@ -1085,8 +1127,8 @@ func food_limit(people := -1) -> float:
 	var day := T.HUNGER_PER_DAY * (T.SUPPLY_PLAY_SHARE + (1.0 - T.SUPPLY_PLAY_SHARE) * T.OFFLINE_RATE)
 	var one_each := 0.0
 	for key in map.stocks:
-		if map.stocks[key].res != "water":
-			one_each += portion_food(key)
+		if map.stocks[key].res != "water" and not Animals.KINDS.has(map.stocks[key].res):
+			one_each += portion_food(key)   # animals add no room of their own: they are slices of the same supply
 	return maxf(T.SUPPLY_HOLD_DAYS * T.SUPPLY_SHARE * people * day, one_each)
 
 
@@ -1104,7 +1146,8 @@ func stock_cap(key: String, limit := -1.0) -> float:
 		if map.stocks[k].res != "water":
 			one_each += portion_food(k)
 			planned += map.stocks[k].portions * portion_food(k)
-	return 1.0 + (full - 1.0) * clampf((limit - one_each) / (planned - one_each), 0.0, 1.0)
+	var cap: float = 1.0 + (full - 1.0) * clampf((limit - one_each) / (planned - one_each), 0.0, 1.0)
+	return maxf(cap, T.CRABS_LEAST) if map.stocks[key].res == "crab" else cap
 
 
 ## New island, or one saved before a spot existed: it starts full.
@@ -1147,7 +1190,7 @@ func _spoil() -> void:
 				_tell(p, "Your %s went rotten. Yuck." % T.ITEMS[p.slots[i].type].label.to_lower())
 				p.slots[i] = null
 	for st in S.stashes:
-		st.items = st.items.filter(func(it): return not _rotten(it))
+		st.items = st.items.filter(func(it): return it.has("guard") or not _rotten(it))   # a guard is kept alive by feeding
 	S.ground = S.ground.filter(func(g): return not _rotten(g.item))
 	S.corpses = S.corpses.filter(func(c): return S.time - c.died < T.CORPSE_DAYS * T.DAY)
 	for b in S.builds.duplicate():   # blueprints nobody ever put anything into
@@ -1185,6 +1228,10 @@ func _new_item(kind: String) -> Dictionary:
 func _tool(p: Dictionary) -> String:
 	var k := _held_type(p)
 	return k if T.TOOLS.has(k) else ""
+
+
+static func _is_rod(kind: String) -> bool:
+	return kind == "fishing_rod" or kind == "hook_rod"
 
 
 static func _is_axe(kind: String) -> bool:
@@ -1368,11 +1415,16 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		if d < bd:
 			bd = d
 			best = {"kind": th.use, "id": th.id}
+	if not me.is_empty() and _held_type(me) == "":   # a crab is caught with an empty hand
+		var crab := Animals.crab_near(self, pos)
+		if not crab.is_empty() and pos.distance_to(crab.pos) < bd:
+			bd = pos.distance_to(crab.pos)
+			best = {"kind": "crab", "id": crab.id, "pos": crab.pos}
 	var lake := {"kind": "water", "id": -1}   # id -1: the lake shore, not a spot of its own
-	if best.is_empty() and map.at_lake(pos) and (me.is_empty() or _tool(me) != "fishing_rod"):
+	if best.is_empty() and map.at_lake(pos) and (me.is_empty() or not _is_rod(_tool(me))):
 		return lake
 	# anywhere round a fishing spot. With a rod in hand, fishing also beats the clay and moss growing on the bank
-	if best.is_empty() or (best.kind == "spot" and not me.is_empty() and _held_type(me) == "fishing_rod"):
+	if best.is_empty() or (best.kind == "spot" and not me.is_empty() and _is_rod(_held_type(me))):
 		for th in map.usable:
 			if th.use == "fish" and pos.distance_to(th.stand) < T.FISH_AREA:
 				return {"kind": "fish", "id": th.id}
@@ -1543,12 +1595,13 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			if p.cs == "guard":
 				_lower_guard(p)
 		"step":
-			_press_step(p)
+			if float(p.get("snared", 0.0)) <= 0.0:
+				_press_step(p)
 		"revive", "finish":
 			var q := downed_near(p)
 			if not q.is_empty() and Traps.tied(q):
 				if cmd == "revive":
-					_start(p, "cut", T.TIME_CUT, "Cutting %s loose" % q.name, {"name": q.name})
+					_start(p, "cut", T.TIME_SNIP if _held_type(p) == "snips" else T.TIME_CUT, "Cutting %s loose" % q.name, {"name": q.name})
 					return
 				q = {}   # a tied survivor can't be finished off
 			if q.is_empty():
@@ -1557,7 +1610,10 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					if b.has("cell") and Bridge.break_error(self, b.cell) != "":
 						_tell(p, Bridge.break_error(self, b.cell))
 						return
-					_start(p, "break", float(Craft.def(b.kind).get("break", T.TIME_BREAK)) if b.done else T.TIME_ADD, "Breaking" if b.done else "Removing", {"id": b.id} if not b.has("cell") else {"id": -1, "cell": b.cell})
+					var secs := float(Craft.def(b.kind).get("break", T.TIME_BREAK))
+					if _snipped(p, b):
+						secs = T.TIME_SNIP
+					_start(p, "break", secs if b.done else T.TIME_ADD, "Breaking" if b.done else "Removing", {"id": b.id} if not b.has("cell") else {"id": -1, "cell": b.cell})
 				else:
 					_tell(p, "Nobody downed within reach.")
 			elif cmd == "revive":
@@ -1592,6 +1648,10 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 				return
 			if t.kind == "stash" and not t.has("i"):
 				var burn_st := _find_by_id(S.stashes, t.id)
+				var feed := Animals.feed_use(self, p, burn_st)
+				if not feed.is_empty():
+					_start(p, feed.act, T.TIME_ADD, "Giving it water" if feed.act == "crab_drink" else "Feeding the crab", {"id": burn_st.id})
+					return
 				var u := Fire.use(self, p, burn_st)
 				if not u.is_empty():
 					Fire.start(self, p, burn_st, u)
@@ -1617,6 +1677,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 				"tree": _start(p, "chop", T.TOOLS[_held_type(p)].chop, "Chopping", {"key": t.key, "pos": t.pos, "slot": _sel(p)})
 				"spot": _start(p, "gather", T.MATERIALS[t.item].secs, "Picking up %s" % T.ITEMS[t.item].label.to_lower(), t)
 				"build": _use_build(p, _find_by_id(S.builds, t.id))
+				"crab": Animals.press_crab(self, p, t.id)
 				"alarm":
 					var u := Traps.use(self, p, _find_by_id(S.alarms, t.id))
 					if not u.is_empty():
@@ -1648,7 +1709,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 						var fill := _held_type(p) == "shell"
 						_start(p, "fill" if fill else "water", T.TIME_SPRING, "Filling the shell" if fill else "Drinking", t)
 				"fish":
-					if _tool(p) != "fishing_rod":
+					if not _is_rod(_tool(p)):
 						_tell(p, "You need a fishing rod in your selected slot.")
 					elif stock_left(map.thing("fish", t.id).key) <= 0:
 						_tell(p, "This water is fished out. The fish come back over time.")
@@ -1763,6 +1824,8 @@ func snap_build(kind: String, at: Vector2) -> Vector2:
 func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 	if p.pos.distance_to(at) > T.BUILD_REACH:
 		return "Too far away: place it closer to you."
+	if kind == "snare" and Animals.snares_of(self, p.name) >= T.SNARE_MAX:
+		return "You already have %d snares. Take one down first." % T.SNARE_MAX
 	var def := Craft.def(kind)
 	var small: bool = def.has("item")   # a small thing may go anywhere you can stand, the start beach too
 	if def.has("deck"):
@@ -1930,6 +1993,8 @@ func build_use(p: Dictionary, b: Dictionary) -> Dictionary:
 		return {} if i < 0 else {"act": "add", "slot": i}
 	if b.kind == "crafting_table":
 		return {}
+	if b.kind == "snare":
+		return Animals.snare_use(self, p, b)
 	return Fire.use(self, p, b)
 
 
@@ -1938,11 +2003,17 @@ func _use_build(p: Dictionary, b: Dictionary) -> void:
 		drawing._on_open(p.peer, "sign", b.id)
 		return
 	var use := build_use(p, b)
+	if b.done and b.kind == "snare":
+		if use.is_empty():
+			_tell(p, "The snare is set. Berries make it catch faster.")
+		else:
+			_start(p, use.act, T.TIME_ADD, {"snare_take": "Taking it out", "snare_set": "Setting the snare", "snare_bait": "Baiting"}[use.act], {"id": b.id})
+		return
 	if use.is_empty():
 		if not b.done:
 			_tell(p, "%s needs %s." % [Craft.def(b.kind).label, need_text(b)])
 		elif b.kind == "campfire":
-			_tell(p, _unlit_text(b) if b.out else "Hold a raw fish to cook it, or a branch to feed the fire.")
+			_tell(p, _unlit_text(b) if b.out else "Hold raw food to cook it, or a branch to feed the fire.")
 		elif b.kind != "crafting_table":
 			_tell(p, "That doesn't go there.")
 		return
@@ -2047,6 +2118,13 @@ func _complete(b: Dictionary) -> void:
 		S.builds.erase(b)
 		Traps.string_up(self, b)
 		return
+	if b.kind == "snare":   # a trap is nobody else's business
+		b["armed"] = true
+		b["wait"] = 0.0
+		for q in S.players.values():
+			if q.name == b.owner:
+				_tell(q, "Your snare is set.")
+		return
 	_tell_all("%s's %s is finished." % [b.owner, def.label.to_lower()])
 	if b.kind == "campfire":
 		b.fuel = b.cost.branch * T.FIRE_BRANCH_HOURS * 3600.0
@@ -2097,6 +2175,8 @@ func _break(p: Dictionary, b: Dictionary) -> void:
 	if not b.done:
 		_call_off(b)
 		return
+	if b.kind == "snare":
+		Animals.empty_snare(self, b)
 	S.builds.erase(b)
 	var used: Array = []
 	for k in b.cost:
@@ -2107,7 +2187,8 @@ func _break(p: Dictionary, b: Dictionary) -> void:
 	for it in b.get("on", []) + b.get("ready", []):   # what was lying on a table
 		_drop_at(b.pos, it)
 	_index_walls()
-	_tell_near(p, "%s broke a %s." % [p.name, T.BUILDS[b.kind].label.to_lower()])
+	if not _snipped(p, b):
+		_tell_near(p, "%s broke a %s." % [p.name, T.BUILDS[b.kind].label.to_lower()])
 
 
 ## A blueprint goes away: what was put in drops there, and whoever placed it gets their points back.
@@ -2129,10 +2210,15 @@ func _call_off(b: Dictionary) -> void:
 			_tell(q, "%s blueprint removed: %d point%s back." % [Craft.label(b.kind), back, "" if back == 1 else "s"])
 
 
+## Snips take a snare or an alarm down quickly and without a sound.
+func _snipped(p: Dictionary, b: Dictionary) -> bool:
+	return _held_type(p) == "snips" and (b.kind == "snare" or Craft.def(b.kind).has("line"))
+
+
 ## Breaking is loud: a crack everyone around sees, and a warning when it starts.
 func _break_noise(p: Dictionary, dt: float) -> bool:
 	var b := _break_subject(p.act_target)
-	if b.is_empty() or not b.done:
+	if b.is_empty() or not b.done or _snipped(p, b):
 		return true
 	if b.has("cell") and Bridge.stood_on(self, b.cell):   # never under somebody's feet
 		p.act = ""
@@ -2226,6 +2312,15 @@ func _finish(p: Dictionary) -> void:
 		"reset", "muffle":
 			if not Traps.finish(self, p, kind, t.id):
 				return
+		"catch":
+			if not Animals.finish_catch(self, p, t.id):
+				return
+		"snare_take", "snare_set", "snare_bait":
+			if not Animals.finish_snare(self, p, kind, t.id):
+				return
+		"crab_feed", "crab_drink":
+			if not Animals.finish_feed(self, p, kind, t.id):
+				return
 		"tie", "cut":
 			var q: Dictionary = S.players.get(t.name, {})
 			if q.is_empty() or p.pos.distance_to(q.pos) > T.INTERACT_RANGE * 1.5:
@@ -2283,7 +2378,7 @@ func _finish(p: Dictionary) -> void:
 			p.slots[slot] = _new_item(k)
 			_tell(p, "Found: %s! (%d things left in the wreck)" % [T.ITEMS[k].label, _wreck_left()])
 		"fish":
-			if _tool(p) != "fishing_rod":
+			if not _is_rod(_tool(p)):
 				_tell(p, "Keep the rod selected while you fish.")
 				return
 			if slot < 0:
@@ -2342,13 +2437,23 @@ func _finish(p: Dictionary) -> void:
 				if at < 0:
 					_tell(p, "Someone got there first.")
 					return
-			p.slots[slot] = st.items.pop_at(at)
+			var taken: Dictionary = st.items[at]
+			if is_same(Animals.thief(self, p, st), taken):   # the guard itself: it pinches and is gone
+				return
+			for n in st.items.size():
+				if is_same(st.items[n], taken):
+					st.items.remove_at(n)
+					break
+			Animals.unstored(self, taken)
+			p.slots[slot] = taken
 		"store":
 			var st := _find_by_id(S.stashes, t.id)
 			var i: int = t.slot
 			if st.is_empty() or p.slots[i] == null or st.items.size() >= stash_slots(st):
 				return
 			st.items.append(p.slots[i])
+			if Animals.guard_of(st).is_empty():
+				Animals.stored(p, st.items[-1])
 			p.slots[i] = null
 			_emptied(p, i)
 		"eat":
@@ -2362,7 +2467,15 @@ func _finish(p: Dictionary) -> void:
 ## One cast that ran its full time: a fish, or nothing.
 func _land_fish(p: Dictionary, slot: int, key: String) -> void:
 	var lv := level(p, "fishing")
-	if randf() >= Sk.fish_chance(T.FISH_CHANCE, lv):
+	var chance := T.FISH_CHANCE
+	var rod = null if _sel(p) < 0 else p.slots[_sel(p)]
+	if rod != null and int(rod.get("lure", 0)) > 0:   # a tied-on feather, for its next casts
+		chance = T.LURE_CHANCE
+		rod.lure -= 1
+		if rod.lure <= 0:
+			rod.erase("lure")
+			_tell(p, "The feather came off your rod.")
+	if randf() >= Sk.fish_chance(chance, lv):
 		_tell(p, "Nothing bit. Press E to cast again.")
 		return
 	var fish_kind := "big_fish" if randf() < Sk.big_fish_chance(lv) else "fish"
@@ -2614,6 +2727,8 @@ func _resolve_strike(p: Dictionary) -> void:
 		p.calm_t = 0.0
 		q.calm_t = 0.0
 		_land(p, q, float(randi_range(range_[0], range_[1])), heavy)
+	if Animals.strike(self, p, reach, w.arc):
+		any = true
 	if not any:
 		_fx("miss", p.pos + aim * reach * 0.8)
 
@@ -3269,6 +3384,9 @@ func _process(dt: float) -> void:
 			var nxt := target if cur.distance_to(target) > 200 else cur.lerp(target, k)
 			walk[nm] = walk.get(nm, 0.0) + (cur.distance_to(nxt) * 0.25)
 			disp[nm] = nxt
+		for e in seen:
+			var d: Dictionary = anims[e.id]
+			d.draw = e.pos if d.draw.distance_to(e.pos) > 200.0 else d.draw.lerp(e.pos, k)
 		if disp.has(my_name):
 			_zoom_tick(dt, disp[my_name])
 			reveal = move_toward(reveal, 1.0 if map.decor.under_canopy(disp[my_name] + Vector2(0, -16)) else 0.0, dt * 3.0)
@@ -3372,6 +3490,9 @@ func _collect_fx() -> void:
 			"fall": text = "TIMBER!"; col = Color("e0b072")
 			"rattle": text = "rattle!"; col = Color("fff3c4")
 			"clank": text = "CLANK CLANK!"; col = Color("ffd166")
+			"cluck": text = "SQUAWK!"; col = Color("fff3c4")
+			"pinch": text = "PINCH!"; col = Color("ff6b6b")
+			"snap": text = "SNAP!"; col = Color("ffd166")
 		var near_me: bool = disp.has(my_name) and disp[my_name].distance_to(f.pos) < 320.0
 		if near_me:
 			match f.kind:
@@ -3472,6 +3593,9 @@ func _draw() -> void:
 		var at: Vector2 = disp.get(nm, S.players[nm].pos)
 		if near.has_point(at):
 			things.append([at.y, "player", nm])
+	for e in seen:
+		if near.has_point(anims[e.id].draw):
+			things.append([anims[e.id].draw.y, "animal", e])
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for th in things:
 		match th[1]:
@@ -3506,6 +3630,8 @@ func _draw() -> void:
 				_local(Vector2.ZERO)
 			"build":
 				_draw_build(th[2])
+			"animal":
+				_draw_animal(th[2])
 			"player":
 				if _hidden_from_me(th[2]):
 					continue
@@ -3522,6 +3648,12 @@ func _draw() -> void:
 				if p.act == "fish":
 					Art.fishing_line(self, Vector2.ZERO, map.thing("fish", p.act_target.id).pos - at, p.act_t / p.act_len, clock)
 				_local(Vector2.ZERO)
+	if dbg_info:   # F1: what each animal is doing and how far it notices somebody walking or creeping
+		for e in seen:
+			var at: Vector2 = anims[e.id].draw
+			draw_arc(at, T.NOTICE_WALK, 0.0, TAU, 48, Color(1, 0.8, 0.3, 0.35), 1.0)
+			draw_arc(at, T.NOTICE_CREEP, 0.0, TAU, 32, Color(1, 0.4, 0.3, 0.5), 1.0)
+			Art.text(self, at + Vector2(0, -26), e.st, 10)
 	if build_mode != "":
 		_draw_ghost()
 
@@ -3577,7 +3709,19 @@ func _draw_alarm(e: Dictionary) -> void:
 	_local(Vector2.ZERO)
 
 
+func _draw_animal(e: Dictionary) -> void:
+	var d: Dictionary = anims[e.id]
+	var at: Vector2 = d.draw.round()
+	var up := Vector2(0, -34) if e.st == "sleep" else Vector2.ZERO   # roosting: up out of reach
+	_local(d.draw)
+	Art.ellipse(self, Vector2(0, 1), 9, 3, Art.SHADOW)
+	_local(Vector2.ZERO)
+	Animals.draw_frame(self, e.kind, Animals.tag_of(e.kind, e.st), clock - d.since, at + up, e.face, e.lean)
+
+
 func _build_art(b: Dictionary) -> String:
+	if b.kind == "snare" and b.done and not b.get("armed", false):
+		return "snare_sprung"
 	return "campfire_out" if b.kind == "campfire" and b.done and b.out else b.kind
 
 
@@ -3593,6 +3737,11 @@ func _draw_build(b: Dictionary) -> void:
 			Art.charcoal_pile(self)
 		if b.kind == "crafting_table":
 			_draw_table_top(b)
+		if b.kind == "snare" and b.get("prey", false):
+			Animals.draw_frame(self, "chicken", "dead", 0.0, b.pos, 1.0, not b.get("meat", false))
+			_local(b.pos)
+		elif b.kind == "snare" and b.get("bait", false):
+			Art.item(self, Vector2(0, -2), "berries", 0.6)
 	elif Craft.def(b.kind).has("item"):   # a small thing: its own picture as a yellow ghost, filling in
 		Art.half_made(self, Vector2.ZERO, b.kind, b.cost, b.need, 2.0 / 1.15)
 	else:
@@ -3909,6 +4058,7 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"build", "table": return _find_by_id(S.builds, t.id).get("pos", Vector2.ZERO) + Vector2(0, -40)
 		"alarm": return _find_by_id(S.alarms, t.id).get("pos", Vector2.ZERO) + Vector2(0, -24)
 		"spot": return t.pos + Vector2(0, -16)
+		"crab": return t.pos + Vector2(0, -24)
 		"tree": return t.pos + Vector2(0, -84)
 		"palm": return map.palms[t.id] + Vector2(10, -88)
 		"water":
@@ -3948,6 +4098,7 @@ func _target_hint(me: Dictionary) -> String:
 		"tree": return "E: chop tree%s" % _cost_note("chop")
 		"build": return _build_hint(me, _find_by_id(S.builds, t.id))
 		"table": return "E: use the crafting table"
+		"crab": return "E: catch the crab"
 		"downed":
 			var q: Dictionary = S.players[t.name]
 			if Traps.tied(q):
@@ -3977,6 +4128,9 @@ func _target_hint(me: Dictionary) -> String:
 			return "E: drink (%d)" % n if n > 0 else "Dry for now"
 		"stash":
 			var st := _find_by_id(S.stashes, t.id)
+			var feed := Animals.feed_use(self, me, st)
+			if not feed.is_empty() and not t.has("i"):
+				return "E: give the crab water" if feed.act == "crab_drink" else "E: feed the crab"
 			var u := Fire.use(self, me, st)
 			if not u.is_empty() and not t.has("i"):
 				return _fire_hint(me, st, u)
@@ -3984,7 +4138,7 @@ func _target_hint(me: Dictionary) -> String:
 		"fish":
 			if stock_left(map.thing("fish", t.id).key) <= 0:
 				return "Fished out"
-			if _tool(me) != "fishing_rod":
+			if not _is_rod(_tool(me)):
 				return "Needs a fishing rod"
 			return "E: fish%s" % _cost_note("fish")
 	return ""
@@ -3992,6 +4146,8 @@ func _target_hint(me: Dictionary) -> String:
 
 func _build_hint(me: Dictionary, b: Dictionary) -> String:
 	var use := build_use(me, b)
+	if b.done and b.kind == "snare" and not use.is_empty():
+		return {"snare_take": "E: take the chicken", "snare_set": "E: set the snare", "snare_bait": "E: bait with berries"}[use.act]
 	if not use.is_empty():
 		return _fire_hint(me, b, use)
 	if b.done and b.kind == "crafting_table":
@@ -4013,7 +4169,7 @@ func _fire_hint(me: Dictionary, e: Dictionary, u: Dictionary) -> String:
 	match u.act:
 		"add": return "E: add %s" % item
 		"dip": return "E: dip the pen"
-		"cook": return "E: cook fish"
+		"cook": return "E: cook %s" % ("fish" if item.ends_with("fish") else item)
 		"feed": return "E: add %s (%d h of wood)" % [item, ceili(e.fuel / 3600.0)]
 		"tinder": return "E: lay tinder"
 		"ignite": return "E: light fire%s" % _cost_note("ignite")

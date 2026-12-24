@@ -48,6 +48,7 @@ const KINDS := {
 	"crafting_table": {"look": "build", "built": true},
 	"log_wall": {"look": "build", "built": true},
 	"chest": {"look": "stash", "use": "stash", "built": true},
+	"snare": {"look": "build", "built": true},
 
 	# --- material spots: where they are is in tune.gd (MAT_RULES) -------------
 	"branch_spot": {"look": "material", "item": "branch"},

@@ -208,7 +208,12 @@ func _world_tab(box: VBoxContainer) -> void:
 	for mode in T.DUMMY_MODES:
 		dummy_buttons[mode] = _button(modes, T.DUMMY_MODES[mode], world._send_debug.bind("dummy_mode", mode))
 		dummy_buttons[mode].toggle_mode = true
-	info_button = _switch(box, "Show frame rate, position, spots", func(v): world.dbg_info = v)
+	for kind in world.Animals.KINDS:
+		var row := _row(box, kind.capitalize())
+		_button(row, "Spawn", world._send_debug.bind("animal_add", kind))
+		_button(row, "Bring here", world._send_debug.bind("animal_here", kind))
+	_button(box, "Put all animals back home", world._send_debug.bind("animal_reset", null))
+	info_button = _switch(box, "Show frame rate, position, spots, animals", func(v): world.dbg_info = v)
 	if not world.is_host:
 		return
 	reset_ask = _button(box, "Reset the test island...", func():
