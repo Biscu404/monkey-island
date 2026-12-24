@@ -28,8 +28,8 @@ static func want(bar: float) -> float:
 	return smoothstep(0.0, 1.0, clampf((75.0 - bar) / 55.0, 0.0, 1.0))
 
 
-static func near_factor(d: float) -> float:
-	return 1.0 / (1.0 + d / 1500.0)
+static func near_factor(d: float, half := T.BOT_DISTANCE) -> float:
+	return 1.0 / (1.0 + d / half)
 
 
 ## The one who is a danger now: the last to hurt us, or somebody feared, in sight. {name, level} or {}.
@@ -73,6 +73,7 @@ static func decide(b, p: Dictionary) -> void:
 	var coconut: int = b.slot_with(p, "coconut")
 	var stone: int = b.slot_with(p, "stone")
 	var blocked := func(goal: String) -> bool: return b.blocked_until.get(goal, 0.0) > b.mgr.now
+	var half: float = T.BOT_WIDE_DISTANCE if b.mgr.wide() else T.BOT_DISTANCE
 
 	# drink
 	if drink >= 0:
@@ -82,7 +83,7 @@ static func decide(b, p: Dictionary) -> void:
 		var places: Array = b.mem.find("water", p.pos, now)
 		places = places.filter(func(m): return not b.is_blocked(m.key))
 		if not places.is_empty():
-			scores.drink = thirst * near_factor(places[0].d)
+			scores.drink = thirst * near_factor(places[0].d, half)
 			target.drink = places[0]
 			why.drink = "thirsty (%d) and knows water %d away" % [int(p.thirst), int(p.pos.distance_to(places[0].pos))]
 
@@ -113,7 +114,7 @@ static func decide(b, p: Dictionary) -> void:
 		sources = sources.filter(func(m): return not b.is_blocked(m.key))
 		if not sources.is_empty():
 			sources.sort_custom(func(x, y): return x.d < y.d)
-			scores.find_food = hunger * near_factor(sources[0].d)
+			scores.find_food = hunger * near_factor(sources[0].d, half)
 			target.find_food = sources[0]
 			why.find_food = "hungry (%d), nothing to eat, knows %s %d away" % [int(p.hunger),
 				{"item": "of food on the ground", "coconut": "a coconut palm", "berries": "berries", "wreck": "the wreck"}[sources[0].kind], int(p.pos.distance_to(sources[0].pos))]

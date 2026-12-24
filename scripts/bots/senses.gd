@@ -48,6 +48,11 @@ static func look(b, p: Dictionary) -> void:
 			"wreck":
 				b.mem.see_place(key, "wreck", th.stand, w._wreck_left() > 0, now)
 
+	if w.map.lake_key != "":
+		var edge: Vector2 = w.map.lake_edge(p.pos)
+		if p.pos.distance_to(edge) <= T.BOT_SIGHT and w.map.inside(edge):
+			b.mem.see_place("water:-1", "water", edge + (p.pos - edge).normalized() * (T.LAKE_REACH * 0.5), w.stock_left(w.map.lake_key) > 0, now)
+
 	# things lying about: what there is now, within sight
 	b.food_seen.clear()
 	b.stones_seen.clear()

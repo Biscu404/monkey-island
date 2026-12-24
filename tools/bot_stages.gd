@@ -28,7 +28,15 @@ func _world_state() -> Dictionary:
 	var share: float = w._mat_share()
 	var mats := {}
 	var total := {}
-	for s in w.spots_near(w.map.bounds.get_center(), 1.0e5):
+	var wide: bool = not w.map.sector.is_empty()
+	var inside := {}   # a wide island: only what is inside the line, and no list of materials (it takes too long)
+	var water := {}
+	if wide:
+		for th in w.map.usable:
+			if th.has("key") and w.map.inside(th.stand):
+				inside[th.key] = true
+		inside[w.map.lake_key] = true
+	for s in ([] if wide else w.spots_near(w.map.bounds.get_center(), 1.0e5)):
 		total[s.item] = total.get(s.item, 0) + 1
 		if s.ready:
 			mats[s.item] = mats.get(s.item, 0) + 1
@@ -36,8 +44,11 @@ func _world_state() -> Dictionary:
 	var bare := 0
 	var water_dry := 0
 	for key in w.map.stocks:
+		if wide and not inside.has(key):
+			continue
 		if w.map.stocks[key].res == "water":
 			water_dry += int(w.stock_left(key) <= 0)
+			water[key] = w.stock_left(key)
 		else:
 			food_spots += 1
 			bare += int(w.stock_left(key) <= 0)
@@ -47,7 +58,7 @@ func _world_state() -> Dictionary:
 		loose += int(g.item.type != "empty_can")
 		kinds[g.item.type] = kinds.get(g.item.type, 0) + 1
 	return {"food_points": snappedf(w.food_held(), 1.0), "food_limit": snappedf(w.food_limit(), 1.0), "food_spots_bare": bare, "food_spots": food_spots,
-		"water_spots_dry": water_dry, "materials_ready": mats, "materials_spots": total, "things_on_ground": loose, "ground_kinds": kinds, "wreck_left": w._wreck_left(), "share": share}
+		"water_spots_dry": water_dry, "water_left": water, "materials_ready": mats, "materials_spots": total, "things_on_ground": loose, "ground_kinds": kinds, "wreck_left": w._wreck_left(), "share": share}
 
 
 ## How many other bots are within 200 of each, on average: are they crowding?
@@ -70,8 +81,8 @@ func _run() -> void:
 	var days := int(_arg("--days", "3"))
 	seed(run_seed)
 	w = World.new()
-	w.island_id = "small"
-	w.setup_server("user://stage.save", 60.0)
+	w.island_id = _arg("--island", "small")
+	w.setup_server("user://stage.save", float(_arg("--speed", "60")))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://stage.save"))
 	root.add_child(w)
 	w.set_physics_process(false)
