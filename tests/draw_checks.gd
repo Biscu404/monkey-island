@@ -179,7 +179,14 @@ func _map_tools() -> void:
 	old[-1] = 1
 	d.from_save({"map:Ann": old.compress(FileAccess.COMPRESSION_DEFLATE)})
 	d.ask_map()
-	check(_black("map:Ann") == 8 and s.picture.pix[-1] == 1, "legacy map doubles both axes")
+	var edge: Vector2i = (T.MAP_PIXELS - T.MAP_OLD) / 2
+	var far: Vector2i = edge + T.MAP_OLD - Vector2i.ONE
+	check(_black("map:Ann") == 8 and s.picture.pix[edge.y * T.MAP_PIXELS.x + edge.x] == 1 and s.picture.pix[far.y * T.MAP_PIXELS.x + far.x] == 1, "the first map doubles both ways and lands in the middle of the bigger paper")
+	var was := PackedByteArray()
+	was.resize(T.MAP_OLD.x * T.MAP_OLD.y)
+	was[0] = 3
+	var grown = d.Picture.new(T.MAP_PIXELS, was.compress(FileAccess.COMPRESSION_DEFLATE))
+	check(grown.pix.size() == T.MAP_PIXELS.x * T.MAP_PIXELS.y and grown.pix[(T.MAP_PIXELS.y - T.MAP_OLD.y) / 2 * T.MAP_PIXELS.x + (T.MAP_PIXELS.x - T.MAP_OLD.x) / 2] == 3 and grown.pix.count(3) == 1, "a map from the smaller paper keeps its drawing, centred")
 	s._press("size1")
 	var camera = w.zoom_target
 	ann.admin_mode = true
@@ -203,10 +210,10 @@ func _map_tools() -> void:
 			check(px == Vector2i(corner) * (T.MAP_PIXELS - Vector2i.ONE), "pan reaches corner")
 			_click(s, at, MOUSE_BUTTON_LEFT)
 			_click(s, at, MOUSE_BUTTON_LEFT, false)
-			check(d.pics["map:Ann"].pix[px.y * 512 + px.x] == level, "colour lands at corner")
+			check(d.pics["map:Ann"].pix[px.y * T.MAP_PIXELS.x + px.x] == level, "colour lands at corner")
 			_click(s, at, MOUSE_BUTTON_RIGHT)
 			_click(s, at, MOUSE_BUTTON_RIGHT, false)
-			check(d.pics["map:Ann"].pix[px.y * 512 + px.x] == 0, "corner erases")
+			check(d.pics["map:Ann"].pix[px.y * T.MAP_PIXELS.x + px.x] == 0, "corner erases")
 	check(camera == w.zoom_target and ann.sel == 0, "navigation leaves admin camera and slot unchanged")
 	ann.admin_mode = false
 	_click(s, s._canvas().get_center(), MOUSE_BUTTON_WHEEL_DOWN)
@@ -225,7 +232,7 @@ func _map_tools() -> void:
 		w._unhandled_input(e)
 		check(not d.is_open(), "map closed")
 		d.ask_map()
-		check(s._level() == 1 and s.picture.pix[160 * 512 + 256] == 6, "reopen fitted in colour")
+		check(s._level() == 1 and s.picture.pix[T.MAP_PIXELS.y / 2 * T.MAP_PIXELS.x + T.MAP_PIXELS.x / 2] == 6, "reopen fitted in colour")
 	d.close(1)
 	d.move_map("Ann", "Bob")
 	var bob: Dictionary = w._new_survivor("Bob", ann.pos, 7)
@@ -233,11 +240,12 @@ func _map_tools() -> void:
 	w.S.players["Bob"] = bob
 	w.peer_names[7] = "Bob"
 	d._on_open(7, "map", 0)
-	var pt := Vector2i(256, 160)
+	var pt: Vector2i = T.MAP_PIXELS / 2
+	var mid := pt.y * T.MAP_PIXELS.x + pt.x
 	d._on_stroke(7, pt, pt, 1, false, 3)
-	check(not d.pics.has("map:Ann") and d.pics["map:Bob"].pix[82176] == 6, "map transfers with colour, ordinary peer cannot use palette")
+	check(not d.pics.has("map:Ann") and d.pics["map:Bob"].pix[mid] == 6, "map transfers with colour, ordinary peer cannot use palette")
 	d._on_stroke(7, pt, pt, 1, false)
-	check(d.pics["map:Bob"].pix[82176] == 1, "normal peer can use charcoal")
+	check(d.pics["map:Bob"].pix[mid] == 1, "normal peer can use charcoal")
 	d.close(7)
 	w.S.players.erase("Bob")
 	w.peer_names.erase(7)
@@ -252,7 +260,7 @@ func _signs() -> void:
 	check(w.drawing.screen.can_write and w.drawing.screen.picture.wide == T.SIGN_PIXELS.x, "E with a dipped pen draws on the sign")
 	_draw(Vector2i(2, 2), Vector2i(6, 2))
 	w.drawing._on_stroke(1, Vector2i.ZERO, Vector2i.ZERO, 1, false, 2)
-	check(_black(key) == 5 and ann.slots[0].uses == 2043, "sign keeps ink cost and refuses host colours")
+	check(_black(key) == 5 and ann.slots[0].uses == T.PEN_PIXELS - 5, "sign keeps ink cost and refuses host colours")
 	# somebody else
 	var bob: Dictionary = w._new_survivor("Bob", ann.pos, 7)
 	bob.slots[0] = w._new_item("pen_charcoal")

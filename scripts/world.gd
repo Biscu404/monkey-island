@@ -3704,7 +3704,7 @@ func _draw_alarm(e: Dictionary) -> void:
 	draw_line(Vector2(0, -8), to + Vector2(0, -8), Art.ROPE, 2.0)
 	Art.alarm_part(self, Vector2.ZERO, "alarm_post")
 	Art.alarm_part(self, to, "alarm_post")
-	var count := maxi(2, int(to.length() / 40.0))
+	var count := maxi(3, int(to.length() / 17.0))   # hung close together
 	for i in count:
 		var at := to * ((i + 0.5) / count) + Vector2(0, -4)
 		if e.quiet:
@@ -3963,6 +3963,9 @@ func _draw_combat(p: Dictionary, at: Vector2) -> void:
 			draw_arc(c, w.reach, a0 - half, a0 + half, 12, Color(col.r, col.g, col.b, 0.5 + 0.4 * pulse), 3.0 if p.heavy else 2.0)
 			draw_line(c, c + Vector2.from_angle(a0 - half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
 			draw_line(c, c + Vector2.from_angle(a0 + half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
+			if not p.heavy and p.cs_t > 0.2 and p.get("want_strike", true):   # how close the heavy is
+				var charge := clampf(p.cs_t / T.HEAVY_HOLD, 0.0, 1.0)
+				draw_arc(at + Vector2(0, -18), 18.0, -PI / 2.0, -PI / 2.0 + TAU * charge, 24, Color(1.0, 0.55, 0.2, 0.9), 3.0)
 			var hold_item := _fight_item(p)
 			if T.WEAPONS.has(hold_item):
 				Art.item(self, c + aim * (w.reach * 0.6) - Vector2(0, 2), hold_item, 1.1)

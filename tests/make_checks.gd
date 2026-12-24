@@ -32,6 +32,7 @@ func run(selftest) -> void:
 	_rule()
 	_discovery()
 	_blueprints()
+	_no_doubles()
 	_calling_off()
 	_wheel()
 	_table()
@@ -142,9 +143,9 @@ func _key(code: Key) -> void:
 # --- the checks -------------------------------------------------------------------
 
 func _rule() -> void:
-	check(Craft.table_ids() == ["rope", "plank"], "only woodwork and twisting need the table: rope and planks")
+	check(Craft.table_ids() == ["rope", "plank", "stone_axe"], "rope, planks and the stone axe need the table")
 	check(T.RECIPES.all(func(r): return r.parts.keys().all(func(k): return T.ITEMS.has(k)) and T.ITEMS.has(r.makes)), "every recipe is made of real items")
-	check(Craft.parts(w, "flint_axe") == {"branch": 1, "flint": 1, "fibre": 1} and Craft.parts(w, "stone_axe") == {"branch": 1, "stone": 1, "rope": 1}, "the flint axe takes fibre, the stronger stone axe rope")
+	check(Craft.parts(w, "flint_axe") == {"branch": 1, "flint": 1, "fibre": 1} and Craft.parts(w, "stone_axe") == {"branch": 1, "stone": 2, "rope": 1}, "the flint axe takes fibre, the higher stone axe rope and two stones")
 	var on_wheel: Array = []
 	for g in T.WHEEL:
 		for id in g.ids:
@@ -165,7 +166,7 @@ func _discovery() -> void:
 	first.sort()
 	var starters: Array = T.STARTERS.duplicate()
 	starters.sort()
-	check(first == starters, "a new survivor sees only fibre, the flint axe, a campfire and a leaf stash (%s)" % str(first))
+	check(first == starters, "a new survivor sees only fibre, the flint axe and the fishing rod (%s)" % str(first))
 	ann.slots = [_item("log"), null]
 	Craft.notice(w, ann)
 	check(Craft.discovered(w, ann, "plank") and Craft.discovered(w, ann, "crafting_table") and Craft.discovered(w, ann, "log_wall"), "one part held is enough to see it")
@@ -237,6 +238,25 @@ func _blueprints() -> void:
 	w.S.prices = "A"
 
 
+## One of each material: a blueprint full of one thing turns a second one away, and two of a kind make nothing.
+func _no_doubles() -> void:
+	var bad: Array = []
+	for id in Craft.all_ids():
+		if Craft.place_of(id) != "ground" or T.BUILDS.has(id):
+			continue
+		var cost := Craft.parts(w, id)
+		for k in cost:
+			var b := {"kind": id, "done": false, "cost": cost.duplicate(), "need": cost.duplicate()}
+			b.need[k] = 0
+			if Craft.fits(w, b, k) != "":
+				bad.append("%s takes %s twice" % [id, k])
+	check(bad.is_empty(), "no recipe takes one material in place of another (%s)" % str(bad))
+	_reset()
+	var fibre := _place("fibre")
+	_add("vine")
+	check(fibre.need == {"vine": 0, "palm_leaf": 1} and _add("vine") != "add" and w.S.builds.has(fibre), "a second vine does not make fibre")
+
+
 func _calling_off() -> void:
 	_reset()
 	var b := _place("torch")
@@ -274,7 +294,7 @@ func _wheel() -> void:
 	_key(KEY_B)
 	check(w.wheel_open, "B opens the wheel")
 	var l := Wheel.layout(size, 0)
-	_click(l.items[T.WHEEL[0].ids.find("stone_axe")].at)
+	_click(l.items[T.WHEEL[0].ids.find("pen_charcoal")].at)
 	check(w.wheel_open and w.build_mode == "", "a '?' can't be picked")
 	_click(l.items[T.WHEEL[0].ids.find("flint_axe")].at)
 	check(not w.wheel_open and w.build_mode == "flint_axe" and ann.cs == "", "picking a thing gives its blueprint, and is no punch")
@@ -333,7 +353,7 @@ func _table_menu() -> void:
 	_key(KEY_E)
 	check(w.table_id == table.id and ann.act == "", "E opens the table's menu")
 	var l := TableMenu.layout(w, table, size, "rope", 2)
-	check(Rect2(Vector2.ZERO, size).encloses(l.panel) and l.cards.size() == 2 and l.spots.size() == 2 and l.slots.size() == 2, "rope and planks, a place for each part, your two slots")
+	check(Rect2(Vector2.ZERO, size).encloses(l.panel) and l.cards.size() == 3 and l.spots.size() == 2 and l.slots.size() == 2, "rope, planks and the stone axe, a place for each part, your two slots")
 	_click(l.slots[0].get_center())
 	_finish()
 	check(table.on.size() == 1 and ann.cs == "", "a click on a slot puts that part on")
@@ -392,6 +412,18 @@ func _old_saves() -> void:
 	w.S = {}
 	w._load_or_new()
 	check(w.S.builds.is_empty() and _ground_count("branch") == 1 and _ground_count("flint") == 0 and w.points["Ann"] == 35, "a batch blueprint gives back only what was put in, and its points")
+	# a campfire from when it took dry grass, and a fibre that took two vines
+	_reset()
+	var fire := {"id": 970, "kind": "campfire", "pos": ann.pos, "owner": "Ann", "cost": {"branch": 2, "stone": 2, "dry_grass": 1}, "need": {"branch": 0, "stone": 1, "dry_grass": 0}, "paid": 0, "placed": w.S.time, "done": false, "fuel": 0.0, "out": false}
+	var twice := {"id": 971, "kind": "fibre", "pos": ann.pos + Vector2(60, 0), "owner": "Ann", "cost": {"vine": 1, "palm_leaf": 1}, "need": {"vine": -1, "palm_leaf": 1}, "parts": [_item("vine"), _item("vine")], "paid": 0, "placed": w.S.time, "done": false, "fuel": 0.0, "out": false}
+	w.S.builds.append_array([fire, twice])
+	w._save()
+	w.S = {}
+	w._load_or_new()
+	fire = w._find_by_id(w.S.builds, 970)
+	twice = w._find_by_id(w.S.builds, 971)
+	check(fire.need == {"branch": 0, "stone": 1} and not fire.done and _ground_count("dry_grass") == 1, "an old campfire gives the grass back and waits for its stone")
+	check(twice.need == {"vine": 0, "palm_leaf": 1} and twice.parts.size() == 1 and _ground_count("vine") == 1, "a doubled vine comes back")
 
 
 # --- from nothing, in sector 1 ------------------------------------------------------

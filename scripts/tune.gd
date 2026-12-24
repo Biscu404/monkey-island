@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 26                # 26: animals (chickens, crabs, snares), 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 26                # 26: animals (chickens, crabs, snares), 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -126,10 +126,10 @@ const ITEM_USE := {
 	"pen_charcoal": "Draws on your map (M) and on signs.",
 	"branch": "Building and fire wood. A weapon. Start of most tools.", "stone": "Campfire and stone axe. A weapon.",
 	"palm_leaf": "Stashes, leaf walls and fibre.", "vine": "Leaf walls and fibre.", "moss": "Leaf walls.",
-	"dry_grass": "Campfires, torches, tinder.", "flint": "The flint axe. Sharpens a branch into a pen.", "log": "Planks (on the crafting table), log walls.",
+	"dry_grass": "Torches and tinder.", "flint": "The flint axe. Sharpens a branch into a pen.", "log": "Planks (on the crafting table), log walls.",
 	"resin": "Chests, torches. Lets a log wall burn.", "fibre": "Tools, the crafting table. Rope, on the table.",
 	"rope": "Stone axe, walls, alarms, bridges. Ties up the knocked down.", "plank": "Chests and plank tiles.",
-	"stone_axe": "The strong axe: fells small trees fast.", "flint_axe": "A simple axe: fells small trees.",
+	"stone_axe": "The higher axe, made at the crafting table: fells small trees fast.", "flint_axe": "A simple axe: fells small trees.",
 	"fishing_rod": "Fishing.",
 	"meat": "Food. Better cooked.", "cooked_meat": "A good meal.",
 	"crab": "Food, or a guard for your stash. Cook it on a campfire.", "cooked_crab": "A small meal. Leaves a claw.",
@@ -176,15 +176,16 @@ const TOOLS := {
 }
 
 # --- Drawing: your own map (M) and signs ----------------------------------------
-const PEN_PIXELS := 2048            # a pen draws this many pixels, then breaks. Erasing and drawing over black are free
+const PEN_PIXELS := 5000            # a pen draws this many pixels, then breaks. Erasing and drawing over black are free
 const PEN_SIZES := [1, 2, 4]        # small, medium, big: the brush, in picture pixels
 const ERASER_MULT := 3              # the eraser is this much wider than the pen of the same size
 const WIPE_HOLD := 0.8              # seconds to hold "wipe all"
 const LEGACY_MAP := Vector2i(256, 160)
-const MAP_PIXELS := Vector2i(512, 320)
+const MAP_OLD := Vector2i(512, 320)   # the paper before it grew: old drawings go in its middle
+const MAP_PIXELS := Vector2i(896, 560)   # 1.75 times as wide and as high
 const MAP_INK := 4  # new pixels per old pixel of ink
 const MAP_SIZES := [1, 2, 4, 8]  # fine, then the original three widths at twice the resolution
-const MAP_ZOOM := [1, 2, 4, 8]
+const MAP_ZOOM := [1, 2, 4, 8, 14]   # 14 shows the same 64 x 40 pixels that 8 did on the smaller paper
 # Saved IDs 1..8, independent of crafting. Append only.
 const MAP_COLOURS := [
 	["Charcoal black", Color("221e1a")], ["Red", Color("a32929")],
@@ -309,7 +310,7 @@ const TIME_SNIP := 1.0              # cutting ties, or taking a trap down, with 
 # wall = blocks walking and snaps into lines. stash = holds things (that many slots), one per survivor.
 # break = seconds to break by hand.
 const BUILDS := {
-	"campfire": {"label": "Campfire", "use": "Light and cooking.", "points": 2, "cost": {"branch": 2, "stone": 2, "dry_grass": 1}, "gap": 44.0, "breakable": true},
+	"campfire": {"label": "Campfire", "use": "Light and cooking.", "points": 2, "cost": {"branch": 2, "stone": 2}, "gap": 44.0, "breakable": true},
 	"leaf_stash": {"label": "Leaf stash", "use": "Keeps a few things. One each.", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false, "stash": LEAF_STASH_SLOTS},
 	"leaf_wall": {"label": "Leaf wall", "use": "A weak wall.", "points": 1, "cost": {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1}, "gap": 16.0, "breakable": true, "wall": true},
 	"crafting_table": {"label": "Crafting table", "use": "Press E: planks and rope.", "points": 2, "cost": {"log": 2, "fibre": 1}, "gap": 44.0, "breakable": true},
@@ -325,13 +326,12 @@ const BUILDS := {
 }
 # --- Making things ---------------------------------------------------------------
 # Everything is picked on the wheel (B), put down as a yellow blueprint and filled part by part with E.
-# The exception: woodwork and twisting (planks, rope) is done on the crafting table, through its menu (E at it).
+# The exception: woodwork, twisting and the higher tools (planks, rope, stone axe) are done on the crafting table, through its menu (E at it).
 # parts = what goes in. keep = a tool that comes back when the thing is done. count = how many come out.
 # points = action points, paid when the blueprint is placed. at = "ground" (a blueprint) or "table".
 const RECIPES := [
 	{"id": "fibre", "makes": "fibre", "at": "ground", "parts": {"vine": 1, "palm_leaf": 1}},
 	{"id": "flint_axe", "makes": "flint_axe", "at": "ground", "parts": {"branch": 1, "flint": 1, "fibre": 1}, "points": 1},
-	{"id": "stone_axe", "makes": "stone_axe", "at": "ground", "parts": {"branch": 1, "stone": 1, "rope": 1}, "points": 1},
 	{"id": "fishing_rod", "makes": "fishing_rod", "at": "ground", "parts": {"branch": 1, "fibre": 1}, "points": 1},
 	{"id": "torch", "makes": "torch", "at": "ground", "parts": {"branch": 1, "resin": 1, "dry_grass": 1, "fibre": 1}, "points": 1},
 	{"id": "fire_bow", "makes": "fire_bow", "at": "ground", "parts": {"branch": 1, "fibre": 1}},
@@ -349,17 +349,18 @@ const RECIPES := [
 	{"id": "pen_red", "makes": "pen_red", "at": "ground", "parts": {"pen": 1, "red_claw": 1}},
 	{"id": "rope", "makes": "rope", "at": "table", "parts": {"fibre": 2}},
 	{"id": "plank", "makes": "plank", "at": "table", "parts": {"log": 1}, "count": 2},
+	{"id": "stone_axe", "makes": "stone_axe", "at": "table", "parts": {"branch": 1, "stone": 2, "rope": 1}, "points": 1},
 ]
 const KEEP_NOTEBOOK := false        # true: a new survivor of the same player keeps the old one's discoveries
 # The wheel (B): its groups, clockwise from the top. Tinder is one entry: the blueprint takes husk, grass or a branch.
 const WHEEL := [
-	{"name": "Tools", "ids": ["fibre", "flint_axe", "stone_axe", "fishing_rod", "pen", "pen_charcoal"]},
+	{"name": "Tools", "ids": ["fibre", "flint_axe", "fishing_rod", "pen", "pen_charcoal"]},
 	{"name": "Fire", "ids": ["campfire", "fire_bow", "tinder_husk", "torch"]},
 	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "shell_alarm", "can_alarm"]},
 	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
 	{"name": "Animals", "ids": ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red"]},
 ]
-const STARTERS := ["fibre", "flint_axe", "campfire", "leaf_stash"]   # a new survivor sees these; the rest appear once one part has been held
+const STARTERS := ["fibre", "flint_axe", "fishing_rod"]   # a new survivor sees these; the rest appear once one part has been held
 const ITEM_BLUEPRINT_GAP := 24.0    # how close a small thing's blueprint may lie to another one
 const TABLE_MENU_RANGE := 70.0      # walking this far from the table closes its menu
 
@@ -368,7 +369,7 @@ const TABLE_MENU_RANGE := 70.0      # walking this far from the table closes its
 const PRICES_B := {
 	"rope": {"fibre": 3},
 	"flint_axe": {"branch": 2, "flint": 2, "fibre": 1},
-	"stone_axe": {"branch": 2, "stone": 2, "rope": 1},
+	"stone_axe": {"branch": 2, "stone": 2, "rope": 2},
 	"crafting_table": {"log": 4, "fibre": 2},
 	"log_wall": {"log": 5, "rope": 2},
 	"chest": {"plank": 8, "rope": 2, "resin": 2},
@@ -456,17 +457,17 @@ const FIST := {"label": "Fists", "reach": 32.0, "arc": 100.0, "wind": 0.30, "rec
 const WEAPONS := {
 	"branch": {"label": "Branch", "reach": 66.0, "arc": 70.0, "wind": 0.40, "recover": 0.40, "quick": [4, 6], "heavy": [8, 12]},
 	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.65, "recover": 0.60, "quick": [5, 7], "heavy": [10, 14]},
-	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [8, 11], "heavy": [16, 22]},
+	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [8, 9], "heavy": [15, 19]},
 	"stone_axe": {"label": "Stone axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [10, 14], "heavy": [20, 28]},
 	# one on the whole island, lying on the islet. The game never speaks of it.
-	"cutlass": {"label": "Old fire axe", "reach": 76.0, "arc": 100.0, "wind": 0.38, "recover": 0.40, "quick": [16, 20], "heavy": [30, 40]},
+	"cutlass": {"label": "Old fire axe", "reach": 76.0, "arc": 100.0, "wind": 0.38, "recover": 0.40, "quick": [14, 18], "heavy": [27, 35]},
 }
 # Strike button: tap = light (lands after the weapon's wind-up, or when you let go if you held a bit longer).
-# Hold it HEAVY_HOLD seconds and the strike charges into a heavy (red, "HEAVY!" pop). Let go to swing it
-# (HEAVY_RELEASE_WIND later), or it swings by itself after HEAVY_MAX_HOLD.
-const HEAVY_HOLD := 0.60
-const HEAVY_RELEASE_WIND := 0.70
-const HEAVY_MAX_HOLD := 1.60
+# Hold it HEAVY_HOLD seconds and the strike charges into a heavy (red, "HEAVY!" pop). Let go and it swings at once
+# (HEAVY_RELEASE_WIND is only the flick of the swing), or it swings by itself after HEAVY_MAX_HOLD.
+const HEAVY_HOLD := 0.75
+const HEAVY_RELEASE_WIND := 0.10
+const HEAVY_MAX_HOLD := 2.35
 const HEAVY_RECOVER_MULT := 1.5
 const BACK_MULT := 1.5              # hit from behind (more than ~110 degrees off their aim)
 const BACK_DOT := -0.35

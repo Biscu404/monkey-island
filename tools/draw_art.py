@@ -574,7 +574,7 @@ save("builds/sign_written", sign(True))
 def rattle(cans):
     p = P(24, 14)
     p.line([(0, 3), (6, 5), (12, 6), (18, 5), (23, 3)], "w")
-    for x, y in ((5, 6), (11, 8), (17, 6)):
+    for x, y in ((2, 5), (6, 7), (10, 8), (14, 7), (18, 5)):
         q = P(24, 14)
         p.line([(x + 1, y - 2), (x + 1, y)], "q")
         if cans:

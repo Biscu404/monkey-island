@@ -22,10 +22,18 @@ class Picture extends RefCounted:
 		if of == T.MAP_PIXELS and pix.size() == T.LEGACY_MAP.x * T.LEGACY_MAP.y:
 			var old := pix
 			pix = PackedByteArray()
+			pix.resize(T.MAP_OLD.x * T.MAP_OLD.y)
+			for y in T.MAP_OLD.y:
+				for x in T.MAP_OLD.x:
+					pix[y * T.MAP_OLD.x + x] = old[(y >> 1) * T.LEGACY_MAP.x + (x >> 1)]
+		if of == T.MAP_PIXELS and pix.size() == T.MAP_OLD.x * T.MAP_OLD.y:
+			var small := pix
+			var edge: Vector2i = (T.MAP_PIXELS - T.MAP_OLD) / 2
+			pix = PackedByteArray()
 			pix.resize(wide * high)
-			for y in high:
-				for x in wide:
-					pix[y * wide + x] = old[(y >> 1) * T.LEGACY_MAP.x + (x >> 1)]
+			for y in T.MAP_OLD.y:
+				for x in T.MAP_OLD.x:
+					pix[(y + edge.y) * wide + x + edge.x] = small[y * T.MAP_OLD.x + x]
 		if pix.size() != wide * high:   # nothing yet, or saved when the canvas was another size
 			pix = PackedByteArray()
 			pix.resize(wide * high)
