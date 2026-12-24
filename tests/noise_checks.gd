@@ -52,6 +52,7 @@ func _reset() -> void:
 	n.marks.clear()
 	n.own.clear()
 	n.recent.clear()
+	n.step_next.clear()
 	w.S.alarms.clear()
 
 
