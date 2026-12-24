@@ -5516,6 +5516,6 @@ func _draw_test_hud(me: Dictionary, size: Vector2) -> void:
 		2: line = "Walk timer  %s   %d units" % [_mmss(walk_t), int(walk_dist)]
 		3: line = walk_msg
 	var cx := size.x / 2.0
-	Hud.wood(hud, Rect2(cx - 170, 10, 340, 48))
-	Art.text(hud, Vector2(cx, 30), where if where != "" else "Open ground", 15, Ui.LIGHT)
-	Art.text(hud, Vector2(cx, 50), line, 12, Ui.GOLD)
+	Hud.wood(hud, Rect2(cx - 148, 10, 296, 44))
+	Art.text(hud, Vector2(cx, 28), where if where != "" else "Open ground", 15, Ui.LIGHT)
+	Art.text(hud, Vector2(cx, 46), line, 12, Ui.GOLD)
