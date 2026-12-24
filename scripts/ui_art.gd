@@ -19,6 +19,10 @@ const PAPER := preload("res://art/ui/paper.png")
 const FRAME := preload("res://art/ui/wood_frame.png")
 const TOP := preload("res://art/ui/tabletop.png")
 
+const SLOT := preload("res://art/ui/slot.png")
+const SLOT_ON := preload("res://art/ui/slot_on.png")
+const TRAY := preload("res://art/ui/slot_tray.png")
+
 const INK := Color("3b2f2f")
 const INK_SOFT := Color("7a6450")
 const LIGHT := Color("f0e2c4")
@@ -69,3 +73,16 @@ static func picture(ci: CanvasItem, at: Vector2, id: String, box: float) -> void
 	if maxf(dim.x, dim.y) > box:
 		dim *= box / maxf(dim.x, dim.y)
 	ci.draw_texture_rect(tex, Rect2((at - dim / 2.0).round(), dim), false)
+
+
+## The board the item slots sit in, round all of `slots`. The same on the island and on the crafting table.
+static func tray(ci: CanvasItem, slots: Array) -> void:
+	if not slots.is_empty():
+		ci.draw_style_box(_box(TRAY, 16), slots[0].merge(slots[-1]).grow(10.0))
+
+
+## One slot with its number, the selected one bigger and gold. `glow` 0..1 grows it.
+static func slot(ci: CanvasItem, r: Rect2, number: int, selected: bool, glow := 0.0) -> void:
+	var box := r.grow(5.0 * glow)
+	ci.draw_texture_rect(SLOT_ON if selected else SLOT, box, false)
+	ci.draw_string(ThemeDB.fallback_font, box.position + Vector2(9, 18), str(number % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK)
