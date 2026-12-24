@@ -252,10 +252,11 @@ func _world_tab(box: VBoxContainer) -> void:
 	var dummy := _row(box, "Test survivor")
 	_button(dummy, "Place", world._send_debug.bind("dummy", true))
 	_button(dummy, "Remove", world._send_debug.bind("dummy", false))
-	_button(dummy, "Starve", world._send_debug.bind("dummy_starve"))
 	var modes := _row(box, "It does")
+	var rescue := _row(box, "Collapse")
+	_button(rescue, "Starve it", world._send_debug.bind("dummy_starve"))
 	for mode in T.DUMMY_MODES:
-		dummy_buttons[mode] = _button(modes, T.DUMMY_MODES[mode], world._send_debug.bind("dummy_mode", mode))
+		dummy_buttons[mode] = _button(rescue if mode == "save" else modes, "It saves you" if mode == "save" else T.DUMMY_MODES[mode], world._send_debug.bind("dummy_mode", mode))
 		dummy_buttons[mode].toggle_mode = true
 	var trees := _row(box, "Trees")
 	_button(trees, "Regrow trees", world._send_debug.bind("regrow", null))

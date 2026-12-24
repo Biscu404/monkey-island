@@ -3453,7 +3453,7 @@ func _process(dt: float) -> void:
 		line_from = Vector2.INF
 	_animate_slots(dt)
 	var self_now: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
-	if not self_now.is_empty() and (self_now.cs != "" or self_now.hurt > 0.0 or self_now.down):
+	if not self_now.is_empty() and (self_now.cs != "" or self_now.hurt > 0.0 or self_now.down) and not starving(self_now):
 		fight_until = clock + T.FIGHT_LINE_SECS
 	if fps_test > 0.0:
 		_fps_tick()
