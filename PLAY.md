@@ -67,7 +67,7 @@ Press **B** for the wheel, pick a thing, and click the ground: its yellow bluepr
 
 | On the ground | Parts |
 |---|---|
-| Fibre | vine + palm leaf |
+| Fibre | vine + leaf |
 | Flint axe | branch + flint + fibre |
 | Stone axe (cuts twice as fast) | branch + stone + rope |
 | Fishing rod | branch + fibre |
@@ -78,5 +78,13 @@ Press **B** for the wheel, pick a thing, and click the ground: its yellow bluepr
 | Pen | branch + flint (you keep the flint) |
 | Charcoal pen | pen + charcoal |
 
-- With an axe selected, **E** fells a small tree (2 logs, sometimes resin). It grows back in 3 game days.
+
+## Cutting trees
+Select an axe and **swing** at the trunk (left mouse button). There is no bar: each hit shakes the tree and throws chips.
+
+- **Small tree:** 6 swings with a stone axe, 8 with a flint axe, 1 point. It falls away from you: 2 logs, 2 to 4 leaves, sometimes resin. Back in 3 game days.
+- **Giant tree:** it takes two survivors, each doing half (12 swings each with stone, 16 with flint), 3 points each. It falls to the side of the first cut: 20 logs, 2 to 4 leaves, a stump and a hole in the leaf roof. Back in 10 game days.
+- When a giant leans and leaves drift down, don't stand on that side: it takes 40 health from whoever is under it.
+- No cutting for 5 seconds after a fight. A cut left for 10 minutes closes up.
+- **Testing alone (F1):** "Chop" under Test survivor does the second half, "One axe is enough" (Player tab), "Regrow trees" and "Falling trees hurt" (World tab).
 - Fishing needs a rod in your selected slot.

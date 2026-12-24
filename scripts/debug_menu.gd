@@ -16,6 +16,7 @@ var toggles := {}        # p.dbg key -> switch
 var walk_buttons := {}   # multiplier -> Button
 var speed_buttons := {}  # speed -> Button
 var pause_button: Button
+var hurt_button: Button
 var price_buttons := {}   # price set -> Button
 var dummy_buttons := {}   # test survivor mode -> Button
 var item_rows := {}       # item -> its row in the Items tab
@@ -139,6 +140,7 @@ func _player_tab(box: VBoxContainer) -> void:
 	_cheat(box, "god", "Can't be hurt, no hunger or thirst")
 	_cheat(box, "noclip", "Walk through walls, trees, water")
 	_cheat(box, "ten", "10 item slots (keys 1-9 and 0)")
+	_cheat(box, "alone", "One axe is enough (giant trees)")
 	var walk := _row(box, "Walking speed")
 	for m in T.DEBUG_WALK:
 		walk_buttons[m] = _button(walk, "x%d" % m, world._send_debug.bind("walk", m))
@@ -208,6 +210,9 @@ func _world_tab(box: VBoxContainer) -> void:
 	for mode in T.DUMMY_MODES:
 		dummy_buttons[mode] = _button(modes, T.DUMMY_MODES[mode], world._send_debug.bind("dummy_mode", mode))
 		dummy_buttons[mode].toggle_mode = true
+	var trees := _row(box, "Trees")
+	_button(trees, "Regrow trees", world._send_debug.bind("regrow", null))
+	hurt_button = _switch(box, "Falling trees hurt", func(v): world._send_debug("tree_hurt", v))
 	info_button = _switch(box, "Show frame rate, position, spots", func(v): world.dbg_info = v)
 	if not world.is_host:
 		return
@@ -270,6 +275,7 @@ func _process(_dt: float) -> void:
 	for key in price_buttons:
 		price_buttons[key].set_pressed_no_signal(world.S.get("prices", "A") == key)
 	_show(info_button, world.dbg_info)
+	_show(hurt_button, not world.S.get("trees_safe", false))
 	var doing: String = world.S.players.get(Debug.DUMMY, {}).get("dummy_mode", "")
 	for mode in dummy_buttons:
 		dummy_buttons[mode].set_pressed_no_signal(doing == mode)

@@ -58,6 +58,12 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - ChatGPT does the art; Claude does the programming.
 - Build order: the 8 steps in game-doc.md section 14.
 
+## Choppable trees (2026-12-24)
+- Decided: a falling giant tree hurts (40 of 100), as a test. One switch turns it off. The warning is the tree leaning, drifting leaves and its shadow: no red zone or text.
+- Decided: the three giant kinds replace the old giant trees everywhere, in the same places, and look like one forest.
+- Decided: two survivors cut a giant. A very good axe, much later, will let one do it alone.
+- Decided: a felled tree gives 2 to 4 leaves; the item is now called "Leaf".
+
 ## Wheel, blueprints and the table menu (2026-12-24)
 - Decided: no more dragging items onto each other. Everything is a yellow blueprint on the ground, filled with E, picked on a radial wheel (B) that replaces the notebook. Four groups: Tools, Fire, Camp, Building.
 - Decided: a new survivor sees fibre, flint axe, campfire and leaf stash; the rest appears once one of its parts has been held.

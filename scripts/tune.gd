@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 24                # 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 25                # 25: trees cut down by swinging an axe, giants too, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -26,7 +26,7 @@ const DEBUG_SPEEDS := [1.0, 1.5, 10.0, 60.0, 600.0]
 const DEBUG_WALK := [1, 2, 5, 10]   # walking speed multipliers
 const DEBUG_SLOTS := 10             # item slots with "10 slots" on (keys 1..9 and 0)
 const DEBUG_HOURS := [["Morning", 8], ["Noon", 12], ["Evening", 18], ["Night", 23]]
-const DUMMY_MODES := {"still": "Still", "guard": "Guard", "quick": "Quick", "heavy": "Heavy"}   # the test survivor
+const DUMMY_MODES := {"still": "Still", "guard": "Guard", "quick": "Quick", "heavy": "Heavy", "chop": "Chop"}   # the test survivor
 const DUMMY_STRIKE_EVERY := 1.6     # seconds between the test survivor's swings
 const DEBUG_REMOVE_RANGE := 160.0   # "remove closest build" looks this far
 const DEBUG_INFO_RANGE := 500.0     # the info switch lists spots this close
@@ -69,7 +69,7 @@ const ITEMS := {
 	# Building materials (see MATERIALS below). A branch and a stone are weapons too (see WEAPONS).
 	"branch": {"label": "Branch", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"stone": {"label": "Stone", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
-	"palm_leaf": {"label": "Palm leaf", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"palm_leaf": {"label": "Leaf", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"vine": {"label": "Vine", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"moss": {"label": "Moss", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"dry_grass": {"label": "Dry grass", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
@@ -147,8 +147,9 @@ const MAT_EXTRA_RULES := [
 # --- Tools: take a slot, work while it is selected, wear out ---------------------
 # uses = trees felled (axe) or casts (rod). chop = real seconds to fell a small tree.
 const TOOLS := {
-	"stone_axe": {"uses": 60, "chop": 7.5},      # the strong one
-	"flint_axe": {"uses": 30, "chop": 15.0},     # the simple first axe
+	"stone_axe": {"uses": 60, "cut": 4},         # the strong one; cut = what one swing does to a tree
+	"flint_axe": {"uses": 30, "cut": 3},         # the simple first axe
+	# an axe with "fells_alone": true lets one survivor bring down a giant. None has it yet: a very good axe will
 	"fishing_rod": {"uses": 30},
 	"pen": {"uses": PEN_PIXELS},          # uses = pixels drawn
 	"pen_charcoal": {"uses": PEN_PIXELS},
@@ -179,7 +180,27 @@ const SIGN_PIXELS := Vector2i(128, 76)
 const DYES := [{"pen": "pen_charcoal", "color": Color("221e1a")}]
 const CHARCOAL_PER_FIRE := 2        # pieces in a campfire that burned out
 
-# --- Small trees: cut with an axe (where they grow: islands/rules.gd) ------------
+# --- Trees: cut by swinging an axe at them (scripts/felling.gd; where they grow: islands/rules.gd) --
+const SMALL_HITS := 24              # a small tree takes this much cutting
+const GIANT_HITS := 96              # a giant this much...
+const GIANT_ONE_MOST := 48          # ...and one survivor can do no more than this of it: it takes two
+const CUT_HEAL_SECS := 600.0        # real seconds after which an unfinished cut closes up
+const FOUGHT_SECS := 5.0            # no cutting this soon after hitting someone or being hit
+const LEAN_AT := 0.75               # this far cut, a giant already leans a little
+const LEAN_SECS := 2.0              # the warning, once it is cut through
+const FALL_SECS := 0.9
+const SMALL_FALL_SECS := 0.5
+const TREE_HURT := 40.0             # health a falling giant takes from whoever stands there. 0 = it hurts nobody
+const FALL_LENGTH := 230.0          # where it lands: this long, on the side it falls to...
+const FALL_WIDTH := 90.0            # ...and this wide
+const SMALL_FALL_LENGTH := 80.0
+const FALL_HEARD := 2500.0          # survivors this near read which way it was
+const GIANT_LOGS := 20
+const TREE_LEAVES := [2, 4]         # leaves from a felled tree, small or giant
+const GIANT_WEAR := 5               # uses off each axe that cut a giant (a small tree: 1)
+const GIANT_REGROW_DAYS := 10.0
+const GIANT_ROOM := 60.0            # a giant waits while something built is this close to its stump
+const ROOF_HOLE := 110.0            # radius of the hole a felled giant leaves in the leaf roof
 const TREE_LOGS := 2
 const TREE_RESIN_CHANCE := 1.0 / 3.0
 const TREE_REGROW_DAYS := 3.0       # game days until the stump is a tree again
@@ -333,7 +354,7 @@ const AP_AFTER_DEATH := 10          # a new survivor keeps the player's points, 
 const AP_TEST_GRANT := 10           # the host/admin test key
 # What each action costs, by its name in world.gd. An action not listed here is free.
 # Building and crafting costs are in BUILDS. Fighting never costs.
-const AP_COSTS := {"fish": 1, "chop": 1, "ignite": 1}
+const AP_COSTS := {"fish": 1, "chop": 1, "chop_giant": 3, "ignite": 1}   # chop: once per tree for each who cuts
 
 # --- Actions (real seconds) ------------------------------------------------
 const TIME_PICK := 3.0

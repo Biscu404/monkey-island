@@ -58,7 +58,10 @@ static func data() -> Dictionary:
 		{"kind": "loose_branch", "pos": SPAWN + Vector2(120, -50)},
 		{"kind": "loose_stone", "pos": SPAWN + Vector2(170, -20)},
 		# one of each piece of scenery, in a row just north of the spawn
-		{"kind": "giant_tree", "pos": Vector2(1960, 2000)},
+		# one giant of each kind on open ground, with room to fall both ways (0 kapok, 1 strangler fig, 2 sea almond)
+		{"kind": "giant_tree", "pos": Vector2(1960, 2000), "species": 0},
+		{"kind": "giant_tree", "pos": Vector2(2470, 2030), "species": 1},
+		{"kind": "giant_tree", "pos": Vector2(2930, 1970), "species": 2},
 		{"kind": "palm", "pos": Vector2(2760, 2130)},
 		{"kind": "leaf_roof", "pos": Vector2(1780, 2420)},
 		{"kind": "bush", "pos": Vector2(2180, 2220)},

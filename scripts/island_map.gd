@@ -293,8 +293,10 @@ func in_crossing(p: Vector2) -> bool:
 
 
 ## May a survivor stand here? The ground must allow it and no tree trunk may be in the way.
-func walkable(p: Vector2) -> bool:
-	return open_ground(p) and not decor.blocked(p) and not walled(p) and not _in_lone_tree(p)
+## `from`: where the walker stands. A trunk they are already inside (they woke there, or it grew back around
+## them) doesn't stop them, until they have walked out of it.
+func walkable(p: Vector2, from := Vector2.INF) -> bool:
+	return open_ground(p) and not decor.blocked(p, from) and not walled(p) and not _in_lone_tree(p)
 
 
 func _in_lone_tree(p: Vector2) -> bool:
@@ -380,7 +382,7 @@ func natural_ground(p: Vector2) -> bool:
 func move(from: Vector2, delta: Vector2) -> Vector2:
 	if delta == Vector2.ZERO:
 		return from
-	if not walkable(from):          # stuck somewhere odd (a teleport, an old save): let them walk out
+	if not walkable(from, from):    # stuck somewhere odd (a teleport, an old save): let them walk out
 		var out := from + delta   # even then, never over the border
 		return from if inside(from) and not inside(out) else out
 	var steps := maxi(1, ceili(delta.length() / STEP_MAX))
@@ -388,16 +390,16 @@ func move(from: Vector2, delta: Vector2) -> Vector2:
 	var pos := from
 	for i in steps:
 		var nxt := pos + step
-		if walkable(nxt) and not _no_step(pos, nxt):
+		if walkable(nxt, pos) and not _no_step(pos, nxt):
 			pos = nxt
 			continue
 		var along_x := Vector2(nxt.x, pos.y)
 		var along_y := Vector2(pos.x, nxt.y)
 		var first := along_x if absf(step.x) >= absf(step.y) else along_y
 		var second := along_y if absf(step.x) >= absf(step.y) else along_x
-		if first != pos and walkable(first) and not _no_step(pos, first):
+		if first != pos and walkable(first, pos) and not _no_step(pos, first):
 			pos = first
-		elif second != pos and walkable(second) and not _no_step(pos, second):
+		elif second != pos and walkable(second, pos) and not _no_step(pos, second):
 			pos = second
 		else:
 			break

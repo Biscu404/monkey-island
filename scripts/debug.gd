@@ -52,12 +52,12 @@ static func active(S: Dictionary, me: Dictionary) -> bool:
 				return true
 		elif me.dbg[k]:
 			return true
-	return S.get("paused", false) or S.players.values().any(func(q): return q.get("dummy", false))
+	return S.get("paused", false) or S.get("trees_safe", false) or S.players.values().any(func(q): return q.get("dummy", false))
 
 
 static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 	match what:
-		"god", "ap", "free":
+		"god", "ap", "free", "alone":
 			if arg is bool:
 				_flag(p, what, arg)
 		"walk":
@@ -118,6 +118,17 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 				w._tell(p, "Only a test island you host can be reset.")
 			else:
 				_reset(w)
+		"regrow":
+			for key in w.S.cut.keys():
+				w.clear_cut(key)
+			w.S.chips.clear()
+			w.S.falls.clear()
+		"tree_hurt":
+			if arg is bool:
+				if arg:
+					w.S.erase("trees_safe")
+				else:
+					w.S["trees_safe"] = true
 		"all_off":
 			clear(w, p)
 			_clear_island(w)
@@ -137,6 +148,7 @@ static func set_mode(w, p: Dictionary, admin: bool) -> void:
 
 static func _clear_island(w) -> void:
 	w.S.erase("paused")
+	w.S.erase("trees_safe")
 	remove_dummies(w)
 
 
@@ -240,6 +252,7 @@ static func _dummy(w, p: Dictionary) -> void:
 ## The test survivor's turn, every step the host takes: face the nearest awake survivor, then guard or swing.
 static func dummy_tick(w, d: Dictionary, dt: float) -> void:
 	var mode: String = d.get("dummy_mode", "still")
+	d.input = Vector2.ZERO   # it may still be walking from the "chop" job
 	if mode != "guard":
 		d.want_guard = false
 		if d.cs == "guard":

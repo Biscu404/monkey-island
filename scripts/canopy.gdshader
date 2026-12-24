@@ -7,6 +7,9 @@ uniform vec2 player_pos = vec2(-100000.0);
 uniform float radius = 0.0;                // 0 = no see-through circle
 uniform float edge = 0.5;                  // width of the dithered edge
 uniform float inside_alpha = 0.06;         // how much of the leaves stays inside the circle
+uniform vec2 holes[48];                    // where felled giants have opened the roof
+uniform int hole_count = 0;
+uniform float hole_radius = 110.0;
 
 varying vec2 world;
 
@@ -25,5 +28,13 @@ void fragment() {
 	ivec2 ip = ivec2(px);
 	float b = (BAYER[(ip.y & 3) * 4 + (ip.x & 3)] + 0.5) / 16.0;
 	float a = b < t ? 1.0 : inside_alpha;
+	for (int i = 0; i < hole_count; i++) {
+		vec2 h = px * 2.0 + 1.0 - holes[i];
+		if (abs(h.x) > hole_radius + 24.0 || abs(h.y) > hole_radius + 24.0) continue;
+		// a ragged rim, different for every hole, with a dithered edge
+		float ang = atan(h.y, h.x);
+		float rim = hole_radius + sin(ang * 5.0 + holes[i].x) * 9.0 + sin(ang * 13.0 + holes[i].y) * 6.0;
+		if (length(h) < rim + (b - 0.5) * 18.0) a = 0.0;
+	}
 	COLOR = vec4(c.rgb, c.a * a) * vec4(1.0, 1.0, 1.0, COLOR.a);
 }
