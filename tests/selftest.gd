@@ -598,7 +598,7 @@ func _run() -> void:
 	# --- the full-size island: scale, speed, passability, test build
 	var m = w.map
 	check(absf(T.MAP_SCALE / m.D.RECOMMENDED_SCALE - 1.0) < 0.001, "map scale matches the plan route (93,600 units for S1 to S4)")
-	check(T.MOVE_SPEED == 130.0, "normal walk speed is 130 units per second")
+	check(T.MOVE_SPEED == 173.0, "normal walk speed is 173 units per second")
 	check(m.spawns.size() == 8, "8 beach spawns")
 	var all_walk := true
 	for sp_pos in m.spawns:
@@ -853,7 +853,7 @@ func _check_islands() -> void:
 			print("  cannot stand at ", th.kind, " ", th.stand)
 	check(blocked == 0, "you can stand at every object on the small island")
 	var across: float = maxf(m.bounds.size.x, m.bounds.size.y) / T.MOVE_SPEED
-	check(across > 25.0 and across < 36.0, "the small island is about 30 s across (%d s)" % roundi(across))
+	check(across > 18.0 and across < 27.0, "the small island is about 23 s across (%d s)" % roundi(across))
 	check(m.walkable(m.test_ground) and m.decor.cell(Vector2i((m.test_ground / m.decor.CELL).floor())).solids.all(func(t): return t[0].distance_to(m.test_ground) > 300.0), "the building ground is flat and empty")
 	# a route from the spawn to the lake, over the ford and the log, and to the far shore of the stream
 	for c in m.crossings:

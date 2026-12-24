@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 31                # 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 32                # 32: boulders block, faster walking, more food, admins made in the game, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -83,13 +83,14 @@ const START_FOOD := 70.0
 const START_WATER := 70.0
 const CORPSE_DAYS := 2.0            # a body stays this many world days (its items stay until picked up or rotten)
 
-# --- Food supply: all food spots (coconuts, berries, fish) share one budget --
-const SUPPLY_SHARE := 1.1           # THE number: the island grows this much of the food its survivors burn (1.1 = 110%)
-const SUPPLY_HOLD_DAYS := 1.5       # the spots together hold at most this many days of that growth
-const SUPPLY_PLAY_SHARE := 0.04     # guess of a survivor's time spent playing, only used to size what the spots hold
-const SUPPLY_FORGET_DAYS := 3.0     # game days: survivors who haven't played this long stop counting
+# --- Food: plenty of it (Biscu, 2026-12-24: no more scarcity) --------------
+const FOOD_PLENTY := 3.0            # THE number: every coconut grove, berry patch and fishing place holds this times its planned amount
+const FOOD_REFILL_HOURS := 6.0      # game hours for an empty food spot to fill again
 const PORTIONS := {"coconut": 2, "berries": 3, "fish": 1, "water": 1, "chicken": 1, "crab": 1}   # per planned palm, bush, fish, sip and animal
-# --- Water spots: outside the food supply ------------------------------------
+# Extra food beside every beach start: [kind, turned this far from "straight inland" (radians), distance, name, planned size]
+const NEAR_START := [["coconut_palm", -0.6, 600.0, "Beach palm", "3"], ["berry_bush", 0.6, 900.0, "Beach berries", "3"],
+	["berry_bush", -0.1, 1700.0, "Inland berries", "4"]]
+# --- Water spots --------------------------------------------------------------
 const WATER_REFILL_HOURS := 6.0     # game hours for an empty spot to fill again
 const SPRING_SIP := 25.0            # thirst points per sip
 # --- While offline (asleep) --------------------------------------------------
@@ -198,6 +199,10 @@ const BRANCH_GROUND_SIZE := 26.0    # world units across, for every branch lying
 const MAT_EXTRA_RULES := [
 	{"item": "palm_leaf", "salt": 73, "at": "palm", "chance": 0.36, "ring": [30.0, 42.0]},
 	{"item": "vine", "salt": 74, "at": "tree", "ground": ["forest"], "chance": 0.36, "ring": [30.0, 40.0]},
+	# stones and vines all over, not only by the mountains and in the big forest
+	{"item": "stone", "salt": 75, "grid": 230.0, "ground": ["grass", "forest", "sand"], "chance": 0.22},
+	{"item": "vine", "salt": 76, "at": "tree", "ground": ["grass", "sand"], "chance": 0.75, "ring": [30.0, 40.0]},
+	{"item": "vine", "salt": 77, "at": "tree", "ground": ["forest"], "chance": 0.2, "ring": [30.0, 40.0]},
 	# clay at the banks of rivers and lakes
 	{"item": "clay", "salt": 90, "grid": 100.0, "ground": ["sand", "grass", "forest"], "near": "water", "within": 90.0, "chance": 0.6},
 ]
@@ -294,6 +299,12 @@ const MAT_RULES := [
 	{"item": "dry_grass", "salt": 70, "grid": 180.0, "ground": ["grass", "sand"], "near": "volcano", "within": 500.0, "chance": 0.4},
 ]
 
+# --- Boulders and rock groups: you can't walk through them ----------------------
+const ROCK_BLOCK_WIDTH := 0.42      # half the width that blocks, as a share of the picture's width
+const ROCK_BLOCK_HEIGHT := 0.3      # half the height that blocks, measured up from the rock's foot
+const ROCK_ROOM := 40.0             # a rock this close to a trunk (from its edge) stays walk-through
+const ROCK_REACH := 40.0            # no rock blocks further from its middle than this
+
 # --- Tying up (rope on a knocked-down survivor) ---------------------------------
 const TIE_SECS := 90.0              # real seconds until the knots give by themselves
 const TIE_AGAIN := 120.0            # once free, nobody can tie you again for this long
@@ -322,7 +333,6 @@ const CHICKEN_HOMES := [["South Meadows", 10700, 12500], ["Berry Meadow edge", 9
 const FLOCK_SIZE := 4
 const CRAB_HOMES := ["Southwest hook", "South beach"]   # names of the "Crab rocks" places
 const CRABS_AT_HOME := 3
-const CRABS_LEAST := 2              # a place that is full never holds fewer than this
 const ANIMAL_STEP := 0.05          # seconds between an animal's moves
 const HOME_WAKE := 1500.0           # a home runs, and its animals are sent, when a waking player is this close
 const HOME_SLEEP := 1800.0          # and stops once everyone is this far
@@ -337,7 +347,7 @@ const IDLE_EVERY := 4.0             # a calm animal may start an extra idle this
 const IDLE_EXTRA_PERCENT := 45
 const IDLE_EXTRAS := {"chicken": ["preen", "shake", "happy_hop"], "crab": ["wave", "dance", "bubbles"]}   # rows of their sheets
 const CHICKEN_WALK := 35.0
-const CHICKEN_RUN := 175.0          # a survivor walks 130: chasing alone does not work
+const CHICKEN_RUN := 233.0          # a survivor walks 173: chasing alone does not work
 const CHICKEN_ROAM := 140.0
 const CHICKEN_LEASH := 320.0
 const CHICKEN_FLEE_SECS := 1.2      # keeps running this long after nobody is close
@@ -509,7 +519,7 @@ const FISH_AREA := 110.0            # you can walk around this far from a fishin
 # 93,600 units takes 12 minutes. It was 150. What it touches: only how long a trip takes. Fights are not
 # affected (reach, wind-ups, step distance and knock-back are fixed numbers), but stepping is now relatively
 # quicker than walking (320 vs 130 units/s, was vs 150) and a chase is slower in real time for everyone.
-const MOVE_SPEED := 130.0
+const MOVE_SPEED := 173.0
 const INTERACT_RANGE := 60.0
 const GIVE_RANGE := 60.0
 const CHAT_RANGE := 380.0
@@ -595,9 +605,10 @@ const FX_TTL := 0.8                 # how long a hit/miss/block/parry marker sta
 # --- Map ------------------------------------------------------------------------
 # The island is data (scripts/map_data.gd, made by tools/gen_island_map.py). This ONE number turns the plan's
 # units into world units: change it and the whole island grows or shrinks. 3.984802 = 93,600 world units
-# (12 minutes at MOVE_SPEED) divided by the S1 -> S4 route length on the plan (23,489).
+# (12 minutes at the first walking speed, 130; 9 at today's MOVE_SPEED) divided by the S1 -> S4 route length on
+# the plan (23,489).
 const MAP_SCALE := 3.984802
-const WALK_MINUTES := 12.0          # the target for the S1 -> S4 walk
+const WALK_MINUTES := 9.0           # the target for the S1 -> S4 walk
 # After dying you wait, then start a new survivor at one of the 8 beach spawns.
 const RESPAWN_COOLDOWN := 120.0     # real seconds
 const KEEP_XP := 0.25               # share of each skill's XP a new survivor keeps

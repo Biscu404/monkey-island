@@ -51,13 +51,12 @@ var wanted_name := ""
 var my_name := ""
 var bot := false
 var is_admin := false   # may change the island's time speed (T)
+var is_owner := false   # listed in admins.txt (or hosting): may make others admins
 var admins := []        # host only: names allowed to change the time speed (server/admins.txt)
 var bots                # host only: the computer survivors (scripts/bots/bots.gd), null until there are any
 var bots_wanted := 0    # --bots N
 
 var S := {}             # the whole game state (host: authoritative, client: last snapshot)
-var _sums_of: Object = null
-var _sums := Vector2.ZERO
 var seen: Array = []    # the animals near this screen's survivor, as the host last sent them (animals.gd)
 var anims := {}         # animal id -> {draw, st, since}: smoothing and animation, presentation only
 var deck := {}          # square -> what is laid there (bridge.gd). Host: S.deck. Never in a snapshot
@@ -401,7 +400,7 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 		var left := int(ceil((respawn_at.get(who, 0) - Time.get_ticks_msec()) / 1000.0))
 		cl_kick.rpc_id(id, "You died. You can start a new survivor in %d s." % maxi(left, 1))
 		return
-	cl_welcome.rpc_id(id, nm, _is_admin(nm))
+	cl_welcome.rpc_id(id, nm, _is_admin(nm), _is_owner(nm))
 	cl_deck.rpc_id(id, deck_packed())
 	cl_grass.rpc_id(id, grass_now())
 	cl_felled.rpc_id(id, S.cut, S.big)
@@ -634,9 +633,10 @@ func _send_animals() -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func cl_welcome(nm: String, admin: bool) -> void:
+func cl_welcome(nm: String, admin: bool, owner: bool) -> void:
 	my_name = nm
 	is_admin = admin
+	is_owner = owner
 	if nm != wanted_name:
 		_toast("Someone else already owns the name %s here, so you're %s." % [wanted_name, nm])
 	if admin:
@@ -735,6 +735,9 @@ func _on_debug(peer: int, what: String, arg: Variant) -> void:
 	if p.is_empty() or p.asleep:
 		return
 	var refusal := "Only the host or an island admin can use the debug menu."
+	if what == "grant":
+		_on_grant(p, peer, arg)
+		return
 	if what == "mode":   # the one request that works in player mode
 		if not _is_admin(p.name, peer):
 			_tell(p, refusal)
@@ -759,6 +762,7 @@ func _new_world() -> Dictionary:
 		"speed": map.D.get("speed", T.DEFAULT_SPEED) if map else T.DEFAULT_SPEED,
 		"players": {},
 		"stock": {},          # what is at each food and water place (map.stocks), shared by all its spots
+		"granted": [],        # names an owner made admin in the game (debug menu)
 		"wreck": T.WRECK_LOOT.duplicate(),
 		"stashes": [],
 		"corpses": [],
@@ -876,7 +880,7 @@ func _load_save() -> void:
 		points = S.get("points", {})
 		S.erase("points")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "granted"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		S["chips"] = {}   # unfinished cuts don't outlive a restart
@@ -994,6 +998,9 @@ func _join_player(peer: int, want: String, key := "") -> String:
 			_tell_all("%s washed up on a beach." % nm)
 		else:
 			_tell_all("%s crawled out of the wreck." % nm)
+	var joined: Dictionary = S.players[nm]
+	if map.decor.in_rock(joined.pos):   # saved there before boulders blocked
+		joined.pos = map.near_walkable(joined.pos, 10.0)
 	peer_names[peer] = nm
 	return nm
 
@@ -1038,12 +1045,54 @@ func _may_cheat(p: Dictionary, peer: int, refusal: String) -> bool:
 
 
 ## Who may switch admin mode on. The local player on your own island always can.
-## On the server: a name listed in server/admins.txt, and only once that name is tied
-## to a secret key (so nobody else can play under it).
+## On the server: an owner (below), or a name an owner made admin in the game.
 func _is_admin(nm: String, peer := 0) -> bool:
+	return _is_owner(nm, peer) or (nm in S.get("granted", []) and keys.get(nm, "") != "")
+
+
+## Who may make others admins and can never lose it: the local player on your own island, and on the server a
+## name listed in server/admins.txt, only once that name is tied to a secret key (so nobody else can play under it).
+func _is_owner(nm: String, peer := 0) -> bool:
 	if peer == 1 and not dedicated:
 		return true
 	return nm in admins and keys.get(nm, "") != ""
+
+
+## An owner gives admin to another survivor, or takes it back. arg = [name, true or false].
+func _on_grant(p: Dictionary, peer: int, arg: Variant) -> void:
+	if not _is_owner(p.name, peer):
+		_tell(p, "Only the island's owner can give or take admin.")
+		return
+	if not _may_cheat(p, peer, "") or not (arg is Array and arg.size() == 2 and arg[0] is String and arg[1] is bool):
+		return
+	var nm: String = arg[0]
+	if nm == p.name or not S.players.has(nm) or _is_owner(nm):
+		return
+	if arg[1]:
+		if keys.get(nm, "") == "":
+			_tell(p, "%s has no key to tie admin to." % nm)
+			return
+		if not nm in S.granted:
+			S.granted.append(nm)
+	else:
+		S.granted.erase(nm)
+	var q: Dictionary = S.players[nm]
+	if not arg[1]:
+		Debug.set_mode(self, q, false)
+	if not q.asleep:
+		if int(q.peer) == 1:
+			is_admin = arg[1]
+		elif int(q.peer) > 1 and multiplayer.get_peers().has(int(q.peer)):
+			cl_admin.rpc_id(int(q.peer), arg[1])
+		_tell(q, "You're an island admin now: F1 switches admin mode on." if arg[1] else "You're no longer an island admin.")
+	_tell(p, "%s is %s admin." % [nm, "now an" if arg[1] else "no longer an"])
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_admin(on: bool) -> void:
+	is_admin = on
+	if not on and debug_ui != null:
+		debug_ui.visible = false
 
 
 func _load_admins() -> void:
@@ -1308,47 +1357,15 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		_collapse(p)
 
 
+## Every food and water place fills up on its own.
 func _grow(gdt: float) -> void:
-	var burn := 0.0   # food points a day that the survivors who count are burning right now
 	for p in S.players.values():
 		if not p.asleep:
 			p["seen"] = S.time
-		if _counts(p):
-			burn += T.HUNGER_PER_DAY * (T.OFFLINE_RATE if p.asleep else 1.0)
-	var people := supply_people()
-	var food: Array = []
 	for key in map.stocks:
-		if map.stocks[key].res == "water":   # outside the food supply: every spot refills on its own
-			var cap: float = map.stocks[key].portions
-			S.stock[key] = minf(cap, S.stock[key] + cap * gdt / (T.WATER_REFILL_HOURS * 3600.0))
-		else:
-			food.append(key)
-	# one budget for all food spots, shared by how big each spot is, until the island holds its limit
-	var budget := minf(burn * T.SUPPLY_SHARE / T.DAY * gdt, food_limit(people) - food_held())
-	if budget <= 0.0:
-		return
-	var limit := food_limit(people)
-	var open: Array = []   # [key, weight, cap, food points a portion]
-	var total := 0.0
-	for key in food:
-		var cap := stock_cap(key, limit)
-		if S.stock[key] < cap:
-			var val := portion_food(key)
-			open.append([key, cap * val, cap, val])
-			total += cap * val
-	for o in open:
-		S.stock[o[0]] = minf(o[2], S.stock[o[0]] + budget * o[1] / total / o[3])
-
-
-## Survivors the supply is grown for: everyone who played within the last few days.
-func _counts(p: Dictionary) -> bool:
-	if p.get("dummy", false):
-		return false
-	return not p.asleep or S.time - p.get("seen", S.time) <= T.SUPPLY_FORGET_DAYS * T.DAY
-
-
-func supply_people() -> int:
-	return S.players.values().filter(_counts).size()
+		var cap := stock_cap(key)
+		var hours := T.WATER_REFILL_HOURS if map.stocks[key].res == "water" else T.FOOD_REFILL_HOURS
+		S.stock[key] = minf(cap, S.stock[key] + cap * gdt / (hours * 3600.0))
 
 
 ## Food points in one portion at a food spot.
@@ -1370,43 +1387,9 @@ func food_held() -> float:
 	return out
 
 
-## The most the food spots hold together: about a day and a half of growth, and room for one portion at each.
-func food_limit(people := -1) -> float:
-	if people < 0:
-		people = supply_people()
-	var day := T.HUNGER_PER_DAY * (T.SUPPLY_PLAY_SHARE + (1.0 - T.SUPPLY_PLAY_SHARE) * T.OFFLINE_RATE)
-	return maxf(T.SUPPLY_HOLD_DAYS * T.SUPPLY_SHARE * people * day, _food_sums().x)
-
-
-## Food points over all food spots: x = with each at its least, y = as planned. They depend only on the island's
-## spots, and every spot asks for them on every step, so they are added up once per island.
-func _food_sums() -> Vector2:
-	if _sums_of != map:
-		_sums_of = map
-		_sums = Vector2.ZERO
-		for k in map.stocks:
-			if map.stocks[k].res != "water":
-				_sums += Vector2(portion_food(k) * _least(k), map.stocks[k].portions * portion_food(k))
-	return _sums
-
-
-## Room a food spot always has: one portion, or two crabs at their rocks.
-func _least(key: String) -> int:
-	return T.CRABS_LEAST if map.stocks[key].res == "crab" else 1
-
-
-## Portions a place holds when full. A food spot holds one portion plus its share of what is left of the island's
-## limit, up to its planned size, so all the caps together come to the limit.
-func stock_cap(key: String, limit := -1.0) -> float:
-	var full: float = map.stocks[key].portions
-	if map.stocks[key].res == "water":
-		return full
-	if limit < 0.0:
-		limit = food_limit()
-	var one_each := _food_sums().x
-	var planned := _food_sums().y
-	var least := _least(key)
-	return least + (full - least) * clampf((limit - one_each) / (planned - one_each), 0.0, 1.0)
+## Portions a place holds when full.
+func stock_cap(key: String) -> float:
+	return map.stocks[key].portions
 
 
 ## New island, or one saved before a spot existed: it starts full.
@@ -4398,10 +4381,32 @@ func _glow(at: Vector2, radius: float, night: float, seed_: int) -> void:
 ## Zoomed out: the plain map, and only you on it.
 func _draw_far(view: Rect2) -> void:
 	map.draw_overview(self, view, zoom_now)
+	if admin_on():
+		_draw_far_people()
 	if disp.has(my_name):
 		draw_set_transform(disp[my_name], 0.0, Vector2.ONE / zoom_now)
 		draw_circle(Vector2.ZERO, 7.0, Color.BLACK)
 		draw_circle(Vector2.ZERO, 5.0, Color("ff5d73"))
+		draw_set_transform(Vector2.ZERO)
+
+
+## Admin mode only: everyone else on the zoomed-out map. Survivors in their own colour, bots square, sleepers faint.
+func _draw_far_people() -> void:
+	for nm in S.players:
+		if nm == my_name:
+			continue
+		var p: Dictionary = S.players[nm]
+		var at: Vector2 = disp.get(nm, p.pos)
+		var fade := 0.45 if p.asleep else 1.0
+		var col := Color(p.color, fade)
+		draw_set_transform(at, 0.0, Vector2.ONE / zoom_now)
+		if p.get("bot", false):
+			draw_rect(Rect2(-6, -6, 12, 12), Color(0, 0, 0, fade))
+			draw_rect(Rect2(-4, -4, 8, 8), col)
+		else:
+			draw_circle(Vector2.ZERO, 6.0, Color(0, 0, 0, fade))
+			draw_circle(Vector2.ZERO, 4.0, col)
+		draw_string(ThemeDB.fallback_font, Vector2(9, 4), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, fade))
 		draw_set_transform(Vector2.ZERO)
 
 

@@ -126,18 +126,13 @@ func _supply() -> void:
 	var names: Array = m.usable.map(func(th): return th.name)
 	t.check(not names.has("Gulf shore") and names.has("Crash Beach") and names.has("Southwest hook"), "only spots inside the sector are stocked")
 	var all_in: bool = m.usable.all(func(th): return m.inside(th.stand))
-	var keys: Array = m.stocks.keys()
+	var keys: Array = m.stocks.keys().filter(func(k): return not (k.begins_with("coconut:Beach palm") or k.begins_with("berries:Beach berries") or k.begins_with("berries:Inland berries")))
 	keys.sort()
 	t.check(all_in and keys == ["berries:Big Berry Meadow", "chicken:Berry Meadow edge", "chicken:South Meadows", "coconut:Crash Beach", "coconut:Southwest hook", "crab:South beach", "crab:Southwest hook", "fish:Central Lake", "fish:Hook Bay", "fish:West river mouth",
 		"water:Central Lake", "water:Crash Beach rain pool", "water:Ford 1", "water:Grove spring"], "the sector's stocks: %s" % str(keys))
-	for p in w.S.players.values():
-		p.asleep = false
-	var limit: float = w.food_limit()
-	var caps := 0.0
-	for k in m.stocks:
-		if m.stocks[k].res != "water":
-			caps += w.stock_cap(k) * w.portion_food(k)
-	t.check(absf(caps - limit) < 1.0, "the spots inside hold the whole food supply for eight (%d of %d points)" % [int(caps), int(limit)])
+	var start: Vector2 = m.spawns[0]
+	var near: Array = m.usable.filter(func(th): return th.has("key") and th.use in ["palm", "berries"] and th.stand.distance_to(start) < 2000.0)
+	t.check(near.size() >= 3, "a grove and two berry patches within 12 seconds of the start (%d)" % near.size())
 	var west: Dictionary = m.usable.filter(func(th): return th.name == "West river mouth spot 1")[0]
 	t.check(m.inside(west.pos) and not m.walkable_ground(west.pos) and m.open_ground(west.stand), "the West Bay fishing spot is in the water off a bank inside")
 	var outside := 0
@@ -148,8 +143,6 @@ func _supply() -> void:
 		for s in w.spots_near(m.border[i].lerp(m.border[i + 1], 0.5), 700.0):
 			outside += int(not m.inside(s.pos))
 	t.check(outside == 0, "no material spot past the border")
-	for p in w.S.players.values():
-		p.asleep = true
 
 
 func _no_build() -> void:

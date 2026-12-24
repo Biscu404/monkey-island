@@ -82,34 +82,15 @@ func _item(kind: String) -> Dictionary:
 	return w._new_item(kind)
 
 
-# --- the food budget ------------------------------------------------------------
+# --- the food ---------------------------------------------------------------------
 
-## One game day of growth from empty spots, for `n` survivors: food points per survivor.
-func _grown(n: int) -> float:
-	w.S.players = {"Ann": ann}
-	ann.asleep = false
-	for i in range(1, n):
-		var p: Dictionary = ann.duplicate(true)
-		p.name = "P%d" % i
-		w.S.players[p.name] = p
-	for k in w.map.stocks:
-		if w.map.stocks[k].res != "water":
-			w.S.stock[k] = 0.0
-	w._grow(T.DAY * 0.1)
-	return w.food_held() / n
-
-
+## Animals refill with the other food, but are counted as planned: the plenty dial is for plants and fish.
 func _supply() -> void:
-	var want: float = T.SUPPLY_SHARE * T.HUNGER_PER_DAY * 0.1
-	for n in [1, 4, 8, 20]:
-		var got := _grown(n)
-		check(absf(got - want) < 0.2, "%d survivors with animals on the island: food still grows 110%% of what they burn (%.1f each)" % [n, got])
-	var animal: float = 0.0
 	for k in w.map.stocks:
-		if Animals.KINDS.has(w.map.stocks[k].res):
-			animal += w.S.stock[k]
-	check(animal > 0.0, "animals are a slice of that same food")
-	w.S.players = {"Ann": ann}
+		w.S.stock[k] = 0.0
+	w._grow(T.FOOD_REFILL_HOURS * 3600.0)
+	var homes: Array = w.map.stocks.keys().filter(func(k): return Animals.KINDS.has(w.map.stocks[k].res))
+	check(not homes.is_empty() and homes.all(func(k): return w.S.stock[k] == float(w.map.stocks[k].portions) and w.S.stock[k] <= maxi(T.FLOCK_SIZE, T.CRABS_AT_HOME)), "empty flocks and crab rocks are full again after 6 hours, no bigger than planned")
 
 
 func _far_and_near() -> void:
@@ -168,7 +149,7 @@ func _chickens() -> void:
 
 func _crabs() -> void:
 	var home := _visit("crab")
-	check(home.a.size() >= T.CRABS_LEAST, "a full place has at least two crabs")
+	check(home.a.size() >= 2, "a full place has at least two crabs")
 	var a: Dictionary = home.a[0]
 	a.face = 1.0
 	ann.slots = [null, null]
