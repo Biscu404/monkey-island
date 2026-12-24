@@ -246,3 +246,7 @@ Like the other item pictures, the drops are drawn at 2 units per pixel.
 
 - `art/items/`: snips, hook_rod, pen_quill, pen_red, empty_can
 - `art/builds/`: snare, snare_sprung, alarm_post, alarm_shell, alarm_can, alarm_moss, and the outline and part pictures for snare, quill_pen, snips, hook_rod, pen_red
+
+## Better tools, materials and builds (second round)
+
+`tools/tool_art.lua` (Aseprite) redraws the fishing rod, hook rod, both axes, the three torches, cooked meat, log, leather, fat, vine, charcoal pile, leaf stash, crafting table, chest, sign, clay and resin on walls, and the fished-out spot, with their blueprint pictures. It **overwrites** them, and `tools/draw_art.py` and `tools/finish_art.lua` list some of the same files, so don't run those over the newer art. The pictures from before are in `art/previous/` under the same folders: copy one back to return to it.
