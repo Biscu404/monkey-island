@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 31                # 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 33                # 33: flint knife, spear and throwing (32 is taken by another branch), 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -152,6 +152,9 @@ const ITEMS := {
 	"hook_rod": {"label": "Hook rod", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"pen_quill": {"label": "Quill pen", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"pen_red": {"label": "Red pen", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	# weapons (see WEAPONS)
+	"flint_knife": {"label": "Flint knife", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"flint_spear": {"label": "Flint spear", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
 # What the card says an item is for, when you point at it.
 const ITEM_USE := {
@@ -178,6 +181,7 @@ const ITEM_USE := {
 	"feather_white": "A quill pen, or a lure for your rod.", "red_claw": "Snips, a hook rod or red ink.",
 	"snips": "Cuts ties fast, takes traps down silently.", "hook_rod": "Fishing, and it lasts.",
 	"pen_quill": "Draws on your map and signs, on half the ink.", "pen_red": "Draws in red on your map and signs.",
+	"flint_knife": "A quick blade. Cuts plants and ties in half the time.", "flint_spear": "A long reach. Throws well and spears fish.",
 }
 const POINT_RANGE := 16.0           # the mouse this close to an item on the ground points at it
 const RENAMED_ITEMS := {"stick": "branch", "rock": "stone"}   # old saves are converted when they load
@@ -216,6 +220,8 @@ const TOOLS := {
 	"pen_charcoal": {"uses": PEN_PIXELS},
 	"fire_bow": {"uses": 5},             # uses = fires lit
 	"shell_water": {"uses": 2},          # uses = drinks, then the shell cracks
+	"flint_knife": {"uses": 40},         # uses = jobs it halved, and throws
+	"flint_spear": {"uses": 25},         # uses = throws and fishing tries
 }
 
 # --- Drawing: your own map (M) and signs ----------------------------------------
@@ -398,6 +404,8 @@ const RECIPES := [
 	{"id": "fibre", "makes": "fibre", "at": "ground", "parts": {"vine": 1, "palm_leaf": 1}},
 	{"id": "flint_axe", "makes": "flint_axe", "at": "ground", "parts": {"branch": 1, "flint": 1, "fibre": 1}, "points": 1},
 	{"id": "fishing_rod", "makes": "fishing_rod", "at": "ground", "parts": {"branch": 1, "fibre": 1}, "points": 1},
+	{"id": "flint_knife", "makes": "flint_knife", "at": "ground", "parts": {"flint": 1, "fibre": 1}, "points": 1},
+	{"id": "flint_spear", "makes": "flint_spear", "at": "ground", "parts": {"branch": 2, "flint": 1, "fibre": 1}, "points": 1},
 	{"id": "torch", "makes": "torch", "at": "ground", "parts": {"branch": 1, "resin": 1, "dry_grass": 1, "fibre": 1}, "points": 1},
 	{"id": "fire_bow", "makes": "fire_bow", "at": "ground", "parts": {"branch": 1, "fibre": 1}},
 	{"id": "half_coconut", "makes": "half_coconut", "at": "ground", "parts": {"coconut": 1, "stone": 1}, "keep": "stone", "count": 2},
@@ -424,6 +432,7 @@ const WHEEL := [
 	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "shell_alarm", "can_alarm"]},
 	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
 	{"name": "Animals", "ids": ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red"]},
+	{"name": "Fight", "ids": ["flint_knife", "flint_spear"]},
 ]
 const STARTERS := ["fibre", "flint_axe", "fishing_rod"]   # a new survivor sees these; the rest appear once one part has been held
 const ITEM_BLUEPRINT_GAP := 24.0    # how close a small thing's blueprint may lie to another one
@@ -503,6 +512,7 @@ const FISH_TIME := 10.0             # real seconds per cast at Fishing 0
 const FISH_CHANCE := 0.5            # chance a cast lands a fish at Fishing 0
 const FISH_XP := 10                 # Fishing XP per fish landed
 const FISH_AREA := 110.0            # you can walk around this far from a fishing spot while you fish
+const SPEAR_FISH_CHANCE := 0.35     # a flint spear instead of a rod: this instead of FISH_CHANCE
 
 # --- Movement ------------------------------------------------------------------
 # 130 units/s = 3.75 survivor heights a second (1 H = 104/3 units at the 1080p view), so the S1 -> S4 walk of
@@ -531,9 +541,12 @@ const WEAPONS := {
 	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.65, "recover": 0.60, "quick": [5, 7], "heavy": [10, 14]},
 	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [8, 9], "heavy": [15, 19]},
 	"stone_axe": {"label": "Stone axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [10, 14], "heavy": [20, 28]},
+	"flint_knife": {"label": "Flint knife", "reach": 40.0, "arc": 90.0, "wind": 0.22, "recover": 0.28, "quick": [4, 6], "heavy": [9, 13], "back": 2.0, "cost": 8.0},
+	"flint_spear": {"label": "Flint spear", "reach": 88.0, "arc": 35.0, "wind": 0.50, "recover": 0.50, "quick": [7, 10], "heavy": [13, 18]},
 	# one on the whole island, lying on the islet. The game never speaks of it.
 	"cutlass": {"label": "Old fire axe", "reach": 76.0, "arc": 100.0, "wind": 0.38, "recover": 0.40, "quick": [14, 18], "heavy": [27, 35]},
 }
+# Optional on a weapon: "back" = its own back hit multiplier (else BACK_MULT), "cost" = its own stamina a strike.
 # Strike button: tap = light (lands after the weapon's wind-up, or when you let go if you held a bit longer).
 # Hold it HEAVY_HOLD seconds and the strike charges into a heavy (red, "HEAVY!" pop). Let go and it swings at once
 # (HEAVY_RELEASE_WIND is only the flick of the swing), or it swings by itself after HEAVY_MAX_HOLD.
@@ -590,6 +603,22 @@ const STARVE_DOWN := [180.0, 90.0, 45.0]   # real seconds to be saved: the first
 const STARVE_DOWN_RESET := DAY             # world seconds after the last collapse before it is 180 again
 const STARVE_SAVE_HP := 15.0
 const STARVE_SAVE_NEED := 15.0              # both bars are at least this afterwards
+# --- The flint knife's work, and throwing (scripts/shots.gd). All first guesses -----
+const KNIFE_PICKS := ["vine", "palm_leaf", "dry_grass"]   # picked in KNIFE_WORK of the time with the knife selected
+const KNIFE_WORK := 0.5             # ...and somebody is cut loose in this share of the time too
+const THROW_RANGE := 260.0
+const THROW_WIND := 0.35            # the visible wind-up
+const THROW_RECOVER := 0.5
+const THROW_COST := 10.0            # stamina
+const THROW_SPEED := 420.0          # units a second
+const THROW_HIT := 14.0             # it hits whoever stands this close to its path
+const THROW_STEP := 8.0             # how finely the path is checked for trees and people
+const THROW_ARC := 14.0             # how high it is drawn in mid-flight
+const THROW_KNOCK := 1.0 / 3.0      # share of KNOCKBACK (and of the push on a block)
+const THROW_SHORE_STEP := 12.0      # what would end in water washes up, looked for in steps this long
+const THROW_DOUSE := 40.0           # a thrown shell of water puts out a fire this close
+const THROW_DAMAGE := {"flint_spear": [12, 16], "flint_knife": [8, 11], "stone": [5, 7], "branch": [4, 6]}   # any axe: half its quick
+const THROW_WEARS := ["flint_knife", "flint_spear"]   # a throw takes one use off these
 const FX_TTL := 0.8                 # how long a hit/miss/block/parry marker stays in snapshots
 
 # --- Map ------------------------------------------------------------------------

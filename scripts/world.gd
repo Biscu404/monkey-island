@@ -29,6 +29,7 @@ const Traps = preload("res://scripts/traps.gd")
 const Sounds = preload("res://scripts/noise.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 const Animals = preload("res://scripts/animals.gd")
+const Shots = preload("res://scripts/shots.gd")
 const Pose = preload("res://scripts/pose.gd")
 const FALL_SECS := 0.4   # the knocked-down animation, drawing only
 const Felling = preload("res://scripts/felling.gd")
@@ -97,6 +98,8 @@ var held_until := 0.0   # the prompt says what you can do with it until then
 var drag_slot := -1     # client: the slot whose item is being dragged, -1 = none
 var drag_from := Vector2.ZERO
 var fight_until := 0.0  # client: the "Fighting with" line shows until then
+var aiming := false     # client: Z is held, the throw line shows
+var flights := {}       # client: things in the air, to draw (shots.gd)
 var ips := ""
 
 var send_timer := 0.0
@@ -375,7 +378,7 @@ func _on_peer_disconnected(id: int) -> void:
 	p.want_guard = false
 	p.buf = ""
 	Debug.set_mode(self, p, false)
-	if p.cs in ["guard", "wind"]:
+	if p.cs in ["guard", "wind", "throw"]:
 		p.cs = ""
 	_tell_all("%s fell asleep." % p.name)
 	print("[mi] ", p.name, " left")
@@ -424,6 +427,49 @@ func srv_input(dir: Vector2, aim: Vector2) -> void:
 func srv_cmd(cmd: String, arg: int) -> void:
 	if is_host:
 		_on_cmd(multiplayer.get_remote_sender_id(), cmd, arg)
+
+
+func _send_throw(at: Vector2) -> void:
+	if is_host:
+		_on_throw(1, at)
+	else:
+		srv_throw.rpc_id(1, at)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_throw(at: Vector2) -> void:
+	if is_host:
+		_on_throw(multiplayer.get_remote_sender_id(), at)
+
+
+func _on_throw(peer: int, at: Vector2) -> void:
+	var p := _player_of(peer)
+	if not p.is_empty():
+		Shots.press(self, p, at)
+
+
+## Host: something is in the air / is not any more. Every screen is told once.
+func shot_started(id: int, from: Vector2, dir: Vector2, dist: float, kind: String) -> void:
+	if is_inside_tree() and multiplayer.get_peers().size() > 0:
+		cl_shot.rpc(id, from, dir, dist, kind)
+	cl_shot(id, from, dir, dist, kind)
+
+
+func shot_ended(id: int) -> void:
+	if is_inside_tree() and multiplayer.get_peers().size() > 0:
+		cl_shot_end.rpc(id)
+	cl_shot_end(id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_shot(id: int, from: Vector2, dir: Vector2, dist: float, kind: String) -> void:
+	if not dedicated:
+		flights[id] = {"from": from, "dir": dir, "dist": dist, "kind": kind, "t0": clock}
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_shot_end(id: int) -> void:
+	flights.erase(id)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -602,6 +648,7 @@ func snapshot() -> PackedByteArray:
 	out.erase("cut")
 	out.erase("big")
 	out.erase("burnt")
+	out.erase("shots")   # sent once each, by cl_shot
 	if out.has("fx"):
 		out.fx = out.fx.filter(func(f): return not f.kind in T.LOCAL_FX)
 	return var_to_bytes(out).compress(FileAccess.COMPRESSION_DEFLATE)
@@ -770,6 +817,7 @@ func _new_world() -> Dictionary:
 		"bags": {},           # wreck bags already searched (name -> true)
 		"deck": {},           # plank tiles and bridge supports, by square (bridge.gd)
 		"alarms": [],         # finished rattle alarms (traps.gd)
+		"shots": [],          # things in the air (shots.gd)
 		"homes": {},          # flocks and crab places, and the animals in them (animals.gd)
 		"picked": {},         # material spot (Vector2i) -> world time it was picked
 		"cut": {},            # tree (Vector2i of its foot) -> world time it was felled
@@ -861,6 +909,7 @@ func _load_save() -> void:
 			p.want_guard = false
 			p.buf = ""
 			p.erase("snared")
+			p.erase("throw_item")
 		S.erase("paused")
 		Debug.remove_dummies(self)
 		for p in S.players.values():
@@ -876,10 +925,11 @@ func _load_save() -> void:
 		points = S.get("points", {})
 		S.erase("points")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "shots"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		S["chips"] = {}   # unfinished cuts don't outlive a restart
+		Shots.settle(self)
 		Craft.unmake_old(self)   # half-made things in hands, from the dragging system
 		# blueprints of things that are only made on the table now: what went in comes back, and the points
 		for b in S.builds.duplicate():
@@ -1213,6 +1263,7 @@ func _simulate(dt: float) -> void:
 	_grow(gdt)
 	Animals.tick(self, 0.0 if S.get("paused", false) else dt, gdt)
 	_burn(gdt)
+	Shots.tick(self, 0.0 if S.get("paused", false) else dt)
 	Felling.tick(self, 0.0 if S.get("paused", false) else dt)
 	Fire.tick(self, 0.0 if S.get("paused", false) else dt)
 	_grass_tick(0.0 if S.get("paused", false) else dt)
@@ -1496,14 +1547,23 @@ static func _is_rod(kind: String) -> bool:
 	return kind == "fishing_rod" or kind == "hook_rod"
 
 
+## A rod, or a spear to stab at them with.
+static func _fishes(kind: String) -> bool:
+	return _is_rod(kind) or kind == "flint_spear"
+
+
 static func _is_axe(kind: String) -> bool:
 	return T.TOOLS.has(kind) and T.TOOLS[kind].has("cut")
 
 
 ## One use off the selected tool; it breaks at zero.
 func _wear(p: Dictionary) -> void:
-	var i := _sel(p)
-	var it = null if i < 0 else p.slots[i]
+	_wear_slot(p, _sel(p))
+
+
+## The same for the tool in slot `i`, if there is one.
+func _wear_slot(p: Dictionary, i: int) -> void:
+	var it = null if i < 0 or i >= p.slots.size() else p.slots[i]
 	if it == null or not T.TOOLS.has(it.type):
 		return
 	it["uses"] = int(it.get("uses", T.TOOLS[it.type].uses)) - 1
@@ -1543,7 +1603,7 @@ func _held_type(p: Dictionary) -> String:
 
 ## What `p` fights with. A swing under way keeps the item it started with.
 func _fight_item(p: Dictionary) -> String:
-	if p.get("cs", "") == "wind" or p.get("swing", 0.0) > 0.0:
+	if p.get("cs", "") in ["wind", "throw"] or p.get("swing", 0.0) > 0.0:
 		return p.get("swing_item", "")
 	return _held_type(p)
 
@@ -1692,10 +1752,10 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		if pos.distance_to(map.rocks[i]) < T.INTERACT_RANGE and (best.is_empty() or (best.kind == "spot" and not me.is_empty() and drawing.pen_slot(me) >= 0)):
 			return {"kind": "rock", "id": i}
 	var lake := {"kind": "water", "id": -1}   # id -1: the lake shore, not a spot of its own
-	if best.is_empty() and map.at_lake(pos) and (me.is_empty() or not _is_rod(_tool(me))):
+	if best.is_empty() and map.at_lake(pos) and (me.is_empty() or not _fishes(_tool(me))):
 		return lake
 	# anywhere round a fishing spot. With a rod in hand, fishing also beats the clay and moss growing on the bank
-	if best.is_empty() or (best.kind == "spot" and not me.is_empty() and _is_rod(_held_type(me))):
+	if best.is_empty() or (best.kind == "spot" and not me.is_empty() and _fishes(_held_type(me))):
 		for th in map.usable:
 			if th.use == "fish" and pos.distance_to(th.stand) < T.FISH_AREA:
 				return {"kind": "fish", "id": th.id}
@@ -1878,7 +1938,12 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			var q := downed_near(p)
 			if not q.is_empty() and Traps.tied(q):
 				if cmd == "revive":
-					_start(p, "cut", T.TIME_SNIP if _held_type(p) == "snips" else T.TIME_CUT, "Cutting %s loose" % q.name, {"name": q.name})
+					var secs := T.TIME_SNIP if _held_type(p) == "snips" else T.TIME_CUT
+					var target := {"name": q.name}
+					if _held_type(p) == "flint_knife":
+						secs *= T.KNIFE_WORK
+						target["knife"] = _sel(p)
+					_start(p, "cut", secs, "Cutting %s loose" % q.name, target)
 					return
 				q = {}   # a tied survivor can't be finished off
 			if q.is_empty():
@@ -1962,7 +2027,12 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 				"rock": drawing._on_open(p.peer, "rock", t.id)
 				"grass": _start(p, "light_grass", T.TIME_ADD, "Setting the grass alight", t)
 				"tree": _tell(p, "Swing your axe at it (left mouse button).")
-				"spot": _start(p, "gather", T.MATERIALS[t.item].secs, "Picking up %s" % T.ITEMS[t.item].label.to_lower(), t)
+				"spot":
+					var secs: float = T.MATERIALS[t.item].secs
+					if _held_type(p) == "flint_knife" and t.item in T.KNIFE_PICKS:
+						secs *= T.KNIFE_WORK
+						t["knife"] = _sel(p)
+					_start(p, "gather", secs, "Picking up %s" % T.ITEMS[t.item].label.to_lower(), t)
 				"build": _use_build(p, _find_by_id(S.builds, t.id))
 				"crab": Animals.press_crab(self, p, t.id)
 				"alarm":
@@ -1996,8 +2066,8 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 						var fill := _held_type(p) == "shell"
 						_start(p, "fill" if fill else "water", T.TIME_SPRING, "Filling the shell" if fill else "Drinking", t)
 				"fish":
-					if not _is_rod(_tool(p)):
-						_tell(p, "You need a fishing rod in your selected slot.")
+					if not _fishes(_tool(p)):
+						_tell(p, "You need a fishing rod or a spear in your selected slot.")
 					elif stock_left(map.thing("fish", t.id).key) <= 0:
 						_tell(p, "This water is fished out. The fish come back over time.")
 					else:
@@ -2647,6 +2717,7 @@ func _finish(p: Dictionary) -> void:
 			if there.is_empty() or slot < 0:
 				_tell(p, "Someone got there first." if there.is_empty() else "Your hands are full.")
 				return
+			_knife_job(p, t)
 			p.slots[slot] = _new_item(t.item)
 			S.picked[t.key] = S.time
 		"add", "put", "takeback", "pickup":
@@ -2675,6 +2746,7 @@ func _finish(p: Dictionary) -> void:
 			elif Traps.tied(q):
 				Traps.release(self, q, p.name)
 				_tell(p, "You cut %s loose." % q.name)
+				_knife_job(p, t)
 		"cook", "feed", "tinder", "ignite", "torch", "burn", "douse", "clay", "resin", "charcoal", "dip":
 			if not Fire.finish(self, p, kind, t.id):
 				return
@@ -2723,8 +2795,8 @@ func _finish(p: Dictionary) -> void:
 			p.slots[slot] = _new_item(k)
 			_tell(p, "Found: %s! (%d things left in the wreck)" % [T.ITEMS[k].label, _wreck_left()])
 		"fish":
-			if not _is_rod(_tool(p)):
-				_tell(p, "Keep the rod selected while you fish.")
+			if not _fishes(_tool(p)):
+				_tell(p, "Keep the rod or spear selected while you fish.")
 				return
 			if slot < 0:
 				_tell(p, "Your hands are full.")
@@ -2816,10 +2888,17 @@ func _finish(p: Dictionary) -> void:
 		points[p.name] = int(points.get(p.name, 0)) - ap_cost(kind)
 
 
+## A job the knife halved (picking, cutting loose) wears it, if it is still in that slot.
+func _knife_job(p: Dictionary, t: Dictionary) -> void:
+	var i: int = t.get("knife", -1)
+	if i >= 0 and i < p.slots.size() and p.slots[i] != null and p.slots[i].type == "flint_knife":
+		_wear_slot(p, i)
+
+
 ## One cast that ran its full time: a fish, or nothing.
 func _land_fish(p: Dictionary, slot: int, key: String) -> void:
 	var lv := level(p, "fishing")
-	var chance := T.FISH_CHANCE
+	var chance := T.SPEAR_FISH_CHANCE if _held_type(p) == "flint_spear" else T.FISH_CHANCE
 	var rod = null if _sel(p) < 0 else p.slots[_sel(p)]
 	if rod != null and int(rod.get("lure", 0)) > 0:   # a tied-on feather, for its next casts
 		chance = T.LURE_CHANCE
@@ -2917,7 +2996,7 @@ func _set_aim(p: Dictionary, aim: Vector2) -> void:
 func _move_mult(p: Dictionary) -> float:
 	match p.cs:
 		"guard": return T.MOVE_GUARD
-		"wind": return T.MOVE_WIND
+		"wind", "throw": return T.MOVE_WIND
 		"recover": return T.MOVE_RECOVER
 		"stagger": return T.MOVE_STAGGER
 	return 1.0
@@ -2991,6 +3070,10 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 					p.cs_len = p.cs_t + T.HEAVY_RELEASE_WIND   # let go: swing shortly
 				if p.cs_t >= p.cs_len:
 					_resolve_strike(p)
+		"throw":
+			p.cs_t += dt
+			if p.cs_t >= p.cs_len:
+				Shots.release(self, p)
 		"recover", "stagger":
 			p.cs_t += dt
 			if p.cs_t >= p.cs_len:
@@ -3039,10 +3122,11 @@ func _press_strike(p: Dictionary) -> void:
 
 
 func _begin_strike(p: Dictionary) -> void:
-	if p.stam < T.STRIKE_COST:
+	var cost: float = T.WEAPONS.get(_held_type(p), T.FIST).get("cost", T.STRIKE_COST)
+	if p.stam < cost:
 		_tell(p, "Out of breath! Wait a moment.")
 		return
-	_spend(p, T.STRIKE_COST)
+	_spend(p, cost)
 	p.act = ""
 	p.heavy = false
 	p.swing_item = _held_type(p)   # changing slot mid-swing only counts from the next one
@@ -3099,12 +3183,15 @@ func _resolve_strike(p: Dictionary) -> void:
 
 
 ## One strike reaching one target. guard beats strike, heavy beats guard, step beats heavy.
-func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
+## `flight` = the way a thrown thing was going when it reached them; then it is not `a` in front of them.
+func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool, flight := Vector2.ZERO) -> void:
 	if Debug.on(t, "god"):
 		_fx("immune", t.pos)
 		return
+	var thrown := flight != Vector2.ZERO
 	var to_a: Vector2 = a.pos - t.pos
-	var dir: Vector2 = to_a.normalized() if to_a.length() > 1.0 else -a.aim
+	var dir: Vector2 = -flight if thrown else (to_a.normalized() if to_a.length() > 1.0 else -a.aim)
+	var push := T.THROW_KNOCK if thrown else 1.0
 	var spot: Vector2 = t.pos
 	if t.cs == "step" and t.cs_t < T.STEP_IFRAMES:
 		_fx("dodge", spot)
@@ -3113,17 +3200,18 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
 	var facing: float = t.aim.dot(dir)
 	if t.cs == "guard" and absf(t.aim.angle_to(dir)) <= deg_to_rad(guard_arc(t)) * 0.5:
 		if not heavy and t.guard_t <= T.PARRY_WINDOW:
-			_enter(a, "stagger", T.PARRY_STAGGER)   # parry: the attacker is staggered
-			a.want_strike = false
-			a.buf = ""
+			if not thrown:
+				_enter(a, "stagger", T.PARRY_STAGGER)   # parry: the attacker is staggered
+				a.want_strike = false
+				a.buf = ""
 			t.stam = minf(_stam_cap(t), t.stam + T.PARRY_REFUND)
 			_fx("parry", spot)
-			_tell(t, "Parry! %s is staggered." % a.name)
+			_tell(t, "Parry!" if thrown else "Parry! %s is staggered." % a.name)
 			_tell(a, "%s parried you." % t.name)
 			return
 		if not heavy and t.stam > T.BLOCK_COST:
 			_spend(t, T.BLOCK_COST)
-			t.pos = map.move(t.pos, -dir * T.BLOCK_PUSH)
+			t.pos = map.move(t.pos, -dir * T.BLOCK_PUSH * push)
 			_fx("block", spot)
 			return
 		# a heavy strike, or a guard with no stamina left, breaks the guard
@@ -3135,15 +3223,16 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
 		_tell(t, "%s broke your guard!" % a.name)
 		return
 	var behind: bool = facing < T.BACK_DOT
-	var amount: float = dmg * (T.BACK_MULT if behind else 1.0)
+	var back: float = T.BACK_MULT if thrown else float(_weapon(a).get("back", T.BACK_MULT))
+	var amount: float = dmg * (back if behind else 1.0)
 	t.hp -= amount
 	t.hurt = T.HURT_FLASH
 	drawing.interrupt(t, a.name)
-	t.pos = map.move(t.pos, -dir * T.KNOCKBACK * (T.HEAVY_KNOCK_MULT if heavy else 1.0))
+	t.pos = map.move(t.pos, -dir * T.KNOCKBACK * push * (T.HEAVY_KNOCK_MULT if heavy else 1.0))
 	if t.act != "":
 		_tell(t, "%s hit you! Your %s was interrupted." % [a.name, String(t.act_label).to_lower()])
 		t.act = ""
-	if t.cs == "wind" or t.cs == "guard":   # a hit interrupts a wind-up (and punishes a guard that faced away)
+	if t.cs in ["wind", "guard", "throw"]:   # a hit interrupts a wind-up (and punishes a guard that faced away)
 		_enter(t, "stagger", T.HEAVY_HIT_STUN if heavy else T.HIT_STUN)
 		t.want_strike = false
 		t.buf = ""
@@ -3491,6 +3580,7 @@ func _typing() -> bool:
 
 ## Let go of strike and guard (opening a menu, chat, or leaving the window must not leave them stuck on).
 func _release_combat() -> void:
+	aiming = false
 	if my_name != "":
 		_send_cmd("strike_up")
 		_send_cmd("guard_up")
@@ -3545,6 +3635,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				build_mode = ""
 				get_viewport().set_input_as_handled()
 				return
+		if aiming and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:   # call the throw off
+			aiming = false
+			get_viewport().set_input_as_handled()
+			return
 		if event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT:
 			if event.pressed and (skill_ui.visible or chat.visible):
 				return
@@ -3559,6 +3653,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_send_cmd("strike_up")
 		elif event.physical_keycode == KEY_V:
 			_send_cmd("guard_up")
+		elif event.physical_keycode == KEY_Z and aiming:
+			aiming = false
+			_send_throw(get_global_mouse_position())
 		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
@@ -3584,6 +3681,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if wheel_open:
 				_release_combat()
 		KEY_G: _send_cmd("give")
+		KEY_Z: aiming = not skill_ui.visible and build_mode == "" and not wheel_open and table_id == 0 \
+			and S.get("players", {}).has(my_name) and _held_type(S.players[my_name]) != ""
 		KEY_F: _send_cmd("strike_down")
 		KEY_V: _send_cmd("guard_down")
 		KEY_SPACE: _send_cmd("step")
@@ -4194,7 +4293,7 @@ func _draw() -> void:
 				# a burning torch in the other slot shows too (the selected one is drawn in the hand)
 				if _fight_item(p) != "torch_lit" and p.slots.any(func(it): return it != null and it.type == "torch_lit"):
 					Art.item(self, Vector2(-14.0 * p.face, -20), "torch_lit", 1.0)
-				if p.act == "fish":
+				if p.act == "fish" and _held_type(p) != "flint_spear":   # a spear has no line
 					Art.fishing_line(self, Vector2.ZERO, map.thing("fish", p.act_target.id).pos - at, p.act_t / p.act_len, clock)
 				_local(Vector2.ZERO)
 	if dbg_info:   # F1: what each animal is doing and how far it notices somebody walking or creeping
@@ -4517,7 +4616,10 @@ func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 	if p.asleep or p.down:
 		return
 	var held := _fight_item(p)   # everyone sees what you have in your hand
-	if held != "":
+	if p.cs == "throw":   # drawn back over the shoulder, further as it gets ready
+		var drawn := clampf(p.cs_t / maxf(p.cs_len, 0.01), 0.0, 1.0)
+		Art.item(self, at + Vector2(0, -34) - p.aim * (6.0 + 12.0 * drawn), held, 1.1)
+	elif held != "":
 		var spot := Vector2(14.0 * p.face, -12)
 		if not pose.is_empty():   # in the hand, wherever the pose has it
 			var h: Vector2i = Pose.hand(pose)
@@ -4573,6 +4675,9 @@ func _draw_overlay() -> void:
 	if S.is_empty():
 		return
 	var ci := overlay
+	Shots.draw_flights(self, ci)
+	if aiming and disp.has(my_name):
+		Shots.draw_aim(ci, disp[my_name], get_global_mouse_position())
 	if drag_slot >= 0 and table_id == 0:   # where the dragged item would go in
 		var under := blueprint_at(get_local_mouse_position())
 		if not under.is_empty():
@@ -4849,8 +4954,8 @@ func _target_hint(me: Dictionary) -> String:
 		"fish":
 			if stock_left(map.thing("fish", t.id).key) <= 0:
 				return "Fished out"
-			if not _is_rod(_tool(me)):
-				return "Needs a fishing rod"
+			if not _fishes(_tool(me)):
+				return "Needs a fishing rod or a spear"
 			return "E: fish%s" % _cost_note("fish")
 	return ""
 
