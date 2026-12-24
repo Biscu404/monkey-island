@@ -22,7 +22,7 @@ local PAL = {
 	-- blue parrot
 	b="33507e", n="4a6fa8", m="6f97c4",
 	-- tongue and hearts
-	p="ee8490", q="b9505f", M="d8f2ea",
+	p="ee8490", q="b9505f", u="d8f2ea",
 }
 local function rgb(h) return pc.rgba(tonumber(h:sub(1,2),16), tonumber(h:sub(3,4),16), tonumber(h:sub(5,6),16), 255) end
 
@@ -458,8 +458,8 @@ add(crab, "dance", true, {
 	{160, cf(-1, cr.shutL, cr.shutR, cr.legs1, 0, 3, 3)},
 	{160, with(moved(cf(0, cr.clawL, cr.clawR, cr.legs2, 0, 1, 7), 1, 0), at(NOTE, 0, 0))},
 	{160, cf(-1, cr.shutL, cr.shutR, cr.legs1, 0, 3, 3)} })
-local bubble = { ".MM.", "M..M", "M..M", ".MM." }
-local dot = { "MM", "MM" }
+local bubble = { ".uu.", "u..u", "u..u", ".uu." }
+local dot = { "uu", "uu" }
 local function blow(...) return with(cf(0, cr.shutL, cr.shutR, cr.legs1, 2, 7, 7), ...) end
 add(crab, "bubbles", true, {
 	{250, blow(at(dot, 8, 7))}, {250, blow(at(bubble, 8, 3), at(dot, 10, 7))},
