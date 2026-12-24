@@ -27,7 +27,7 @@ func _ready() -> void:
 	_layer = CanvasLayer.new()
 	add_child(_layer)
 	_box = PanelContainer.new()
-	_box.position = Vector2(12, 190)
+	_box.position = Vector2(12, 212)
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.1, 0.15, 0.2, 0.88)
