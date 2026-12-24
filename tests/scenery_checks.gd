@@ -64,3 +64,12 @@ static func grass(World, w, check: Callable) -> void:
 	check.call(not w.S.burnt.has(g.key), "one fire takes only so many patches")
 	var bytes: PackedByteArray = w.snapshot()
 	check.call(not bytes_to_var(bytes.decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE)).has("burnt"), "burnt grass is not in the 20 times a second state")
+
+
+## Flat rocks, in the same hosted world.
+static func rock(w, check: Callable) -> void:
+	check.call(w.map.rocks.size() == 1, "the test island has a flat rock")
+	var key := "rock:0"
+	check.call(w.drawing._sign_of(key).get("pos") == w.map.rocks[0] and w.drawing.size_of(key) == T.SIGN_PIXELS, "it takes a drawing like a sign")
+	var sector = load("res://scripts/island_map.gd").new("sector1")
+	check.call(sector.rocks.size() == 6 and sector.rocks.all(func(p): return sector.walkable(p)), "sector 1 has six, all where you can stand")

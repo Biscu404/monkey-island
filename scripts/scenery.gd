@@ -41,6 +41,8 @@ func _init(d) -> void:
 	for e in map.D.get("scenery_scenes", []):
 		_put_in(_scenes, e[0], e[1])
 	_plan_scrap_trail()
+	for p in map.D.get("flat_rocks", []):
+		_put_in(_scenes, "flat_rock", p + Vector2(0, 12))
 
 
 ## Every piece is its own PNG; they are packed into one picture here so a square draws in one go.

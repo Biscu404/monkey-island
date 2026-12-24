@@ -863,6 +863,7 @@ func _check_islands() -> void:
 	check(World.SAVE_PATHS.big != World.SAVE_PATHS.small, "each island keeps its own save")
 	w2.queue_free()
 	load("res://tests/scenery_checks.gd").grass(World, w2, check)
+	load("res://tests/scenery_checks.gd").rock(w2, check)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://selftest_small.save"))
 
 

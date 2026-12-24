@@ -194,6 +194,9 @@ func pen_slot(p: Dictionary) -> int:
 
 
 func _sign_of(key: String) -> Dictionary:
+	if key.begins_with("rock:"):   # a flat rock is a sign that was always there
+		var i := int(key.get_slice(":", 1))
+		return {"pos": w.map.rocks[i]} if i >= 0 and i < w.map.rocks.size() else {}
 	var b: Dictionary = w._find_by_id(w.S.builds, int(key.get_slice(":", 1)))
 	return b if b.get("kind", "") == "sign" and b.done else {}
 
@@ -218,6 +221,11 @@ func _on_open(peer: int, what: String, id: int) -> void:
 		key = "sign:%d" % id
 		var b := _sign_of(key)
 		if b.is_empty() or p.pos.distance_to(b.pos) >= T.INTERACT_RANGE:
+			return
+	elif what == "rock":
+		key = "rock:%d" % id
+		var r := _sign_of(key)
+		if r.is_empty() or p.pos.distance_to(r.pos) >= T.INTERACT_RANGE:
 			return
 	elif what != "map":
 		return
@@ -347,7 +355,7 @@ func tick() -> void:
 		if p.is_empty() or p.name != view.name or p.asleep or p.down:
 			close(peer)
 			continue
-		if view.key.begins_with("sign:"):
+		if view.key.begins_with("sign:") or view.key.begins_with("rock:"):
 			var b := _sign_of(view.key)
 			if b.is_empty():
 				close(peer, "The sign is gone.")

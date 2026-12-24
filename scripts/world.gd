@@ -107,6 +107,7 @@ var cam: Camera2D
 var overlay: Node2D
 var canopy_node: Node2D      # the leaf roof, above everyone
 var flyer_node: Node2D
+var hidden_node: Node2D     # your own survivor, faded, while the tall grass hides them
 var reveal := 0.0            # 0..1, how open the see-through circle is
 var zoom_target := ZOOM_PLAY # admins and the host may zoom out to see the island
 var zoom_now := ZOOM_PLAY
@@ -163,6 +164,10 @@ func _ready() -> void:
 	canopy_node.material = ShaderMaterial.new()
 	canopy_node.material.shader = CanopyShader
 	canopy_node.draw.connect(func(): map.decor.draw_canopy(canopy_node, _view_rect()))
+	hidden_node = Node2D.new()
+	hidden_node.modulate.a = 0.55
+	hidden_node.draw.connect(_draw_own_hidden)
+	add_child(hidden_node)
 	add_child(canopy_node)
 	flyer_node = Node2D.new()   # insects and falling leaves, over the leaf roof
 	flyer_node.z_index = 5
@@ -1456,6 +1461,9 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		var tg: Dictionary = map.decor.grass.at(pos, 30.0)
 		if not tg.is_empty() and not grass_view.has(tg.key):
 			return {"kind": "grass", "id": 0, "key": tg.key}
+	for i in map.rocks.size():
+		if pos.distance_to(map.rocks[i]) < T.INTERACT_RANGE and (best.is_empty() or (best.kind == "spot" and not me.is_empty() and drawing.pen_slot(me) >= 0)):
+			return {"kind": "rock", "id": i}
 	var lake := {"kind": "water", "id": -1}   # id -1: the lake shore, not a spot of its own
 	if best.is_empty() and map.at_lake(pos) and (me.is_empty() or _tool(me) != "fishing_rod"):
 		return lake
@@ -1705,6 +1713,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					else:
 						_start(p, "rob", T.TIME_ROB, "Robbing %s" % t.name, {"name": t.name})
 				"ground": _start(p, "ground", T.TIME_GROUND, "Picking up", t)
+				"rock": drawing._on_open(p.peer, "rock", t.id)
 				"grass": _start(p, "light_grass", T.TIME_ADD, "Setting the grass alight", t)
 				"tree": _start(p, "chop", T.TOOLS[_held_type(p)].chop, "Chopping", {"key": t.key, "pos": t.pos, "slot": _sel(p)})
 				"spot": _start(p, "gather", T.MATERIALS[t.item].secs, "Picking up %s" % T.ITEMS[t.item].label.to_lower(), t)
@@ -1962,6 +1971,10 @@ func _on_build(peer: int, kind: String, at: Vector2, to := Vector2.INF) -> void:
 		points[p.name] = int(points.get(p.name, 0)) - paid
 	var b := {"id": S.next_id, "kind": kind, "pos": at, "owner": p.name, "cost": cost_of(kind).duplicate(), "need": cost_of(kind).duplicate(),
 		"parts": [], "paid": paid, "placed": S.time, "done": false, "fuel": 0.0, "out": false}
+	# a flat rock close by does for the stone: none goes in and none comes back
+	if Craft.recipe(kind).get("keep", "") == "stone" and map.rocks.any(func(r): return r.distance_to(at) <= T.ROCK_AS_STONE):
+		b.cost.erase("stone")
+		b.need.erase("stone")
 	if line:
 		b["a"] = from
 		b["b"] = to.round()
@@ -3487,6 +3500,7 @@ func _process(dt: float) -> void:
 		map.decor.scenery.moved(people, clock)
 	canopy_node.queue_redraw()
 	flyer_node.queue_redraw()
+	hidden_node.queue_redraw()
 	hud.queue_redraw()
 
 
@@ -3744,7 +3758,8 @@ func _draw() -> void:
 				_local(at)
 				var tied := Traps.tied(p)
 				if th[2] == my_name and map.decor.grass.hides(my_name, at, clock):
-					draw_set_transform(at)
+					_local(Vector2.ZERO)
+					continue   # drawn faded over the grass by hidden_node
 				Art.survivor(self, Vector2.ZERO, p.color, p.face, p.asleep or p.down or tied, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied)
 				_draw_combat(p, Vector2.ZERO)
 				# a burning torch in the other slot shows too (the selected one is drawn in the hand)
@@ -3755,6 +3770,16 @@ func _draw() -> void:
 				_local(Vector2.ZERO)
 	if build_mode != "":
 		_draw_ghost()
+
+
+func _draw_own_hidden() -> void:
+	if S.is_empty() or not S.players.has(my_name):
+		return
+	var p: Dictionary = S.players[my_name]
+	var at: Vector2 = disp.get(my_name, p.pos)
+	if map.decor.grass.hides(my_name, at, clock):
+		hidden_node.draw_set_transform(at)
+		Art.survivor(hidden_node, Vector2.ZERO, p.color, p.face, p.asleep or p.down, p.hurt, walk.get(my_name, 0.0), false, 0.0, clock, false, p.down)
 
 
 ## Is my survivor behind the crown of something tall standing at `at`? Then it is drawn faint.
@@ -4150,6 +4175,7 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"alarm": return _find_by_id(S.alarms, t.id).get("pos", Vector2.ZERO) + Vector2(0, -24)
 		"spot": return t.pos + Vector2(0, -16)
 		"tree": return t.pos + Vector2(0, -84)
+		"rock": return map.rocks[t.id] + Vector2(0, -24)
 		"grass": return map.decor.grass.patch(t.key).pos + Vector2(0, -40)
 		"palm": return map.palms[t.id] + Vector2(10, -88)
 		"water":
@@ -4215,6 +4241,7 @@ func _target_name(t: Dictionary) -> String:
 		"water": return "Water"
 		"stash": return "Stash"
 		"grass": return "Tall grass"
+		"rock": return "Flat rock"
 		"fish": return "Fishing spot"
 	return Craft.def(t.kind).label if T.BUILDS.has(t.kind) else ""
 
@@ -4284,6 +4311,7 @@ func _target_hint(me: Dictionary) -> String:
 			var u := Traps.use(self, me, _find_by_id(S.alarms, t.id))
 			return "" if u.is_empty() else ("E: stuff with moss" if u.act == "muffle" else "E: set the alarm")
 		"grass": return "E: set the grass alight"
+		"rock": return "E: the flat rock"
 		"ground": return "E: pick up %s" % T.ITEMS[_find_by_id(S.ground, t.id).item.type].label.to_lower()
 		"palm":
 			var n := stock_left(map.thing("palm", t.id).key)

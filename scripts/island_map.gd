@@ -59,6 +59,7 @@ var route_len := 0.0
 var test_ground := Vector2.ZERO     # an open meadow, used by the self-test
 var areas: Array = []               # [{name, poly, rect, size}]
 var area_points: Array = []         # [{name, pos}]
+var rocks: Array = []              # flat rocks to draw on
 var mark_cells := {}                # planned-spot markers by square
 var bounds := Rect2()
 var chunks := {}                    # Vector2i -> ArrayMesh (built when first needed)
@@ -150,6 +151,10 @@ func _init(which := "big") -> void:
 
 
 ## Turns the island's object list into what the game looks things up in.
+	for p in D.get("flat_rocks", []):
+		rocks.append(near_walkable(p))
+
+
 func _place(objects: Array) -> void:
 	var counts := {}
 	for o in objects:

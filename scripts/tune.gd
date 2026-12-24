@@ -514,3 +514,4 @@ const GRASS_BURN := 20.0               # real seconds a patch burns
 const GRASS_SPREAD := 60.0             # gap a fire can jump to the next patch
 const GRASS_FIRE_MOST := 6             # patches in one fire
 const GRASS_REGROW := 2.0              # game days
+const ROCK_AS_STONE := 80.0            # a flat rock this close is the stone for a half coconut or tinder

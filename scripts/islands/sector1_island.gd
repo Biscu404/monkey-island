@@ -65,6 +65,9 @@ static func _scenery(d: Dictionary) -> void:
 		[11835, 8700, 1400, "lake_shore"], [3400, 9900, 1600, "west_bay"], [3000, 14400, 1500, "southwest_hook"],
 		[12193, 11723, 1900, "south_meadows"], [11088, 12600, 1900, "wreck_trail"]]
 	d["hide_marks"] = true
+	d["flat_rocks"] = []   # to draw on, or to crack and grind against
+	for p in [Vector2(10760, 15040), Vector2(8520, 11430), Vector2(7320, 12760), Vector2(11880, 8930), Vector2(4420, 10960), Vector2(12150, 11660)]:
+		d.flat_rocks.append(p * d.scale)
 	d["wreck_parts"] = {"Fuselage": "body", "Engine": "engine"}
 	d["scrap_trail"] = ["Cockpit (Crash Beach)", "Fuselage", "Engine"]
 	var s: float = d.scale
