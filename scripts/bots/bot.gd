@@ -81,6 +81,9 @@ func wake(now: float) -> void:
 	dead_for = 0.0
 	mem = Memory.new()
 	mem.grudge_holding = tr.grudge
+	if mgr.wide():
+		for k in mgr.known_places():
+			mem.see_place(k.key, k.kind, k.pos, true, w.S.time)
 	goal = ""
 	target = {}
 	in_sight.clear()
@@ -384,8 +387,7 @@ func _do_drink(p: Dictionary) -> void:
 		return
 	doing = "walking to water"
 	if _go(p, target.pos, 16.0, target.key):
-		var th: Dictionary = w.map.thing("water", int(target.key.get_slice(":", 1)))
-		if w.stock_left(w.water_key(th.id)) <= 0:
+		if w.stock_left(w.water_key(int(target.key.get_slice(":", 1)))) <= 0:   # -1 is the lake shore
 			mem.see_place(target.key, "water", target.pos, false, w.S.time)
 			_give_up(target.key, "dry")
 			return

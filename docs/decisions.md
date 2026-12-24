@@ -91,17 +91,17 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - A new player starts with 70 action points (23 December; replaces 40).
 
 ## Where things stand (2026-12-24)
-**Built** means it is in the combined test version (PR 42; not all of it is on `main`). **Being built** means a chat is on it or it sits on its own branch. **Planned** means not built.
+**Built** means it is in the combined test version (branch `claude/project-thread-s7q88f`; not all of it is on `main`). **Being built** means a chat is on it or it sits on its own branch. **Planned** means not built.
 
 | Decision | State |
 |---|---|
 | Crafting: B wheel, ground blueprints and a crafting table menu. Items are never dragged onto each other; dragging an item onto a blueprint is allowed. The wheel starts with fibre, flint axe and fishing rod. The stone axe is made at the table | built |
 | Big trees need two people. The trunk breaks above the roots | built |
 | Animals come in steps: chicken and crab, then boar, then parrot and monkey. [Plan](https://claude.ai/artifact/9r7Tarqu2dNLjzaZdJ5TjL) | chicken and crab built; boar, parrot, monkey planned |
-| Sector 1 plants and tall grass (PR 44). Fixed hiding places are on hold. [Plan](https://claude.ai/artifact/PySA1fq2guD1rPRjWT6g4i) | being built |
-| Bots, for testing and for filling the island; 4 on the online server at first. [Plan](https://claude.ai/artifact/QsXjHGd6iKGUkmTratye11) | being built |
-| Seeing sounds on screen (PR 45). [Plan](https://claude.ai/artifact/GviLXioh4sjiNZRmZwZvHo) | built, on its own branch |
-| Friendly play, in parts. [Plan](https://claude.ai/artifact/GviLXioh4sjiNZRmZwZvHo) | being built |
+| Sector 1 plants and tall grass (PR 44). Fixed hiding places are on hold. [Plan](https://claude.ai/artifact/PySA1fq2guD1rPRjWT6g4i) | built |
+| Bots, for testing and for filling the island; 4 on the online server at first. [Plan](https://claude.ai/artifact/QsXjHGd6iKGUkmTratye11) | built, off by default |
+| Seeing sounds on screen (PR 45). [Plan](https://claude.ai/artifact/GviLXioh4sjiNZRmZwZvHo) | built |
+| Friendly play, in parts. [Plan](https://claude.ai/artifact/GviLXioh4sjiNZRmZwZvHo) | part 1 built |
 | Night: sunrise 10, day 60, sunset 10, night 20 real minutes. [Plan](https://claude.ai/artifact/39x6af55nYknj2cG9HoNPM) | planned |
 | Eight skills in five prompts, started one at a time by Biscu. At most five slots: 2 at the start, two from levels, one from a worn leather bag. [Plan](https://claude.ai/artifact/P9AjGcHkstoM58PokgFwzX) | planned |
 | Weapons, shields and armour. [Proposal](https://claude.ai/artifact/QD5voMW3FmHYtkhHqLd78b), not approved yet | planned |

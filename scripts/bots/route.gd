@@ -14,19 +14,37 @@ var size := Vector2i.ZERO
 var _label := PackedInt32Array()   # which connected piece each cell is in, -1 solid
 var _labels_old := true
 var builds := 0                 # how many times labels were worked out (for tests)
+var lazy := false               # a wide island: only land and water are known at first, trunks when walked
+var _known := PackedByteArray() # lazy: cells that have had the full look
 
 
 func _init(map_) -> void:
 	map = map_
 	lo = Vector2i((map.bounds.position / T.BOT_CELL).floor())
 	var hi := Vector2i((map.bounds.end / T.BOT_CELL).ceil())
+	if not map.sector.is_empty():   # nothing outside the line can be walked: no grid for it
+		var box := Rect2(map.sector[0], Vector2.ZERO)
+		for v in map.sector:
+			box = box.expand(v)
+		box = box.intersection(map.bounds)
+		lo = Vector2i((box.position / T.BOT_CELL).floor())
+		hi = Vector2i((box.end / T.BOT_CELL).ceil())
 	size = hi - lo
+	lazy = size.x * size.y > T.BOT_LAZY_CELLS
 	grid.region = Rect2i(lo, size)
 	grid.cell_size = Vector2(T.BOT_CELL, T.BOT_CELL)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.update()
+	if lazy:   # land and water only, looked at once for each block of four cells
+		_known.resize(size.x * size.y)
+		for y in range(0, size.y, 2):
+			for x in range(0, size.x, 2):
+				if not map.open_ground(Vector2(lo + Vector2i(x + 1, y + 1)) * T.BOT_CELL):
+					grid.fill_solid_region(Rect2i(lo + Vector2i(x, y), Vector2i(2, 2)).intersection(grid.region))
+		_relabel()   # a second or two now, rather than a freeze the first time a bot asks for a route
+		return
 	for y in size.y:
 		for x in size.x:
 			_check(lo + Vector2i(x, y))
@@ -53,14 +71,32 @@ func _check(c: Vector2i) -> void:
 	grid.set_point_solid(c, solid)
 
 
+## Lazy grid: the full look at a cell, once. True when that closed a cell that was open.
+func _verify(c: Vector2i) -> bool:
+	var k: int = (c.y - lo.y) * size.x + (c.x - lo.x)
+	if _known[k] == 1:
+		return false
+	_known[k] = 1
+	var was := grid.is_point_solid(c)
+	_check(c)
+	return grid.is_point_solid(c) and not was
+
+
 ## Look again at every cell within `radius` of `pos` (a wall, a bridge or a tree changed there).
 func changed(pos: Vector2, radius := 72.0) -> void:
 	var a := cell_of(pos - Vector2(radius, radius))
 	var b := cell_of(pos + Vector2(radius, radius))
+	var opened := false
 	for y in range(a.y, b.y + 1):
 		for x in range(a.x, b.x + 1):
-			_check(Vector2i(x, y))
-	_labels_old = true
+			var c := Vector2i(x, y)
+			if not grid.region.has_point(c):
+				continue
+			var was := grid.is_point_solid(c)
+			_check(c)
+			opened = opened or (was and not grid.is_point_solid(c))
+	if opened or not lazy:   # relabelling a wide island takes a second: only when something opened
+		_labels_old = true
 
 
 func _relabel() -> void:
@@ -97,6 +133,8 @@ func piece(c: Vector2i) -> int:
 ## The nearest open cell to `p`, within a few cells, or Vector2i.MAX.
 func open_cell(p: Vector2, reach := 6) -> Vector2i:
 	var c := cell_of(p)
+	if lazy:
+		_verify(c)
 	if not grid.is_point_solid(c):
 		return c
 	var best := Vector2i.MAX
@@ -107,6 +145,8 @@ func open_cell(p: Vector2, reach := 6) -> Vector2i:
 				if maxi(absi(x), absi(y)) != r:
 					continue
 				var n := c + Vector2i(x, y)
+				if lazy and grid.region.has_point(n):
+					_verify(n)
 				if grid.region.has_point(n) and not grid.is_point_solid(n):
 					var d := centre(n).distance_squared_to(p)
 					if d < bd:
@@ -125,6 +165,16 @@ func path(from: Vector2, to: Vector2) -> PackedVector2Array:
 	if a == Vector2i.MAX or b == Vector2i.MAX or piece(a) != piece(b):
 		return PackedVector2Array()
 	var ids := grid.get_id_path(a, b)
+	if lazy:   # look properly at what it goes through, and go round anything found
+		for attempt in 40:
+			var closed := false
+			for c in ids:
+				closed = _verify(c) or closed
+			if not closed:
+				break
+			ids = grid.get_id_path(a, b)
+		if ids.is_empty():
+			return PackedVector2Array()
 	var out := PackedVector2Array()
 	for i in range(1, ids.size()):
 		out.append(centre(ids[i]))

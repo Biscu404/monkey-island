@@ -25,6 +25,8 @@ var _next_id := 1
 var _rr := 0
 var _stones: Array = []       # every stone spot on the island, listed once: they never move
 var _stones_made := false
+var _places: Array = []
+var _places_made := false
 var _cut_seen := {}
 var _cut_check := 0.0
 var _walls_seen := {}
@@ -46,8 +48,8 @@ func _init(world) -> void:
 
 ## `--bots N`. An online server ignores bots unless it was started with this, and allows BOT_SERVER_MAX at most.
 static func start_from_line(world, n: int) -> void:
-	if world.island_id != "small":
-		print("[mi] bots only run on the small test island (--island small): ignored --bots")
+	if world.island_id not in T.BOT_ISLANDS:
+		print("[mi] bots only run on the small test island or Sector 1: ignored --bots")
 		return
 	if world.dedicated:
 		n = mini(n, T.BOT_SERVER_MAX)
@@ -57,8 +59,8 @@ static func start_from_line(world, n: int) -> void:
 
 ## The F1 menu: only the host of a test island, never an online server.
 static func from_menu(world, p: Dictionary, peer: int, what: String, arg: Variant) -> void:
-	if world.dedicated or peer != 1 or world.island_id != "small":
-		world._tell(p, "Bots can only be switched on by the host of the small test island.")
+	if world.dedicated or peer != 1 or world.island_id not in T.BOT_ISLANDS:
+		world._tell(p, "Bots can only be switched on by the host of the small test island or Sector 1.")
 		return
 	if what == "bot_panel":
 		if world.bots != null:
@@ -168,14 +170,62 @@ func leave_out_of(out: Dictionary) -> void:
 	out["corpses"] = out.corpses.filter(func(c): return not c.get("bot", false))
 
 
-## The stone spots within `radius`. Listing them once costs far less than asking the island on every look.
+## A wide island: things are far apart and bots know where its water and food places are, as a map shows them.
+func wide() -> bool:
+	return not w.map.sector.is_empty()
+
+
+## The water and food places of a wide island, told to a bot as it washes up. The lake counts as one place.
+func known_places() -> Array:
+	if not _places_made:
+		_places_made = true
+		var kinds := {"palm": "coconut", "berries": "berries", "water": "water", "wreck": "wreck"}
+		for th in w.map.usable:
+			if th.use in kinds and w.map.inside(th.stand):
+				_places.append({"key": "%s:%d" % [th.use, th.id], "kind": kinds[th.use], "pos": th.stand})
+		if w.map.lake_key != "":
+			var from: Vector2 = w.map.spawns[0]
+			var edge: Vector2 = w.map.lake_edge(from)
+			_places.append({"key": "water:-1", "kind": "water", "pos": edge + (from - edge).normalized() * (T.LAKE_REACH * 0.5)})
+	return _places
+
+
+## The stone spots within `radius`. Listing them once costs far less than asking the island on every look,
+## except on a wide island, where the list would take far too long to make.
 func stone_spots(pos: Vector2, radius: float) -> Array:
+	if wide():
+		var near: Array = []
+		for m in w.map.decor.mats_in(Rect2(pos - Vector2(radius, radius), Vector2(radius, radius) * 2.0)):
+			if m[1] == "stone" and pos.distance_to(m[0]) <= radius:
+				near.append({"pos": m[0], "key": Vector2i(m[0]), "rank": m[2]})
+		return near
 	if not _stones_made:
 		_stones_made = true
 		for m in w.map.decor.mats_in(w.map.bounds):
 			if m[1] == "stone":
 				_stones.append({"pos": m[0], "key": Vector2i(m[0]), "rank": m[2]})
 	return _stones.filter(func(s): return pos.distance_to(s.pos) <= radius)
+
+
+# =====================================================================
+#  Tall grass: it hides from a bot what it hides from a player
+# =====================================================================
+
+var _still := {}   # name -> [where, since when]; a screen keeps its own copy of this to draw by (tall_grass.gd)
+
+
+## Note who has been standing still. Acting, hitting, being hurt or carrying a lit torch gives you away.
+func watch_still() -> void:
+	for q in w.S.players.values():
+		var busy: bool = q.swing > 0.0 or q.hurt > 0.0 or q.act != "" or q.slots.any(func(it): return it != null and it.type == "torch_lit")
+		var was: Array = _still.get(q.name, [q.pos, now])
+		if busy or was[0].distance_squared_to(q.pos) > 0.04:
+			was = [q.pos, now]
+		_still[q.name] = was
+
+
+func hidden_in_grass(q: Dictionary) -> bool:
+	return _still.has(q.name) and now - _still[q.name][1] >= T.GRASS_HIDE_AFTER and w.map.decor.grass.covers(q.pos)
 
 
 # =====================================================================
@@ -188,6 +238,7 @@ func step(dt: float) -> void:
 	if list.is_empty():
 		return
 	_watch_ground(dt)
+	watch_still()
 	for b in list:
 		if not b.alive:
 			b.dead_for += dt
