@@ -271,6 +271,7 @@ const BAIT_RANGE := 320.0
 const BAIT_EAT_SECS := 5.0
 const IDLE_EVERY := 4.0             # a calm animal may start an extra idle this often
 const IDLE_EXTRA_PERCENT := 45
+const IDLE_EXTRAS := {"chicken": ["preen", "shake", "happy_hop"], "crab": ["wave", "dance", "bubbles"]}   # rows of their sheets
 const CHICKEN_WALK := 35.0
 const CHICKEN_RUN := 175.0          # a survivor walks 130: chasing alone does not work
 const CHICKEN_ROAM := 140.0

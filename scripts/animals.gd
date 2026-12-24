@@ -657,10 +657,10 @@ static func tag_of(kind: String, st: String) -> String:
 	return {"rest": "idle", "walk": "walk", "eat": "eat", "pinch": "pinch", "hide": "hide"}.get(st, "idle")
 
 
-## A calm animal now and then plays one of its extra idles: any tag in its sheet named "idle..." besides "idle".
+## A calm animal now and then plays one of its extra idles (T.IDLE_EXTRAS).
 ## `t` = seconds it has been calm. Returns [tag, seconds into it].
 static func idle_of(kind: String, id: int, t: float) -> Array:
-	var extras: Array = META[kind].data.tags.keys().filter(func(k): return k != "idle" and k.begins_with("idle"))
+	var extras: Array = T.IDLE_EXTRAS[kind].filter(func(k): return META[kind].data.tags.has(k))
 	var turn := int(t / T.IDLE_EVERY)
 	var roll := hash(Vector2i(id, turn))
 	if extras.is_empty() or turn == 0 or roll % 100 >= T.IDLE_EXTRA_PERCENT:

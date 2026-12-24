@@ -31,6 +31,7 @@ func run(selftest) -> void:
 	_snare()
 	_guard()
 	_made()
+	_idles()
 	_old_save()
 	_close()
 
@@ -284,6 +285,14 @@ func _made() -> void:
 	Craft.finish(w, ann, b)
 	check(ann.slots[0].uses == 7 and ann.slots[0].lure == T.LURE_CASTS, "the lure goes onto the very rod that was used")
 	check(w.drawing.dye_of("pen_quill") == w.drawing.dye_of("pen_charcoal") and w.drawing.dye_of("pen_red") == 2, "the quill writes black and the red pen red")
+
+
+func _idles() -> void:
+	for kind in Animals.KINDS:
+		var played := {}
+		for turn in 200:
+			played[Animals.idle_of(kind, 7, turn * T.IDLE_EVERY + 0.1)[0]] = true
+		check(T.IDLE_EXTRAS[kind].all(func(tag): return played.has(tag)) and played.has("idle"), "a calm %s plays each of its extra idles, and rests in between" % kind)
 
 
 func _old_save() -> void:
