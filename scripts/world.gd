@@ -95,7 +95,7 @@ var held_seen := ""     # client: the selected slot and what is in it, to notice
 var held_until := 0.0   # the prompt says what you can do with it until then
 var drag_slot := -1     # client: the slot whose item is being dragged, -1 = none
 var drag_from := Vector2.ZERO
-var fight_until := 0.0  # client: the "Fighting with" line shows until then
+var fight_until := 0.0  # client: in a fight until then, so item hints stay out of the way
 var ips := ""
 
 var send_timer := 0.0
@@ -2874,11 +2874,6 @@ func _weapon(p: Dictionary) -> Dictionary:
 	return T.WEAPONS.get(_fight_item(p), T.FIST)
 
 
-## "2-5 / 6-10": quick and heavy damage.
-static func damage_text(w: Dictionary) -> String:
-	return "%d-%d / %d-%d" % [w.quick[0], w.quick[1], w.heavy[0], w.heavy[1]]
-
-
 ## 1.0 when well fed and watered, down to 0 when starving or parched.
 func _need_factor(p: Dictionary) -> float:
 	return clampf(minf(p.hunger, p.thirst) / T.STAM_NEED_FULL, 0.0, 1.0)
@@ -5128,9 +5123,6 @@ func _draw_hud_now() -> void:
 	if looked.is_empty():
 		var above := not table.is_empty() or wheel_open or drawing.is_open()
 		var shown: Array = toasts.map(func(x): return x.text)
-		if fight_until > clock:   # your weapon stands first, nearest the slots
-			var wp := _weapon(me)
-			shown.append("Fighting with: %s (reach %d, wind-up %.2f s, hit %s)" % [wp.label, int(wp.reach), wp.wind, damage_text(wp)])
 		if above:
 			var y := 16.0
 			for msg in shown:
