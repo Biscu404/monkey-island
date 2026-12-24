@@ -21,6 +21,16 @@ static var _canopy_img: Image
 
 # One image file per thing, so new art only means replacing the file (docs/art-list.md). 1 art pixel = 2 world units.
 const ITEM_ART := {
+	"sweet_potato": preload("res://art/items/sweet_potato.png"),
+	"cooked_sweet_potato": preload("res://art/items/cooked_sweet_potato.png"),
+	"carrot": preload("res://art/items/carrot.png"),
+	"pumpkin": preload("res://art/items/pumpkin.png"),
+	"cooked_pumpkin": preload("res://art/items/cooked_pumpkin.png"),
+	"pumpkin_seed": preload("res://art/items/pumpkin_seed.png"),
+	"taro": preload("res://art/items/taro.png"),
+	"cooked_taro": preload("res://art/items/cooked_taro.png"),
+	"rope_cutting": preload("res://art/items/rope_cutting.png"),
+	"strange_seed": preload("res://art/items/strange_seed.png"),
 	"branch": preload("res://art/materials/branch.png"), "stone": preload("res://art/materials/stone.png"),
 	"palm_leaf": preload("res://art/materials/palm_leaf.png"), "vine": preload("res://art/materials/vine.png"),
 	"moss": preload("res://art/materials/moss.png"), "dry_grass": preload("res://art/materials/dry_grass.png"),
@@ -76,7 +86,56 @@ const PLACE_ART := {
 	"water_pool": preload("res://art/spots/water_pool.png"), "water_pool_empty": preload("res://art/spots/water_pool_empty.png"),
 	"fish_empty": preload("res://art/spots/fish_empty.png"),
 }
+# planted things, drawn standing on their spot (plants.gd); all made by tools/plant_art.lua
+const PLANT_ART := {
+	"sprout": preload("res://art/plants/sprout.png"),
+	"berry_young": preload("res://art/plants/berry_young.png"),
+	"berry_young_sad": preload("res://art/plants/berry_young_sad.png"),
+	"berry_full": preload("res://art/plants/berry_full.png"),
+	"berry_full_sad": preload("res://art/plants/berry_full_sad.png"),
+	"berry_ripe": preload("res://art/plants/berry_ripe.png"),
+	"berry_ripe_sad": preload("res://art/plants/berry_ripe_sad.png"),
+	"palm_young": preload("res://art/plants/palm_young.png"),
+	"palm_young_sad": preload("res://art/plants/palm_young_sad.png"),
+	"palm_full": preload("res://art/plants/palm_full.png"),
+	"palm_full_sad": preload("res://art/plants/palm_full_sad.png"),
+	"palm_ripe": preload("res://art/plants/palm_ripe.png"),
+	"palm_ripe_sad": preload("res://art/plants/palm_ripe_sad.png"),
+	"sweet_potato_young": preload("res://art/plants/sweet_potato_young.png"),
+	"sweet_potato_young_sad": preload("res://art/plants/sweet_potato_young_sad.png"),
+	"sweet_potato_full": preload("res://art/plants/sweet_potato_full.png"),
+	"sweet_potato_full_sad": preload("res://art/plants/sweet_potato_full_sad.png"),
+	"sweet_potato_ripe": preload("res://art/plants/sweet_potato_ripe.png"),
+	"sweet_potato_ripe_sad": preload("res://art/plants/sweet_potato_ripe_sad.png"),
+	"carrot_young": preload("res://art/plants/carrot_young.png"),
+	"carrot_young_sad": preload("res://art/plants/carrot_young_sad.png"),
+	"carrot_full": preload("res://art/plants/carrot_full.png"),
+	"carrot_full_sad": preload("res://art/plants/carrot_full_sad.png"),
+	"carrot_ripe": preload("res://art/plants/carrot_ripe.png"),
+	"carrot_ripe_sad": preload("res://art/plants/carrot_ripe_sad.png"),
+	"pumpkin_young": preload("res://art/plants/pumpkin_young.png"),
+	"pumpkin_young_sad": preload("res://art/plants/pumpkin_young_sad.png"),
+	"pumpkin_full": preload("res://art/plants/pumpkin_full.png"),
+	"pumpkin_full_sad": preload("res://art/plants/pumpkin_full_sad.png"),
+	"pumpkin_ripe": preload("res://art/plants/pumpkin_ripe.png"),
+	"pumpkin_ripe_sad": preload("res://art/plants/pumpkin_ripe_sad.png"),
+	"taro_young": preload("res://art/plants/taro_young.png"),
+	"taro_young_sad": preload("res://art/plants/taro_young_sad.png"),
+	"taro_full": preload("res://art/plants/taro_full.png"),
+	"taro_full_sad": preload("res://art/plants/taro_full_sad.png"),
+	"taro_ripe": preload("res://art/plants/taro_ripe.png"),
+	"taro_ripe_sad": preload("res://art/plants/taro_ripe_sad.png"),
+	"rope_bush_young": preload("res://art/plants/rope_bush_young.png"),
+	"rope_bush_young_sad": preload("res://art/plants/rope_bush_young_sad.png"),
+	"rope_bush_full": preload("res://art/plants/rope_bush_full.png"),
+	"rope_bush_full_sad": preload("res://art/plants/rope_bush_full_sad.png"),
+	"rope_bush_ripe": preload("res://art/plants/rope_bush_ripe.png"),
+	"rope_bush_ripe_sad": preload("res://art/plants/rope_bush_ripe_sad.png"),
+}
+# what a material looks like where it grows, when that is not the thing you carry
+const SPOT_ART := {"carrot": preload("res://art/spots/wild_carrot.png"), "pumpkin": preload("res://art/spots/wild_pumpkin.png")}
 const BUILD_ART := {
+	"leaf_shade": preload("res://art/builds/leaf_shade.png"),
 	"campfire": preload("res://art/builds/campfire_lit.png"), "campfire_out": preload("res://art/builds/campfire_out.png"),
 	"leaf_stash": preload("res://art/builds/leaf_stash.png"), "leaf_wall": preload("res://art/builds/leaf_wall.png"),
 	"crafting_table": preload("res://art/builds/crafting_table.png"), "log_wall": preload("res://art/builds/log_wall.png"),
@@ -103,6 +162,7 @@ const BUILD_PARTS := {
 	"log_wall": [["log", 1], ["log", 2], ["log", 3], ["rope", 1]],
 	"chest": [["plank", 1], ["plank", 2], ["plank", 3], ["plank", 4], ["rope", 1], ["resin", 1]],
 	"sign": [["plank", 1], ["plank", 2]],
+	"leaf_shade": [["palm_leaf", 1], ["palm_leaf", 2], ["branch", 1], ["branch", 2]],
 	"fibre": [["vine", 1], ["palm_leaf", 1]],
 	"rope": [["fibre", 1], ["fibre", 2], ["fibre", 3]],
 	"plank": [["log", 1]],
@@ -132,7 +192,7 @@ const BUILD_PARTS := {
 	"band_blue": [["fibre", 1], ["feather_blue", 1]],
 }
 # how far below its spot the image ends
-const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
+const BUILD_FOOT := {"leaf_shade": 8.0, "campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
 	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0, "sign": 8.0,
 	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0,
 	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,
@@ -394,7 +454,7 @@ static func place(ci: CanvasItem, p: Vector2, art: String) -> void:
 
 ## A material lying (or growing) at its spot.
 static func spot(ci: CanvasItem, p: Vector2, kind: String) -> void:
-	var tex: Texture2D = ITEM_ART[kind]
+	var tex: Texture2D = SPOT_ART.get(kind, ITEM_ART[kind])
 	var size := tex.get_size() * 2.0
 	if kind == "branch":
 		size = Vector2.ONE * T.BRANCH_GROUND_SIZE

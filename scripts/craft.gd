@@ -20,6 +20,8 @@ static func recipe(id: String) -> Dictionary:
 
 ## Everything that goes into `id` (a recipe or a building) at this island's prices.
 static func parts(w, id: String) -> Dictionary:
+	if id == "plant":   # on the wheel, but not a thing: it takes what you hold (plants.gd)
+		return {}
 	if w.S.get("prices", "A") == "B" and T.PRICES_B.has(id):
 		return T.PRICES_B[id]
 	if T.BUILDS.has(id):
@@ -33,6 +35,8 @@ static func makes(id: String) -> String:
 
 
 static func label(id: String) -> String:
+	if id == "plant":
+		return "Plant"
 	if T.BUILDS.has(id):
 		return T.BUILDS[id].label
 	var r := recipe(id)
@@ -56,12 +60,14 @@ static func def(id: String) -> Dictionary:
 static func points(w, id: String) -> int:
 	if not w.S.ap_on:
 		return 0
+	if id == "plant":
+		return int(T.AP_COSTS.plant)
 	return int(T.BUILDS[id].points) if T.BUILDS.has(id) else int(recipe(id).get("points", 0))
 
 
 ## Every id that makes the same thing as `id` (the three kinds of tinder), `id` included.
 static func variants(id: String) -> Array:
-	if T.BUILDS.has(id):
+	if T.BUILDS.has(id) or id == "plant":
 		return [id]
 	var out: Array = []
 	for r in T.RECIPES:
@@ -94,7 +100,7 @@ static func need_text(need: Dictionary) -> String:
 
 ## Does this survivor see `id` on the wheel? The starters always; anything else once one of its parts has been held.
 static func discovered(w, p: Dictionary, id: String) -> bool:
-	if Debug.on(p, "free") or T.STARTERS.has(id):
+	if Debug.on(p, "free") or T.STARTERS.has(id) or id == "plant":
 		return true
 	var made: Dictionary = p.get("made", {})
 	var known: Dictionary = p.get("known", {})

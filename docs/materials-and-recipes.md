@@ -78,12 +78,32 @@ All are ground blueprints.
 | Shell alarm | rope, 2 shells | 1 | rattles once (heard 600 units) |
 | Can alarm | rope, 2 empty cans | 1 | clanks 4 times (heard 1100 units) |
 | Snare | rope, branch | 1 | catches chickens and feet, 2 per survivor |
+| Leaf shade | 2 branches, 2 leaves | 1 | shade for plants; you walk under it; burns like a leaf wall |
 
 The wheel's groups are Tools, Fire, Camp, Building and Animals.
 
 **Expensive prices (B),** switched for the whole island in the F1 menu: rope 3 fibre; flint axe 2 branches, 2 flint, fibre; stone axe 2 branches, 2 stones, 2 rope; crafting table 4 logs, 2 fibre; log wall 5 logs, 2 rope; chest 8 planks, 2 rope, 2 resin.
 
 **Breaking by hand (X):** half of what went in drops. Campfire, leaf wall, sign, table, alarms and snare 8 s; plank tile 20 s; log wall 32 s; bridge support 40 s. Stashes and chests cannot be broken this way. It is loud.
+
+## Planting
+
+"Plant" is on the wheel (Camp) and uses what is in your selected slot (2 s, 1 point). Seven living plants each.
+
+| Plant | Planted from | Light | Loves | Hates | First harvest, then every (days) | Gives | Harvests |
+|---|---|---|---|---|---|---|---|
+| Berry bush | berries | any | earth | nothing | 3, 2 | 2 berries | 5 |
+| Coconut palm | whole coconut | sun | sand | wet | 8, 2 | 1 coconut | always |
+| Sweet potato | sweet potato | sun | earth | wet | 3 | 3 sweet potatoes | 1 |
+| Carrot | carrot | shade | earth | sand | 3 | 3 carrots | 1 |
+| Pumpkin | pumpkin seed | sun | wet | sand | 5, 4 | 1 pumpkin | 3 |
+| Taro | taro | shade | wet | sand | 4 | 3 taro | 1 |
+| Rope bush | rope bush cutting | any | wet | sand | 3, 2 | 2 fibre (and a cutting if left 2 days) | 5 |
+
+- **Wet** soil is within 180 of a river or lake (the sea doesn't count); else sand or earth. **Shade** is under the leaf roof or a leaf shade.
+- Wrong light or hated soil: sad, half speed. Right light and loved soil: happy, a quarter faster. Watering once from a shell is half as fast again for one day. Nothing dies.
+- E picks a ripe plant (3 s, anyone). E held for 5 s pulls it up (1 point, free for your own, makes a noise).
+- Carrots grow wild by forest trees and pumpkins on open grass. Sweet potato, taro and rope bush come from **strange seeds**: 1 in 12 when picking dry grass, moss or wild berries.
 
 ## Fire
 
@@ -133,6 +153,10 @@ Boar, parrot and monkey are not built.
 | Raw / cooked meat | 17.5 / 25 | 0 | 1 |
 | Live / cooked crab | 10.5 / 15 | 0 | 2 / 1 |
 | Shell of water (2 drinks) | 0 | 25 each | forever |
+| Raw / cooked sweet potato | 8 / 15 | 0 | 10 / 2 |
+| Carrot | 10 | 0 | 5 |
+| Raw / cooked pumpkin (leaves a seed) | 20 / 40 | 0 | 10 / 2 |
+| Raw / cooked taro (raw costs 5 health) | 4 / 20 | 0 | 10 / 2 |
 
 - All food spots share one supply: the island grows **110%** of the food its survivors burn, counting everyone who played in the last 3 game days. Spots hold about a day and a half of it.
 - Water is outside that budget: an empty drinking spot fills in 6 game hours, and a sip gives 25.

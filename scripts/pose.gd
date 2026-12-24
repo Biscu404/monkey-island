@@ -36,7 +36,8 @@ const FRONT_REST := {Vector2i(10, 7): "O", Vector2i(10, 8): "S", Vector2i(11, 8)
 	Vector2i(11, 9): "O", Vector2i(10, 10): "s", Vector2i(11, 10): "O"}
 
 # things done at your feet
-const LOW_ACTS := ["take", "ground", "gather", "berries", "bag", "wreck", "rob", "store", "fill", "catch", "snare_take", "snare_bait"]
+const LOW_ACTS := ["take", "ground", "gather", "berries", "bag", "wreck", "rob", "store", "fill", "catch", "snare_take", "snare_bait",
+	"plant", "water_plant", "pick_plant", "pull", "uproot"]
 
 
 static func _v(cells: Array) -> Array:

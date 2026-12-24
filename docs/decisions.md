@@ -90,6 +90,11 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - ChatGPT makes the final art later. Claude draws the art for the alpha when Biscu asks (asked on 23 and 24 December; the latter for all tools, items and animations). Claude does the programming.
 - A new player starts with 70 action points (23 December; replaces 40).
 
+## Planting, part 1 (2026-12-24)
+- Decided: seven plants that are planted near camp, need no daily chores and never die of neglect. It must not replace foraging: planted food is on top and is not counted in the island's food supply.
+- Decided: players learn what a plant likes by looking at it. No table, score or timer on screen. Strange seeds don't say what they are until they are young.
+- Claude's calls, to check in play: cooked roots and pumpkin keep 2 days from the moment they are cooked; a plant blocks building within 30 units (so a leaf shade can go right beside it); bots pick ripe planted food but never plant; harvests give no skill XP because the Foraging skill isn't in the game yet.
+
 ## Where things stand (2026-12-24)
 **Built** means it is in the combined test version (branch `claude/project-thread-s7q88f`; not all of it is on `main`). **Being built** means a chat is on it or it sits on its own branch. **Planned** means not built.
 
@@ -107,6 +112,7 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 | Weapons, shields and armour. [Proposal](https://claude.ai/artifact/QD5voMW3FmHYtkhHqLd78b), not approved yet | planned |
 | More items. [Proposal](https://claude.ai/artifact/3BDueWTMCpRJeyMMcnmWPt), Biscu is still reviewing it | planned |
 | Sound recordings | parked by Biscu |
+| Planting, part 1: seven plants, strange seeds, leaf shade. Part 2 (mixing seeds, more plants) is not designed into the screens | built, awaiting playtest |
 
 ## Friendly play, part 1 (2026-12-24)
 - Decided: hunger and thirst no longer kill at once. At 0 health an awake survivor collapses, with 180 s to be saved, then 90 and 45 s if it happens again within a game day.

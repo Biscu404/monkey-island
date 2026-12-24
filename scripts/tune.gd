@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 32                # 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 34                # 34: planting, the leaf shade and wild carrots and pumpkins (33 is start points), 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -155,6 +155,17 @@ const ITEMS := {
 	"hook_rod": {"label": "Hook rod", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"pen_quill": {"label": "Quill pen", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"pen_red": {"label": "Red pen", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	# planting (see "Planting" below). Cooked ones keep 2 days from the fire
+	"sweet_potato": {"label": "Sweet potato", "food": 8.0, "water": 0.0, "spoil_days": 10.0},
+	"cooked_sweet_potato": {"label": "Cooked sweet potato", "food": 15.0, "water": 0.0, "spoil_days": 2.0},
+	"carrot": {"label": "Carrot", "food": 10.0, "water": 0.0, "spoil_days": 5.0},
+	"pumpkin": {"label": "Pumpkin", "food": 20.0, "water": 0.0, "spoil_days": 10.0},
+	"cooked_pumpkin": {"label": "Cooked pumpkin", "food": 40.0, "water": 0.0, "spoil_days": 2.0},
+	"pumpkin_seed": {"label": "Pumpkin seed", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"taro": {"label": "Taro", "food": 4.0, "water": 0.0, "spoil_days": 10.0},
+	"cooked_taro": {"label": "Cooked taro", "food": 20.0, "water": 0.0, "spoil_days": 2.0},
+	"rope_cutting": {"label": "Rope bush cutting", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"strange_seed": {"label": "Strange seed", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
 # What the card says an item is for, when you point at it.
 const ITEM_USE := {
@@ -181,10 +192,15 @@ const ITEM_USE := {
 	"feather_white": "A quill pen, a rod lure or a head band.", "feather_red": "A red head band.", "feather_blue": "A blue head band.", "head_band": "Press its number again to wear it.", "red_claw": "Snips, a hook rod or red ink.",
 	"snips": "Cuts ties fast, takes traps down silently.", "hook_rod": "Fishing, and it lasts.",
 	"pen_quill": "Draws on your map and signs, on half the ink.", "pen_red": "Draws in red on your map and signs.",
+	"sweet_potato": "Food, or plant it (B, Camp, Plant).", "cooked_sweet_potato": "A small meal.",
+	"carrot": "Food, or plant it (B, Camp, Plant).", "pumpkin": "A big meal. Leaves a seed.", "cooked_pumpkin": "A feast. Leaves a seed.",
+	"pumpkin_seed": "Plant it (B, Camp, Plant).", "taro": "Burns the mouth raw. Cook it, or plant it.", "cooked_taro": "A good meal.",
+	"rope_cutting": "Plant it (B, Camp, Plant).", "strange_seed": "Plant it and see what comes up.",
 }
 const POINT_RANGE := 16.0           # the mouse this close to an item on the ground points at it
 const RENAMED_ITEMS := {"stick": "branch", "rock": "stone"}   # old saves are converted when they load
-const COOKS_INTO := {"fish": "cooked_fish", "big_fish": "cooked_big_fish", "meat": "cooked_meat", "crab": "cooked_crab"}
+const COOKS_INTO := {"fish": "cooked_fish", "big_fish": "cooked_big_fish", "meat": "cooked_meat", "crab": "cooked_crab",
+	"sweet_potato": "cooked_sweet_potato", "pumpkin": "cooked_pumpkin", "taro": "cooked_taro"}
 
 # --- Materials: picked up by hand, free of action points, one per slot ---------
 # secs = real seconds to pick one up.
@@ -192,6 +208,7 @@ const COOKS_INTO := {"fish": "cooked_fish", "big_fish": "cooked_big_fish", "meat
 const MATERIALS := {
 	"branch": {"secs": 2.0}, "stone": {"secs": 3.0}, "palm_leaf": {"secs": 3.0, "regrow": 0.25},
 	"vine": {"secs": 4.0, "regrow": 0.25}, "moss": {"secs": 2.5}, "dry_grass": {"secs": 2.0}, "flint": {"secs": 3.0}, "clay": {"secs": 4.0},
+	"carrot": {"secs": 2.0, "regrow": 3.0}, "pumpkin": {"secs": 3.0, "regrow": 3.0},   # wild ones, rare
 }
 const FLINT_SHARE := 1.0 / 3.0      # of the stone spots on beach sand: this share is flint instead
 const SPAWN_FLINT := 3              # flint spots on the beach nearest every spawn, which are never left empty
@@ -203,6 +220,9 @@ const MAT_EXTRA_RULES := [
 	{"item": "vine", "salt": 74, "at": "tree", "ground": ["forest"], "chance": 0.36, "ring": [30.0, 40.0]},
 	# clay at the banks of rivers and lakes
 	{"item": "clay", "salt": 90, "grid": 100.0, "ground": ["sand", "grass", "forest"], "near": "water", "within": 90.0, "chance": 0.6},
+	# wild food to plant, about 1 of each for every 12 vine spots
+	{"item": "carrot", "salt": 91, "at": "tree", "ground": ["forest"], "chance": 0.055, "ring": [34.0, 56.0]},
+	{"item": "pumpkin", "salt": 92, "grid": 520.0, "ground": ["grass"], "chance": 0.5},
 ]
 
 # --- Tools: take a slot, work while it is selected, wear out ---------------------
@@ -296,6 +316,40 @@ const MAT_RULES := [
 	{"item": "dry_grass", "salt": 69, "grid": 160.0, "ground": ["sand"], "near": "inland", "within": 150.0, "chance": 0.4},
 	{"item": "dry_grass", "salt": 70, "grid": 180.0, "ground": ["grass", "sand"], "near": "volcano", "within": 500.0, "chance": 0.4},
 ]
+
+# --- Planting (scripts/plants.gd). Every number is a first guess to test -----------
+# seed = the item you plant. light: "any", "sun" or "shade". loves / hates = a soil: "sand", "earth" or "wet".
+# first / every = game days to the first harvest and between harvests, for a plant that is "okay" (0 = no more).
+# count = how many of `gives` a harvest is. harvests = harvests before it withers (0 = it never does).
+const PLANTS := {
+	"berry": {"label": "Berry bush", "seed": "berries", "light": "any", "loves": "earth", "hates": "", "first": 3.0, "every": 2.0, "gives": "berries", "count": 2, "harvests": 5},
+	"palm": {"label": "Coconut palm", "seed": "coconut", "light": "sun", "loves": "sand", "hates": "wet", "first": 8.0, "every": 2.0, "gives": "coconut", "count": 1, "harvests": 0},
+	"sweet_potato": {"label": "Sweet potato", "seed": "sweet_potato", "light": "sun", "loves": "earth", "hates": "wet", "first": 3.0, "every": 0.0, "gives": "sweet_potato", "count": 3, "harvests": 1},
+	"carrot": {"label": "Carrot", "seed": "carrot", "light": "shade", "loves": "earth", "hates": "sand", "first": 3.0, "every": 0.0, "gives": "carrot", "count": 3, "harvests": 1},
+	"pumpkin": {"label": "Pumpkin", "seed": "pumpkin_seed", "light": "sun", "loves": "wet", "hates": "sand", "first": 5.0, "every": 4.0, "gives": "pumpkin", "count": 1, "harvests": 3},
+	"taro": {"label": "Taro", "seed": "taro", "light": "shade", "loves": "wet", "hates": "sand", "first": 4.0, "every": 0.0, "gives": "taro", "count": 3, "harvests": 1},
+	"rope_bush": {"label": "Rope bush", "seed": "rope_cutting", "light": "any", "loves": "wet", "hates": "sand", "first": 3.0, "every": 2.0, "gives": "fibre", "count": 2, "harvests": 5},
+}
+const PLANT_SPEED := [0.5, 1.0, 1.25]   # sad, okay, happy
+const PLANT_WET := 180.0            # this close to a river or lake is wet soil (the same as moss). The sea doesn't count
+const SHADE_REACH := 60.0           # a leaf shade shades this far round itself
+const PLANT_MOST := 7               # living plants one survivor can have
+const PLANT_GAP := 40.0             # no plant this close to another...
+const PALM_GAP := 100.0             # ...and this far from a palm
+const PLANT_ON := 30.0              # nothing is built or grows back this close to a plant
+const PLANT_ROCK := 40.0            # nor planted this close to a flat rock
+const TIME_PLANT := 2.0
+const TIME_WATER_PLANT := 1.0
+const TIME_PICK_PLANT := 3.0
+const PLANT_PULL_SECS := 5.0        # holding E this long pulls a plant up...
+const PLANT_HOLD := 0.5             # ...and shorter than this is a tap: pick or water
+const WATER_GROW := 1.5             # a watered plant grows this much as fast...
+const WATER_DAYS := 1.0             # ...for this many game days
+const ROPE_CUTTING_DAYS := 2.0      # a rope bush left ripe this long gives a cutting too
+const TARO_BURN := 5.0      # health a raw taro takes
+const STRANGE_ONE_IN := 12.0        # picking dry grass, moss or wild berries: 1 in this many gives a strange seed
+const STRANGE_KINDS := ["sweet_potato", "taro", "rope_bush"]
+const STRANGE_SEEN := 600.0         # its owner is told what it is once this close to it
 
 # --- Tying up (rope on a knocked-down survivor) ---------------------------------
 const TIE_SECS := 90.0              # real seconds until the knots give by themselves
@@ -415,6 +469,7 @@ const BUILDS := {
 	"shell_alarm": {"label": "Shell alarm", "use": "Rattles once when someone walks through.", "points": 1, "cost": {"rope": 1, "shell": 2}, "gap": 0.0, "breakable": true, "line": "shell"},
 	"can_alarm": {"label": "Can alarm", "use": "Clanks four times, loud.", "points": 1, "cost": {"rope": 1, "empty_can": 2}, "gap": 0.0, "breakable": true, "line": "can"},
 	"snare": {"label": "Snare", "use": "Catches chickens, and feet. Two each.", "points": 1, "cost": {"rope": 1, "branch": 1}, "gap": 30.0, "breakable": true},
+	"leaf_shade": {"label": "Leaf shade", "use": "Shade for plants. Walk under it.", "points": 1, "cost": {"branch": 2, "palm_leaf": 2}, "gap": 30.0, "breakable": true},
 }
 # --- Making things ---------------------------------------------------------------
 # Everything is picked on the wheel (B), put down as a yellow blueprint and filled part by part with E.
@@ -451,7 +506,7 @@ const KEEP_NOTEBOOK := false        # true: a new survivor of the same player ke
 const WHEEL := [
 	{"name": "Tools", "ids": ["fibre", "flint_axe", "fishing_rod", "pen", "pen_charcoal"]},
 	{"name": "Fire", "ids": ["campfire", "fire_bow", "tinder_husk", "torch"]},
-	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "shell_alarm", "can_alarm"]},
+	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "shell_alarm", "can_alarm", "leaf_shade", "plant"]},
 	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
 	{"name": "Animals", "ids": ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red", "band_white"]},
 ]
@@ -500,7 +555,7 @@ const TIME_COOK := 5.0
 const TIME_IGNITE := 3.0            # lighting a campfire (1 action point, see AP_COSTS)
 const TORCH_SECS := 240.0           # real seconds a lit torch burns
 const TORCH_LIGHT := 110.0          # radius of its glow
-const BURN_SECS := {"leaf_wall": 60.0, "leaf_stash": 60.0, "log_wall": 150.0}   # real seconds until it is gone; log walls need resin first
+const BURN_SECS := {"leaf_wall": 60.0, "leaf_stash": 60.0, "leaf_shade": 60.0, "log_wall": 150.0}   # real seconds until it is gone; log walls need resin first
 const SMELL_RANGE := 900.0          # survivors this close are told they smell smoke
 const CLAY_DAYS := 3.0              # game days until clay washes off a wall
 const TORCH_PLANE_DAY := 1          # a torch can be lit at the smouldering plane up to this day
@@ -516,7 +571,7 @@ const AP_AFTER_DEATH := 10          # a new survivor keeps the player's points, 
 const AP_TEST_GRANT := 10           # the host/admin test key
 # What each action costs, by its name in world.gd. An action not listed here is free.
 # Building and crafting costs are in BUILDS. Fighting never costs.
-const AP_COSTS := {"fish": 1, "chop": 1, "chop_giant": 3, "ignite": 1}   # chop: once per tree for each who cuts
+const AP_COSTS := {"fish": 1, "chop": 1, "chop_giant": 3, "ignite": 1, "plant": 1, "pull": 1}   # chop: once per tree for each who cuts
 
 # --- Actions (real seconds) ------------------------------------------------
 const TIME_PICK := 3.0
@@ -718,6 +773,7 @@ const NOISE := {
 	"screech": {"range": SCREECH_RANGE, "prio": 5, "again": 1.0, "per": "place", "loud": true, "shape": "talk", "color": Color("8fd07a")},
 	"talk": {"range": 600.0, "from": CHAT_RANGE, "prio": 4, "again": 0.5, "per": "maker", "loud": false, "shape": "talk", "color": Color("e9e0c6")},
 	"chop": {"range": CHOP_NOISE_RANGE, "prio": 3, "again": 0.3, "per": "place", "loud": true, "shape": "axe", "color": Color("a9bcc4")},
+	"pull": {"range": 700.0, "prio": 4, "again": 0.5, "per": "place", "loud": true, "shape": "plank", "color": Color("9cb06a")},
 	"step": {"range": 250.0, "prio": 1, "again": 1.0, "per": "maker", "loud": false, "shape": "step", "color": Color("c6ab8c")},
 }
 const NOISE_FOOTSTEPS := true       # hidden survivors' steps; false switches them off

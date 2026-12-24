@@ -44,6 +44,9 @@ static func consume(w, p: Dictionary, i: int, eater := {}) -> void:
 	var fed: Dictionary = p if eater.is_empty() else eater   # someone collapsed is fed from your hand
 	fed.hunger = minf(100.0, fed.hunger + T.ITEMS[it.type].food)
 	fed.thirst = minf(100.0, fed.thirst + T.ITEMS[it.type].water)
+	if it.type == "taro":   # raw, it burns; it never takes the last of anyone's health
+		fed.hp = maxf(1.0, fed.hp - T.TARO_BURN)
+		w._tell(fed, "Your mouth burns. Taro needs a fire.")
 	if it.type == "shell_water":
 		use_water(w, p, i)
 		return
@@ -52,6 +55,8 @@ static func consume(w, p: Dictionary, i: int, eater := {}) -> void:
 		w._drop_at(p.pos, w._new_item("empty_can"))   # at your feet, so it never fills a slot by itself
 	if it.type == "cooked_crab":
 		p.slots[i] = w._new_item("red_claw")   # what is left of it
+	if it.type in ["pumpkin", "cooked_pumpkin"]:
+		p.slots[i] = w._new_item("pumpkin_seed")
 	if it.type == "half_coconut":
 		p.slots[i] = w._new_item("shell")
 		w._drop_at(p.pos, w._new_item("husk"))
@@ -170,8 +175,8 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 	match act:
 		"cook":
 			p.slots[i].type = T.COOKS_INTO[item]   # same age: cooking doesn't make it keep longer
-			if item == "crab":
-				p.slots[i].born = w.S.time   # but a crab was alive until now
+			if item in ["crab", "sweet_potato", "pumpkin", "taro"]:
+				p.slots[i].born = w.S.time   # a crab was alive until now; cooked roots and pumpkin keep two days from the fire
 			w._tell(p, "Cooked!")
 		"feed":
 			_spend(w, p, i)
