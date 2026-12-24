@@ -669,6 +669,7 @@ func _run() -> void:
 	await load("res://tests/materials_checks.gd").new().run(self)
 	load("res://tests/food_checks.gd").new().run(self)
 	load("res://tests/craft_checks.gd").new().run(self)
+	load("res://tests/tree_checks.gd").new().run(self)
 	load("res://tests/make_checks.gd").new().run(self)
 	await load("res://tests/feedback_checks.gd").new().run(self)
 	load("res://tests/debug_checks.gd").new().run(self)

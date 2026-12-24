@@ -31,6 +31,9 @@ In the hand, in the item slot and on the ground. The wear bar is drawn by the ga
 | `art/items/flint_axe.png` | 16x16 | the same with a dark flint head | the simple first axe: cuts small trees |
 | `art/items/fishing_rod.png` | 16x16 | a thin pole with a line and hook | needed to fish |
 
+## Giant trees
+Three kinds of one forest: kapok, strangler fig and sea almond. All of their pictures (leaves, trunks, cut depths, stumps, the lean and fall poses, leaf bursts, shadows, chips and the patch of sunlight) are drawn by `tools/big_trees.lua` into `art/trees/trees.png`, with the sources in `art/source/tree_*.aseprite`. To change them, change the script and run `aseprite -b --script tools/big_trees.lua`: it overwrites all of those files.
+
 ## Small trees
 The bottom middle of the file is the foot of the trunk.
 

@@ -25,6 +25,8 @@ const Bridge = preload("res://scripts/bridge.gd")
 const Traps = preload("res://scripts/traps.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 const Animals = preload("res://scripts/animals.gd")
+const Felling = preload("res://scripts/felling.gd")
+const FallView = preload("res://scripts/fall_view.gd")
 
 const SAVE_PATH := "user://island.save"
 const SAVE_PATHS := {"big": SAVE_PATH, "small": "user://test_island.save", "sector1": "user://sector1.save"}   # each island keeps its own save
@@ -50,6 +52,10 @@ var seen: Array = []    # the animals near this screen's survivor, as the host l
 var anims := {}         # animal id -> {draw, st, since}: smoothing and animation, presentation only
 var deck := {}          # square -> what is laid there (bridge.gd). Host: S.deck. Never in a snapshot
 var line_from := Vector2.INF   # client: the first end of the alarm being strung
+var felled := {}        # client: trees down (the host's are S.cut and S.big). Never in a snapshot
+var felled_big := {}
+var fall_view: Node2D   # trees shaking and falling, above the leaf roof
+var reveal_radius := REVEAL_RADIUS
 var peer_names := {}    # host only: peer id -> player name
 var respawn_at := {}    # host only: player name -> real ms when they may start a new survivor
 var keys := {}          # host only: player name -> secret key (kept out of the snapshots)
@@ -166,6 +172,10 @@ func _ready() -> void:
 	canopy_node.material.shader = CanopyShader
 	canopy_node.draw.connect(func(): map.decor.draw_canopy(canopy_node, _view_rect()))
 	add_child(canopy_node)
+	fall_view = FallView.new()
+	fall_view.w = self
+	fall_view.z_index = 5
+	add_child(fall_view)
 	walk_test = T.TEST_BUILD and map.route.size() > 1 and OS.get_cmdline_user_args().has("--walk-test")
 	if T.TEST_BUILD:
 		for a in OS.get_cmdline_user_args():
@@ -309,6 +319,7 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 		return
 	cl_welcome.rpc_id(id, nm, _is_admin(nm))
 	cl_deck.rpc_id(id, deck_packed())
+	cl_felled.rpc_id(id, S.cut, S.big)
 	points_sent.erase(id)   # tell them their balance with the next snapshot
 	print("[mi] ", nm, " joined (peer ", id, ")")
 
@@ -343,7 +354,8 @@ func cl_state(packed: PackedByteArray) -> void:
 		print("[mi] got island state: ", state.players.size(), " survivors")
 		_use_island(state.get("island", "big"))
 	S = state
-	map.decor.cut = S.get("cut", {})
+	map.decor.cut = felled
+	map.decor.big = felled_big
 	map.deck = deck
 
 
@@ -357,7 +369,8 @@ func _use_island(which: String) -> void:
 	map.deck = deck
 	_wet.clear()
 	map.build_overview()
-	map.decor.cut = S.get("cut", {})
+	map.decor.cut = felled
+	map.decor.big = felled_big
 
 
 ## The whole deck, as x, y, kind triples: sent once, to someone who has just joined.
@@ -391,11 +404,51 @@ func _send_deck(c: Vector2i, kind: int) -> void:
 		cl_deck_change.rpc(c, kind)
 
 
-## What goes to the players 20 times a second: everything but the deck.
+## Every felled tree, sent once to someone who has just joined, and again if the island is reset.
+@rpc("authority", "call_remote", "reliable")
+func cl_felled(cut: Dictionary, big: Dictionary) -> void:
+	felled.clear()
+	felled.merge(cut)
+	felled_big.clear()
+	felled_big.merge(big)
+
+
+## One tree down (time >= 0) or grown back (-1).
+@rpc("authority", "call_remote", "reliable")
+func cl_felled_change(key: Vector2i, time: float, giant: bool) -> void:
+	if time < 0.0:
+		felled.erase(key)
+		felled_big.erase(key)
+		return
+	felled[key] = time
+	if giant:
+		felled_big[key] = true
+
+
+## Host: a tree comes down.
+func set_cut(key: Vector2i, time: float, giant: bool) -> void:
+	S.cut[key] = time
+	if giant:
+		S.big[key] = true
+	if is_inside_tree() and multiplayer.get_peers().size() > 0:
+		cl_felled_change.rpc(key, time, giant)
+
+
+## Host: it has grown back.
+func clear_cut(key: Vector2i) -> void:
+	S.cut.erase(key)
+	S.big.erase(key)
+	if is_inside_tree() and multiplayer.get_peers().size() > 0:
+		cl_felled_change.rpc(key, -1.0, false)
+
+
+## What goes to the players 20 times a second: everything but the deck and the felled trees.
 func snapshot() -> PackedByteArray:
 	var out := S.duplicate()
 	out.erase("deck")
 	out.erase("homes")   # animals go to each player separately, only the ones near them
+	out.erase("cut")
+	out.erase("big")
 	return var_to_bytes(out).compress(FileAccess.COMPRESSION_DEFLATE)
 
 
@@ -561,7 +614,10 @@ func _new_world() -> Dictionary:
 		"alarms": [],         # finished rattle alarms (traps.gd)
 		"homes": {},          # flocks and crab places, and the animals in them (animals.gd)
 		"picked": {},         # material spot (Vector2i) -> world time it was picked
-		"cut": {},            # small tree (Vector2i of its foot) -> world time it was felled
+		"cut": {},            # tree (Vector2i of its foot) -> world time it was felled
+		"big": {},            # the giant trees among them
+		"chips": {},          # trees part cut, and trees on their way down (felling.gd)
+		"falls": [],
 		"prices": "A",        # which set of building costs (T.PRICES_B)
 		"ap_on": T.AP_DEFAULT_ON,
 		"ap_hours": T.AP_REFILL_HOURS,
@@ -575,6 +631,7 @@ func _load_or_new() -> void:
 	if FileAccess.file_exists(save_path):
 		_load_save()
 	_fresh_island()
+	Felling.finish_all(self)
 
 
 ## What every island needs after it is made or loaded.
@@ -602,10 +659,13 @@ func _fresh_island() -> void:
 	if not ap_choice.is_empty():
 		set_ap(ap_choice.on, ap_choice.hours)
 	map.decor.cut = S.cut
+	map.decor.big = S.big
 	# an island saved before small trees existed may have a base where one now grows: that one starts as a stump
 	for e in S.builds + S.stashes:
 		for tree in map.decor.young_near(e.pos, T.TREE_ROOM):
 			S.cut[Vector2i(tree[0])] = S.time
+	if is_inside_tree() and multiplayer.get_peers().size() > 0:
+		cl_felled.rpc(S.cut, S.big)
 	_index_walls()
 
 
@@ -646,9 +706,10 @@ func _load_save() -> void:
 		points = S.get("points", {})
 		S.erase("points")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "stock", "prices", "bags", "deck", "alarms", "homes"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes"]:
 			if not S.has(k):
 				S[k] = blank[k]
+		S["chips"] = {}   # unfinished cuts don't outlive a restart
 		Craft.unmake_old(self)   # half-made things in hands, from the dragging system
 		# blueprints of things that are only made on the table now: what went in comes back, and the points
 		for b in S.builds.duplicate():
@@ -976,6 +1037,7 @@ func _simulate(dt: float) -> void:
 	_grow(gdt)
 	Animals.tick(self, 0.0 if S.get("paused", false) else dt, gdt)
 	_burn(gdt)
+	Felling.tick(self, 0.0 if S.get("paused", false) else dt)
 	Fire.tick(self, 0.0 if S.get("paused", false) else dt)
 	drawing.tick()
 	spoil_timer -= dt
@@ -1020,7 +1082,10 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 	p.hurt = maxf(0.0, p.hurt - dt)
 	p.swing = maxf(0.0, p.swing - dt)
 	if p.get("dummy", false):
-		Debug.dummy_tick(self, p, dt)
+		if p.get("dummy_mode", "") == "chop":
+			Felling.dummy_tick(self, p, dt)
+		else:
+			Debug.dummy_tick(self, p, dt)
 	_tick_combat(p, dt)
 	var dir: Vector2 = p.input
 	if p.down or p.cs == "step" or Traps.tied(p) or snared > 0.0:
@@ -1039,8 +1104,6 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		if p.act == "break":
 			if not _break_noise(p, dt):
 				return
-		elif p.act == "chop":
-			_chop_noise(p, dt)
 		p.act_t += dt
 		if p.act_t >= p.act_len:
 			_finish(p)
@@ -1218,17 +1281,20 @@ func _spoil() -> void:
 		if S.time - S.picked[k] >= T.MAT_REGROW_DAYS * T.DAY:
 			S.picked.erase(k)
 	for k in S.cut.keys():
-		if S.time - S.cut[k] >= T.TREE_REGROW_DAYS * T.DAY and _room_to_grow(Vector2(k)):
-			S.cut.erase(k)
+		var giant: bool = S.big.has(k)
+		var days: float = T.GIANT_REGROW_DAYS if giant else T.TREE_REGROW_DAYS
+		if S.time - S.cut[k] >= days * T.DAY and _room_to_grow(Vector2(k), T.GIANT_ROOM if giant else T.TREE_ROOM):
+			clear_cut(k)
 
 
-## A tree never comes back on top of a survivor or anything built: it waits until the stump is free.
-func _room_to_grow(at: Vector2) -> bool:
+## A tree never comes back on top of anything built: it waits until the stump is free. A survivor standing
+## there doesn't stop it: they can walk out (island_map.walkable).
+func _room_to_grow(at: Vector2, room: float) -> bool:
 	if deck.has(Bridge.cell(at)):
 		return false
-	for list in [S.players.values(), S.builds, S.stashes]:
+	for list in [S.builds, S.stashes]:
 		for e in list:
-			if at.distance_to(e.pos) < T.TREE_ROOM:
+			if at.distance_to(e.pos) < room:
 				return false
 	return true
 
@@ -1253,7 +1319,7 @@ static func _is_rod(kind: String) -> bool:
 
 
 static func _is_axe(kind: String) -> bool:
-	return T.TOOLS.has(kind) and T.TOOLS[kind].has("chop")
+	return T.TOOLS.has(kind) and T.TOOLS[kind].has("cut")
 
 
 ## One use off the selected tool; it breaks at zero.
@@ -1403,11 +1469,11 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 			best = {"kind": "stash", "id": st.id}
 	var me: Dictionary = S.players.get(me_name, {})
 	if not me.is_empty() and _is_axe(_held_type(me)):   # trees only get in the way of E when you hold an axe
-		for tree in map.decor.young_near(pos, bd):
-			var d := pos.distance_to(tree[0])
-			if d < bd and map.inside(tree[0]):
+		for tree in map.decor.trees_near(pos, bd + 16.0):
+			var d: float = maxf(0.0, pos.distance_to(tree.pos) - tree.block + 9.0)
+			if d < bd and map.inside(tree.pos):
 				bd = d
-				best = {"kind": "tree", "id": 0, "key": Vector2i(tree[0]), "pos": tree[0]}
+				best = {"kind": "tree", "id": 0, "key": tree.key, "pos": tree.pos, "giant": tree.giant}
 	var table := {}
 	for b in S.builds:   # an outline to fill, or a campfire (a finished wall has nothing to use)
 		var d := pos.distance_to(b.pos)
@@ -1695,7 +1761,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					else:
 						_start(p, "rob", T.TIME_ROB, "Robbing %s" % t.name, {"name": t.name})
 				"ground": _start(p, "ground", T.TIME_GROUND, "Picking up", t)
-				"tree": _start(p, "chop", T.TOOLS[_held_type(p)].chop, "Chopping", {"key": t.key, "pos": t.pos, "slot": _sel(p)})
+				"tree": _tell(p, "Swing your axe at it (left mouse button).")
 				"spot": _start(p, "gather", T.MATERIALS[t.item].secs, "Picking up %s" % T.ITEMS[t.item].label.to_lower(), t)
 				"build": _use_build(p, _find_by_id(S.builds, t.id))
 				"crab": Animals.press_crab(self, p, t.id)
@@ -2311,35 +2377,6 @@ func _break_subject(t: Dictionary) -> Dictionary:
 	return b if not b.is_empty() else _find_by_id(S.alarms, t.id).merged({"done": true}) if not _find_by_id(S.alarms, t.id).is_empty() else {}
 
 
-## Chopping is loud too: the same crack everyone nearby sees, and a warning when it starts.
-func _chop_noise(p: Dictionary, dt: float) -> void:
-	var at: Vector2 = p.act_target.pos
-	if p.act_t == 0.0:
-		for q in S.players.values():
-			if q.name != p.name and q.pos.distance_to(at) <= T.CHOP_NOISE_RANGE:
-				_tell(q, "You hear chopping nearby...")
-	if int(p.act_t / T.CHOP_NOISE_EVERY) != int((p.act_t - dt) / T.CHOP_NOISE_EVERY) or p.act_t == 0.0:
-		_fx("chop", at)
-
-
-## The tree comes down: logs on the ground, sometimes resin, and a stump that grows back.
-func _finish_chop(p: Dictionary, t: Dictionary) -> bool:
-	if _sel(p) != t.slot or p.slots[t.slot] == null or not _is_axe(_held_type(p)):
-		_tell(p, "Keep the axe selected while you chop.")
-		return false
-	if not map.decor.young_near(t.pos, 2.0).any(func(tree): return Vector2i(tree[0]) == t.key):
-		_tell(p, "Someone got there first.")
-		return false
-	S.cut[t.key] = S.time
-	for n in T.TREE_LOGS:
-		_drop_at(t.pos, _new_item("log"))
-	if randf() < T.TREE_RESIN_CHANCE:
-		_drop_at(t.pos, _new_item("resin"))
-	_fx("fall", t.pos)
-	_wear(p)
-	return true
-
-
 ## Campfires burn their wood on world time.
 func _burn(secs: float) -> void:
 	for b in S.builds:
@@ -2415,9 +2452,6 @@ func _finish(p: Dictionary) -> void:
 			_take_stock(key, sips)
 			p.slots[_sel(p)] = _new_item("shell_water")
 			p.slots[_sel(p)].uses = sips
-		"chop":
-			if not _finish_chop(p, t):
-				return
 		"ground":
 			var g := _find_by_id(S.ground, t.id)
 			if g.is_empty() or slot < 0:
@@ -2792,12 +2826,15 @@ func _resolve_strike(p: Dictionary) -> void:
 		if d > 8.0 and absf(aim.angle_to(v)) > deg_to_rad(w.arc) * 0.5:
 			continue
 		any = true
+		p["fought"] = T.FOUGHT_SECS
+		q["fought"] = T.FOUGHT_SECS
 		p.calm_t = 0.0
 		q.calm_t = 0.0
 		_land(p, q, float(randi_range(range_[0], range_[1])), heavy)
 	if Animals.strike(self, p, reach, w.arc):
 		any = true
-	if not any:
+	var chopped: bool = _is_axe(p.swing_item) and Felling.strike(self, p, any)
+	if not any and not chopped:
 		_fx("miss", p.pos + aim * reach * 0.8)
 
 
@@ -3468,16 +3505,22 @@ func _process(dt: float) -> void:
 			d.draw = e.pos if d.draw.distance_to(e.pos) > 200.0 else d.draw.lerp(e.pos, k)
 		if disp.has(my_name):
 			_zoom_tick(dt, disp[my_name])
-			reveal = move_toward(reveal, 1.0 if map.decor.under_canopy(disp[my_name] + Vector2(0, -16)) else 0.0, dt * 3.0)
+			var watching: bool = fall_view.watching(disp[my_name])
+			reveal = move_toward(reveal, 1.0 if watching or fall_view.cutting(disp[my_name]) or map.decor.under_canopy(disp[my_name] + Vector2(0, -16)) else 0.0, dt * 3.0)
+			reveal_radius = move_toward(reveal_radius, 240.0 if watching else REVEAL_RADIUS, dt * 400.0)
 			var mat: ShaderMaterial = canopy_node.material
 			mat.set_shader_parameter("player_pos", disp[my_name] + Vector2(0, -16))
-			mat.set_shader_parameter("radius", REVEAL_RADIUS * reveal)
+			mat.set_shader_parameter("radius", reveal_radius * reveal)
+			var holes: PackedVector2Array = map.decor.holes_in(_view_rect())
+			mat.set_shader_parameter("hole_count", holes.size())
+			mat.set_shader_parameter("holes", holes)
 			mat.set_shader_parameter("edge", REVEAL_EDGE * reveal + 0.5)
 			if T.TEST_BUILD:
 				if map.route.size() > 1:   # only an island with a route has the S1 -> S4 stopwatch
 					_walk_timer_tick(dt, disp[my_name])
 				_debug_jump()
 	_collect_fx()
+	fall_view.update(dt)
 	_update_pointing()
 	shake = move_toward(shake, 0.0, dt * 22.0)
 	cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
@@ -3487,6 +3530,7 @@ func _process(dt: float) -> void:
 	overlay.queue_redraw()
 	overlay.visible = zoom_now >= ZOOM_SIMPLE
 	canopy_node.visible = overlay.visible
+	fall_view.visible = overlay.visible
 	glow_node.visible = overlay.visible
 	glow_node.queue_redraw()
 	if overlay.visible:
@@ -3567,6 +3611,7 @@ func _collect_fx() -> void:
 			"crack": text = "CRACK!"; col = Color("e0b072")
 			"chop": text = "CHOP!"; col = Color("e0b072")
 			"fall": text = "TIMBER!"; col = Color("e0b072")
+			"bounce": text = "clunk"; col = Color(0.85, 0.85, 0.85)
 			"rattle": text = "rattle!"; col = Color("fff3c4")
 			"clank": text = "CLANK CLANK!"; col = Color("ffd166")
 			"cluck": text = "SQUAWK!"; col = Color("fff3c4")
@@ -3579,7 +3624,10 @@ func _collect_fx() -> void:
 				"heavy", "back", "guardbreak": shake = maxf(shake, 7.0)
 				"parry": shake = maxf(shake, 4.0)
 				"charge", "crack", "chop": shake = maxf(shake, 2.0)
-				"fall": shake = maxf(shake, 6.0)
+				"fall": shake = maxf(shake, 3.0)
+		if f.kind == "crash" and disp.has(my_name) and disp[my_name].distance_to(f.pos) < 700.0:
+			shake = maxf(shake, 14.0)
+		fall_view.on_fx(f)
 		if text != "":
 			floats.append({"text": text, "pos": f.pos, "color": col, "t0": clock})
 	fx_ready = true
@@ -3981,7 +4029,7 @@ func _hidden_from_me(nm: String) -> bool:
 	if not map.decor.under_canopy(pos + Vector2(0, -16)):
 		return false
 	var mine: Vector2 = disp.get(my_name, Vector2.INF)
-	return mine.distance_to(pos) > REVEAL_RADIUS * reveal + 6.0
+	return mine.distance_to(pos) > reveal_radius * reveal + 6.0
 
 
 ## Draw the next things around `at` instead of around the world origin. The island is huge, and far from (0, 0) the
@@ -4270,7 +4318,7 @@ func _target_hint(me: Dictionary) -> String:
 		return "X: break %s" % Craft.def(b.kind).label.to_lower() if b.done else "X: remove blueprint"
 	match t.kind:
 		"spot": return "E: pick up %s" % T.ITEMS[t.item].label.to_lower()
-		"tree": return "E: chop tree%s" % _cost_note("chop")
+		"tree": return "Swing to chop%s" % _cost_note("chop_giant" if t.giant else "chop")
 		"build": return _build_hint(me, _find_by_id(S.builds, t.id))
 		"table": return "E: use the crafting table"
 		"crab": return "E: catch the crab"
