@@ -184,13 +184,15 @@ static func text_width(s: String, size: int) -> float:
 	return ThemeDB.fallback_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
+static var _box := StyleBoxFlat.new()
+
+
 static func round_rect(ci: CanvasItem, r: Rect2, col: Color, radius := 6, border := Color(0, 0, 0, 0), bw := 0) -> void:
-	var sb := StyleBoxFlat.new()
+	var sb := _box   # one box, set up again each time: draw() copies what it needs
 	sb.bg_color = col
 	sb.set_corner_radius_all(radius)
-	if bw > 0:
-		sb.border_color = border
-		sb.set_border_width_all(bw)
+	sb.border_color = border
+	sb.set_border_width_all(maxi(bw, 0))
 	sb.draw(ci.get_canvas_item(), r)
 
 

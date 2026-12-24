@@ -4377,7 +4377,7 @@ func _draw_overlay() -> void:
 	# what you'd interact with
 	var me: Dictionary = S.players.get(my_name, {})
 	if not me.is_empty() and me.act == "":
-		var t := find_target(me.pos, my_name, pointed)
+		var t := _seen_target(me, pointed)
 		if not t.is_empty():
 			var at := _target_pos(t) + Vector2(0, -8 + sin(clock * 5.0) * 3.0)
 			# drawn around the origin: far from (0, 0) the triangulator loses precision and rejects a 12-unit triangle
@@ -4729,9 +4729,26 @@ func _wear_bar(it: Dictionary, r: Rect2) -> void:
 func _draw_hud() -> void:
 	if not S.is_empty() and S.players.has(my_name):
 		var me: Dictionary = S.players[my_name]
-		_hud_target = find_target(me.pos, my_name, pointed)
+		_hud_target = _seen_target(me, pointed)
 	_draw_hud_now()
 	_hud_target = null
+	seen_targets.clear()   # the HUD draws last: whatever comes next looks again
+
+
+## find_target, worked out once a frame for everything that draws: nothing moves between the markers above
+## the world and the HUD. Never for acting on a key press.
+func _seen_target(me: Dictionary, point: Dictionary) -> Dictionary:
+	var frame := Engine.get_process_frames()
+	if frame != seen_frame:
+		seen_frame = frame
+		seen_targets.clear()
+	if not seen_targets.has(point):
+		seen_targets[point.duplicate()] = find_target(me.pos, my_name, point)
+	return seen_targets[point]
+
+
+var seen_frame := -1
+var seen_targets := {}   # pointed at (or {}) -> the target
 
 
 ## What E is about. While the HUD is being drawn that was already worked out.
@@ -4808,7 +4825,7 @@ func _draw_hud_now() -> void:
 			top = _draw_prompt(what, Vector2(size.x / 2.0, top))
 
 	# stash contents when standing next to one: small at the bottom, or big beside it under the mouse
-	var t := find_target(me.pos, my_name)
+	var t := _seen_target(me, {})
 	var looked := _find_by_id(S.stashes, looked_id)
 	if looked.is_empty() and t.get("kind", "") == "stash" and build_mode == "" and not wheel_open and table_id == 0:
 		var st := _find_by_id(S.stashes, t.id)
