@@ -466,6 +466,8 @@ static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
 const DOWN := preload("res://art/survivor/down.png")
 const DOWN_SHIRT := preload("res://art/survivor/down_shirt.png")
 
+const Pose = preload("res://scripts/pose.gd")
+
 # 12 x 17 art pixels, one art pixel = 2 world units. Letters map to colors below;
 # T/t (shirt) take the player's color, muted.
 const BODY := [
@@ -532,7 +534,7 @@ static func _runs_of(rows: Array, flip: bool) -> Array:
 	return out
 
 
-static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep: bool, hurt: float, phase: float, moving: bool, swing: float, t: float, dead := false, downed := false, tied := false) -> void:
+static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep: bool, hurt: float, phase: float, moving: bool, swing: float, t: float, dead := false, downed := false, tied := false, pose := {}) -> void:
 	var shirt := Color.from_hsv(col.h, col.s * 0.45, col.v * 0.62)
 	var pal := SKIN.duplicate()
 	pal["T"] = shirt
@@ -569,8 +571,11 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 		frame = int(fmod(phase / 4.0, 4.0))
 	var bob := -2.0 if moving and frame % 2 == 1 else 0.0
 	var tl := p + Vector2(-12, -34 + bob)
-	_sprite_rows(BODY, ci, tl, pal, face < 0, tint)
-	_sprite_rows(LEGS[frame], ci, tl + Vector2(0, BODY.size() * 2), pal, face < 0, tint)
+	if not pose.is_empty():
+		_cells(Pose.cells(pose, LEGS), ci, p + Vector2(-12, -34), pal, face < 0, tint)
+	else:
+		_sprite_rows(BODY, ci, tl, pal, face < 0, tint)
+		_sprite_rows(LEGS[frame], ci, tl + Vector2(0, BODY.size() * 2), pal, face < 0, tint)
 	if swing > 0:
 		var c := p + Vector2(0, -18)
 		var k := 1.0 - swing / 0.25
@@ -589,6 +594,15 @@ static func raised_hand(ci: CanvasItem, p: Vector2, col: Color, t: float) -> voi
 	ci.draw_rect(Rect2(at + Vector2(sway - 2, -12), Vector2(8, 6)), SKIN.S)
 	for f in 3:   # fingers
 		ci.draw_rect(Rect2(at + Vector2(sway - 2 + f * 3, -16), Vector2(2, 4)), SKIN.S)
+
+
+static func _cells(cells: Dictionary, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color) -> void:
+	for c in cells:
+		var col: Color = pal[cells[c]]
+		if tint.a > 0:
+			col = col.lerp(Color(tint.r, tint.g, tint.b), tint.a)
+		var x: int = 11 - c.x if flip else c.x
+		ci.draw_rect(Rect2(top_left + Vector2(x, c.y) * 2.0, Vector2(2, 2)), col)
 
 
 ## A bag from the wreck, flat and open once it has been searched.

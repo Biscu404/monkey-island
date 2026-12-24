@@ -27,6 +27,8 @@ const Traps = preload("res://scripts/traps.gd")
 const Sounds = preload("res://scripts/noise.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 const Animals = preload("res://scripts/animals.gd")
+const Pose = preload("res://scripts/pose.gd")
+const FALL_SECS := 0.4   # the knocked-down animation, drawing only
 const Felling = preload("res://scripts/felling.gd")
 const FallView = preload("res://scripts/fall_view.gd")
 
@@ -70,6 +72,8 @@ var ap_choice := {}     # host only: {on, hours} picked in the menu, empty = kee
 var disp := {}          # name -> smoothed draw position
 var walk := {}          # name -> walk animation phase
 var grass_view := {}    # square -> burning: what this PC knows of burnt tall grass
+var fell := {}          # name -> when this screen saw them go down
+var stood := {}         # name -> when they were last drawn on their feet
 var bubbles := {}       # name -> {text, until}
 var sounds: Node         # who hears what, and the marks on screen (noise.gd)
 var near_fx: Array = []  # client: markers sent only to me, waiting to be shown
@@ -4085,8 +4089,10 @@ func _draw() -> void:
 				if th[2] == my_name and map.decor.grass.hides(my_name, at, clock):
 					_local(Vector2.ZERO)
 					continue   # drawn faded over the grass by hidden_node
-				Art.survivor(self, Vector2.ZERO, p.color, p.face, p.asleep or p.down or tied, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied)
-				_draw_combat(p, Vector2.ZERO)
+				var pose := _pose(th[2], p, moving, tied)
+				var lying: bool = p.asleep or tied or p.down and pose.is_empty()
+				Art.survivor(self, Vector2.ZERO, p.color, p.face, lying, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied, pose)
+				_draw_combat(p, Vector2.ZERO, pose)
 				if p.down and p.get("hand", 0.0) > 0.0:
 					Art.raised_hand(self, Vector2.ZERO, p.color, clock)
 				# a burning torch in the other slot shows too (the selected one is drawn in the hand)
@@ -4112,7 +4118,9 @@ func _draw_own_hidden() -> void:
 	var at: Vector2 = disp.get(my_name, p.pos)
 	if map.decor.grass.hides(my_name, at, clock):
 		hidden_node.draw_set_transform(at)
-		Art.survivor(hidden_node, Vector2.ZERO, p.color, p.face, p.asleep or p.down, p.hurt, walk.get(my_name, 0.0), false, 0.0, clock, false, p.down)
+		var tied := Traps.tied(p)
+		var pose := _pose(my_name, p, false, tied)   # eating or working in the grass still moves
+		Art.survivor(hidden_node, Vector2.ZERO, p.color, p.face, p.asleep or tied or p.down and pose.is_empty(), p.hurt, walk.get(my_name, 0.0), false, 0.0, clock, false, p.down or tied, tied, pose)
 
 
 ## Is my survivor behind the crown of something tall standing at `at`? Then it is drawn faint.
@@ -4390,13 +4398,36 @@ func _draw_fish_spot(at: Vector2) -> void:
 	draw_texture_rect_region(Art.FISH_SPOT, Rect2((at - Vector2(48, 24)).round(), Vector2(96, 48)), Rect2(f * 48, 0, 48, 24))
 
 
+## What a survivor's body is doing on this screen (pose.gd), or {} while lying down.
+func _pose(nm: String, p: Dictionary, moving: bool, tied: bool) -> Dictionary:
+	if not p.down:
+		fell.erase(nm)
+		stood[nm] = clock
+	elif not fell.has(nm):   # seen going down: play the fall (not for someone already down when they come into view)
+		fell[nm] = clock if clock - stood.get(nm, -9.0) < 0.25 else -9.0
+	if p.asleep or tied:
+		return {}
+	var fall := -1.0
+	if p.down:
+		var k: float = (clock - fell[nm]) / FALL_SECS
+		if k >= 1.0:
+			return {}
+		fall = k
+	var frame := int(fmod(walk.get(nm, 0.0) / 4.0, 4.0)) if moving else 0
+	return Pose.of(p, moving, frame, clock, _fight_item(p) != "", fall)
+
+
 ## Placeholder combat visuals everyone sees: the wind-up wedge, the guard shield, the step streak.
-func _draw_combat(p: Dictionary, at: Vector2) -> void:
+func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 	if p.asleep or p.down:
 		return
 	var held := _fight_item(p)   # everyone sees what you have in your hand
 	if held != "":
-		Art.item(self, at + Vector2(14.0 * p.face, -12), held, 1.0)
+		var spot := Vector2(14.0 * p.face, -12)
+		if not pose.is_empty():   # in the hand, wherever the pose has it
+			var h: Vector2i = Pose.hand(pose)
+			spot = Vector2((h.x * 2.0 - 11.0) * p.face, h.y * 2.0 - 33.0)
+		Art.item(self, at + spot, held, 0.65 if p.act == "eat" else 1.0)
 	var c := at + Vector2(0, -18)
 	var aim: Vector2 = p.aim
 	var a0 := aim.angle()
