@@ -479,3 +479,24 @@ const LONE_TREE_BLOCK := 42.0
 const ISLAND_RADIUS := 560.0          # legacy: only the old island art (scripts/art.gd, unused now) reads it
 
 const COLORS := [Color("ff8fa3"), Color("7ec8ff"), Color("ffd166"), Color("9be38c"), Color("c3a6ff"), Color("ffab76"), Color("6ee7d8"), Color("f7a8e0")]
+
+# --- scenery (scenery.gd): only looks, nothing is stored or sent ---
+const SCENERY_CARPET_GRID := 62.0      # one low plant or more per square this big
+const SCENERY_SAND_CHANCE := 0.3       # share of those squares on sand that grow anything
+const SCENERY_PATCH_GRID := 200.0
+const SCENERY_PATCH_CHANCE := 0.8
+const SCENERY_GROUP_GRID := 340.0
+const SCENERY_GROUP_CHANCE := 0.88
+const SCENERY_CLEAR := 70.0            # no large or medium piece this close to a thing you can use
+const SCENERY_EDGE_EVERY := 30.0       # ragged grass pieces along the sand line
+const SCENERY_SHORE_EVERY := 90.0      # seaweed and shells along the water
+const SCENERY_SCRAPS_EVERY := 700.0
+const SWAY_REACH := 24.0
+const SWAY_TIME := 0.4
+const PRINT_EVERY := 22.0
+const PRINT_FADE := 180.0              # real seconds
+const PRINT_MOST := 2000
+const CLOUD_GRID := 1100.0
+const CLOUD_SPEED := 14.0
+const CLOUD_DARK := 0.16
+const FLYERS_MOST := 40

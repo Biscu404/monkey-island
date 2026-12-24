@@ -725,7 +725,7 @@ func _label(ci: CanvasItem, p: Vector2, s: String, col := Color.WHITE) -> void:
 
 ## Planned spots are markers only: nothing happens when you stand on one yet.
 func _mark(ci: CanvasItem, s: Dictionary, t: float) -> void:
-	if s.get("hidden", false):
+	if s.get("hidden", false) or D.get("hide_marks", false):
 		return
 	var p: Vector2 = s.pos
 	var label: String = s.name

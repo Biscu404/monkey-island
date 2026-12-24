@@ -102,6 +102,7 @@ var fps_t := 0.0
 var cam: Camera2D
 var overlay: Node2D
 var canopy_node: Node2D      # the leaf roof, above everyone
+var flyer_node: Node2D
 var reveal := 0.0            # 0..1, how open the see-through circle is
 var zoom_target := ZOOM_PLAY # admins and the host may zoom out to see the island
 var zoom_now := ZOOM_PLAY
@@ -159,6 +160,12 @@ func _ready() -> void:
 	canopy_node.material.shader = CanopyShader
 	canopy_node.draw.connect(func(): map.decor.draw_canopy(canopy_node, _view_rect()))
 	add_child(canopy_node)
+	flyer_node = Node2D.new()   # insects and falling leaves, over the leaf roof
+	flyer_node.z_index = 5
+	flyer_node.draw.connect(func():
+		if zoom_now >= ZOOM_SIMPLE:
+			map.decor.scenery.draw_flyers(flyer_node, _view_rect(), clock))
+	add_child(flyer_node)
 	walk_test = T.TEST_BUILD and map.route.size() > 1 and OS.get_cmdline_user_args().has("--walk-test")
 	if T.TEST_BUILD:
 		for a in OS.get_cmdline_user_args():
@@ -3294,7 +3301,13 @@ func _process(dt: float) -> void:
 	glow_node.queue_redraw()
 	if overlay.visible:
 		map.decor.prefetch(_view_rect())
+		var people := {}
+		for nm in disp:
+			if S.get("players", {}).has(nm) and (nm == my_name or not _hidden_from_me(nm)):
+				people[nm] = disp[nm]
+		map.decor.scenery.moved(people, clock)
 	canopy_node.queue_redraw()
+	flyer_node.queue_redraw()
 	hud.queue_redraw()
 
 
@@ -3395,6 +3408,8 @@ func _draw() -> void:
 		_draw_far(view)
 		return
 	map.draw(self, view, clock)
+	map.decor.scenery.draw_clouds(self, view, clock)
+	map.decor.scenery.draw_prints(self, view, clock)
 	if S.is_empty():
 		return
 	_draw_deck(view)
@@ -3453,6 +3468,9 @@ func _draw() -> void:
 		if near.has_point(th.pos):
 			things.append([th.pos.y, th.def.look, th])
 	var mine: Vector2 = disp.get(my_name, Vector2.INF)
+	for th in map.things:
+		if map.D.get("wreck_parts", {}).has(th.get("name", "")) and near.has_point(th.pos):
+			things.append([th.pos.y, "wreck_part", th])
 	map.decor.gather(view, things)
 	for th in here:
 		match th.def.look:
@@ -3490,6 +3508,10 @@ func _draw() -> void:
 			"bag":
 				_local(th[2].pos)
 				Art.bag(self, S.bags.has(th[2].name))
+				_local(Vector2.ZERO)
+			"wreck_part":
+				_local(th[2].pos)
+				Art.plane_piece(self, Vector2.ZERO, [map.D.wreck_parts[th[2].name], 0, 0, 0], false, clock)
 				_local(Vector2.ZERO)
 			"plane":
 				_local(th[2].pos)

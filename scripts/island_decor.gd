@@ -7,6 +7,7 @@ extends RefCounted
 
 const A = preload("res://scripts/decor_art.gd")
 const O = preload("res://scripts/objects.gd")
+const Scenery = preload("res://scripts/scenery.gd")
 const T = preload("res://scripts/tune.gd")
 
 const SMALL_TREE := preload("res://art/spots/small_tree.png")
@@ -25,7 +26,8 @@ const MAT_STRAY := 96.0               # a material spot can lie this far outside
 var map                             # island_map.gd
 var rules: Dictionary               # islands/rules.gd, or the island's own
 var solid := true                   # off only in the self-test, to time walking in a straight line
-var cells := {}                     # Vector2i -> {solids, roof, bits, mats, young}
+var cells := {}                     # Vector2i -> {solids, roof, bits, mats, young, scenery}
+var scenery                         # scenery.gd: ground patches, carpet, groups
 var cut := {}                       # small trees felled: Vector2i(foot) -> world time. Set by the world.
 var _tasks := {}                    # Vector2i -> task id: squares being worked out in the background
 var _done := {}                     # their results, until the game takes them
@@ -103,6 +105,7 @@ func _init(m) -> void:
 	_add_trail(map.D.ROUTE)
 	_add_trail(map.D.CRASH_PATH)
 	_plan_features()
+	scenery = Scenery.new(self)
 
 
 func _add_trail(flat: PackedFloat32Array) -> void:
@@ -320,6 +323,7 @@ func _build(k: Vector2i) -> Dictionary:
 	_materials(d, rect, T.MAT_EXTRA_RULES, true)
 	_spawn_flint_in(d, rect)
 	d.bits.sort_custom(func(a, b): return a[0].y < b[0].y)
+	scenery.fill(d, rect)
 	return d
 
 
@@ -442,7 +446,7 @@ func _add_placed(d: Dictionary, th: Dictionary) -> void:
 		"young":
 			d.young.append([p.round(), th.kind])
 		"flat":
-			d.bits.append([p, def.sprites[int(_rand(h.x, h.y, 40) * def.sprites.size())], th.kind])
+			d.bits.append([p, def.sprites[int(_rand(h.x, h.y, 40) * def.sprites.size())], th.kind, true])   # true: placed by hand, always drawn
 
 
 ## Small trees: [foot, kind]. They keep well away from every trunk and material spot already there.
@@ -684,6 +688,7 @@ func draw_ground(ci: CanvasItem, view: Rect2) -> void:
 	var near := _cells_in(view)
 	var wide := view.grow(160.0)
 	var shade := Color(0, 0, 0, 0.24)
+	scenery.draw(ci, near)
 	for d in near:
 		for list in [d.solids, d.roof]:
 			for t in list:
@@ -692,7 +697,7 @@ func draw_ground(ci: CanvasItem, view: Rect2) -> void:
 					ci.draw_texture_rect_region(A.ATLAS, Rect2(t[0] - r.size * U * 0.5 + Vector2(14, -22), r.size * U), r, shade)
 	for d in near:
 		for b in d.bits:
-			if wide.has_point(b[0]):
+			if wide.has_point(b[0]) and (b[2] == "rock" or b.size() > 3):
 				var r: Rect2 = b[1]
 				ci.draw_texture_rect_region(A.ATLAS, Rect2((b[0] - Vector2(r.size.x * 0.5, r.size.y) * U).round(), r.size * U), r)
 

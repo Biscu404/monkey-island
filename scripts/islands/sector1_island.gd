@@ -54,4 +54,35 @@ static func data() -> Dictionary:
 	d["objects"] = objects
 	d["lake_water"] = T.SECTOR_LAKE
 	d["no_build_names"] = T.SECTOR_OPEN_SPOTS
+	_scenery(d)
 	return d
+
+
+## Each area's own mix of plants ([x, y, radius, mix in groups.gd], plan units) and the small scenes placed by hand.
+static func _scenery(d: Dictionary) -> void:
+	d["scenery_areas"] = [
+		[10827, 15189, 1400, "crash_beach"], [8409, 11303, 1300, "berry_meadow"], [7253, 12878, 1200, "small_grove"],
+		[11835, 8700, 1400, "lake_shore"], [3400, 9900, 1600, "west_bay"], [3000, 14400, 1500, "southwest_hook"],
+		[12193, 11723, 1900, "south_meadows"], [11088, 12600, 1900, "wreck_trail"]]
+	d["hide_marks"] = true
+	d["wreck_parts"] = {"Fuselage": "body", "Engine": "engine"}
+	d["scrap_trail"] = ["Cockpit (Crash Beach)", "Fuselage", "Engine"]
+	var s: float = d.scale
+	var at := {}
+	for o in d.objects:
+		at[o.get("name", o.kind)] = o.pos
+	var out := []
+	for scene in [
+			[at["Cockpit (Crash Beach)"], [["burn_mark", -190, 40], ["burn_mark", 150, 90], ["seats", -230, -30],
+				["seats", 210, 140], ["suitcase_open", -150, 110], ["suitcase_shut", 240, 10], ["suitcase_shut", -80, 170],
+				["wing_sheet", 180, -110], ["scraps", -260, 80], ["scraps", 90, 190], ["scraps", 300, 80]]],
+			[at["old_camp"], [["leaf_litter_1", -90, 20], ["leaf_litter_2", 80, 40], ["fallen_log_2", -120, -30],
+				["pebbles", 40, 70], ["scraps", 110, -20], ["leaf_litter_1", 30, 90]]],
+			[T.SECTOR_LANDMARKS.whale_bones * s, [["shells", 170, 40], ["scraps", -20, 120], ["pebbles", 260, -30],
+				["shells", 330, 20], ["pebbles", 430, -60], ["shells", -190, 60], ["driftwood_2", -240, -20], ["pebbles", 120, 90]]],
+			[T.SECTOR_LANDMARKS.lone_tree * s, [["flowers_white", -150, 20], ["flowers_violet", -110, 60],
+				["flowers_yellow", 120, 50], ["flowers_white", 160, 0], ["flowers_violet", 60, 90], ["root_tangle", -80, 40],
+				["root_tangle", 90, 24], ["flowers_yellow", -40, 100]]]]:
+		for e in scene[1]:
+			out.append([e[0], scene[0] + Vector2(e[1], e[2])])
+	d["scenery_scenes"] = out

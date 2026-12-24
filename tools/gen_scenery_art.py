@@ -525,21 +525,23 @@ def ground():
 def movers():
     for name, wing, body in [("butterfly", "e0c060", "3a2a1c"), ("dragonfly", "b8dce0", "2c5c6c")]:
         for f in (1, 2):
-            p = new(name, 11, 9)
+            p = new(name, 7, 6)
             if name == "butterfly":
-                span = 4 if f == 1 else 2
+                span = 3 if f == 1 else 1
                 for s in (-1, 1):
-                    p.blob(5 + s * span * 0.6, 3, span * 0.6, 2.2, [wing, wing, wing], 1)
-                    p.blob(5 + s * span * 0.45, 6, span * 0.45, 1.5, ["c89840"] * 3, 1)
-                for y in range(2, 8):
-                    p.px(5, y, rgb(body))
+                    for k in range(1, span + 1):
+                        for y in (1, 2, 3):
+                            p.px(3 + s * k, y + (k == span and y == 1), rgb(wing))
+                        p.px(3 + s * k, 4, rgb("c89840"))
+                for y in range(1, 5):
+                    p.px(3, y, rgb(body))
             else:
                 for s in (-1, 1):
-                    for k in range(1, 5):
-                        p.px(5 + s * k, 3 - (k // 3 if f == 1 else -(k // 3)), rgb(wing, 210))
-                        p.px(5 + s * k, 5 + (k // 3 if f == 1 else 0), rgb(wing, 170))
-                for y in range(1, 9):
-                    p.px(5, y, rgb(body))
+                    for k in range(1, 4):
+                        p.px(3 + s * k, 2 - (k // 3 if f == 1 else -(k // 3)), rgb(wing, 210))
+                        p.px(3 + s * k, 3, rgb(wing, 150))
+                for y in range(0, 6):
+                    p.px(3, y, rgb(body))
             save("movers", "%s_%d" % (name, f), p, crop=False)
     for f in (1, 2):
         p = new("leaf", 7, 7)
