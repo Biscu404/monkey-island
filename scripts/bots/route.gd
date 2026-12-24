@@ -5,6 +5,8 @@ extends RefCounted
 
 const T = preload("res://scripts/tune.gd")
 
+const AROUND := [Vector2(12, 0), Vector2(-12, 0), Vector2(0, 12), Vector2(0, -12), Vector2(11, 11), Vector2(-11, 11), Vector2(11, -11), Vector2(-11, -11)]
+
 var map
 var grid := AStarGrid2D.new()
 var lo := Vector2i.ZERO         # the grid's first cell
@@ -38,8 +40,17 @@ func centre(c: Vector2i) -> Vector2:
 	return (Vector2(c) + Vector2(0.5, 0.5)) * T.BOT_CELL
 
 
+## Solid when the middle cannot be stood on, or a trunk or wall comes near any part of the cell: a walk goes from
+## middle to middle, and a trunk between two open middles would snag it. Trunks and walls are cheap to ask about.
 func _check(c: Vector2i) -> void:
-	grid.set_point_solid(c, not map.walkable(centre(c)))
+	var at := centre(c)
+	var solid: bool = not map.walkable(at)
+	if not solid:
+		for off in AROUND:
+			if map.decor.blocked(at + off) or map.walled(at + off):
+				solid = true
+				break
+	grid.set_point_solid(c, solid)
 
 
 ## Look again at every cell within `radius` of `pos` (a wall, a bridge or a tree changed there).

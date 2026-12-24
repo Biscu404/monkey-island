@@ -20,6 +20,7 @@ var budget_ms := T.BOT_BUDGET_MS   # tests raise it so that a run does not depen
 var think_all_near := false  # speed runs: every bot thinks as often as if a player were close
 var panel_bot := ""          # whose reasons are shown (host only)
 var panel: Node2D
+var seed_base := T.BOT_SEED # the stage runs change it, so each run has its own characters
 var _next_id := 1
 var _rr := 0
 var _stones: Array = []       # every stone spot on the island, listed once: they never move
@@ -86,7 +87,7 @@ func add() -> RefCounted:
 		_walls_seen = w.map.walls.duplicate()
 		_cut_seen = w.S.get("cut", {}).duplicate()
 	var nm := _new_name()
-	var b := Bot.new(self, nm, -_next_id, T.BOT_SEED + _next_id * 7919)
+	var b := Bot.new(self, nm, -_next_id, seed_base + _next_id * 7919)
 	_next_id += 1
 	list.append(b)
 	by_name[nm] = b

@@ -45,7 +45,7 @@ var blocked_until := {}     # goal or place -> mgr.now until which it is left al
 var path := PackedVector2Array()
 var path_i := 0
 var path_to := Vector2.INF
-var _progress_d := INF
+var _progress_at := Vector2.INF   # where it was when it last got somewhere
 var _progress_t := 0.0
 var _stuck_for := 0.0
 var _replanned := false
@@ -270,7 +270,7 @@ func _clear_path() -> void:
 	path = PackedVector2Array()
 	path_i = 0
 	path_to = Vector2.INF
-	_progress_d = INF
+	_progress_at = Vector2.INF
 	_progress_t = 0.0
 	_replanned = false
 
@@ -284,15 +284,11 @@ func _go(p: Dictionary, to: Vector2, near: float, key := "") -> bool:
 		path = mgr.route.path(p.pos, to)
 		path_i = 0
 		path_to = to
-		_progress_d = INF
-		_progress_t = 0.0
 		if path.is_empty():
 			_give_up(key, "no way there")
 			return false
 	while path_i < path.size() - 1 and p.pos.distance_to(path[path_i]) < 14.0:
 		path_i += 1
-		_progress_d = INF
-		_progress_t = 0.0
 	var next: Vector2 = path[path_i]
 	if p.pos.distance_to(next) < 6.0:
 		_clear_path()
@@ -309,13 +305,8 @@ func _face(p: Dictionary, dir: Vector2) -> void:
 
 ## Not getting anywhere for BOT_STUCK_SECS: plan again once, then leave this goal for a while.
 func _check_progress(p: Dictionary, dt: float) -> void:
-	if path_i >= path.size():
-		return
-	var d: float = p.pos.distance_to(path[path_i])
-	if _progress_d == INF:
-		_progress_d = d
-	if _progress_d - d >= T.BOT_STUCK_MOVE:
-		_progress_d = d
+	if _progress_at == Vector2.INF or p.pos.distance_to(_progress_at) >= T.BOT_STUCK_MOVE:
+		_progress_at = p.pos
 		_progress_t = 0.0
 		_stuck_for = 0.0
 		return
@@ -330,7 +321,6 @@ func _check_progress(p: Dictionary, dt: float) -> void:
 		mgr.route.changed(p.pos)   # something may be in the way that the grid does not know
 		path_to = Vector2.INF
 		_progress_t = 0.0
-		_progress_d = INF
 	else:
 		mgr.stats.stuck += 1
 		_log("stuck", "at %s while: %s" % [p.pos.round(), why])
