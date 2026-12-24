@@ -136,12 +136,21 @@ func _supply() -> void:
 			w._grow(3600.0)
 		var hold: float = T.SUPPLY_HOLD_DAYS * T.SUPPLY_SHARE * n * T.HUNGER_PER_DAY * (T.SUPPLY_PLAY_SHARE + (1.0 - T.SUPPLY_PLAY_SHARE) * T.OFFLINE_RATE)
 		check(w.food_held() <= w.food_limit() + 0.5 and w.food_held() > w.food_limit() * 0.9, "%d survivors: the spots fill up to their limit and stop (%d of %d food)" % [n, w.food_held(), w.food_limit()])
-		check(w.food_limit() >= hold - 0.5 and w.food_limit() <= maxf(hold, 280.0), "%d survivors: the limit is about a day and a half of food (%d)" % [n, w.food_limit()])
+		check(w.food_limit() >= hold - 0.5 and w.food_limit() <= maxf(hold, _floor()), "%d survivors: the limit is about a day and a half of food (%d)" % [n, w.food_limit()])
 	# someone who hasn't played for more than 3 days stops counting
 	_people(2, true)
 	w.S.players.P1.seen = w.S.time - (T.SUPPLY_FORGET_DAYS + 0.1) * T.DAY
 	check(w.supply_people() == 1, "a survivor gone for over 3 days stops counting")
 	w.S.players = saved
+
+
+## One portion at every spot (two crabs at their rocks): the least the island can hold.
+func _floor() -> float:
+	var out := 0.0
+	for k in w.map.stocks:
+		if w.map.stocks[k].res != "water":
+			out += w.portion_food(k) * w._least(k)
+	return out
 
 
 func _small_places() -> void:

@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 27                # 27: tall grass and sector 1's scenery, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 29                # 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares), 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -26,7 +26,7 @@ const DEBUG_SPEEDS := [1.0, 1.5, 10.0, 60.0, 600.0]
 const DEBUG_WALK_MAX := 10.0        # the walking speed slider goes from x1 to this
 const DEBUG_SLOTS := 10             # the most item slots the slider gives (keys 1..9 and 0)
 const DEBUG_HOURS := [["Morning", 8], ["Noon", 12], ["Evening", 18], ["Night", 23]]
-const DUMMY_MODES := {"still": "Still", "guard": "Guard", "quick": "Quick", "heavy": "Heavy"}   # the test survivor
+const DUMMY_MODES := {"still": "Still", "guard": "Guard", "quick": "Quick", "heavy": "Heavy", "chop": "Chop"}   # the test survivor
 const DUMMY_STRIKE_EVERY := 1.6     # seconds between the test survivor's swings
 const DEBUG_REMOVE_RANGE := 160.0   # "remove closest build" looks this far
 const DEBUG_INFO_RANGE := 500.0     # the info switch lists spots this close
@@ -46,7 +46,7 @@ const SUPPLY_SHARE := 1.1           # THE number: the island grows this much of 
 const SUPPLY_HOLD_DAYS := 1.5       # the spots together hold at most this many days of that growth
 const SUPPLY_PLAY_SHARE := 0.04     # guess of a survivor's time spent playing, only used to size what the spots hold
 const SUPPLY_FORGET_DAYS := 3.0     # game days: survivors who haven't played this long stop counting
-const PORTIONS := {"coconut": 2, "berries": 3, "fish": 1, "water": 1}   # per planned palm, bush, fish and sip
+const PORTIONS := {"coconut": 2, "berries": 3, "fish": 1, "water": 1, "chicken": 1, "crab": 1}   # per planned palm, bush, fish, sip and animal
 # --- Water spots: outside the food supply ------------------------------------
 const WATER_REFILL_HOURS := 6.0     # game hours for an empty spot to fill again
 const SPRING_SIP := 25.0            # thirst points per sip
@@ -69,7 +69,7 @@ const ITEMS := {
 	# Building materials (see MATERIALS below). A branch and a stone are weapons too (see WEAPONS).
 	"branch": {"label": "Branch", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"stone": {"label": "Stone", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
-	"palm_leaf": {"label": "Palm leaf", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"palm_leaf": {"label": "Leaf", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"vine": {"label": "Vine", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"moss": {"label": "Moss", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"dry_grass": {"label": "Dry grass", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
@@ -99,6 +99,17 @@ const ITEMS := {
 	"stone_axe": {"label": "Stone axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"flint_axe": {"label": "Flint axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"fishing_rod": {"label": "Fishing rod", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	# animals (see "Animals" below). Meat is worth what fish is, raw and cooked
+	"meat": {"label": "Raw meat", "food": 17.5, "water": 0.0, "spoil_days": 1.0},
+	"cooked_meat": {"label": "Cooked meat", "food": 25.0, "water": 0.0, "spoil_days": 1.0},
+	"crab": {"label": "Live crab", "food": 10.5, "water": 0.0, "spoil_days": 2.0},
+	"cooked_crab": {"label": "Cooked crab", "food": 15.0, "water": 0.0, "spoil_days": 1.0},
+	"feather_white": {"label": "White feather", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"red_claw": {"label": "Red claw", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"snips": {"label": "Snips", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"hook_rod": {"label": "Hook rod", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"pen_quill": {"label": "Quill pen", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"pen_red": {"label": "Red pen", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
 # What the card says an item is for, when you point at it.
 const ITEM_USE := {
@@ -120,10 +131,15 @@ const ITEM_USE := {
 	"rope": "Stone axe, walls, alarms, bridges. Ties up the knocked down.", "plank": "Chests and plank tiles.",
 	"stone_axe": "The higher axe, made at the crafting table: fells small trees fast.", "flint_axe": "A simple axe: fells small trees.",
 	"fishing_rod": "Fishing.",
+	"meat": "Food. Better cooked.", "cooked_meat": "A good meal.",
+	"crab": "Food, or a guard for your stash. Cook it on a campfire.", "cooked_crab": "A small meal. Leaves a claw.",
+	"feather_white": "A quill pen, or a lure for your rod.", "red_claw": "Snips, a hook rod or red ink.",
+	"snips": "Cuts ties fast, takes traps down silently.", "hook_rod": "Fishing, and it lasts.",
+	"pen_quill": "Draws on your map and signs, on half the ink.", "pen_red": "Draws in red on your map and signs.",
 }
 const POINT_RANGE := 16.0           # the mouse this close to an item on the ground points at it
 const RENAMED_ITEMS := {"stick": "branch", "rock": "stone"}   # old saves are converted when they load
-const COOKS_INTO := {"fish": "cooked_fish", "big_fish": "cooked_big_fish"}
+const COOKS_INTO := {"fish": "cooked_fish", "big_fish": "cooked_big_fish", "meat": "cooked_meat", "crab": "cooked_crab"}
 
 # --- Materials: picked up by hand, free of action points, one per slot ---------
 # secs = real seconds to pick one up.
@@ -145,11 +161,15 @@ const MAT_EXTRA_RULES := [
 ]
 
 # --- Tools: take a slot, work while it is selected, wear out ---------------------
-# uses = trees felled (axe) or casts (rod). chop = real seconds to fell a small tree.
+# uses = trees felled (axe) or casts (rod). cut = what one swing does to a tree.
 const TOOLS := {
-	"stone_axe": {"uses": 60, "chop": 7.5},      # the strong one
-	"flint_axe": {"uses": 30, "chop": 15.0},     # the simple first axe
+	"stone_axe": {"uses": 60, "cut": 4},         # the strong one; cut = what one swing does to a tree
+	"flint_axe": {"uses": 30, "cut": 3},         # the simple first axe
+	# an axe with "fells_alone": true lets one survivor bring down a giant. None has it yet: a very good axe will
 	"fishing_rod": {"uses": 30},
+	"hook_rod": {"uses": 60},
+	"pen_quill": {"uses": PEN_PIXELS * 2},   # the same black ink, half as much of it per line
+	"pen_red": {"uses": PEN_PIXELS},
 	"pen": {"uses": PEN_PIXELS},          # uses = pixels drawn
 	"pen_charcoal": {"uses": PEN_PIXELS},
 	"fire_bow": {"uses": 5},             # uses = fires lit
@@ -177,10 +197,31 @@ const MAP_COLOURS := [
 const SIGN_PIXELS := Vector2i(128, 76)
 # What a pen can be dipped in. More colours: an ITEMS entry for the dipped pen, a RECIPES line, a line here
 # (at the end: saved pictures remember colours by their place in this list).
-const DYES := [{"pen": "pen_charcoal", "color": Color("221e1a")}]
+const DYES := [{"pen": "pen_charcoal", "color": Color("221e1a")}, {"pen": "pen_red", "color": Color("a32929")}]
+const PEN_SAME_INK := {"pen_quill": "pen_charcoal"}   # pens that write in another pen's colour
 const CHARCOAL_PER_FIRE := 2        # pieces in a campfire that burned out
 
-# --- Small trees: cut with an axe (where they grow: islands/rules.gd) ------------
+# --- Trees: cut by swinging an axe at them (scripts/felling.gd; where they grow: islands/rules.gd) --
+const SMALL_HITS := 24              # a small tree takes this much cutting
+const GIANT_HITS := 96              # a giant this much...
+const GIANT_ONE_MOST := 48          # ...and one survivor can do no more than this of it: it takes two
+const CUT_HEAL_SECS := 600.0        # real seconds after which an unfinished cut closes up
+const FOUGHT_SECS := 5.0            # no cutting this soon after hitting someone or being hit
+const LEAN_AT := 0.75               # this far cut, a giant already leans a little
+const LEAN_SECS := 2.0              # the warning, once it is cut through
+const FALL_SECS := 0.9
+const SMALL_FALL_SECS := 0.5
+const TREE_HURT := 40.0             # health a falling giant takes from whoever stands there. 0 = it hurts nobody
+const FALL_LENGTH := 230.0          # where it lands: this long, on the side it falls to...
+const FALL_WIDTH := 90.0            # ...and this wide
+const SMALL_FALL_LENGTH := 80.0
+const FALL_HEARD := 2500.0          # survivors this near read which way it was
+const GIANT_LOGS := 20
+const TREE_LEAVES := [2, 4]         # leaves from a felled tree, small or giant
+const GIANT_WEAR := 5               # uses off each axe that cut a giant (a small tree: 1)
+const GIANT_REGROW_DAYS := 10.0
+const GIANT_ROOM := 60.0            # a giant waits while something built is this close to its stump
+const ROOF_HOLE := 110.0            # radius of the hole a felled giant leaves in the leaf roof
 const TREE_LOGS := 2
 const TREE_RESIN_CHANCE := 1.0 / 3.0
 const TREE_REGROW_DAYS := 3.0       # game days until the stump is a tree again
@@ -233,6 +274,60 @@ const TIME_BREAK_PLANK := 20.0      # slow and loud
 const TIME_BREAK_SUPPORT := 40.0
 const BRIDGE_NOISE_RANGE := 1200.0
 
+# --- Animals (scripts/animals.gd). Every number here is a first guess ------------
+# Where flocks live, in the plan's units (times MAP_SCALE). Crabs live at the crab rocks listed below.
+const CHICKEN_HOMES := [["South Meadows", 10700, 12500], ["Berry Meadow edge", 9500, 11900]]
+const FLOCK_SIZE := 4
+const CRAB_HOMES := ["Southwest hook", "South beach"]   # names of the "Crab rocks" places
+const CRABS_AT_HOME := 3
+const CRABS_LEAST := 2              # a place that is full never holds fewer than this
+const ANIMAL_STEP := 0.05          # seconds between an animal's moves
+const HOME_WAKE := 1500.0           # a home runs, and its animals are sent, when a waking player is this close
+const HOME_SLEEP := 1800.0          # and stops once everyone is this far
+const NOTICE_WALK := 220.0          # animals notice somebody walking
+const NOTICE_STILL := 70.0          # standing still
+const NOTICE_CREEP := 70.0          # walking with the guard held
+const ANIMAL_BODY := 10.0           # a swing reaches this much past its own reach to hit an animal
+const BAIT := {"chicken": ["berries"], "crab": ["berries", "fish", "big_fish", "cooked_fish", "cooked_big_fish", "meat", "cooked_meat"]}
+const BAIT_RANGE := 320.0
+const BAIT_EAT_SECS := 5.0
+const IDLE_EVERY := 4.0             # a calm animal may start an extra idle this often
+const IDLE_EXTRA_PERCENT := 45
+const IDLE_EXTRAS := {"chicken": ["preen", "shake", "happy_hop"], "crab": ["wave", "dance", "bubbles"]}   # rows of their sheets
+const CHICKEN_WALK := 35.0
+const CHICKEN_RUN := 175.0          # a survivor walks 130: chasing alone does not work
+const CHICKEN_ROAM := 140.0
+const CHICKEN_LEASH := 320.0
+const CHICKEN_FLEE_SECS := 1.2      # keeps running this long after nobody is close
+const CHICKEN_FEATHERS := 2
+const CHICKEN_BACK_DAYS := 1.0
+const ROOST_FROM := 20.0            # hour: chickens go up a tree, out of reach
+const ROOST_UNTIL := 6.0
+const CRAB_WALK := 25.0
+const CRAB_ROAM := 90.0
+const CRAB_LEASH := 250.0
+const CRAB_HIDE_SECS := 8.0
+const CRAB_CATCH_RANGE := 45.0
+const TIME_CATCH := 1.5
+const PINCH_DAMAGE := 3.0
+# the live crab in a stash
+const CRAB_NEED_DAYS := 3.0         # one food and one drink last this many game days
+const CRAB_ASK_DAYS := 1.0          # its owner is told when this much is left
+const YELP_RANGE := 900.0
+# the snare
+const SNARE_MAX := 2
+const SNARE_HOURS := 2.0            # game hours to catch a chicken while nobody is near
+const SNARE_HOURS_BAITED := 1.0
+const SNARE_HOME_RANGE := 900.0     # only this close to a flock
+const SNARE_QUIET_RANGE := 400.0    # and nobody awake this close
+const SNARE_STEP := 14.0
+const SNARE_HOLD := 2.0             # seconds a person is held
+const SNARE_SOUND := 1000.0
+# things made from drops
+const LURE_CHANCE := 0.65           # a lured rod's chance, instead of FISH_CHANCE
+const LURE_CASTS := 10
+const TIME_SNIP := 1.0              # cutting ties, or taking a trap down, with snips
+
 # --- Building -------------------------------------------------------------------
 # Pick one on the wheel (B), place the blueprint, then add the materials with E. Whoever places it pays the points.
 # wall = blocks walking and snaps into lines. stash = holds things (that many slots), one per survivor.
@@ -250,6 +345,7 @@ const BUILDS := {
 	"bridge_support": {"label": "Bridge support", "use": "Holds a bridge: one on each bank, one in the water.", "points": 2, "cost": {"log": 4, "stone": 4, "rope": 2}, "gap": 0.0, "breakable": true, "deck": 2, "break": TIME_BREAK_SUPPORT},
 	"shell_alarm": {"label": "Shell alarm", "use": "Rattles once when someone walks through.", "points": 1, "cost": {"rope": 1, "shell": 2}, "gap": 0.0, "breakable": true, "line": "shell"},
 	"can_alarm": {"label": "Can alarm", "use": "Clanks four times, loud.", "points": 1, "cost": {"rope": 1, "empty_can": 2}, "gap": 0.0, "breakable": true, "line": "can"},
+	"snare": {"label": "Snare", "use": "Catches chickens, and feet. Two each.", "points": 1, "cost": {"rope": 1, "branch": 1}, "gap": 30.0, "breakable": true},
 }
 # --- Making things ---------------------------------------------------------------
 # Everything is picked on the wheel (B), put down as a yellow blueprint and filled part by part with E.
@@ -268,6 +364,12 @@ const RECIPES := [
 	{"id": "tinder_branch", "makes": "tinder", "at": "ground", "parts": {"branch": 1, "stone": 1}, "keep": "stone"},
 	{"id": "pen", "makes": "pen", "at": "ground", "parts": {"branch": 1, "flint": 1}, "keep": "flint"},   # flint sharpens it
 	{"id": "pen_charcoal", "makes": "pen_charcoal", "at": "ground", "parts": {"pen": 1, "charcoal": 1}},
+	{"id": "quill_pen", "makes": "pen_quill", "at": "ground", "parts": {"feather_white": 1, "charcoal": 1}},
+	# "onto": the rod stays the same rod and gets something tied to it
+	{"id": "rod_lure", "makes": "fishing_rod", "onto": "fishing_rod", "label": "Rod lure", "at": "ground", "parts": {"fishing_rod": 1, "feather_white": 1}},
+	{"id": "snips", "makes": "snips", "at": "ground", "parts": {"red_claw": 1, "fibre": 1}},
+	{"id": "hook_rod", "makes": "hook_rod", "at": "ground", "parts": {"fishing_rod": 1, "red_claw": 1}},
+	{"id": "pen_red", "makes": "pen_red", "at": "ground", "parts": {"pen": 1, "red_claw": 1}},
 	{"id": "rope", "makes": "rope", "at": "table", "parts": {"fibre": 2}},
 	{"id": "plank", "makes": "plank", "at": "table", "parts": {"log": 1}, "count": 2},
 	{"id": "stone_axe", "makes": "stone_axe", "at": "table", "parts": {"branch": 1, "stone": 2, "rope": 1}, "points": 1},
@@ -279,6 +381,7 @@ const WHEEL := [
 	{"name": "Fire", "ids": ["campfire", "fire_bow", "tinder_husk", "torch"]},
 	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "shell_alarm", "can_alarm"]},
 	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
+	{"name": "Animals", "ids": ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red"]},
 ]
 const STARTERS := ["fibre", "flint_axe", "fishing_rod"]   # a new survivor sees these; the rest appear once one part has been held
 const ITEM_BLUEPRINT_GAP := 24.0    # how close a small thing's blueprint may lie to another one
@@ -336,7 +439,7 @@ const AP_AFTER_DEATH := 10          # a new survivor keeps the player's points, 
 const AP_TEST_GRANT := 10           # the host/admin test key
 # What each action costs, by its name in world.gd. An action not listed here is free.
 # Building and crafting costs are in BUILDS. Fighting never costs.
-const AP_COSTS := {"fish": 1, "chop": 1, "ignite": 1}
+const AP_COSTS := {"fish": 1, "chop": 1, "chop_giant": 3, "ignite": 1}   # chop: once per tree for each who cuts
 
 # --- Actions (real seconds) ------------------------------------------------
 const TIME_PICK := 3.0

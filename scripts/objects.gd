@@ -18,10 +18,10 @@ const T = preload("res://scripts/tune.gd")
 
 const KINDS := {
 	# --- scenery ------------------------------------------------------------
-	"giant_tree": {"look": "tree", "leaves": A.BLOBS, "trunks": A.TRUNKS, "block": 22.0, "clear": 120.0},
+	"giant_tree": {"look": "tree", "block": 22.0, "clear": 120.0},   # which of the three (tree_art.gd) comes from where it stands
 	# sizes: [share up to, [sprites in art/decor.png]] - small, middle, large
 	"palm": {"look": "palm", "sizes": [[0.2, [0, 1]], [0.62, [2, 3]], [1.0, [4, 5]]], "block": 12.0, "clear": 100.0},
-	"leaf_roof": {"look": "roof", "leaves": A.BLOBS},
+	"leaf_roof": {"look": "roof"},
 	"bush": {"look": "flat", "sprites": A.BUSHES},
 	"rock": {"look": "flat", "sprites": A.ROCKS},
 	"grass_tuft": {"look": "flat", "sprites": A.TUFTS},
@@ -48,6 +48,7 @@ const KINDS := {
 	"crafting_table": {"look": "build", "built": true},
 	"log_wall": {"look": "build", "built": true},
 	"chest": {"look": "stash", "use": "stash", "built": true},
+	"snare": {"look": "build", "built": true},
 
 	# --- material spots: where they are is in tune.gd (MAT_RULES) -------------
 	"branch_spot": {"look": "material", "item": "branch"},

@@ -669,6 +669,7 @@ func _run() -> void:
 	await load("res://tests/materials_checks.gd").new().run(self)
 	load("res://tests/food_checks.gd").new().run(self)
 	load("res://tests/craft_checks.gd").new().run(self)
+	load("res://tests/tree_checks.gd").new().run(self)
 	load("res://tests/scenery_checks.gd").run(World, check)
 	load("res://tests/make_checks.gd").new().run(self)
 	await load("res://tests/feedback_checks.gd").new().run(self)
@@ -678,6 +679,7 @@ func _run() -> void:
 	load("res://tests/draw_checks.gd").new().run(self)
 	await load("res://tests/sector_checks.gd").new().run(self)
 	load("res://tests/trap_checks.gd").new().run(self)
+	load("res://tests/animal_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 

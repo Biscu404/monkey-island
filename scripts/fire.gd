@@ -3,6 +3,7 @@ extends RefCounted
 ## for their hints. Numbers are in tune.gd.
 
 const T = preload("res://scripts/tune.gd")
+const Animals = preload("res://scripts/animals.gd")
 
 ## What the bar over your head says.
 const LABELS := {"add": "Adding", "cook": "Cooking", "feed": "Feeding the fire", "tinder": "Laying tinder",
@@ -48,6 +49,8 @@ static func consume(w, p: Dictionary, i: int) -> void:
 	p.slots[i] = null
 	if it.type == "can":
 		w._drop_at(p.pos, w._new_item("empty_can"))   # at your feet, so it never fills a slot by itself
+	if it.type == "cooked_crab":
+		p.slots[i] = w._new_item("red_claw")   # what is left of it
 	if it.type == "half_coconut":
 		p.slots[i] = w._new_item("shell")
 		w._drop_at(p.pos, w._new_item("husk"))
@@ -166,6 +169,8 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 	match act:
 		"cook":
 			p.slots[i].type = T.COOKS_INTO[item]   # same age: cooking doesn't make it keep longer
+			if item == "crab":
+				p.slots[i].born = w.S.time   # but a crab was alive until now
 			w._tell(p, "Cooked!")
 		"feed":
 			_spend(w, p, i)
@@ -242,5 +247,6 @@ static func tick(w, secs: float) -> void:
 			st.burn -= secs
 			if st.burn <= 0.0:   # the stash is lost; what was in it lies in the ashes
 				for it in st.items:
+					Animals.unstored(w, it)
 					w._drop_at(st.pos, it)
 				w.S.stashes.erase(st)

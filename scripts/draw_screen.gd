@@ -328,9 +328,9 @@ func _draw_map(c: Rect2) -> void:
 	_text(mid + Vector2(0, 26), "YOUR MAP", 18)
 	_text(mid + Vector2(-36, 67), "%d×" % _level(), 18)
 	if can_write:
-		_text(mid + Vector2(0, 114), "Ink %d / %d" % [ceili(float(left) / T.MAP_INK), T.PEN_PIXELS], 14, Color("ffe7a3"))
+		_text(mid + Vector2(0, 114), "Ink %d / %d" % [ceili(float(left) / T.MAP_INK), _full()], 14, Color("ffe7a3"))
 		draw_rect(Rect2(rail.position + Vector2(0, 124), Vector2(134, 5)), DARK)
-		draw_rect(Rect2(rail.position + Vector2(0, 124), Vector2(134.0 * left / (T.MAP_INK * T.PEN_PIXELS), 5)), WOOD_LIGHT)
+		draw_rect(Rect2(rail.position + Vector2(0, 124), Vector2(134.0 * left / (T.MAP_INK * _full()), 5)), WOOD_LIGHT)
 		_text(mid + Vector2(0, 212), "BRUSH", 13)
 		if palette:
 			_text(mid + Vector2(0, 332), T.MAP_COLOURS[dye - 1][0], 14)
@@ -343,6 +343,13 @@ func _draw_map(c: Rect2) -> void:
 	if can_write:
 		_text(base - Vector2(0, 130), "Right click erases", 13)
 	_text(base - Vector2(0, 12), "M / Esc to close", 14)
+
+
+## What the pen in your hand holds when new.
+func _full() -> int:
+	var me: Dictionary = world.S.get("players", {}).get(world.my_name, {})
+	var kind: String = "" if me.is_empty() else world._held_type(me)
+	return int(T.TOOLS[kind].uses) if T.TOOLS.has(kind) else T.PEN_PIXELS
 
 
 func _draw() -> void:
@@ -366,7 +373,7 @@ func _draw() -> void:
 		var top := board.position.y - 14.0
 		_text(Vector2(board.position.x + 70, top), "SIGN", 20)
 		if can_write:
-			_text(Vector2(board.end.x - 90, top), "Pen: %d / %d" % [maxi(left, 0), T.PEN_PIXELS], 16, Color("ffe7a3"))
+			_text(Vector2(board.end.x - 90, top), "Pen: %d / %d" % [maxi(left, 0), _full()], 16, Color("ffe7a3"))
 	for b in _buttons():
 		var r: Rect2 = b[2]
 		if b[0].begins_with("colour"):

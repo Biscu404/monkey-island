@@ -70,6 +70,7 @@ var border := PackedVector2Array()  # sector 1: the line nobody crosses
 var sector := PackedVector2Array()  # sector 1: the ground inside the line. Empty = the whole island.
 var lake_key := ""                  # the water stock you drink from along the lake shore
 var bags: Array = []                # wreck bags to search
+var animal_homes: Array = []        # [{key, kind, pos, max}]: where flocks and crabs live (animals.gd)
 var landmarks: Array = []           # places to find
 var no_build: Array = []            # [[pos, radius]]: nothing can be built here
 var walls := {}                     # square (Vector2i of T.WALL_SIZE) -> true: finished walls, set by the world
@@ -125,6 +126,7 @@ func _init(which := "big") -> void:
 	for i in range(0, D.SPAWNS.size(), 2):
 		spawns.append(Vector2(D.SPAWNS[i], D.SPAWNS[i + 1]) * scale)
 	_place(D.objects)
+	_place_animals()
 	if D.has("lake_water"):
 		lake_key = "water:%s" % D.lake_water.name
 		stocks[lake_key] = {"res": "water", "portions": float(D.lake_water.sips) * T.PORTIONS.water}
@@ -192,6 +194,27 @@ func _place(objects: Array) -> void:
 					fish_water = th.pos
 					fish_stand = th.stand
 			"marker": _cell_add(mark_cells, th.pos, th)
+
+
+## Flocks of chickens and places full of crabs. Each is a food stock too, so they share the one food budget.
+## An island lists them itself (small island), or they come from the plan: the flock points and the crab rocks.
+func _place_animals() -> void:
+	var homes: Array = []
+	if D.has("animal_homes"):
+		homes = D.animal_homes
+	else:
+		for h in T.CHICKEN_HOMES:
+			homes.append(["chicken", h[0], Vector2(h[1], h[2]) * scale])
+		for th in things:
+			if th.kind == "crab_rocks" and T.CRAB_HOMES.has(th.name):
+				homes.append(["crab", th.name, th.pos])
+	for h in homes:
+		if not inside(h[2]):
+			continue
+		var most := T.FLOCK_SIZE if h[0] == "chicken" else T.CRABS_AT_HOME
+		var key := "%s:%s" % [h[0], h[1]]
+		animal_homes.append({"key": key, "kind": h[0], "pos": h[2], "max": most})
+		stocks[key] = {"res": h[0], "portions": float(most * T.PORTIONS[h[0]])}
 
 
 ## Gives a food or water spot its stock key, and puts it where a survivor can use it.
@@ -298,8 +321,10 @@ func in_crossing(p: Vector2) -> bool:
 
 
 ## May a survivor stand here? The ground must allow it and no tree trunk may be in the way.
-func walkable(p: Vector2) -> bool:
-	return open_ground(p) and not decor.blocked(p) and not walled(p) and not _in_lone_tree(p)
+## `from`: where the walker stands. A trunk they are already inside (they woke there, or it grew back around
+## them) doesn't stop them, until they have walked out of it.
+func walkable(p: Vector2, from := Vector2.INF) -> bool:
+	return open_ground(p) and not decor.blocked(p, from) and not walled(p) and not _in_lone_tree(p)
 
 
 func _in_lone_tree(p: Vector2) -> bool:
@@ -385,7 +410,7 @@ func natural_ground(p: Vector2) -> bool:
 func move(from: Vector2, delta: Vector2) -> Vector2:
 	if delta == Vector2.ZERO:
 		return from
-	if not walkable(from):          # stuck somewhere odd (a teleport, an old save): let them walk out
+	if not walkable(from, from):    # stuck somewhere odd (a teleport, an old save): let them walk out
 		var out := from + delta   # even then, never over the border
 		return from if inside(from) and not inside(out) else out
 	var steps := maxi(1, ceili(delta.length() / STEP_MAX))
@@ -393,16 +418,16 @@ func move(from: Vector2, delta: Vector2) -> Vector2:
 	var pos := from
 	for i in steps:
 		var nxt := pos + step
-		if walkable(nxt) and not _no_step(pos, nxt):
+		if walkable(nxt, pos) and not _no_step(pos, nxt):
 			pos = nxt
 			continue
 		var along_x := Vector2(nxt.x, pos.y)
 		var along_y := Vector2(pos.x, nxt.y)
 		var first := along_x if absf(step.x) >= absf(step.y) else along_y
 		var second := along_y if absf(step.x) >= absf(step.y) else along_x
-		if first != pos and walkable(first) and not _no_step(pos, first):
+		if first != pos and walkable(first, pos) and not _no_step(pos, first):
 			pos = first
-		elif second != pos and walkable(second) and not _no_step(pos, second):
+		elif second != pos and walkable(second, pos) and not _no_step(pos, second):
 			pos = second
 		else:
 			break

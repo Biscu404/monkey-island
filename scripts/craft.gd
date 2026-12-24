@@ -33,7 +33,10 @@ static func makes(id: String) -> String:
 
 
 static func label(id: String) -> String:
-	return T.BUILDS[id].label if T.BUILDS.has(id) else T.ITEMS[recipe(id).makes].label
+	if T.BUILDS.has(id):
+		return T.BUILDS[id].label
+	var r := recipe(id)
+	return r.get("label", T.ITEMS[r.makes].label)
 
 
 ## "table" or "ground": where `id` is put together.
@@ -62,7 +65,7 @@ static func variants(id: String) -> Array:
 		return [id]
 	var out: Array = []
 	for r in T.RECIPES:
-		if r.makes == recipe(id).makes:
+		if r.makes == recipe(id).makes and r.get("onto", "") == recipe(id).get("onto", ""):
 			out.append(r.id)
 	return out
 
@@ -117,7 +120,7 @@ static func notice(w, p: Dictionary, quiet := false) -> void:
 	var new_names: Array = []
 	for id in all_ids():
 		var word: String = label(id).to_lower()
-		if discovered(w, p, id) and not before.has(id) and not before.any(func(b): return makes(b) == makes(id)) and not new_names.has(word):
+		if discovered(w, p, id) and not before.has(id) and not before.any(func(b): return label(b).to_lower() == word) and not new_names.has(word):
 			new_names.append(word)
 	var at_table := table_ids().map(func(id): return label(id).to_lower())
 	var on_table := new_names.filter(func(word): return at_table.has(word))
@@ -172,6 +175,9 @@ static func adapt(w, b: Dictionary, item: String) -> void:
 static func finish(w, p: Dictionary, b: Dictionary) -> void:
 	w.S.builds.erase(b)
 	var r := recipe(b.kind)
+	if r.has("onto"):
+		_tie_on(w, p, b, r)
+		return
 	var born: float = w.S.time
 	for it in b.get("parts", []):
 		if T.ITEMS[it.type].spoil_days > 0.0:
@@ -196,6 +202,23 @@ static func finish(w, p: Dictionary, b: Dictionary) -> void:
 	made(w, p, b.kind)
 	notice(w, p)
 	w._tell(p, "Made: %s." % T.ITEMS[r.makes].label.to_lower())
+
+
+## Something tied onto a tool: the tool that went in comes back, a little more than it was.
+static func _tie_on(w, p: Dictionary, b: Dictionary, r: Dictionary) -> void:
+	for it in b.get("parts", []):
+		if it.type != r.onto:
+			continue
+		if r.id == "rod_lure":
+			it["lure"] = T.LURE_CASTS
+		var slot: int = w._free_slot(p)
+		if slot < 0:
+			w._drop_at(p.pos, it)
+		else:
+			p.slots[slot] = it
+			p.sel = slot
+	made(w, p, b.kind)
+	w._tell(p, "Made: %s." % label(b.kind).to_lower())
 
 
 # --- the crafting table -----------------------------------------------------------

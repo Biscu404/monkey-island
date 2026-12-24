@@ -21,6 +21,7 @@ var slots_slider: HSlider
 var slots_label: Label
 var speed_buttons := {}  # speed -> Button
 var pause_button: Button
+var hurt_button: Button
 var price_buttons := {}   # price set -> Button
 var dummy_buttons := {}   # test survivor mode -> Button
 var item_rows := {}       # item -> its row in the Items tab
@@ -181,6 +182,7 @@ func _player_tab(box: VBoxContainer) -> void:
 	_cheat(cheats, "nohunger", "No hunger")
 	_cheat(cheats, "nothirst", "No thirst")
 	_cheat(cheats, "noclip", "Walk through")
+	_cheat(cheats, "alone", "One axe fells")
 	var walk := _slider(box, "Walking speed", 1.0, T.DEBUG_WALK_MAX, 0.5, func(v): world._send_debug("walk", v))
 	walk_slider = walk[0]
 	walk_label = walk[1]
@@ -253,7 +255,11 @@ func _world_tab(box: VBoxContainer) -> void:
 	for mode in T.DUMMY_MODES:
 		dummy_buttons[mode] = _button(modes, T.DUMMY_MODES[mode], world._send_debug.bind("dummy_mode", mode))
 		dummy_buttons[mode].toggle_mode = true
-	info_button = _switch(box, "Show frame rate, position, spots", func(v): world.dbg_info = v)
+	var trees := _row(box, "Trees")
+	_button(trees, "Regrow trees", world._send_debug.bind("regrow", null))
+	hurt_button = _switch(box, "Falling trees hurt", func(v): world._send_debug("tree_hurt", v))
+	_animal_rows(box)
+	info_button = _switch(box, "Show frame rate, position, spots, animals", func(v): world.dbg_info = v)
 	if not world.is_host:
 		return
 	reset_ask = _button(box, "Reset the test island...", func():
@@ -265,6 +271,15 @@ func _world_tab(box: VBoxContainer) -> void:
 		_unask())
 	_button(reset_row, "No", _unask)
 	reset_row.hide()
+
+
+## The animals' buttons, on their own so they can move to another tab.
+func _animal_rows(box: VBoxContainer) -> void:
+	for kind in world.Animals.KINDS:
+		var row := _row(box, kind.capitalize())
+		_button(row, "Spawn", world._send_debug.bind("animal_add", kind))
+		_button(row, "Bring here", world._send_debug.bind("animal_here", kind))
+	_button(box, "Put all animals back home", world._send_debug.bind("animal_reset", null))
 
 
 func _unask() -> void:
@@ -317,6 +332,7 @@ func _process(_dt: float) -> void:
 	for key in price_buttons:
 		price_buttons[key].set_pressed_no_signal(world.S.get("prices", "A") == key)
 	_show(info_button, world.dbg_info)
+	_show(hurt_button, not world.S.get("trees_safe", false))
 	var doing: String = world.S.players.get(Debug.DUMMY, {}).get("dummy_mode", "")
 	for mode in dummy_buttons:
 		dummy_buttons[mode].set_pressed_no_signal(doing == mode)
