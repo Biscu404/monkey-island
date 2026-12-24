@@ -42,7 +42,9 @@ func _initialize() -> void:
 	for scene in scenes:
 		current = scene
 		await _open(scene)
-		if sim:
+		if scene == "tour":
+			await _tour()
+		elif sim:
 			_sim_costs(scene)
 		elif shots != "":
 			await _shot(scene)
@@ -85,7 +87,7 @@ func _open(scene: String) -> void:
 ## Forest: the spot with the most trees around it. Every other scene: the first beach spawn.
 func _place_for(scene: String) -> Vector2:
 	var beach: Vector2 = w.map.spawns[0]
-	if scene != "forest" and scene != "walk":
+	if scene != "forest" and scene != "walk" and scene != "trek":
 		return beach
 	var best := beach
 	var most := -1
@@ -139,6 +141,8 @@ func _crowd(at: Vector2) -> void:
 
 ## One step of the world, with everyone walking in small circles.
 func _step(n: int) -> void:
+	if current == "trek":   # a long straight walk into new ground: what loading it costs
+		w.S.players["Ann"].input = Vector2(1.0, 0.25).normalized() if n < 900 else Vector2(0.2, 1.0).normalized()
 	if current == "walk":   # the screen moves, plants are brushed past, and half way some trees are gone
 		var me: Dictionary = w.S.players["Ann"]
 		me.input = Vector2(1.0, 0.4).normalized()
@@ -177,6 +181,7 @@ func _frame_costs(scene: String) -> void:
 	var items := 0
 	var last := Time.get_ticks_usec()
 	var began := 0
+	var seen_us := {}
 	if ResourceLoader.exists("res://scripts/prof.gd"):
 		load("res://scripts/prof.gd").acc.clear()
 	for i in frames:
@@ -189,6 +194,17 @@ func _frame_costs(scene: String) -> void:
 		var now := Time.get_ticks_usec()
 		wall.append((now - last) / 1000.0)
 		last = now
+		if ResourceLoader.exists("res://scripts/prof.gd"):
+			var acc_now: Dictionary = load("res://scripts/prof.gd").acc
+			if wall[-1] > 12.0:
+				var parts: Array = []
+				for key in acc_now:
+					var d: int = acc_now[key][0] - seen_us.get(key, 0)
+					if d > 2000:
+						parts.append("%s %.1f" % [key, d / 1000.0])
+				print("SPIKE %s frame %d: %.1f ms | %s | mouse %s me %s" % [scene, i, wall[-1], ", ".join(parts), w.get_global_mouse_position() - w.S.players["Ann"].pos, w.S.players["Ann"].pos])
+			for key in acc_now:
+				seen_us[key] = acc_now[key][0]
 		script += marks.get("pre", began) - began
 		draw += marks.get("post", 0) - marks.get("pre", 0)
 		gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
@@ -281,3 +297,28 @@ func _poses() -> void:
 		p.hurt = 0.2 if i % 6 >= 3 else 0.0
 		i += 1
 	w.S.corpses.append({"pos": w.S.players["Ann"].pos + Vector2(60, 90), "color": Color.ORANGE, "name": "Old", "died": w.S.time})
+
+
+## Pictures from places all over the island (with --shots), so whatever is left out at the screen's edge shows.
+func _tour() -> void:
+	var box: Rect2 = w.map.bounds
+	var places: Array = []
+	for y in range(1, 9):
+		for x in range(1, 9):
+			var p: Vector2 = box.position + box.size * Vector2(x, y) / 9.0
+			if w.map.walkable(p):
+				places.append(p)
+	for th in w.map.things:
+		places.append(w.map.near_walkable(th.pos + Vector2(380, 230)))
+		places.append(w.map.near_walkable(th.pos + Vector2(-390, -190)))
+	for i in mini(places.size(), 40):
+		var me: Dictionary = w.S.players["Ann"]
+		me.pos = places[i * places.size() / mini(places.size(), 40)]
+		w.disp.clear()
+		w.cam.position = me.pos
+		w.cam.reset_smoothing()
+		for n in 12:
+			_step(n)
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(shots.path_join("%s-tour-%02d.png" % [island, i]))

@@ -108,6 +108,20 @@ var wt_ticks := 0
 var wt_dist := 0.0
 var dbg_done := false
 const ROOF_STEP := 64.0
+const PANEL_STEP := 0.05      # of a hundred: a bar is 190 pixels wide
+const SMALL_REACH := 160.0    # things lying about, with the name over them
+const BUILD_REACH := 200.0
+const VIEW_MARGIN := 300.0    # how far past the screen _view_rect reaches
+# How far past the screen's edge a thing can stand and still show on it (the largest picture of its kind).
+const GROUND_REACH := 100.0   # island_map.draw adds its own margins to this
+const SPOT_REACH := 64.0
+const TREE_REACH_SIDE := 200.0
+const TREE_REACH_UP := 60.0
+const TREE_REACH_DOWN := 260.0
+# the leaf roof sits above its trunk: how much of the view's margin it can do without, on each side
+const ROOF_SPARE_SIDE := 100.0
+const ROOF_SPARE_UP := 260.0
+const ROOF_SPARE_DOWN := 0.0
 const REVEAL_RADIUS := 100.0   # world units: the see-through circle in the leaves
 const REVEAL_EDGE := 28.0
 var fps_test := 0.0         # --fps-test=S: measure the frame rate for S seconds, print it, quit
@@ -118,6 +132,8 @@ var fps_t := 0.0
 var cam: Camera2D
 var overlay: Node2D
 var canopy_node: Node2D      # the leaf roof, above everyone
+var panels: Control          # the corner panels, a layer of the HUD
+var panels_key: Array = []   # what they were last drawn showing
 var roof_rect := Rect2()     # what the leaf roof was last drawn for
 var roof_key: Array = []     # ...and everything else that decides how it looks
 var flyer_node: Node2D
@@ -229,6 +245,12 @@ func _ready() -> void:
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	hud.draw.connect(_draw_hud)
+	panels = Control.new()
+	panels.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panels.show_behind_parent = true
+	panels.draw.connect(_draw_panels)
+	hud.add_child(panels)
 	layer.add_child(hud)
 	chat = LineEdit.new()
 	chat.placeholder_text = "Say something... (Enter to send, Esc to cancel)"
@@ -1667,7 +1689,8 @@ func point_at_ground(pos: Vector2, mouse: Vector2) -> Dictionary:
 		if d < bd and pos.distance_to(g.pos) < T.INTERACT_RANGE:
 			bd = d
 			best = {"kind": "ground", "id": g.id}
-	for s in spots_near(mouse, T.POINT_RANGE):
+	var spots := spots_near(mouse, T.POINT_RANGE) if mouse.distance_to(pos) < T.POINT_RANGE + T.INTERACT_RANGE else []
+	for s in spots:
 		var d := mouse.distance_to(s.pos)
 		if s.ready and d < bd and pos.distance_to(s.pos) < T.INTERACT_RANGE:
 			bd = d
@@ -3688,6 +3711,10 @@ func _process(dt: float) -> void:
 	flyer_node.queue_redraw()
 	hidden_node.queue_redraw()
 	hud.queue_redraw()
+	var shown := _panels_key()
+	if shown != panels_key:
+		panels_key = shown
+		panels.queue_redraw()
 
 
 ## The leaf roof is hundreds of pictures that stay put, so it is only drawn again when the screen has moved on
@@ -3696,6 +3723,7 @@ func _redraw_roof() -> void:
 	var view := _view_rect()
 	var from := (view.position / ROOF_STEP).floor() * ROOF_STEP
 	var rect := Rect2(from, (view.end / ROOF_STEP).ceil() * ROOF_STEP - from)
+	rect = rect.grow_individual(-ROOF_SPARE_SIDE, -ROOF_SPARE_UP, -ROOF_SPARE_SIDE, -ROOF_SPARE_DOWN)
 	var key := [rect, map.decor.cut.hash(), map.decor.big.hash(), map.decor.now.hash()]
 	if key != roof_key:
 		roof_key = key
@@ -3806,7 +3834,9 @@ func _draw() -> void:
 	if zoom_now < ZOOM_SIMPLE:
 		_draw_far(view)
 		return
-	map.draw(self, view, clock)
+	# `view` reaches far past the screen. What only has to look right is drawn from how far its own picture reaches.
+	var screen := view.grow(-VIEW_MARGIN)
+	map.draw(self, screen.grow(GROUND_REACH), clock, view)
 	map.decor.scenery.draw_clouds(self, view, clock)
 	map.decor.scenery.draw_prints(self, view, clock)
 	if S.is_empty():
@@ -3841,7 +3871,7 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, T.FISH_AREA, 0.0, TAU, 48, Color(1, 1, 1, 0.3), 2.0)
 		_local(Vector2.ZERO)
 	var share := _mat_share()
-	for m in map.decor.mats_in(view):   # materials to pick up
+	for m in map.decor.mats_in(screen.grow(SPOT_REACH)):   # materials to pick up
 		var look := _breakable_look(m[0], m[1])
 		var ready := _spot_ready(Vector2i(m[0]), m[2], share, m[1])
 		if ready or (look != "" and S.picked.has(Vector2i(m[0]))):
@@ -3851,14 +3881,15 @@ func _draw() -> void:
 			else:
 				_draw_breakable(look, m[0], ready)
 			_local(Vector2.ZERO)
+	var lying := screen.grow(SMALL_REACH)
 	for c in S.corpses:
-		if near.has_point(c.pos):
+		if lying.has_point(c.pos):
 			_local(c.pos)
 			Art.survivor(self, Vector2.ZERO, c.color, 1.0, true, 0.0, 0.0, false, 0.0, clock, true)
 			_local(Vector2.ZERO)
 			Art.text(self, c.pos + Vector2(0, -30), c.name + " (died)", 11, Color(1, 1, 1, 0.8))
 	for g in S.ground:
-		if near.has_point(g.pos) and not _concealed(g.pos):
+		if lying.has_point(g.pos) and not _concealed(g.pos):
 			_local(g.pos)
 			Art.ellipse(self, Vector2(0, 7), 7, 3, Art.SHADOW)
 			if g.item.type == "branch":
@@ -3875,7 +3906,8 @@ func _draw() -> void:
 	for th in map.things:
 		if map.D.get("wreck_parts", {}).has(th.get("name", "")) and near.has_point(th.pos):
 			things.append([th.pos.y, "wreck_part", th])
-	map.decor.gather(view, things)
+	# trees stand up from their foot: far more of one below the screen can show than of one above it
+	map.decor.gather(screen.grow_individual(TREE_REACH_SIDE, TREE_REACH_UP, TREE_REACH_SIDE, TREE_REACH_DOWN), things)
 	for th in here:
 		match th.def.look:
 			"grove_palm": things.append([th.pos.y, "palm", th])
@@ -3890,14 +3922,14 @@ func _draw() -> void:
 				things.append([st.pos.y, "stash", st])
 			if st.get("owner", "") == my_name and map.decor.grass.covers(st.pos):
 				things.append([st.pos.y + 200.0, "own_stash", st])
-	var screen := near.grow(-300.0)   # what the camera really sees
 	for tg in map.decor.grass.patches_in(screen):
 		if not screen.intersects(Rect2(tg.pos - Vector2(tg.rx + 40.0, tg.ry + 90.0), Vector2(tg.rx + 40.0, tg.ry + 90.0) * 2.0)):
 			continue
 		for row in map.decor.grass.rows(tg):
 			things.append([row[0], "grass", tg, row[1]])
+	var built := screen.grow(BUILD_REACH)
 	for b in S.builds:
-		if near.has_point(b.pos) and not (not b.done and b.kind == "leaf_stash" and b.owner != my_name and _concealed(b.pos)):
+		if built.has_point(b.pos) and not (not b.done and b.kind == "leaf_stash" and b.owner != my_name and _concealed(b.pos)):
 			things.append([b.pos.y, "build", b])
 	for nm in S.players:
 		var at: Vector2 = disp.get(nm, S.players[nm].pos)
@@ -4265,7 +4297,7 @@ func _local(at: Vector2) -> void:
 func _view_rect() -> Rect2:
 	var c: Vector2 = cam.get_screen_center_position()
 	var half: Vector2 = get_viewport_rect().size / cam.zoom * 0.5
-	return Rect2(c - half, half * 2.0).grow(300.0)
+	return Rect2(c - half, half * 2.0).grow(VIEW_MARGIN)
 
 
 ## A berry patch, a drinking pool or a fished-out spot: one picture when there is something, another when not.
@@ -4716,24 +4748,10 @@ func _draw_hud_now() -> void:
 		Art.text(hud, size / 2.0, "Paddling to the island...", 22, Color.WHITE)
 		return
 	var me: Dictionary = S.players[my_name]
-	if S.ap_on:
-		_draw_points()
-	if admin_on():
-		_pill(hud, Vector2(70, _debug_y()), "ADMIN", T.ADMIN_LABEL_SIZE, T.ADMIN_LABEL_COLOR)
-
 	if zoom_now < ZOOM_SIMPLE:   # the map view: nothing in the way but how to get back
 		Art.text(hud, Vector2(size.x / 2.0, size.y - 16), "Click to teleport     M  back to your survivor     mouse wheel or - =  zoom", 13, Color.WHITE)
 		return
 
-	# needs
-	Art.round_rect(hud, Rect2(14, 14, 250, 118), Color(0.1, 0.15, 0.2, 0.55), 10)
-	_bar(Vector2(30, 34), me.hunger, Color("f0a23b"), "food")
-	_bar(Vector2(30, 60), me.thirst, Color("4fb3ff"), "water")
-	_bar(Vector2(30, 86), me.hp, Color("ff5d73"), "heart")
-	_bar(Vector2(30, 112), me.stam, Color("9be38c"), "stam")
-	# stamina cap shrinks when hungry or thirsty (a tick shows where it ends)
-	var cap_x := 30.0 + 18.0 + 190.0 * _stam_cap(me) / T.STAM_MAX
-	hud.draw_line(Vector2(cap_x, 104), Vector2(cap_x, 120), Color(1, 1, 1, 0.8), 2.0)
 	if me.down:
 		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3), "YOU'RE DOWN", 34, Color("ff5d73"), Color(0, 0, 0, 0.6))
 		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3 + 30), "Bleeding out in %d s. Someone can revive you, rob you or finish you off." % maxi(0, int(ceil(bleed_time(me) - me.down_t))), 16, Color.WHITE, Color(0, 0, 0, 0.6))
@@ -4741,19 +4759,6 @@ func _draw_hud_now() -> void:
 	if Traps.tied(me):
 		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3), "TIED UP", 34, Color("ffd884"), Color(0, 0, 0, 0.6))
 		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3 + 30), "Free in %d s, or when someone cuts you loose. Enter still talks." % maxi(0, int(ceil(float(me.tied)))), 16, Color.WHITE, Color(0, 0, 0, 0.6))
-
-	# clock & speed
-	var hours: float = fmod(S.time, T.DAY) / 3600.0
-	var clock_s := "Day %d   %02d:%02d" % [int(S.time / T.DAY) + 1, int(hours), int(fmod(hours * 60.0, 60.0))]
-	var tip := clock < 20.0   # for the first moments only: where the keys went
-	Art.round_rect(hud, Rect2(size.x - 244, 14, 230, 58 + (22 if show_ip else 0) + (20 if tip else 0)), Color(0.1, 0.15, 0.2, 0.55), 10)
-	if tip:
-		Art.text(hud, Vector2(size.x - 129, 82 + (22 if show_ip else 0)), "Hold H to see the keys", 12, Color.WHITE)
-	Art.text(hud, Vector2(size.x - 129, 38), clock_s, 18, Color.WHITE)
-	var speed_s := "Time paused" if S.get("paused", false) else "Time speed x%s" % DebugMenu.speed_text(S.speed)
-	Art.text(hud, Vector2(size.x - 129, 60), speed_s + ("  (T)" if admin_on() else ""), 13, Color("ffe7a3"))
-	if show_ip:
-		Art.text(hud, Vector2(size.x - 129, 82), "Friends join: " + (ips if ips != "" else "your IP"), 12, Color("b8f0ff"))
 
 	var card: Array = []   # the lines about the item under the mouse (item_card)
 	var mouse := hud.get_local_mouse_position()
@@ -4887,6 +4892,57 @@ func _draw_hud_now() -> void:
 	_draw_smoke(size)   # last, so no panel hides it
 
 
+## The panels in the corners. Their numbers move a few times a second at most, so they are drawn on their own
+## layer under the rest of the HUD, and only again when something on them changed.
+func _draw_panels() -> void:
+	if S.is_empty() or not S.players.has(my_name):
+		return
+	var size := hud.size
+	var me: Dictionary = S.players[my_name]
+	if S.ap_on:
+		_draw_points(panels)
+	if admin_on():
+		_pill(panels, Vector2(70, _debug_y()), "ADMIN", T.ADMIN_LABEL_SIZE, T.ADMIN_LABEL_COLOR)
+
+	if zoom_now < ZOOM_SIMPLE:
+		return
+
+	# needs
+	Art.round_rect(panels, Rect2(14, 14, 250, 118), Color(0.1, 0.15, 0.2, 0.55), 10)
+	_bar(panels, Vector2(30, 34), me.hunger, Color("f0a23b"), "food")
+	_bar(panels, Vector2(30, 60), me.thirst, Color("4fb3ff"), "water")
+	_bar(panels, Vector2(30, 86), me.hp, Color("ff5d73"), "heart")
+	_bar(panels, Vector2(30, 112), me.stam, Color("9be38c"), "stam")
+	# stamina cap shrinks when hungry or thirsty (a tick shows where it ends)
+	var cap_x := 30.0 + 18.0 + 190.0 * _stam_cap(me) / T.STAM_MAX
+	panels.draw_line(Vector2(cap_x, 104), Vector2(cap_x, 120), Color(1, 1, 1, 0.8), 2.0)
+	# clock & speed
+	var hours: float = fmod(S.time, T.DAY) / 3600.0
+	var clock_s := "Day %d   %02d:%02d" % [int(S.time / T.DAY) + 1, int(hours), int(fmod(hours * 60.0, 60.0))]
+	var tip := clock < 20.0   # for the first moments only: where the keys went
+	Art.round_rect(panels, Rect2(size.x - 244, 14, 230, 58 + (22 if show_ip else 0) + (20 if tip else 0)), Color(0.1, 0.15, 0.2, 0.55), 10)
+	if tip:
+		Art.text(panels, Vector2(size.x - 129, 82 + (22 if show_ip else 0)), "Hold H to see the keys", 12, Color.WHITE)
+	Art.text(panels, Vector2(size.x - 129, 38), clock_s, 18, Color.WHITE)
+	var speed_s := "Time paused" if S.get("paused", false) else "Time speed x%s" % DebugMenu.speed_text(S.speed)
+	Art.text(panels, Vector2(size.x - 129, 60), speed_s + ("  (T)" if admin_on() else ""), 13, Color("ffe7a3"))
+	if show_ip:
+		Art.text(panels, Vector2(size.x - 129, 82), "Friends join: " + (ips if ips != "" else "your IP"), 12, Color("b8f0ff"))
+
+
+## Everything the panels show, fine enough that a change too small to move a pixel is skipped.
+func _panels_key() -> Array:
+	if S.is_empty() or not S.players.has(my_name):
+		return []
+	var me: Dictionary = S.players[my_name]
+	var points: Array = []
+	if S.ap_on:
+		points = [shown_points(), Debug.on(me, "ap"), _refill_in()]
+	return [hud.size, zoom_now < ZOOM_SIMPLE, admin_on(), points, snappedf(me.hunger, PANEL_STEP), snappedf(me.thirst, PANEL_STEP),
+		snappedf(me.hp, PANEL_STEP), snappedf(me.stam, PANEL_STEP), snappedf(_stam_cap(me), PANEL_STEP), int(S.time / 60.0),
+		S.get("paused", false), S.speed, show_ip, ips, clock < 20.0]
+
+
 ## Where the "ADMIN" label sits, with the "Debug on" sign and the info box under it.
 func _debug_y() -> float:
 	return 222.0 if S.ap_on else 150.0
@@ -5007,12 +5063,12 @@ func _draw_stash_view(st: Dictionary, size: Vector2) -> void:
 
 
 ## My action points and the wait for the next refill, under the needs bars.
-func _draw_points() -> void:
+func _draw_points(ci: CanvasItem) -> void:
 	var n := shown_points()
-	Art.round_rect(hud, Rect2(14, 140, 250, 64), Color(0.1, 0.15, 0.2, 0.7), 10)
+	Art.round_rect(ci, Rect2(14, 140, 250, 64), Color(0.1, 0.15, 0.2, 0.7), 10)
 	var endless := Debug.on(S.players.get(my_name, {}), "ap")
-	Art.text(hud, Vector2(139, 168), "Points: %s" % ("endless" if endless else str(n) if n >= 0 else "..."), 26, Color("ff8a80") if n == 0 and not endless else Color.WHITE)
-	Art.text(hud, Vector2(139, 192), "+%d in %s" % [T.AP_REFILL, _refill_in()], 16, Color("ffe7a3"))
+	Art.text(ci, Vector2(139, 168), "Points: %s" % ("endless" if endless else str(n) if n >= 0 else "..."), 26, Color("ff8a80") if n == 0 and not endless else Color.WHITE)
+	Art.text(ci, Vector2(139, 192), "+%d in %s" % [T.AP_REFILL, _refill_in()], 16, Color("ffe7a3"))
 
 
 ## TEST BUILD: area name, S1 -> S4 stopwatch and the spawn-jump hint.
@@ -5057,14 +5113,14 @@ func _draw_test_hud(me: Dictionary, size: Vector2) -> void:
 	Art.text(hud, Vector2(cx, 48), line, 12, Color("ffe7a3"))
 
 
-func _bar(at: Vector2, value: float, col: Color, icon: String) -> void:
+func _bar(ci: CanvasItem, at: Vector2, value: float, col: Color, icon: String) -> void:
 	match icon:
-		"food": Art.icon_food(hud, at)
-		"water": Art.icon_water(hud, at)
-		"heart": Art.icon_heart(hud, at)
-		"stam": hud.draw_circle(at + Vector2(7, 0), 6.0, Color("9be38c"))
+		"food": Art.icon_food(ci, at)
+		"water": Art.icon_water(ci, at)
+		"heart": Art.icon_heart(ci, at)
+		"stam": ci.draw_circle(at + Vector2(7, 0), 6.0, Color("9be38c"))
 	var r := Rect2(at + Vector2(18, -8), Vector2(190, 16))
-	Art.round_rect(hud, r, Color(0, 0, 0, 0.35), 8)
+	Art.round_rect(ci, r, Color(0, 0, 0, 0.35), 8)
 	if value > 0.5:
-		Art.round_rect(hud, Rect2(r.position, Vector2(maxf(16, r.size.x * value / 100.0), 16)), col, 8)
-	Art.text(hud, r.get_center() + Vector2(0, 5), str(int(ceilf(value))), 12, Color.WHITE)
+		Art.round_rect(ci, Rect2(r.position, Vector2(maxf(16, r.size.x * value / 100.0), 16)), col, 8)
+	Art.text(ci, r.get_center() + Vector2(0, 5), str(int(ceilf(value))), 12, Color.WHITE)

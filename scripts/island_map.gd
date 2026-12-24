@@ -654,11 +654,12 @@ func _add_tris(poly: PackedVector2Array, color: Color, verts: PackedVector2Array
 
 ## Draws the ground, the flat decoration and planned-spot markers that are inside `view` (world units). Cheap when you stand still
 ## and when you walk: at most a few chunks of terrain and a few dozen markers are touched per frame.
-func draw(ci: CanvasItem, view: Rect2, t: float) -> void:
+func draw(ci: CanvasItem, view: Rect2, t: float, sea := Rect2()) -> void:
 	var w := view.grow(64.0)
-	var from := (w.position / WATER_TILE).floor() * WATER_TILE
+	var wet := (sea if sea.has_area() else view).grow(64.0)
+	var from := (wet.position / WATER_TILE).floor() * WATER_TILE
 	ci.draw_set_transform(from, 0.0, Vector2(2, 2))     # one art pixel = 2 world units
-	ci.draw_texture_rect(DecorArt.WATER, Rect2(Vector2.ZERO, ((w.end - from) / WATER_TILE).ceil() * WATER_TILE * 0.5), true)
+	ci.draw_texture_rect(DecorArt.WATER, Rect2(Vector2.ZERO, ((wet.end - from) / WATER_TILE).ceil() * WATER_TILE * 0.5), true)
 	ci.draw_set_transform(Vector2.ZERO)
 	var c0 := Vector2i((view.position / CHUNK).floor())
 	var c1 := Vector2i((view.end / CHUNK).floor())
