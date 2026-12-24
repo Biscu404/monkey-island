@@ -9,6 +9,11 @@ const GROUND = preload("res://art/ground.png")
 const TRUNKS = preload("res://art/trunks.png")
 const CANOPY = preload("res://art/canopy.png")
 const PALM = preload("res://art/palm.png")
+const BAG := preload("res://art/things/bag.png")
+const BAG_OPEN := preload("res://art/things/bag_open.png")
+const CRATE := preload("res://art/things/crate.png")
+const GRAVE := preload("res://art/things/grave.png")
+const COCONUT_HANG := preload("res://art/things/coconut_hang.png")
 const SEA := Color8(42, 74, 86)
 const MAP_SIZE := Vector2(1600, 1600)
 
@@ -273,9 +278,7 @@ static func plane_piece(ci: CanvasItem, p: Vector2, piece: Array, fresh: bool, t
 static func wreck_crates(ci: CanvasItem, p: Vector2, remaining: int) -> void:
 	for i in mini(remaining, 5):
 		var c := p + Vector2(-46 + i * 20, 74 + (i % 2) * 6)
-		ellipse(ci, c + Vector2(2, 5), 9, 3, SHADOW)
-		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 12)), Color8(122, 94, 64))
-		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 3)), Color8(90, 68, 46))
+		ci.draw_texture_rect(CRATE, Rect2(c - Vector2(10, 12), Vector2(20, 22)), false)
 
 
 static func spring(ci: CanvasItem, p: Vector2, charges: int, full: int, t: float) -> void:
@@ -555,8 +558,7 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 			_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint, c)
 		if dead:
 			var g := p + Vector2(22, -4)
-			ci.draw_line(g, g + Vector2(0, -16), Color("6b5a43"), 3.0)
-			ci.draw_line(g + Vector2(-5, -11), g + Vector2(5, -11), Color("6b5a43"), 3.0)
+			ci.draw_texture_rect(GRAVE, Rect2(g - Vector2(12, 22), Vector2(28, 24)), false)
 			return
 		if downed:   # knocked out in a fight: a red cross, not a sleeping "z"
 			var g := p + Vector2(0, -26)
@@ -605,18 +607,9 @@ static func _cells(cells: Dictionary, ci: CanvasItem, top_left: Vector2, pal: Di
 		ci.draw_rect(Rect2(top_left + Vector2(x, c.y) * 2.0, Vector2(2, 2)), col)
 
 
-## A bag from the wreck, flat and open once it has been searched.
+## A piece of luggage from the wreck, gaping open once it has been searched.
 static func bag(ci: CanvasItem, empty: bool) -> void:
-	ellipse(ci, Vector2(0, 2), 14, 4, SHADOW)
-	if empty:
-		ci.draw_rect(Rect2(-14, -6, 28, 8), Color8(94, 70, 48))
-		ci.draw_rect(Rect2(-10, -5, 20, 3), Color8(48, 36, 28))
-		ci.draw_rect(Rect2(10, -12, 8, 6), Color8(118, 90, 60))
-		return
-	ci.draw_rect(Rect2(-13, -16, 26, 18), Color8(130, 92, 58))
-	ci.draw_rect(Rect2(-13, -16, 26, 6), Color8(158, 116, 74))
-	ci.draw_rect(Rect2(-6, -22, 12, 6), Color8(92, 66, 44), false, 2.0)
-	ci.draw_rect(Rect2(-2, -12, 4, 6), Color8(196, 168, 110))
+	ci.draw_texture_rect(BAG_OPEN if empty else BAG, Rect2(-18, -22, 36, 26), false)
 
 
 ## The places to find (placeholder art), drawn with their foot at the origin.

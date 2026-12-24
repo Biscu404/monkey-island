@@ -4390,8 +4390,7 @@ func _grove_palm(at: Vector2, coconuts: int, i: int) -> void:
 	map.decor.draw_palm(self, at, 2 + i % 2, float(i) * 1.7, clock, disp.get(my_name, Vector2.INF))
 	for n in mini(coconuts, 8):   # the label has the full count
 		var c := at + Vector2(-16 + (n % 4) * 8, -100 + (n % 2) * 6 + (n / 4) * 9)
-		draw_rect(Rect2(c, Vector2(6, 6)), Color8(72, 54, 36))
-		draw_rect(Rect2(c, Vector2(3, 3)), Color8(104, 80, 54))
+		draw_texture_rect(Art.COCONUT_HANG, Rect2(c - Vector2(1, 1), Vector2(8, 10)), false)
 
 
 ## Is this survivor hidden from me by the leaves? Under the trees you only see people inside your own circle.

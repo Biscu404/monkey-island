@@ -258,3 +258,6 @@ One PNG per piece in `art/plants`, `art/wood`, `art/rocks`, `art/debris`, `art/s
 ## Sound symbols
 
 `art/ui/noise_<shape>.png`, 16x16, drawn twice as big: help, fall, plank, can, shell, axe, fight, talk, step. `tools/noise_symbols.lua` (Aseprite) draws them and **overwrites** them, so don't run it over art that was changed by hand. They must be told apart by shape, not only colour.
+
+## Every object (third round)
+`tools/every_art.lua` draws the things that code used to draw as plain shapes (`art/things/`: luggage shut and open, the crate from the plane, the coconut in a palm, the grave, the bridge post and its moss, and the planned places of the big island), redraws nine materials and foods, the mud wallow, the boar's tracks, and the rocks and grass tufts inside `art/decor.png`. The pictures from before are in `art/previous/`; copy one back over the new file to undo it. Before and after: `docs/art/every-object-old-vs-new.png`.
