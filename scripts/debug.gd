@@ -275,6 +275,8 @@ static func _reset(w) -> void:
 	var here: Dictionary = w.peer_names.duplicate()
 	var old: Dictionary = w.S
 	var admins_on: Array = old.players.values().filter(func(q): return q.get("admin_mode", false)).map(func(q): return q.name)
+	if w.bots != null:
+		w.bots.drop_all()
 	w.S = w._new_world()
 	w.S.next_id = old.next_id   # markers already seen on other screens keep their own numbers
 	w.S.ap_on = old.ap_on
