@@ -449,7 +449,7 @@ const BUILD_COUNT_RANGE := 110.0    # this close to an outline shows what it sti
 const PROMPT_HELD_SECS := 7.0       # what you can do with the thing in your hand stays this long
 const MESSAGE_SECS := Vector2(5.0, 9.0)   # a short and a long message stay this long
 const MESSAGES_MAX := 3             # this many on screen at once
-const UI_SCALE := 0.92              # the size of the wooden HUD, slots, signs and messages (1.0 = as first drawn)
+const UI_SCALE := 0.87              # the size of the wooden HUD, slots, signs and messages (1.0 = as first drawn)
 const WARN_LOW := 25.0              # food or water under this: the row turns red-brown and says so once
 const WARN_BAD := 10.0              # under this: the row blinks and says so once more
 const WARN_AGAIN := 35.0            # back above this, the two messages may come again
