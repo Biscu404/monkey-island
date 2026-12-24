@@ -141,10 +141,11 @@ func _init(which := "big") -> void:
 	if D.has("lake_water"):
 		lake_key = "water:%s" % D.lake_water.name
 		stocks[lake_key] = {"res": "water", "portions": float(D.lake_water.sips) * T.PORTIONS.water}
-	if D.has("no_build_names"):
-		no_build.append([spawns[0], T.NO_BUILD_BEACH])
+	if D.has("no_build_keys"):
+		for s in spawns:
+			no_build.append([s, T.NO_BUILD_START])
 		for th in usable:
-			if th.name in D.no_build_names:
+			if th.get("key", "") in D.no_build_keys:
 				no_build.append([th.pos, T.NO_BUILD_SPOT])
 	for i in range(0, D.ROUTE.size(), 2):
 		route.append(Vector2(D.ROUTE[i], D.ROUTE[i + 1]) * scale)

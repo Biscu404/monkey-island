@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 31                # 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 33                # 33: seven start points and a South Beach rain pool in sector 1, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -425,7 +425,7 @@ const WHEEL := [
 	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
 	{"name": "Animals", "ids": ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red"]},
 ]
-const STARTERS := ["fibre", "flint_axe", "fishing_rod"]   # a new survivor sees these; the rest appear once one part has been held
+const STARTERS := []                # a new survivor sees these; the rest appear once one part has been held
 const ITEM_BLUEPRINT_GAP := 24.0    # how close a small thing's blueprint may lie to another one
 const TABLE_MENU_RANGE := 70.0      # walking this far from the table closes its menu
 
@@ -598,8 +598,9 @@ const FX_TTL := 0.8                 # how long a hit/miss/block/parry marker sta
 # (12 minutes at MOVE_SPEED) divided by the S1 -> S4 route length on the plan (23,489).
 const MAP_SCALE := 3.984802
 const WALK_MINUTES := 12.0          # the target for the S1 -> S4 walk
-# After dying you wait, then start a new survivor at one of the 8 beach spawns.
+# After dying you wait, then start a new survivor at one of the island's spawns, away from the body.
 const RESPAWN_COOLDOWN := 120.0     # real seconds
+const RESPAWN_FROM_BODY := 12000.0  # world units in a straight line; with no start that far, the farthest one
 const KEEP_XP := 0.25               # share of each skill's XP a new survivor keeps
 
 # --- Test build (turn off for a release): area name, S1 -> S4 walk timer, a key that jumps between the spawns ---
@@ -613,7 +614,17 @@ const SECTOR_SPEED := 10.0          # a new sector 1 island runs at this time sp
 const SECTOR_BORDER := [4055, 9671, 4315, 9571, 5418, 8929, 6862, 8468, 7864, 8127, 8265, 8127, 9468, 8468, 11072, 8729,
 	12476, 8829, 12616, 8929, 12536, 9431, 12616, 9832, 12977, 10834, 13117, 12438, 13238, 13641, 13378, 14844, 13518, 16047]
 const SECTOR_CROSS_CLEAR := 700.0   # no ford or bridge this close to the line
-const SECTOR_SPAWN := 6             # everyone starts at this beach spawn (S7, Crash Beach); 0 is S1
+# The starts. Crash Beach stays first: the tests and the bots use it.
+const SECTOR_SPAWNS := [
+	Vector2(12270.4, 14828.1),   # Crash Beach
+	Vector2(8400, 14850),        # South Beach
+	Vector2(4350, 14100),        # Hook Bay
+	Vector2(4430, 10860),        # West Bay
+	Vector2(10300, 10000),       # Lakeside
+	Vector2(7600, 9600),         # Berry Meadow
+	Vector2(9850, 12750),        # South Meadows
+]
+const SECTOR_RAIN_POOL := {"name": "South Beach rain pool", "pos": Vector2(8250, 14650), "sips": 4}
 const SECTOR_SPAWN_SPREAD := 220.0  # world units around it
 const SECTOR_SPAWN_APART := 60.0    # and this far from each other where there is room
 const SECTOR_WEST_FISH := Vector2(5130, 9500)   # the West Bay fishing spot, moved to a bank inside the line
@@ -623,10 +634,13 @@ const LAKE_REACH := 45.0            # world units from the lake's edge
 const SECTOR_BAGS := {"Bag 5": "fishing_rod", "Bag 6": "can", "Bag 7": "rope", "Bag 8": "bottle"}
 # places to find: nothing announces them
 const SECTOR_LANDMARKS := {"whale_bones": Vector2(3150, 14300), "lone_tree": Vector2(8250, 10950), "old_camp": Vector2(7300, 12900)}
-# no building here (fighting is fine): the start beach, and one water spot and one food spot by it
-const NO_BUILD_BEACH := 700.0       # world units around the start
+# no building here (fighting is fine): every start, and the water and food spots nobody may wall off
+const NO_BUILD_START := 700.0       # world units around a start
 const NO_BUILD_SPOT := 220.0
-const SECTOR_OPEN_SPOTS := ["Crash Beach rain pool", "Crash Beach"]   # the rain pool and the coconut palm
+const SECTOR_OPEN_SPOTS := [        # by stock key, so a place that shares a name with another kind isn't caught
+	"water:Crash Beach rain pool", "water:South Beach rain pool", "water:Grove spring", "water:Ford 1",
+	"coconut:Crash Beach", "coconut:Southwest hook", "fish:West river mouth", "fish:Central Lake", "berries:Big Berry Meadow",
+]
 # smoke of a burning campfire that is off your screen, shown at the screen's edge
 const SMOKE_RANGE := 14000.0        # world units: it fades out to nothing at this distance
 const SMOKE_ALPHA := 0.75

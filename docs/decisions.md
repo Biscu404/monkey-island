@@ -113,3 +113,8 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Decided: C while holding food or water saves them. They stand with 15 health and at least 15 in both bars. Eating their own does the same.
 - Decided: C while down calls for help (the "help" noise, 2,000, every 5 s at most), with no name and a raised hand.
 - Claude's call, to check in play: a collapsed survivor can't be tied up, since a rope would stand them up without food.
+
+## Start points and hidden recipes (2026-12-24)
+- Decided: sector 1 has seven start points, four by the sea and three inland. First starts are spread out by default; the host can choose all together.
+- Decided: after a death you start somewhere else, at least 12,000 units from your body.
+- Decided: a new survivor knows no recipes. Picking up a part reveals what uses it, with the full list of parts.

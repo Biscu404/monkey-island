@@ -777,6 +777,8 @@ func _new_world() -> Dictionary:
 		"chips": {},          # trees part cut, and trees on their way down (felling.gd)
 		"falls": [],
 		"prices": "A",        # which set of building costs (T.PRICES_B)
+		"together": false,    # sector 1: every first survivor on Crash Beach (the host's choice)
+		"died_at": {},        # name -> where they died, until their next survivor starts
 		"ap_on": T.AP_DEFAULT_ON,
 		"ap_hours": T.AP_REFILL_HOURS,
 		"ap_clock": 0.0,      # seconds counted towards the next refill
@@ -808,6 +810,12 @@ func _fresh_island() -> void:
 		S["prize_made"] = true
 	_fill_new_spots()
 	Animals.init_homes(self)
+	if S.get("weapons_seeded", false) and not S.get("starts_seeded", false):   # an island from before the other starts
+		for th in map.things:
+			if th.get("extra_start", false):
+				S.ground.append({"id": S.next_id, "pos": map.near_walkable(th.pos), "item": {"type": th.def.item, "born": 0.0}})
+				S.next_id += 1
+	S["starts_seeded"] = true
 	if not S.get("weapons_seeded", false):   # new island, or an old one that never had weapons
 		for th in map.things:
 			if th.def.look == "item":
@@ -816,6 +824,7 @@ func _fresh_island() -> void:
 		S["weapons_seeded"] = true
 	if not ap_choice.is_empty():
 		set_ap(ap_choice.on, ap_choice.hours)
+		S.together = ap_choice.get("together", false)
 	map.decor.cut = S.cut
 	map.decor.big = S.big
 	# an island saved before small trees existed may have a base where one now grows: that one starts as a stump
@@ -876,7 +885,7 @@ func _load_save() -> void:
 		points = S.get("points", {})
 		S.erase("points")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "together", "died_at"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		S["chips"] = {}   # unfinished cuts don't outlive a restart
@@ -982,18 +991,20 @@ func _join_player(peer: int, want: String, key := "") -> String:
 		_combat_init(p)
 		_tell_all("%s woke up." % nm)
 	else:
-		S.players[nm] = _new_survivor(nm, _spawn_pos(), peer)
+		var first: bool = not (S.legacy.has(nm) or S.died_at.has(nm))
+		var start := _pick_start(nm)
+		S.players[nm] = _new_survivor(nm, _spawn_pos(start), peer)
 		var np: Dictionary = S.players[nm]
+		np["start"] = start
+		S.died_at.erase(nm)
 		var book: Dictionary = S.get("notebooks", {}).get(nm, {})
 		if not book.is_empty():
 			np.known = book.known
 			np.made = book.made
-		if S.legacy.has(nm):   # a respawn: random beach, a quarter of the old skills
+		if S.legacy.has(nm):   # a quarter of the old skills
 			np.xp = S.legacy[nm]
 			S.legacy.erase(nm)
-			_tell_all("%s washed up on a beach." % nm)
-		else:
-			_tell_all("%s crawled out of the wreck." % nm)
+		_tell_all(("%s survived the crash." if first else "%s turned up on the island.") % nm)   # never where
 	peer_names[peer] = nm
 	return nm
 
@@ -1014,9 +1025,41 @@ func _new_survivor(nm: String, at: Vector2, peer: int) -> Dictionary:
 	return p
 
 
-## A random beach spawn, with a little spread so two arrivals don't stand on each other.
-func _spawn_pos() -> Vector2:
-	var base: Vector2 = map.spawns.pick_random()
+## Which spawn a new survivor called `nm` gets. After a death: one away from the body. A first survivor on an island
+## with its starts apart (sector 1): where the fewest awake survivors started, or Crash Beach if the host said so.
+func _pick_start(nm: String) -> int:
+	if S.died_at.has(nm):
+		return _start_away_from(S.died_at[nm])
+	if S.legacy.has(nm) or not map.D.has("starts_apart"):
+		return randi() % map.spawns.size()
+	if S.together:
+		return 0
+	var count: Array = []
+	count.resize(map.spawns.size())
+	count.fill(0)
+	for p in S.players.values():
+		var at: int = p.get("start", -1)   # survivors from before the starts aren't counted
+		if not p.asleep and at >= 0 and at < count.size():
+			count[at] += 1
+	var least: int = count.min()
+	return range(count.size()).filter(func(i): return count[i] == least).pick_random()
+
+
+## A random spawn at least RESPAWN_FROM_BODY from `body`, or the farthest one there is.
+func _start_away_from(body: Vector2) -> int:
+	var far := range(map.spawns.size()).filter(func(i): return map.spawns[i].distance_to(body) >= T.RESPAWN_FROM_BODY)
+	if not far.is_empty():
+		return far.pick_random()
+	var best := 0
+	for i in map.spawns.size():
+		if map.spawns[i].distance_to(body) > map.spawns[best].distance_to(body):
+			best = i
+	return best
+
+
+## Spawn `start`, with a little spread so two arrivals don't stand on each other.
+func _spawn_pos(start: int) -> Vector2:
+	var base: Vector2 = map.spawns[start]
 	var spread: float = map.D.get("spawn_spread", 120.0)
 	var at := base
 	for n in 30:
@@ -1605,6 +1648,7 @@ func _die(p: Dictionary, cause: String) -> void:
 		if v > 0:
 			kept[id] = v
 	S.legacy[p.name] = kept
+	S.died_at[p.name] = p.pos
 	if T.KEEP_NOTEBOOK:
 		if not S.has("notebooks"):
 			S["notebooks"] = {}

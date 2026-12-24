@@ -28,7 +28,7 @@ static func places(map) -> Array:
 	for th in map.usable:
 		add.call("%s (%s)" % [th.get("name", th.use), String(th.use)], th.stand)
 	for i in map.spawns.size():
-		add.call("Beach %d" % (i + 1), map.spawns[i])
+		add.call("Start %d" % (i + 1), map.spawns[i])
 	for a in map.area_points:
 		add.call(a.name, a.pos)
 	for a in map.areas:
@@ -369,6 +369,7 @@ static func _reset(w) -> void:
 	w.S.ap_on = old.ap_on
 	w.S.ap_hours = old.ap_hours
 	w.S.prices = old.get("prices", "A")
+	w.S.together = old.get("together", false)
 	w.peer_names.clear()
 	w.points.clear()
 	w.points_sent.clear()

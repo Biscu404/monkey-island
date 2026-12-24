@@ -212,7 +212,8 @@ func _world() -> void:
 	for island in [w.map, World.IslandMap.get_map("big")]:
 		var spots: Array = island.decor.spawn_flint()
 		var found: int = spots.filter(func(p): return island.decor.mats_in(Rect2(p - Vector2.ONE, Vector2.ONE * 2.0)).any(func(m): return m[1] == "flint")).size()
-		check(spots.size() == island.spawns.size() * T.SPAWN_FLINT and found >= spots.size() * 3 / 4, "%s: flint on the beach nearest every spawn (%d of %d)" % [island.id, found, spots.size()])
+		var beaches: int = island.spawns.filter(func(s): return island.decor._beach_near(s) != Vector2.INF).size()   # inland starts have no sand near
+		check(beaches > 0 and spots.size() == beaches * T.SPAWN_FLINT and found >= spots.size() * 3 / 4, "%s: flint on the beach nearest every spawn that has one (%d of %d)" % [island.id, found, spots.size()])
 	var big = World.IslandMap.get_map("big")
 	var flint := 0
 	var stone := 0

@@ -8,7 +8,7 @@ Written 2026-12-24 from the code of the combined test version (the branch of [PR
 - **Crafting table:** planks, rope and the stone axe are made only here, through the menu (**E** at the table).
 - Nothing is made straight in the hands, and items are never dragged onto each other.
 - **X** removes your unfinished blueprint: the parts drop and the points come back. A blueprint nobody ever put anything into vanishes after 1 game day.
-- **What the wheel shows:** a new survivor sees fibre, flint axe and fishing rod. The rest appears once you have held one of its parts.
+- **What the wheel shows:** a new survivor sees nothing: every place is a "?" and the paper label says to pick something up. A recipe appears once you have held one of its parts, with its full list of parts. Recipes are lost on death. Admin "free" mode shows everything.
 
 ## Materials on the island
 

@@ -326,8 +326,8 @@ func _fill_places() -> void:
 		world.toggle_map())
 	if world.map.spawns.size() > 1:
 		var beach := _row(places_box)
-		_button(beach, "Previous beach (Shift+J)", world.jump_beach.bind(-1))
-		_button(beach, "Next beach (J)", world.jump_beach.bind(1))
+		_button(beach, "Previous start (Shift+J)", world.jump_beach.bind(-1))
+		_button(beach, "Next start (J)", world.jump_beach.bind(1))
 	for place in Debug.places(world.map):
 		_button(places_box, place.name, world.go_to.bind(place.pos))
 

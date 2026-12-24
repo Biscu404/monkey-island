@@ -164,9 +164,19 @@ func _discovery() -> void:
 	var seen := func() -> Array: return Craft.all_ids().filter(func(id): return Craft.discovered(w, ann, id))
 	var first: Array = seen.call()
 	first.sort()
-	var starters: Array = T.STARTERS.duplicate()
-	starters.sort()
-	check(first == starters, "a new survivor sees only fibre, the flint axe and the fishing rod (%s)" % str(first))
+	check(first.is_empty(), "a new survivor has discovered nothing (%s)" % str(first))
+	ann.slots = [_item("branch"), null]
+	Craft.notice(w, ann)
+	var with_branch: Array = seen.call()
+	var uses_branch: Array = Craft.all_ids().filter(func(id): return Craft.variants(id).any(func(v): return Craft.parts(w, v).has("branch")))
+	with_branch.sort()
+	uses_branch.sort()
+	check(not with_branch.is_empty() and with_branch == uses_branch, "one branch shows what uses a branch and nothing else (%s)" % str(with_branch))
+	w._die(ann, "test")
+	w.respawn_at.clear()
+	w._join_player(1, "Ann")
+	ann = w.S.players["Ann"]
+	check(seen.call().is_empty(), "the next survivor knows nothing again")
 	ann.slots = [_item("log"), null]
 	Craft.notice(w, ann)
 	check(Craft.discovered(w, ann, "plank") and Craft.discovered(w, ann, "crafting_table") and Craft.discovered(w, ann, "log_wall"), "one part held is enough to see it")
@@ -293,6 +303,7 @@ func _wheel() -> void:
 	w.wheel_group = 0
 	_key(KEY_B)
 	check(w.wheel_open, "B opens the wheel")
+	ann.known = {"flint": true}   # the flint axe shows once one of its parts has been held
 	var l := Wheel.layout(size, 0)
 	_click(l.items[T.WHEEL[0].ids.find("pen_charcoal")].at)
 	check(w.wheel_open and w.build_mode == "", "a '?' can't be picked")
