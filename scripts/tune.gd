@@ -115,7 +115,7 @@ const ITEM_USE := {
 	"pen_charcoal": "Draws on your map (M) and on signs.",
 	"branch": "Building and fire wood. A weapon. Start of most tools.", "stone": "Campfire and stone axe. A weapon.",
 	"palm_leaf": "Stashes, leaf walls and fibre.", "vine": "Leaf walls and fibre.", "moss": "Leaf walls.",
-	"dry_grass": "Campfires, torches, tinder.", "flint": "The flint axe. Sharpens a branch into a pen.", "log": "Planks (on the crafting table), log walls.",
+	"dry_grass": "Torches and tinder.", "flint": "The flint axe. Sharpens a branch into a pen.", "log": "Planks (on the crafting table), log walls.",
 	"resin": "Chests, torches. Lets a log wall burn.", "fibre": "Tools, the crafting table. Rope, on the table.",
 	"rope": "Stone axe, walls, alarms, bridges. Ties up the knocked down.", "plank": "Chests and plank tiles.",
 	"stone_axe": "The higher axe, made at the crafting table: fells small trees fast.", "flint_axe": "A simple axe: fells small trees.",
@@ -238,7 +238,7 @@ const BRIDGE_NOISE_RANGE := 1200.0
 # wall = blocks walking and snaps into lines. stash = holds things (that many slots), one per survivor.
 # break = seconds to break by hand.
 const BUILDS := {
-	"campfire": {"label": "Campfire", "use": "Light and cooking.", "points": 2, "cost": {"branch": 2, "stone": 2, "dry_grass": 1}, "gap": 44.0, "breakable": true},
+	"campfire": {"label": "Campfire", "use": "Light and cooking.", "points": 2, "cost": {"branch": 2, "stone": 2}, "gap": 44.0, "breakable": true},
 	"leaf_stash": {"label": "Leaf stash", "use": "Keeps a few things. One each.", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false, "stash": LEAF_STASH_SLOTS},
 	"leaf_wall": {"label": "Leaf wall", "use": "A weak wall.", "points": 1, "cost": {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1}, "gap": 16.0, "breakable": true, "wall": true},
 	"crafting_table": {"label": "Crafting table", "use": "Press E: planks and rope.", "points": 2, "cost": {"log": 2, "fibre": 1}, "gap": 44.0, "breakable": true},

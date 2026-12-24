@@ -32,6 +32,7 @@ func run(selftest) -> void:
 	_rule()
 	_discovery()
 	_blueprints()
+	_no_doubles()
 	_calling_off()
 	_wheel()
 	_table()
@@ -237,6 +238,25 @@ func _blueprints() -> void:
 	w.S.prices = "A"
 
 
+## One of each material: a blueprint full of one thing turns a second one away, and two of a kind make nothing.
+func _no_doubles() -> void:
+	var bad: Array = []
+	for id in Craft.all_ids():
+		if Craft.place_of(id) != "ground" or T.BUILDS.has(id):
+			continue
+		var cost := Craft.parts(w, id)
+		for k in cost:
+			var b := {"kind": id, "done": false, "cost": cost.duplicate(), "need": cost.duplicate()}
+			b.need[k] = 0
+			if Craft.fits(w, b, k) != "":
+				bad.append("%s takes %s twice" % [id, k])
+	check(bad.is_empty(), "no recipe takes one material in place of another (%s)" % str(bad))
+	_reset()
+	var fibre := _place("fibre")
+	_add("vine")
+	check(fibre.need == {"vine": 0, "palm_leaf": 1} and _add("vine") != "add" and w.S.builds.has(fibre), "a second vine does not make fibre")
+
+
 func _calling_off() -> void:
 	_reset()
 	var b := _place("torch")
@@ -392,6 +412,18 @@ func _old_saves() -> void:
 	w.S = {}
 	w._load_or_new()
 	check(w.S.builds.is_empty() and _ground_count("branch") == 1 and _ground_count("flint") == 0 and w.points["Ann"] == 35, "a batch blueprint gives back only what was put in, and its points")
+	# a campfire from when it took dry grass, and a fibre that took two vines
+	_reset()
+	var fire := {"id": 970, "kind": "campfire", "pos": ann.pos, "owner": "Ann", "cost": {"branch": 2, "stone": 2, "dry_grass": 1}, "need": {"branch": 0, "stone": 1, "dry_grass": 0}, "paid": 0, "placed": w.S.time, "done": false, "fuel": 0.0, "out": false}
+	var twice := {"id": 971, "kind": "fibre", "pos": ann.pos + Vector2(60, 0), "owner": "Ann", "cost": {"vine": 1, "palm_leaf": 1}, "need": {"vine": -1, "palm_leaf": 1}, "parts": [_item("vine"), _item("vine")], "paid": 0, "placed": w.S.time, "done": false, "fuel": 0.0, "out": false}
+	w.S.builds.append_array([fire, twice])
+	w._save()
+	w.S = {}
+	w._load_or_new()
+	fire = w._find_by_id(w.S.builds, 970)
+	twice = w._find_by_id(w.S.builds, 971)
+	check(fire.need == {"branch": 0, "stone": 1} and not fire.done and _ground_count("dry_grass") == 1, "an old campfire gives the grass back and waits for its stone")
+	check(twice.need == {"vine": 0, "palm_leaf": 1} and twice.parts.size() == 1 and _ground_count("vine") == 1, "a doubled vine comes back")
 
 
 # --- from nothing, in sector 1 ------------------------------------------------------
