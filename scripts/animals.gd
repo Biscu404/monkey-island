@@ -1,57 +1,71 @@
 extends RefCounted
-## Wild animals (chickens and crabs), bait, the snare and the guard crab. The host decides everything; clients only
-## draw what they are sent and ask. Numbers are in tune.gd. The boar, parrot and monkey come in later parts.
+## Wild animals (chickens, crabs and parrots), bait, the snare and the guard crab. The host decides everything;
+## clients only draw what they are sent and ask. Numbers are in tune.gd. The boar and monkey come later.
 ##
 ## Animals live in "homes" (map.animal_homes). A home is simulated only while an awake player is near, and its
 ## state is kept in S.homes, which is never put in the 20 Hz snapshot: each player is sent just the animals
-## close to them (see view).
+## close to them (see view). Animals are outside the food supply: a home is full again by time alone.
 
 const T = preload("res://scripts/tune.gd")
 const Traps = preload("res://scripts/traps.gd")
 
-const SHEETS := {"chicken": preload("res://art/animals/chicken.png"), "crab": preload("res://art/animals/crab.png")}
-const META := {"chicken": preload("res://art/animals/chicken.json"), "crab": preload("res://art/animals/crab.json")}
-const KINDS := ["chicken", "crab"]
-const STATES := ["rest", "walk", "flee", "hide", "sleep", "eat", "pinch"]
+const SHEETS := {"chicken": preload("res://art/animals/chicken.png"), "crab": preload("res://art/animals/crab.png"), "parrot_red": preload("res://art/animals/parrot_red.png"), "parrot_blue": preload("res://art/animals/parrot_blue.png")}
+const META := {"chicken": preload("res://art/animals/chicken.json"), "crab": preload("res://art/animals/crab.json"), "parrot_red": preload("res://art/animals/parrot_red.json"), "parrot_blue": preload("res://art/animals/parrot_blue.json")}
+const KINDS := ["chicken", "crab", "parrot_red", "parrot_blue"]
+const STATES := ["rest", "walk", "flee", "hide", "sleep", "eat", "pinch", "talk", "fly"]
 const UNIT := 4.0 / 3.0   # world units per sheet pixel
 
 
 # --- homes ----------------------------------------------------------------------
 
-## Every home on this island gets its state: new islands, and islands saved before there were animals.
+## Every home on this island gets its state: new islands, and islands saved before these animals or numbers.
 static func init_homes(w) -> void:
 	if not w.S.has("homes"):
 		w.S["homes"] = {}
 	for h in w.map.animal_homes:
 		if not w.S.homes.has(h.key):
-			w.S.homes[h.key] = _new_home(w, h.kind, h.pos, h.max)
+			w.S.homes[h.key] = {"kind": h.kind, "pos": h.pos, "max": h.max, "a": []}
+		var home: Dictionary = w.S.homes[h.key]
+		home["max"] = h.max
+		while home.a.size() < h.max:
+			home.a.append(_new_animal(w, home))
 	for key in w.S.homes:
 		w.S.homes[key]["awake"] = false
 
 
-static func _new_home(w, kind: String, pos: Vector2, most: int) -> Dictionary:
-	var home := {"kind": kind, "pos": pos, "max": most, "awake": false, "a": []}
-	if kind == "chicken":
-		for i in most:
-			home.a.append(_new_animal(w, home))
-	return home
+static func is_parrot(kind: String) -> bool:
+	return kind.begins_with("parrot")
 
 
 static func _new_animal(w, home: Dictionary) -> Dictionary:
 	var at: Vector2 = w.map.near_walkable(home.pos + Vector2.from_angle(randf() * TAU) * randf() * 60.0, 10.0)
+	if is_parrot(home.kind):
+		at = _perch(w, home, home.a.size())
 	var a := {"id": w.S.next_id, "pos": at, "st": "rest", "t": randf() * 2.0, "face": 1.0 if randf() < 0.5 else -1.0, "to": at, "back": 0.0}
 	w.S.next_id += 1
 	return a
 
 
+## Where the `n`th parrot of a home sits: a seat in the home's tree.
+static func _perch(w, home: Dictionary, n: int) -> Vector2:
+	if not home.has("tree"):   # the whole home shares one tree: the nearest one there is
+		home["tree"] = _tree_for(w, home.pos)
+		home.pos = home.tree
+	return home.tree + T.PARROT_SEATS[n % T.PARROT_SEATS.size()]
+
+
+## The tree or palm nearest `at`, or `at` itself where there is none.
+static func _tree_for(w, at: Vector2) -> Vector2:
+	var trees: Array = w.map.decor.young_near(at, T.PARROT_TREE_RANGE).map(func(tr): return tr[0])
+	for th in w.map.usable:
+		if th.use == "palm" and th.pos.distance_to(at) < T.PARROT_TREE_RANGE:
+			trees.append(th.pos)
+	trees.sort_custom(func(a, b): return at.distance_squared_to(a) < at.distance_squared_to(b))
+	return trees[0] if not trees.is_empty() else at
+
+
 static func alive(w, a: Dictionary) -> bool:
 	return float(a.back) <= w.S.time
-
-
-## The living chickens of a home that have meat on them, at most as many as the home's share of the food.
-static func _fat(w, key: String, home: Dictionary) -> Array:
-	var living: Array = home.a.filter(func(a): return alive(w, a))
-	return living.slice(0, w.stock_left(key))
 
 
 static func night(w) -> bool:
@@ -83,29 +97,31 @@ static func notice_range(p: Dictionary) -> float:
 
 ## `dt` real seconds (0 while paused), `gdt` world seconds.
 static func tick(w, dt: float, gdt: float) -> void:
+	var people := _people(w)
 	for key in w.S.homes:
 		var home: Dictionary = w.S.homes[key]
 		var near := _nearest_awake(w, home.pos)
 		if not home.awake and near <= T.HOME_WAKE:
 			home.awake = true
-			_wake(w, key, home)
+			_wake(w, home)
 		elif home.awake and near > T.HOME_SLEEP:
 			home.awake = false
 		if home.awake and dt > 0.0:
 			home.acc = float(home.get("acc", 0.0)) + dt
 			if home.acc >= T.ANIMAL_STEP - 0.001:   # they think as often as they are sent, not every step
-				_tick_home(w, key, home, home.acc)
+				_tick_home(w, home, people, home.acc)
 				home.acc = 0.0
 	_tick_snares(w, gdt)
 	_tick_guards(w, gdt)
 
 
-## What happened while nobody was near: dead chickens whose time is up are back. Nothing in between is simulated.
-static func _wake(w, key: String, home: Dictionary) -> void:
+## What happened while nobody was near: animals whose time is up are back, and feathers have fallen.
+static func _wake(w, home: Dictionary) -> void:
 	for a in home.a:
 		if a.back > 0.0 and alive(w, a):
 			_respawn(w, home, a)
-	_count_crabs(w, key, home, true)
+	if is_parrot(home.kind):
+		_feathers(w, home)
 
 
 static func _respawn(w, home: Dictionary, a: Dictionary) -> void:
@@ -113,37 +129,32 @@ static func _respawn(w, home: Dictionary, a: Dictionary) -> void:
 	w.S.next_id -= 1   # it keeps its own number
 	fresh.id = a.id
 	a.merge(fresh, true)
+	if home.kind == "crab":   # one that comes back in front of you creeps out of hiding
+		a.st = "hide"
+		a.t = T.CRAB_HIDE_SECS
 
 
-## A crab is food: there are as many at the rocks as the home has portions, up to its size.
-static func _count_crabs(w, key: String, home: Dictionary, waking := false) -> void:
-	if home.kind != "crab" or not w.map.stocks.has(key):
-		return
-	var want: int = mini(int(home.max), w.stock_left(key))
-	while home.a.size() > want:
-		home.a.pop_back()
-	while home.a.size() < want:
-		var a := _new_animal(w, home)
-		if not waking:   # one that comes back in front of you creeps out of hiding
-			a.st = "hide"
-			a.t = T.CRAB_HIDE_SECS
-		home.a.append(a)
-
-
-static func _tick_home(w, key: String, home: Dictionary, dt: float) -> void:
-	_count_crabs(w, key, home)
-	var people := _people(w)
+static func _tick_home(w, home: Dictionary, people: Array, dt: float) -> void:
 	for a in home.a:
+		if a.back > 0.0 and alive(w, a):
+			_respawn(w, home, a)
+	if is_parrot(home.kind):
+		_parrots(w, home, people, dt)
+		return
+	# the food lying about that this home could come for, looked up once for all its animals
+	var leash := T.CHICKEN_LEASH if home.kind == "chicken" else T.CRAB_LEASH
+	var eats: Array = T.BAIT[home.kind]
+	var food: Array = w.S.ground.filter(func(g): return eats.has(g.item.type) and g.pos.distance_to(home.pos) < leash)
+	for a in home.a:
+		if not alive(w, a):
+			continue
 		if home.kind == "chicken":
-			if a.back > 0.0 and alive(w, a):
-				_respawn(w, home, a)
-			if alive(w, a):
-				_chicken(w, home, a, people, dt)
+			_chicken(w, home, a, people, food, dt)
 		else:
-			_crab(w, home, a, people, dt)
+			_crab(w, home, a, people, food, dt)
 
 
-static func _chicken(w, home: Dictionary, a: Dictionary, people: Array, dt: float) -> void:
+static func _chicken(w, home: Dictionary, a: Dictionary, people: Array, food: Array, dt: float) -> void:
 	if night(w):
 		a.st = "sleep"
 		return
@@ -175,8 +186,8 @@ static func _chicken(w, home: Dictionary, a: Dictionary, people: Array, dt: floa
 		if a.t <= 0.0:
 			_eat(w, a)
 		return
-	var bait := _bait(w, "chicken", a.pos)
-	if not bait.is_empty() and bait.pos.distance_to(home.pos) < T.CHICKEN_LEASH:
+	var bait := _bait(food, a.pos)
+	if not bait.is_empty():
 		if a.pos.distance_to(bait.pos) > 9.0:
 			a.st = "walk"
 			_step(w, a, (bait.pos - a.pos).normalized(), T.CHICKEN_WALK * dt)
@@ -188,7 +199,7 @@ static func _chicken(w, home: Dictionary, a: Dictionary, people: Array, dt: floa
 	_wander(w, home, a, T.CHICKEN_WALK, T.CHICKEN_ROAM, dt)
 
 
-static func _crab(w, home: Dictionary, a: Dictionary, people: Array, dt: float) -> void:
+static func _crab(w, home: Dictionary, a: Dictionary, people: Array, food: Array, dt: float) -> void:
 	var scared := false
 	var wary := false
 	var caught := false
@@ -220,8 +231,8 @@ static func _crab(w, home: Dictionary, a: Dictionary, people: Array, dt: float) 
 		if a.t <= 0.0:
 			_eat(w, a)
 		return
-	var bait := _bait(w, "crab", a.pos)
-	if not bait.is_empty() and bait.pos.distance_to(home.pos) < T.CRAB_LEASH:
+	var bait := _bait(food, a.pos)
+	if not bait.is_empty():
 		if a.pos.distance_to(bait.pos) > 9.0:
 			a.st = "walk"
 			_step(w, a, (bait.pos - a.pos).normalized(), T.CRAB_WALK * dt)
@@ -268,16 +279,14 @@ static func _step(w, a: Dictionary, dir: Vector2, dist: float) -> void:
 		Traps.walked(w, was, a.pos)   # animals set off rattle alarms
 
 
-static func _bait(w, kind: String, at: Vector2) -> Dictionary:
+static func _bait(food: Array, at: Vector2) -> Dictionary:
 	var best := {}
 	var bd: float = T.BAIT_RANGE
-	var eats: Array = T.BAIT[kind]
-	for g in w.S.ground:
-		if eats.has(g.item.type):
-			var d: float = at.distance_to(g.pos)
-			if d < bd:
-				bd = d
-				best = g
+	for g in food:
+		var d: float = at.distance_to(g.pos)
+		if d < bd:
+			bd = d
+			best = g
 	return best
 
 
@@ -290,35 +299,133 @@ static func _eat(w, a: Dictionary) -> void:
 	a.t = randf_range(1.0, 3.0)
 
 
+# --- parrots ---------------------------------------------------------------------
+
+## A home's parrots act together: they fly up screeching when somebody walks in, say what they overheard, and
+## drop a feather now and then. home.up = seconds still in the air, home.rest = before they can be startled again.
+static func _parrots(w, home: Dictionary, people: Array, dt: float) -> void:
+	_feathers(w, home)
+	home["rest"] = maxf(0.0, float(home.get("rest", 0.0)) - dt)
+	home["up"] = maxf(0.0, float(home.get("up", 0.0)) - dt)
+	home["talking"] = maxf(0.0, float(home.get("talking", 0.0)) - dt)
+	if home.rest <= 0.0:
+		for p in people:
+			if notice_range(p) == T.NOTICE_WALK and home.pos.distance_to(p.pos) < T.PARROT_FLUSH:
+				flush(w, home)
+				break
+	var n := 0
+	for a in home.a:
+		if not alive(w, a):
+			continue
+		var perch: Vector2 = a.to
+		if home.up > 0.0:
+			var turn: float = (T.PARROT_UP_SECS - home.up) * 2.6 + n * TAU / 3.0
+			var next: Vector2 = perch + Vector2.from_angle(turn) * T.PARROT_CIRCLE * Vector2(1.0, 0.45)
+			a.face = 1.0 if next.x >= a.pos.x else -1.0
+			a.pos = next
+			a.st = "fly"
+		else:
+			a.pos = perch
+			a.st = "talk" if home.talking > 0.0 and n == 0 else "rest"
+		n += 1
+	_gossip(w, home, people)
+
+
+static func flush(w, home: Dictionary) -> void:
+	home["up"] = T.PARROT_UP_SECS
+	home["rest"] = T.PARROT_REST_SECS
+	home["talking"] = 0.0
+	w.noise("screech", home.pos)
+
+
+static func feather_of(kind: String) -> String:
+	return "feather_red" if kind == "parrot_red" else "feather_blue"
+
+
+## One feather every half game day, however long nobody was there, at most two waiting.
+static func _feathers(w, home: Dictionary) -> void:
+	var step: float = T.DAY * T.PARROT_FEATHER_DAYS
+	if not home.has("feather_at"):
+		home["feather_at"] = w.S.time + step
+	if w.S.time < home.feather_at:
+		return
+	var due := int((w.S.time - home.feather_at) / step) + 1
+	home.feather_at += due * step
+	var kind := feather_of(home.kind)
+	var waiting: int = w.S.ground.filter(func(g): return g.item.type == kind and g.pos.distance_to(home.pos) < 90.0).size()
+	for i in mini(due, T.PARROT_FEATHERS_WAITING - waiting):
+		w._drop_at(w.map.near_walkable(home.pos + Vector2.from_angle(randf() * TAU) * randf() * 40.0, 8.0), w._new_item(kind))
+
+
+## Somebody said `msg`: a parrot close enough keeps part of it, 2 to 6 words in a row, never a name.
+static func heard(w, p: Dictionary, msg: String) -> void:
+	var names: Array = w.S.players.keys().map(func(n): return str(n).to_lower())
+	for key in w.S.homes:
+		var home: Dictionary = w.S.homes[key]
+		if not is_parrot(home.kind) or p.pos.distance_to(home.pos) > T.PARROT_EAR:
+			continue
+		var words: Array = Array(msg.split(" ", false)).filter(func(word): return not names.any(func(n): return word.to_lower().contains(n)))
+		if words.size() < 2:
+			continue
+		var n := randi_range(2, mini(6, words.size()))
+		var from := randi_range(0, words.size() - n)
+		home["heard"] = {"text": " ".join(words.slice(from, from + n)), "by": p.name, "at": w.S.time}
+
+
+## The next survivor who is not the one it heard gets to hear it, once. Forgotten after a game day.
+static func _gossip(w, home: Dictionary, people: Array) -> void:
+	var said: Dictionary = home.get("heard", {})
+	if said.is_empty():
+		return
+	if w.S.time - said.at > T.DAY * T.PARROT_MEMORY_DAYS:
+		home.erase("heard")
+		return
+	if home.up > 0.0:
+		return
+	for p in people:
+		if p.name != said.by and not p.get("dummy", false) and home.pos.distance_to(p.pos) < T.PARROT_EAR:
+			w._tell(p, "A parrot says: \"%s\"" % said.text)
+			home["talking"] = T.PARROT_TALK_SECS
+			home.erase("heard")
+			return
+
+
+static func forget(w) -> void:
+	for key in w.S.homes:
+		w.S.homes[key].erase("heard")
+
+
 # --- hunting ---------------------------------------------------------------------
 
-## A swing of `reach` and `arc` from `p`: a chicken in it dies. True if anything was hit.
+## A swing of `reach` and `arc` from `p`: a chicken in it dies, parrots fly off. True if anything was hit.
 static func strike(w, p: Dictionary, reach: float, arc: float) -> bool:
 	var hit := false
 	for key in w.S.homes:
 		var home: Dictionary = w.S.homes[key]
-		if home.kind != "chicken" or not home.awake:
+		if home.kind == "crab" or not home.awake:
 			continue
 		for a in home.a:
-			if not alive(w, a) or a.st == "sleep":
+			if not alive(w, a) or a.st == "sleep" or a.st == "fly":
 				continue
 			var v: Vector2 = a.pos - p.pos
 			var d := v.length()
 			if d > reach + T.ANIMAL_BODY or (d > 8.0 and absf(p.aim.angle_to(v)) > deg_to_rad(arc) * 0.5):
 				continue
+			if is_parrot(home.kind):
+				flush(w, home)
+				hit = true
+				continue
 			w._fx("cluck", a.pos)
-			_drop_chicken(w, key, a.pos, _fat(w, key, home).has(a))
+			_drop_chicken(w, a.pos)
 			a.back = w.S.time + T.CHICKEN_BACK_DAYS * T.DAY
 			hit = true
 	return hit
 
 
-static func _drop_chicken(w, key: String, at: Vector2, meat: bool) -> void:
+static func _drop_chicken(w, at: Vector2) -> void:
 	for n in T.CHICKEN_FEATHERS:
 		w._drop_at(at, w._new_item("feather_white"))
-	if meat and w.map.stocks.has(key) and w.stock_left(key) > 0:
-		w._take_stock(key)
-		w._drop_at(at, w._new_item("meat"))
+	w._drop_at(at, w._new_item("meat"))
 
 
 ## The nearest crab `pos` could reach, not hiding: {home, a} on the host. `only` = that one crab or none.
@@ -331,7 +438,7 @@ static func crab_near(w, pos: Vector2, only := -1) -> Dictionary:
 			if home.kind != "crab" or not home.awake:
 				continue
 			for a in home.a:
-				if a.st != "hide" and (only < 0 or a.id == only) and pos.distance_to(a.pos) < bd:
+				if alive(w, a) and a.st != "hide" and (only < 0 or a.id == only) and pos.distance_to(a.pos) < bd:
 					bd = pos.distance_to(a.pos)
 					best = {"key": key, "home": home, "a": a, "id": a.id, "pos": a.pos, "face": a.face}
 	else:
@@ -384,9 +491,7 @@ static func finish_catch(w, p: Dictionary, id: int) -> bool:
 		return false
 	p.slots[slot] = w._new_item("crab")
 	p.sel = slot
-	c.home.a.erase(c.a)
-	if w.map.stocks.has(c.key):
-		w._take_stock(c.key)
+	c.a.back = w.S.time + T.CRAB_BACK_DAYS * T.DAY
 	w._tell(p, "Caught a crab!")
 	return true
 
@@ -433,8 +538,7 @@ static func finish_snare(w, p: Dictionary, act: String, id: int) -> bool:
 ## The chicken caught in it falls out as feathers, and meat if there was any.
 static func empty_snare(w, b: Dictionary) -> void:
 	if b.get("prey", false):
-		var key: String = b.get("from", "")
-		_drop_chicken(w, key, b.pos, b.get("meat", false))
+		_drop_chicken(w, b.pos)
 		b.prey = false
 
 
@@ -469,10 +573,8 @@ static func _tick_snares(w, gdt: float) -> void:
 		if living.is_empty():
 			continue
 		var a: Dictionary = living[0]
-		b["meat"] = _fat(w, key, home).has(a)
 		a.back = w.S.time + T.CHICKEN_BACK_DAYS * T.DAY
 		b.prey = true
-		b["from"] = key
 		b.armed = false
 		b.bait = false
 		b.wait = 0.0
@@ -621,17 +723,16 @@ static func view(w, at: Vector2) -> Array:
 		var home: Dictionary = w.S.homes[key]
 		if not home.awake or at.distance_to(home.pos) > T.HOME_WAKE:
 			continue
-		var fat: Array = _fat(w, key, home) if home.kind == "chicken" else []
 		var kind := KINDS.find(home.kind)
 		for a in home.a:
-			if home.kind == "chicken" and not alive(w, a):
+			if not alive(w, a):
 				continue
-			out.append([kind, a.id, a.pos.x, a.pos.y, STATES.find(a.st), int(a.face), int(home.kind == "chicken" and not fat.has(a))])
+			out.append([kind, a.id, a.pos.x, a.pos.y, STATES.find(a.st), int(a.face)])
 	return out
 
 
 static func unpack(list: Array) -> Array:
-	return list.map(func(e): return {"kind": KINDS[e[0]], "id": e[1], "pos": Vector2(e[2], e[3]), "st": STATES[e[4]], "face": float(e[5]), "lean": e[6] == 1})
+	return list.map(func(e): return {"kind": KINDS[e[0]], "id": e[1], "pos": Vector2(e[2], e[3]), "st": STATES[e[4]], "face": float(e[5])})
 
 
 # --- drawing --------------------------------------------------------------------
@@ -653,32 +754,35 @@ static func _frame(kind: String, tag: String, t: float) -> int:
 static func tag_of(kind: String, st: String) -> String:
 	if kind == "chicken":
 		return {"rest": "idle", "walk": "walk", "flee": "flap", "sleep": "sleep", "eat": "peck"}.get(st, "idle")
+	if is_parrot(kind):
+		return {"talk": "talk", "fly": "fly"}.get(st, "perch")
 	return {"rest": "idle", "walk": "walk", "eat": "eat", "pinch": "pinch", "hide": "hide"}.get(st, "idle")
 
 
 ## A calm animal now and then plays one of its extra idles (T.IDLE_EXTRAS).
 ## `t` = seconds it has been calm. Returns [tag, seconds into it].
 static func idle_of(kind: String, id: int, t: float) -> Array:
+	var base := "perch" if is_parrot(kind) else "idle"
 	var extras: Array = T.IDLE_EXTRAS[kind].filter(func(k): return META[kind].data.tags.has(k))
 	var turn := int(t / T.IDLE_EVERY)
 	var roll := hash(Vector2i(id, turn))
 	if extras.is_empty() or turn == 0 or roll % 100 >= T.IDLE_EXTRA_PERCENT:
-		return ["idle", t]
+		return [base, t]
 	var tag: String = extras[(roll / 100) % extras.size()]
 	var into := t - turn * T.IDLE_EVERY
 	var length := 0.0
 	for ms in META[kind].data.tags[tag].ms:
 		length += ms / 1000.0
-	return [tag, into] if into < length else ["idle", t]
+	return [tag, into] if into < length else [base, t]
 
 
 ## One animal frame with its feet on `at`.
-static func draw_frame(ci: CanvasItem, kind: String, tag: String, t: float, at: Vector2, face: float, lean := false, tint := Color.WHITE) -> void:
+static func draw_frame(ci: CanvasItem, kind: String, tag: String, t: float, at: Vector2, face: float, tint := Color.WHITE) -> void:
 	var meta: Dictionary = META[kind].data
 	var size := Vector2(meta.frame[0], meta.frame[1])
 	var foot := Vector2(meta.foot[0], meta.foot[1])
 	var src := Rect2(Vector2(_frame(kind, tag, t), meta.tags[tag].row) * size, size)
-	ci.draw_set_transform(at, 0.0, Vector2(face * (0.8 if lean else 1.0), 1.0))
+	ci.draw_set_transform(at, 0.0, Vector2(face, 1.0))
 	ci.draw_texture_rect_region(SHEETS[kind], Rect2(-foot * UNIT, size * UNIT), src, tint)
 	ci.draw_set_transform(Vector2.ZERO)
 
@@ -693,7 +797,7 @@ static func debug(w, p: Dictionary, what: String, arg: Variant) -> void:
 			var at: Vector2 = w.map.near_walkable(p.pos + p.get("aim", Vector2(1, 0)) * 60.0, 10.0)
 			var key: String = "test:" + arg
 			if not w.S.homes.has(key):
-				w.S.homes[key] = {"kind": arg, "pos": at, "max": 8, "awake": true, "a": []}
+				w.S.homes[key] = {"kind": arg, "pos": at, "max": 0, "awake": true, "a": []}
 			var home: Dictionary = w.S.homes[key]
 			var a := {}
 			if what == "animal_here":
@@ -706,8 +810,10 @@ static func debug(w, p: Dictionary, what: String, arg: Variant) -> void:
 								a = other
 			if a.is_empty():
 				home.pos = at
+				home["tree"] = at
 				a = _new_animal(w, home)
 				home.a.append(a)
+			a.back = 0.0
 			a.pos = at
 			a.to = at
 			a.st = "rest"
@@ -715,6 +821,5 @@ static func debug(w, p: Dictionary, what: String, arg: Variant) -> void:
 		"animal_reset":
 			w.S.homes.clear()
 			init_homes(w)
-			w._fill_new_spots()
-			for h in w.map.animal_homes:
-				w.S.stock[h.key] = w.stock_cap(h.key)
+		"parrots_forget":
+			forget(w)

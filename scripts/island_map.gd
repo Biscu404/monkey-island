@@ -137,7 +137,6 @@ func _init(which := "big") -> void:
 	for i in range(0, D.SPAWNS.size(), 2):
 		spawns.append(Vector2(D.SPAWNS[i], D.SPAWNS[i + 1]) * scale)
 	_place(D.objects)
-	_place_animals()
 	if D.has("lake_water"):
 		lake_key = "water:%s" % D.lake_water.name
 		stocks[lake_key] = {"res": "water", "portions": float(D.lake_water.sips) * T.PORTIONS.water}
@@ -161,6 +160,7 @@ func _init(which := "big") -> void:
 		area_points.append({"name": a[0], "pos": Vector2(a[1], a[2]) * scale})
 	bounds = Rect2(D.BOUNDS.position * scale, D.BOUNDS.size * scale)
 	decor = Decor.new(self)
+	_place_animals()   # last: it looks for open ground, which needs the scenery
 
 
 ## Turns the island's object list into what the game looks things up in.
@@ -219,13 +219,16 @@ func _place_animals() -> void:
 		for th in things:
 			if th.kind == "crab_rocks" and T.CRAB_HOMES.has(th.name):
 				homes.append(["crab", th.name, th.pos])
+		for i in T.CRAB_BEACHES.size():
+			homes.append(["crab", "Beach %d" % (i + 1), near_walkable(T.CRAB_BEACHES[i] * scale, 10.0)])
+		for h in T.PARROT_HOMES:
+			homes.append(["parrot_" + h[0], h[1], Vector2(h[2], h[3]) * scale])
 	for h in homes:
 		if not inside(h[2]):
 			continue
-		var most := T.FLOCK_SIZE if h[0] == "chicken" else T.CRABS_AT_HOME
+		var most: int = T.FLOCK_SIZE if h[0] == "chicken" else (T.CRABS_AT_HOME if h[0] == "crab" else T.PARROTS_AT_HOME)
 		var key := "%s:%s" % [h[0], h[1]]
 		animal_homes.append({"key": key, "kind": h[0], "pos": h[2], "max": most})
-		stocks[key] = {"res": h[0], "portions": float(most * T.PORTIONS[h[0]])}
 
 
 ## Gives a food or water spot its stock key, and puts it where a survivor can use it.

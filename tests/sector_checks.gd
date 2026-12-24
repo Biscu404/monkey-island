@@ -128,7 +128,7 @@ func _supply() -> void:
 	var all_in: bool = m.usable.all(func(th): return m.inside(th.stand))
 	var keys: Array = m.stocks.keys().filter(func(k): return not (k.begins_with("coconut:Beach palm") or k.begins_with("berries:Beach berries") or k.begins_with("berries:Inland berries")))
 	keys.sort()
-	t.check(all_in and keys == ["berries:Big Berry Meadow", "chicken:Berry Meadow edge", "chicken:South Meadows", "coconut:Crash Beach", "coconut:Southwest hook", "crab:South beach", "crab:Southwest hook", "fish:Central Lake", "fish:Hook Bay", "fish:West river mouth",
+	t.check(all_in and keys == ["berries:Big Berry Meadow", "coconut:Crash Beach", "coconut:Southwest hook", "fish:Central Lake", "fish:Hook Bay", "fish:West river mouth",
 		"water:Central Lake", "water:Crash Beach rain pool", "water:Ford 1", "water:Grove spring"], "the sector's stocks: %s" % str(keys))
 	var start: Vector2 = m.spawns[0]
 	var near: Array = m.usable.filter(func(th): return th.has("key") and th.use in ["palm", "berries"] and th.stand.distance_to(start) < 2000.0)

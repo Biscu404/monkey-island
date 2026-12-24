@@ -226,7 +226,10 @@ func _ready() -> void:
 	flyer_node.z_index = 5
 	flyer_node.draw.connect(func():
 		if zoom_now >= ZOOM_SIMPLE:
-			map.decor.scenery.draw_flyers(flyer_node, _view_rect(), clock))
+			map.decor.scenery.draw_flyers(flyer_node, _view_rect(), clock)
+			for e in seen:   # parrots sit in the tree tops, so they are over the leaves too
+				if Animals.is_parrot(e.kind) and anims.has(e.id):
+					_draw_animal(e, flyer_node))
 	add_child(flyer_node)
 	fall_view = FallView.new()
 	fall_view.w = self
@@ -1373,8 +1376,6 @@ func portion_food(key: String) -> float:
 	match map.stocks[key].res:
 		"coconut": return T.ITEMS.coconut.food
 		"berries": return T.ITEMS.berries.food
-		"chicken": return T.ITEMS.cooked_meat.food
-		"crab": return T.ITEMS.cooked_crab.food
 	return T.ITEMS.cooked_fish.food   # a fish counts as the meal it becomes on a fire
 
 
@@ -1900,7 +1901,9 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			var it = p.slots[arg]
 			if it != null and T.ITEMS[it.type].get("crack", false):
 				_tell(p, "Split it first: B, Camp, coconut halves.")
-			if not _usable(it):
+			if it != null and it.type == "head_band" and p.cs == "":
+				_start(p, "wear", T.TIME_WEAR, "Putting it on", {"slot": arg, "item": it})
+			elif not _usable(it):
 				p.sel = -1
 			elif p.cs == "":
 				_start(p, "eat", T.TIME_EAT, "Drinking" if _is_drink(it) else "Eating", {"slot": arg, "item": it})
@@ -2786,6 +2789,16 @@ func _finish(p: Dictionary) -> void:
 				Animals.stored(p, st.items[-1])
 			p.slots[i] = null
 			_emptied(p, i)
+		"wear":
+			if is_same(p.slots[t.slot], t.item):
+				var old: String = p.get("band", "")
+				p["band"] = t.item.get("color", "white")
+				p.slots[t.slot] = null
+				if old != "":   # the one you take off stays in your hand
+					p.slots[t.slot] = _new_item("head_band")
+					p.slots[t.slot]["color"] = old
+				else:
+					_emptied(p, t.slot)
 		"eat":
 			if t.has("item") and not is_same(p.slots[t.slot], t.item):
 				return   # it left your hand mid-meal: whatever is in that slot now is not your food
@@ -3285,6 +3298,7 @@ func _on_chat(peer: int, msg: String) -> void:
 		else:
 			cl_bubble.rpc_id(q.peer, p.name, msg)
 	noise("talk", p.pos, p)   # further off: only that someone spoke
+	Animals.heard(self, p, msg)
 
 
 # =====================================================================
@@ -4094,7 +4108,7 @@ func _draw() -> void:
 		if near.has_point(at):
 			things.append([at.y, "player", nm])
 	for e in seen:
-		if near.has_point(anims[e.id].draw):
+		if near.has_point(anims[e.id].draw) and not Animals.is_parrot(e.kind):
 			things.append([anims[e.id].draw.y, "animal", e])
 	if build_mode != "":
 		_draw_reach()   # on the ground, so trees and people stand over it
@@ -4255,20 +4269,25 @@ func _draw_alarm(e: Dictionary) -> void:
 	_local(Vector2.ZERO)
 
 
-func _draw_animal(e: Dictionary) -> void:
+func _draw_animal(e: Dictionary, ci: CanvasItem = null) -> void:
+	if ci == null:
+		ci = self
 	var d: Dictionary = anims[e.id]
 	var at: Vector2 = d.draw.round()
 	var up := Vector2(0, -34) if e.st == "sleep" else Vector2.ZERO   # roosting: up out of reach
-	_local(d.draw)
-	Art.ellipse(self, Vector2(0, 1), 9, 3, Art.SHADOW)
-	_local(Vector2.ZERO)
+	if Animals.is_parrot(e.kind):
+		up = Vector2(0, -T.PARROT_PERCH_UP * (1.8 if e.st == "fly" else 1.0))
+	if not Animals.is_parrot(e.kind):
+		_local(d.draw)
+		Art.ellipse(self, Vector2(0, 1), 9, 3, Art.SHADOW)
+		_local(Vector2.ZERO)
 	var tag := Animals.tag_of(e.kind, e.st)
 	var t: float = clock - d.since
-	if tag == "idle":
+	if tag == "idle" or tag == "perch":
 		var idle := Animals.idle_of(e.kind, e.id, t)
 		tag = idle[0]
 		t = idle[1]
-	Animals.draw_frame(self, e.kind, tag, t, at + up, e.face, e.lean)
+	Animals.draw_frame(ci, e.kind, tag, t, at + up, e.face)
 
 
 func _build_art(b: Dictionary) -> String:
@@ -4290,7 +4309,7 @@ func _draw_build(b: Dictionary) -> void:
 		if b.kind == "crafting_table":
 			_draw_table_top(b)
 		if b.kind == "snare" and b.get("prey", false):
-			Animals.draw_frame(self, "chicken", "dead", 0.0, b.pos, 1.0, not b.get("meat", false))
+			Animals.draw_frame(self, "chicken", "dead", 0.0, b.pos, 1.0)
 			_local(b.pos)
 		elif b.kind == "snare" and b.get("bait", false):
 			Art.item(self, Vector2(0, -2), "berries", 0.6)
@@ -4536,6 +4555,12 @@ func _pose(nm: String, p: Dictionary, moving: bool, tied: bool) -> Dictionary:
 func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 	if p.asleep or p.down:
 		return
+	if p.get("band", "") != "":   # across the forehead, with its feather at the back
+		var head: Vector2i = pose.get("head", Vector2i.ZERO) if not pose.is_empty() else Vector2i.ZERO
+		var on := at + Vector2(head.x * 2.0 * p.face, head.y * 2.0 - 30.0)
+		var tone: Color = T.BAND_COLORS[p.band]
+		draw_rect(Rect2(on + Vector2(-6, 0), Vector2(12, 3)), tone)
+		draw_rect(Rect2(on + Vector2(-8 if p.face > 0 else 6, -6), Vector2(2, 7)), tone)
 	var held := _fight_item(p)   # everyone sees what you have in your hand
 	if held != "":
 		var spot := Vector2(14.0 * p.face, -12)
@@ -4951,6 +4976,8 @@ func _use_hint(me: Dictionary) -> String:
 	if _sel(me) < 0:
 		return ""
 	var it = me.slots[_sel(me)]
+	if it != null and it.type == "head_band" and me.act == "" and me.cs == "" and not me.down:
+		return "%d again: wear it" % (_sel(me) + 1)
 	if not _usable(it) or me.act != "" or me.cs != "" or me.down or Traps.tied(me):
 		return ""
 	return "%d again: %s" % [_sel(me) + 1, "drink" if _is_drink(it) else "eat"]
