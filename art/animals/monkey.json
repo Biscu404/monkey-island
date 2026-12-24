@@ -8,6 +8,9 @@
     "grab": {"row": 3, "loop": false, "ms": [150, 120, 220, 150]},
     "carry": {"row": 4, "loop": true, "ms": [120, 120, 120, 120]},
     "eat": {"row": 5, "loop": true, "ms": [220, 220]},
-    "hit": {"row": 6, "loop": false, "ms": [100, 250]}
+    "hit": {"row": 6, "loop": false, "ms": [100, 250]},
+    "tongue": {"row": 7, "loop": false, "ms": [250, 300, 350, 140, 140, 140, 500, 350]},
+    "scratch": {"row": 8, "loop": true, "ms": [120, 120, 120, 120, 500]},
+    "clap": {"row": 9, "loop": true, "ms": [130, 130, 130, 130]}
   }
 }

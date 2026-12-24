@@ -21,11 +21,23 @@ local PAL = {
 	D="47322c", M="644636", L="7f5c43", S="a8705e", T="835247",
 	-- blue parrot
 	b="33507e", n="4a6fa8", m="6f97c4",
+	-- tongue and hearts
+	p="ee8490", q="b9505f", u="d8f2ea",
 }
 local function rgb(h) return pc.rgba(tonumber(h:sub(1,2),16), tonumber(h:sub(3,4),16), tonumber(h:sub(5,6),16), 255) end
 
 -- ------------------------------------------------------------ pictures typed as text
 local function at(part, x, y, swap) return { part, x, y, swap = swap } end
+local function mirror(part)
+	local w, out = 0, {}
+	for _, row in ipairs(part) do w = math.max(w, #row) end
+	for i, row in ipairs(part) do out[i] = (row .. string.rep(".", w - #row)):reverse() end
+	return out
+end
+-- little extras that float beside an animal (on the effects layer, no outline)
+local HEART = { ".p.p.", "ppppp", ".ppp.", "..p.." }
+local NOTE = { ".BB", ".B.", "BB.", "BB." }
+local function with(frame, ...) frame.fx = { ... }; return frame end
 
 local function paint(img, part, ox, oy, swap)
 	for r, row in ipairs(part) do
@@ -300,7 +312,37 @@ local function parrot_tags(swap)
 		local f = { at(pa.fly, 3, 8 + dy, swap), at(wing, 6, wy + dy, swap) }
 		return f
 	end
-	return {
+	local front = { "..llll..", ".lkkkkl.", "kBBkkBBk", "kBKkkKBk", "kkkNNkkk", ".kkNNkk.", "..kKKk.." }
+	local frontShut = { "..llll..", ".lkkkkl.", "kkkkkkkk", "kJJkkJJk", "kkkNNkkk", ".kkNNkk.", "..kKKk.." }
+	local tiltL = { ".llll...", "lkkkkl..", "kBBkkBBk", "kBKkkkBk", ".kkNNKBk", "..kNNkkk", "...kKKk." }
+	local tiltR = mirror(tiltL)
+	local puff = { "..kkkkkk..", ".XXkkkkll.", "XXXXkkkkll", "ZXXXXkkkkl", "ZZXXXXkkkk", ".ZZXXXkkk.", "..kkZZkk.." }
+	local function face(head, dx, dy, extra)
+		local f = { at(pa.tail, 5, 15, swap), at(pa.body, 7, 9, swap), at(pa.feet, 9, 16, swap), at(head, 7 + dx, 3 + dy, swap) }
+		for _, e in ipairs(extra or {}) do f[#f+1] = e end
+		return f
+	end
+	local function ball(dx, shut)
+		return { at(pa.tail, 5, 15, swap), at(puff, 5 + dx, 9, swap), at(pa.feet, 9, 16, swap), at(shut and frontShut or front, 6 + dx, 4, swap) }
+	end
+	local back = mirror(pa.head)
+	local cute = {
+		-- looks straight at you and tips its head one way, then the other
+		{ name = "tilt", loop = false, frames = {
+			{250, face(front, 0, 0)}, {600, face(tiltL, -1, 0)}, {150, face(front, 0, 0)}, {600, face(tiltR, 1, 0)}, {200, face(frontShut, 0, 0)}, {300, face(front, 0, 0)} } },
+		{ name = "dance", loop = true, frames = {
+			{140, with(perch(2, -2, pa.head, { at(pa.wingUp, 4, 5, swap) }), at(NOTE, 18, 2))},
+			{140, perch(0, 2, pa.head)},
+			{140, with(perch(-1, -2, pa.talk, { at(pa.wingUp, 4, 5, swap) }), at(NOTE, 1, 1))},
+			{140, perch(0, 2, pa.head)} } },
+		{ name = "preen", loop = true, frames = {
+			{220, perch(-2, 2, back)}, {140, perch(-2, 4, back)}, {140, perch(-2, 3, back)}, {140, perch(-2, 4, back)}, {500, perch(0, 0, pa.head)} } },
+		-- puffs up into a ball, shakes, settles with a happy blink
+		{ name = "fluff", loop = false, frames = {
+			{200, perch(0, 1, pa.head)}, {90, ball(-1, true)}, {90, ball(1, true)}, {90, ball(-1, true)}, {90, ball(1, true)},
+			{700, with(ball(0, true), at(HEART, 17, 2))}, {300, face(front, 0, 0)} } },
+	}
+	local tags = {
 		{ name = "perch", loop = true, frames = { {900, perch(0, 0, pa.head)}, {200, perch(0, 1, pa.head)} } },
 		{ name = "look", loop = false, frames = {
 			{300, perch(0, 0, pa.head)}, {500, perch(1, -1, pa.head)}, {200, perch(-1, 0, pa.head)}, {300, perch(0, 0, pa.head)} } },
@@ -313,6 +355,8 @@ local function parrot_tags(swap)
 		{ name = "fly", loop = true, frames = {
 			{90, fly(1, pa.wingUp, 5)}, {90, fly(0, pa.wingMid, 9)}, {90, fly(-1, pa.wingDown, 11)}, {90, fly(0, pa.wingMid, 9)} } },
 	}
+	for _, c in ipairs(cute) do tags[#tags+1] = c end
+	return tags
 end
 local parrot_red = { name = "parrot_red", w = 22, h = 20, tags = parrot_tags(RED) }
 local parrot_blue = { name = "parrot_blue", w = 22, h = 20, tags = parrot_tags(BLUE) }
@@ -370,6 +414,87 @@ local monkey = { name = "monkey", w = 26, h = 21, tags = {
 	{ name = "hit", loop = false, frames = {
 		{100, mf(mo.open, -2, -1, { at(mo.armOut, 12, 10) })}, {250, mw(mo.walkB, -1, mo.open, -1, -1)} } },
 }}
+
+-- ------------------------------------------------------------ cute extras (new rows go last, so older rows keep their place)
+local function add(a, name, loop, frames) a.tags[#a.tags+1] = { name = name, loop = loop, frames = frames } end
+
+local back = mirror(hen.head)
+local function preen(dy, hx)
+	return { at(hen.stand, 6, 13), at(hen.body, 3, 6), at(back, hx, dy), at(hen.neck, 11, 8) }
+end
+local function ruffle(dx)
+	local f = hf(3 + dx, 6, 11 + dx, 4, hen.stand, { at(hen.up, 4 + dx, 5), at(hen.down, 5 + dx, 8) }, true)
+	return f
+end
+add(chicken, "preen", true, {
+	{200, preen(5, 8)}, {140, preen(7, 6)}, {140, preen(6, 7)}, {140, preen(7, 6)}, {500, hf(3,6, 11,3, hen.stand)} })
+add(chicken, "shake", false, {
+	{150, hf(3,7, 11,5, hen.stand, nil, true)}, {70, ruffle(-1)}, {70, ruffle(1)}, {70, ruffle(-1)}, {70, ruffle(1)},
+	{600, hf(3,7, 11,4, hen.stand, nil, true)} })
+add(chicken, "happy_hop", false, {
+	{120, hf(3,7, 11,5, hen.stand)},
+	{120, hf(3,4, 11,1, hen.tuck, { at(hen.up, 5, 2) })},
+	{120, with(hf(3,3, 11,1, hen.tuck, { at(hen.down, 5, 5) }, true), at(HEART, 1, 1))},
+	{120, hf(3,6, 11,4, hen.stand)},
+	{500, with(hf(3,6, 11,3, hen.stand, nil, true), at(HEART, 1, 0))} })
+
+local function moved(frame, dx, dy)
+	local out = {}
+	for _, p in ipairs(frame) do out[#out+1] = at(p[1], p[2] + dx, p[3] + (dy or 0), p.swap) end
+	return out
+end
+-- one claw up high, rocking side to side
+local function hello(x, open) return cf(0, cr.clawL, open and cr.clawR or cr.shutR, cr.legs1, 0, x, 1) end
+local function helloAt(x, open)
+	local f = hello(0, open)
+	f[#f][2] = x; f[#f][3] = 1; f[#f-1][3] = 6
+	return f
+end
+add(crab, "wave", false, {
+	{150, cf(0, cr.clawL, cr.clawR, cr.legs1, 0)}, {160, helloAt(12, true)}, {160, helloAt(13, true)},
+	{160, helloAt(12, true)}, {160, helloAt(13, true)}, {300, helloAt(12, false)} })
+add(crab, "dance", true, {
+	{160, with(moved(cf(0, cr.clawL, cr.clawR, cr.legs2, 0, 7, 1), -1, 0), at(NOTE, 15, 0))},
+	{160, cf(-1, cr.shutL, cr.shutR, cr.legs1, 0, 3, 3)},
+	{160, with(moved(cf(0, cr.clawL, cr.clawR, cr.legs2, 0, 1, 7), 1, 0), at(NOTE, 0, 0))},
+	{160, cf(-1, cr.shutL, cr.shutR, cr.legs1, 0, 3, 3)} })
+local bubble = { ".uu.", "u..u", "u..u", ".uu." }
+local dot = { "uu", "uu" }
+local function blow(...) return with(cf(0, cr.shutL, cr.shutR, cr.legs1, 2, 7, 7), ...) end
+add(crab, "bubbles", true, {
+	{250, blow(at(dot, 8, 7))}, {250, blow(at(bubble, 8, 3), at(dot, 10, 7))},
+	{250, blow(at(bubble, 7, 1), at(bubble, 10, 4))}, {350, blow(at(dot, 6, 0), at(bubble, 11, 1), at(dot, 8, 6))} })
+
+-- the monkey turns to look at you
+mo.front = { "...12221...", "..1222221..", ".12ee2ee21.", "ee2eKeKe2ee", "ee2eeeee2ee", ".12ee1ee21.", ".12eeeee21.", "..12KKK21..", "...11111..." }
+local function face(rows)
+	local out = {}
+	for i = 1, 12 do out[i] = rows[i] or mo.front[i] or "" end
+	return out
+end
+-- the tongue hangs over the chest, so it carries its own darker edge
+local tongue = face({ [7] = "..12KKK21..", [8] = "..12pqp21..", [9] = "...1pqp1...", [10] = "....ppp....", [11] = "" })
+local tongueSide = face({ [4] = "ee2e1eKe2ee", [7] = "..12eKKK1..", [8] = "..122pqp1..", [9] = ".....ppqp..", [10] = "......ppp..", [11] = "" })
+local smile = face({ [4] = "ee2e1e1e2ee" })
+local function look(head, dy, extra)
+	local f = { at(mo.tailSit, 3, 13), at(mo.sit, 7, 12), at(head, 5, 5 + (dy or 0)), at(mo.feet, 9, 19) }
+	for _, e in ipairs(extra or {}) do f[#f+1] = e end
+	return f
+end
+add(monkey, "tongue", false, {
+	{250, mf(mo.head, 0, 0, { at(mo.armRest, 11, 14) })}, {300, look(mo.front)},
+	{350, look(tongue)}, {140, look(tongueSide, -1)}, {140, look(tongue)}, {140, look(tongueSide, -1)},
+	{500, look(tongue)}, {350, with(look(smile), at(HEART, 19, 4))} })
+local hand = { "ee", "e2", ".2", ".2", ".2" }
+add(monkey, "scratch", true, {
+	{120, mf(mo.shut, 0, 1, { at(hand, 7, 6) })}, {120, mf(mo.shut, 0, 1, { at(hand, 9, 5) })},
+	{120, mf(mo.shut, 0, 1, { at(hand, 7, 6) })}, {120, mf(mo.shut, 0, 1, { at(hand, 9, 5) })},
+	{500, mf(mo.head, 0, 0, { at(mo.armRest, 11, 14) })} })
+add(monkey, "clap", true, {
+	{130, look(smile, 0, { at({ "22ee" }, 4, 14), at({ "ee22" }, 15, 14) })},
+	{130, with(look(smile, -1, { at({ "22ee..ee22" }, 6, 15) }), at(HEART, 20, 3))},
+	{130, look(smile, 0, { at({ "22ee" }, 4, 14), at({ "ee22" }, 15, 14) })},
+	{130, look(smile, -1, { at({ "22eeee22" }, 6, 15) })} })
 
 -- ------------------------------------------------------------ writing files
 local function render(a, frame)

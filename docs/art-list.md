@@ -207,12 +207,14 @@ Every animal faces **right**; mirror it to face left. No ground shadow is drawn 
 
 | Sheet | Frame (px) | Animations (frames) |
 |---|---|---|
-| `chicken` | 20x16 | idle 2, walk 4, peck 5, flap 4 (running away), sleep 2 (in its tree), dead 1 |
-| `crab` | 18x14 | idle 2, walk 4 (sideways, works both ways), eat 2, pinch 3, hide 3 (ends as eyes only; play backwards to come out), held 2 |
+| `chicken` | 20x16 | idle 2, walk 4, peck 5, flap 4 (running away), sleep 2 (in its tree), dead 1, preen 5, shake 6, happy_hop 5 |
+| `crab` | 18x14 | idle 2, walk 4 (sideways, works both ways), eat 2, pinch 3, hide 3 (ends as eyes only; play backwards to come out), held 2, wave 6, dance 4, bubbles 4 |
 | `boar` | 34x24 | idle 2, walk 4, graze 4, mud_roll 4, warn 5 (exactly 1 second), charge 4, stunned 3, dead 1 |
 | `boar_fat` | 38x24 | the same animations, for a boar left alone long enough to fatten |
-| `parrot_red`, `parrot_blue` | 22x20 | perch 2, look 4, talk 4 (while repeating gossip), screech 3 (take off), fly 4 |
-| `monkey` | 26x21 | sit 3, walk 4, run 4, grab 4, carry 4, eat 2, hit 2 |
+| `parrot_red`, `parrot_blue` | 22x20 | perch 2, look 4, talk 4 (while repeating gossip), screech 3 (take off), fly 4, tilt 6, dance 4, preen 5, fluff 7 |
+| `monkey` | 26x21 | sit 3, walk 4, run 4, grab 4, carry 4, eat 2, hit 2, tongue 8 (turns to you and sticks its tongue out), scratch 5, clap 4 |
+
+The cute ones (after `dead`, `held`, `fly` and `hit`) are for quiet moments: play one now and then instead of the idle. Hearts, notes and bubbles are on the `effects` layer and are part of the sheet.
 
 While the monkey plays `carry`, draw the stolen item (16x16 picture, at world scale) with its middle on frame pixel (21, 12), mirrored with the monkey.
 
