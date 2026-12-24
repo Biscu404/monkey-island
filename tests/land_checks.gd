@@ -9,6 +9,7 @@ const DT := 1.0 / 60.0
 
 var t
 var w
+var known := {}      # the squares other checks had worked out, put back at the end
 
 
 func run(selftest) -> void:
@@ -17,6 +18,8 @@ func run(selftest) -> void:
 	_far_friend()
 	await _open(true)
 	_server_walk()
+	w.map.decor.finish()
+	w.map.decor.cells.merge(known, true)
 	w.queue_free()
 	await t.process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
@@ -37,6 +40,10 @@ func _open(server: bool) -> void:
 	t.root.add_child(w)
 	w.set_physics_process(false)
 	w.set_process(false)
+	w.map.decor.finish()
+	if known.is_empty():
+		known = w.map.decor.cells
+	w.map.decor.cells = {}   # other checks may have looked at the whole island already
 	w._join_player(0, "Bob")   # 0: nobody there to send anything to
 
 
@@ -68,6 +75,7 @@ func _far_friend() -> void:
 		w._hidden_from_me("Bob")   # the name labels ask this too, for everyone
 	t.check(not w.map.decor.cells.has(w.map.decor._cell_of(at)), "land: a friend far off my screen costs my screen nothing")
 	w.disp["Bob"] = w.disp["Ann"] + Vector2(40, 0)
+	w.cam.make_current()   # another check may have left its own camera on
 	w.cam.position = w.disp["Ann"]
 	w.cam.reset_smoothing()
 	w.cam.force_update_scroll()
