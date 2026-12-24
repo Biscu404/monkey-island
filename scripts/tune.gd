@@ -16,6 +16,10 @@ const SAVE_EVERY := 20.0            # real seconds
 # Computer-controlled survivors run by the server. Off by default: the F1 menu (host of the small test island)
 # or `--bots N` on the command line turns them on. What they do is in docs/bots.md.
 const BOT_CHOICES := [0, 4, 10, 20, 30, 50]   # the F1 buttons
+const BOT_ISLANDS := ["small", "sector1"]   # where bots may run
+const BOT_LAZY_CELLS := 200000        # a route grid bigger than this is filled in as it is walked
+const BOT_WIDE_DISTANCE := 8000.0     # on a wide island a place this far counts half (BOT_DISTANCE on the test island)
+const BOT_DISTANCE := 1500.0
 const BOT_SERVER_MAX := 4                     # an online server started with --bots allows no more than this
 const BOT_NAMES := ["Pip", "Mango", "Coco", "Tiko", "Bibi", "Zuri", "Kiki", "Momo", "Nono", "Lulu", "Fig", "Taro",
 	"Yuki", "Nia", "Ollie", "Pepe", "Rafa", "Sunny", "Dodo", "Kai", "Juno", "Otto", "Luma", "Pia", "Bruno", "Cleo",

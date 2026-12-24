@@ -34,7 +34,7 @@ func _button(parent: Control, text: String, cb: Callable) -> Button:
 func _process(_dt: float) -> void:
 	if not is_visible_in_tree() and visible:
 		return
-	visible = world.is_host and not world.dedicated and world.island_id == "small"
+	visible = world.is_host and not world.dedicated and world.island_id in preload("res://scripts/tune.gd").BOT_ISLANDS
 	if not visible:
 		return
 	var count: int = 0 if world.bots == null else world.bots.list.size()
