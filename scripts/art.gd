@@ -629,7 +629,7 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 	var bob := -2.0 if moving and frame % 2 == 1 else 0.0
 	var tl := p + Vector2(-12, -34 + bob)
 	if not pose.is_empty():
-		_cells(Pose.cells(pose, LEGS), ci, p + Vector2(-12, -34), pal, face < 0, tint)
+		_posed(pose, ci, p + Vector2(-12, -34), pal, face < 0, tint)
 	else:
 		_sprite_rows(BODY, ci, tl, pal, face < 0, tint)
 		_sprite_rows(LEGS[frame], ci, tl + Vector2(0, BODY.size() * 2), pal, face < 0, tint)
@@ -651,6 +651,36 @@ static func raised_hand(ci: CanvasItem, p: Vector2, col: Color, t: float) -> voi
 	ci.draw_rect(Rect2(at + Vector2(sway - 2, -12), Vector2(8, 6)), SKIN.S)
 	for f in 3:   # fingers
 		ci.draw_rect(Rect2(at + Vector2(sway - 2 + f * 3, -16), Vector2(2, 4)), SKIN.S)
+
+
+## A posed figure: one mesh for each way of standing, made the first time it is seen.
+static func _posed(pose: Dictionary, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color) -> void:
+	if tint.a > 0:   # hurt or dead: the colours change from frame to frame
+		_cells(Pose.cells(pose, LEGS), ci, top_left, pal, flip, tint)
+		return
+	var key := [pose.upper, pose.head, pose.legs, pose.low, pose.back, pose.front, flip, pal["T"]]
+	var mesh: ArrayMesh = _poses.get(key)
+	if mesh == null:
+		var cells := Pose.cells(pose, LEGS)
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var idx := PackedInt32Array()
+		for c in cells:
+			var x: int = 11 - c.x if flip else c.x
+			var at := Vector2(x, c.y) * 2.0
+			var n := pts.size()
+			pts.append_array([at, at + Vector2(2, 0), at + Vector2(2, 2), at + Vector2(0, 2)])
+			var col: Color = pal[cells[c]]
+			cols.append_array([col, col, col, col])
+			idx.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+		mesh = _colour_mesh(pts, cols, idx)
+		if _poses.size() >= MESHES_MOST * 4:
+			_poses.clear()
+		_poses[key.duplicate(true)] = mesh
+	ci.draw_mesh(mesh, null, Transform2D(0.0, top_left))
+
+
+static var _poses := {}
 
 
 static func _cells(cells: Dictionary, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color) -> void:
