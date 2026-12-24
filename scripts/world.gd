@@ -4096,6 +4096,8 @@ func _draw() -> void:
 	for e in seen:
 		if near.has_point(anims[e.id].draw):
 			things.append([anims[e.id].draw.y, "animal", e])
+	if build_mode != "":
+		_draw_reach()   # on the ground, so trees and people stand over it
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for th in things:
 		match th[1]:
@@ -4323,6 +4325,19 @@ func _draw_coating(e: Dictionary, kind: String) -> void:
 		Art.coating(self, kind, "clay")
 	if e.get("resin", false):
 		Art.coating(self, kind, "resin")
+
+
+## How far from my feet the blueprint in hand can be put down: the same circle the server checks.
+func _draw_reach() -> void:
+	var me: Dictionary = S.players.get(my_name, {})
+	if me.is_empty():
+		return
+	_local(disp.get(my_name, me.pos))
+	draw_circle(Vector2.ZERO, T.BUILD_REACH, Color(1.0, 0.95, 0.7, 0.05))
+	var step := TAU / 40.0
+	for i in 40:   # short dashes, like a line pegged out on the ground
+		draw_arc(Vector2.ZERO, T.BUILD_REACH, i * step, (i + 0.55) * step, 4, Color(1.0, 0.95, 0.7, 0.4), 1.5)
+	_local(Vector2.ZERO)
 
 
 ## The outline under the mouse while building: green where it can go, red where it can't.
