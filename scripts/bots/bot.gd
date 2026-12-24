@@ -90,6 +90,7 @@ func wake(now: float) -> void:
 	hit_at = -INF
 	mood = "calm"
 	next_think = now + rng.randf() * 0.5
+	waiting_since = -1.0   # the time spent dead is not time spent waiting to think
 
 
 func body() -> Dictionary:

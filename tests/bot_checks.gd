@@ -104,6 +104,10 @@ func _check_body() -> void:
 	check(not w.S.players.has(list[1].name), "it stays gone for the normal wait")
 	sim(2.0)
 	check(w.S.players.has(list[1].name) and list[1].mem.people.size() >= 0 and list[1].hit_by == "", "then it washes up again, remembering nothing")
+	list[2].waiting_since = w.bots.now   # as if it was waiting for its turn to think when it died
+	w._die(list[2].body(), "a test")
+	sim(T.RESPAWN_COOLDOWN + 1.0)
+	check(w.bots.stats.wait_max < 5.0, "time spent dead does not count as waiting to think")
 	var nm: String = list[1].name
 	w._save()
 	var saved: Dictionary = str_to_var(FileAccess.get_file_as_string(SAVE))
