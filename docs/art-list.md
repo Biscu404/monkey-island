@@ -194,3 +194,36 @@ Each of the four new builds also has `<name>_outline.png` and `<name>_part_<mate
 
 The `art/builds/rope_*` and `plank_*` part pictures are no longer drawn on the ground (table work shows its parts in the menu).
 
+
+## Animals and their drops
+
+Art only: no game code uses these yet. `tools/animal_art.lua` (Aseprite) draws everything in this section and **overwrites** it, so don't run it over art that was changed by hand: `aseprite -b --script tools/animal_art.lua` from the repo root. Plan: the "Monkey Island animals plan" doc.
+
+**Scale:** 1 pixel in these sheets = 4/3 units in the world, the same as the plane (`Art.PLANE_UNIT`), so a survivor is 26 of them tall. At normal zoom that is 2 screen pixels each.
+
+**Sheets:** one PNG per animal in `art/animals/`, one row per animation, frames left to right. The `.json` beside it gives the frame size, the foot point (where the animal stands: bottom middle), each animation's row, whether it loops and each frame's time in milliseconds. Layered sources with the same tags: `art/source/animals_<name>.aseprite` (layers `animal` and `effects`; the sheet holds both).
+
+Every animal faces **right**; mirror it to face left. No ground shadow is drawn in: the game draws it, as for survivors.
+
+| Sheet | Frame (px) | Animations (frames) |
+|---|---|---|
+| `chicken` | 20x16 | idle 2, walk 4, peck 5, flap 4 (running away), sleep 2 (in its tree), dead 1 |
+| `crab` | 18x14 | idle 2, walk 4 (sideways, works both ways), eat 2, pinch 3, hide 3 (ends as eyes only; play backwards to come out), held 2 |
+| `boar` | 34x24 | idle 2, walk 4, graze 4, mud_roll 4, warn 5 (exactly 1 second), charge 4, stunned 3, dead 1 |
+| `boar_fat` | 38x24 | the same animations, for a boar left alone long enough to fatten |
+| `parrot_red`, `parrot_blue` | 22x20 | perch 2, look 4, talk 4 (while repeating gossip), screech 3 (take off), fly 4 |
+| `monkey` | 26x21 | sit 3, walk 4, run 4, grab 4, carry 4, eat 2, hit 2 |
+
+While the monkey plays `carry`, draw the stolen item (16x16 picture, at world scale) with its middle on frame pixel (21, 12), mirrored with the monkey.
+
+| File | Size (px) | What it shows |
+|---|---|---|
+| `art/materials/feather_white.png`, `feather_red`, `feather_blue` | 16x16 | chicken and parrot feathers |
+| `art/materials/hide.png`, `leather`, `fat`, `bone`, `tusk` | 16x16 | from the boar (leather is cured hide) |
+| `art/materials/red_claw.png` | 16x16 | left after eating a cooked crab |
+| `art/items/meat.png`, `cooked_meat`, `dried_meat` | 16x16 | boar and chicken meat |
+| `art/items/crab.png`, `cooked_crab` | 16x16 | a live crab in hand or slot; cooked, it turns red |
+| `art/spots/mud_wallow.png` | 44x26 | the mud patch at a boar's home; the middle of the file is the spot |
+| `art/spots/charge_path.png` | 8x8 | tile of the reddish pixels showing where the boar will charge; repeat it over the path |
+
+Like the other item pictures, the drops are drawn at 2 units per pixel.

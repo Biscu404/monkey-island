@@ -1,0 +1,14 @@
+{
+  "frame": [34, 24],
+  "foot": [17, 23],
+  "tags": {
+    "idle": {"row": 0, "loop": true, "ms": [900, 350]},
+    "walk": {"row": 1, "loop": true, "ms": [150, 150, 150, 150]},
+    "graze": {"row": 2, "loop": true, "ms": [400, 200, 400, 200]},
+    "mud_roll": {"row": 3, "loop": true, "ms": [300, 200, 300, 200]},
+    "warn": {"row": 4, "loop": false, "ms": [200, 200, 200, 200, 200]},
+    "charge": {"row": 5, "loop": true, "ms": [90, 90, 90, 90]},
+    "stunned": {"row": 6, "loop": true, "ms": [180, 180, 180]},
+    "dead": {"row": 7, "loop": false, "ms": [600]}
+  }
+}

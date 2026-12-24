@@ -1,0 +1,12 @@
+{
+  "frame": [20, 16],
+  "foot": [10, 15],
+  "tags": {
+    "idle": {"row": 0, "loop": true, "ms": [700, 250]},
+    "walk": {"row": 1, "loop": true, "ms": [120, 120, 120, 120]},
+    "peck": {"row": 2, "loop": true, "ms": [300, 120, 100, 120, 100]},
+    "flap": {"row": 3, "loop": true, "ms": [80, 80, 80, 80]},
+    "sleep": {"row": 4, "loop": true, "ms": [900, 900]},
+    "dead": {"row": 5, "loop": false, "ms": [600]}
+  }
+}
