@@ -251,7 +251,10 @@ func _world_tab(box: VBoxContainer) -> void:
 	var dummy := _row(box, "Test survivor")
 	_button(dummy, "Place", world._send_debug.bind("dummy", true))
 	_button(dummy, "Remove", world._send_debug.bind("dummy", false))
-	var modes := _row(box, "It does")
+	var doing := _row(box, "It does")
+	var modes := HFlowContainer.new()   # five choices don't fit on one line: they wrap
+	modes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	doing.add_child(modes)
 	for mode in T.DUMMY_MODES:
 		dummy_buttons[mode] = _button(modes, T.DUMMY_MODES[mode], world._send_debug.bind("dummy_mode", mode))
 		dummy_buttons[mode].toggle_mode = true
@@ -260,6 +263,7 @@ func _world_tab(box: VBoxContainer) -> void:
 	hurt_button = _switch(box, "Falling trees hurt", func(v): world._send_debug("tree_hurt", v))
 	_animal_rows(box)
 	info_button = _switch(box, "Show frame rate, position, spots, animals", func(v): world.dbg_info = v)
+	info_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not world.is_host:
 		return
 	reset_ask = _button(box, "Reset the test island...", func():
