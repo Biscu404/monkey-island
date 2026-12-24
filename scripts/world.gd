@@ -167,6 +167,7 @@ var chat: LineEdit
 var skill_ui: Control
 var debug_ui: Control   # the F1 menu, made the first time it is opened
 var dbg_info := false   # debug menu: frame rate, position and nearby spots on screen
+var hide_boxes := false # debug menu: no grey boxes at the top of this screen (needs, clock, points, area name)
 
 
 func setup(host: bool, player_name: String, networked: bool, as_bot := false) -> void:
@@ -4991,7 +4992,7 @@ func _draw_hud_now() -> void:
 			_wear_bar(it, r)
 			if _going_off(it):   # a small mark, so the warning stays without words
 				hud.draw_circle(r.position + Vector2(r.size.x - 11, 11), 5.0, Color("8a7a2a"))
-	if T.TEST_BUILD:
+	if T.TEST_BUILD and not hide_boxes:
 		_draw_test_hud(me, size)
 	if fight_until > clock:
 		var wp := _weapon(me)
@@ -5100,10 +5101,14 @@ func _draw_hud_now() -> void:
 
 ## The parts of the screen an edge mark stays out of: the bars, the clock, the area name and the item slots.
 func _hud_boxes(size: Vector2) -> Array:
-	var bars := (222.0 if S.ap_on else 150.0) + (56.0 if admin_on() else 0.0)
-	var out: Array = [Rect2(0, 0, 280, bars), Rect2(size.x - 250, 0, 250, 116)]
-	if T.TEST_BUILD:
-		out.append(Rect2(size.x / 2.0 - 195, 0, 390, 60))
+	var out: Array = []
+	if not hide_boxes:
+		var bars := (222.0 if S.ap_on else 150.0) + (56.0 if admin_on() else 0.0)
+		out = [Rect2(0, 0, 280, bars), Rect2(size.x - 250, 0, 250, 116)]
+		if T.TEST_BUILD:
+			out.append(Rect2(size.x / 2.0 - 195, 0, 390, 60))
+	elif admin_on():
+		out = [Rect2(0, 0, 140, _debug_y() + 56.0)]   # the ADMIN and "Debug on" signs
 	var count := Debug.slot_count(S.players.get(my_name, {}))
 	out.append(slot_rect(0, count, size).merge(slot_rect(count - 1, count, size)).grow(16.0))
 	return out
@@ -5116,12 +5121,12 @@ func _draw_panels() -> void:
 		return
 	var size := hud.size
 	var me: Dictionary = S.players[my_name]
-	if S.ap_on:
+	if S.ap_on and not hide_boxes:
 		_draw_points(panels)
 	if admin_on():
 		_pill(panels, Vector2(70, _debug_y()), "ADMIN", T.ADMIN_LABEL_SIZE, T.ADMIN_LABEL_COLOR)
 
-	if zoom_now < ZOOM_SIMPLE:
+	if zoom_now < ZOOM_SIMPLE or hide_boxes:
 		return
 
 	# needs
@@ -5157,11 +5162,13 @@ func _panels_key() -> Array:
 		points = [shown_points(), Debug.on(me, "ap"), _refill_in()]
 	return [hud.size, zoom_now < ZOOM_SIMPLE, admin_on(), points, snappedf(me.hunger, PANEL_STEP), snappedf(me.thirst, PANEL_STEP),
 		snappedf(me.hp, PANEL_STEP), snappedf(me.stam, PANEL_STEP), snappedf(_stam_cap(me), PANEL_STEP), int(S.time / 60.0),
-		S.get("paused", false), S.speed, show_ip, ips, clock < 20.0]
+		S.get("paused", false), S.speed, show_ip, ips, clock < 20.0, hide_boxes]
 
 
 ## Where the "ADMIN" label sits, with the "Debug on" sign and the info box under it.
 func _debug_y() -> float:
+	if hide_boxes:
+		return 24.0
 	return 222.0 if S.ap_on else 150.0
 
 

@@ -61,6 +61,7 @@ func run(selftest) -> void:
 	bob.peer = 0
 	_not_for_players()
 	_player_mode()
+	_grey_boxes()
 	_player()
 	_items()
 	_world()
@@ -125,6 +126,16 @@ func _player_mode() -> void:
 	check(not Debug.active(w.S, ann) and not ann.has("dbg") and not w.S.has("paused") and not w.S.players.has(Debug.DUMMY) and ann.slots.size() == T.HAND_SLOTS, "mode: player mode switches running cheats off")
 	check(ann.slots[0] != null and ann.slots[0].type == "log", "mode: what you gave yourself stays")
 	dbg("mode", true)
+
+
+## The F1 switch for the grey boxes: off to begin with; on, the edge marks may use the room they took.
+func _grey_boxes() -> void:
+	var size := Vector2(1280, 720)
+	var with: int = w._hud_boxes(size).size()
+	check(not w.hide_boxes and with >= 3, "boxes: they are there to begin with")
+	w.hide_boxes = true
+	check(w._hud_boxes(size).size() == 2 and w._debug_y() < 100.0, "boxes: hidden, only the slots and your admin sign are kept clear")
+	w.hide_boxes = false
 
 
 func _player() -> void:

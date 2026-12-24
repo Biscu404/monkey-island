@@ -28,6 +28,7 @@ var dummy_buttons := {}   # test survivor mode -> Button
 var item_rows := {}       # item -> its row in the Items tab
 var search: LineEdit
 var info_button: Button
+var boxes_button: Button
 var points_buttons: Array = []
 var places_box: VBoxContainer
 var places_of := ""      # which island the list of places was made for
@@ -85,6 +86,7 @@ func _ready() -> void:
 	box.add_child(foot)
 	_button(foot, "Turn all cheats off", func():
 		world.dbg_info = false
+		world.hide_boxes = false
 		world._send_debug("all_off"))
 	_button(foot, "Close (F1)", func(): visible = false)
 	_show_mode()
@@ -176,6 +178,8 @@ func _slider(parent: Control, text: String, lo: float, hi: float, step: float, c
 
 
 func _player_tab(box: VBoxContainer) -> void:
+	# only this screen changes, so the host is not asked
+	boxes_button = _switch(box, "Hide the grey boxes (food, clock...)", func(v): world.hide_boxes = v)
 	var cheats := GridContainer.new()
 	cheats.columns = 2
 	box.add_child(cheats)
@@ -357,6 +361,7 @@ func _process(_dt: float) -> void:
 	for key in price_buttons:
 		price_buttons[key].set_pressed_no_signal(world.S.get("prices", "A") == key)
 	_show(info_button, world.dbg_info)
+	_show(boxes_button, world.hide_boxes)
 	_show(hurt_button, not world.S.get("trees_safe", false))
 	var doing: String = world.S.players.get(Debug.DUMMY, {}).get("dummy_mode", "")
 	for mode in dummy_buttons:
