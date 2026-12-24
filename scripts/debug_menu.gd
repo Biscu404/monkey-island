@@ -195,6 +195,10 @@ func _player_tab(box: VBoxContainer) -> void:
 		_button(row, "Fill", world._send_debug.bind("need", [need[1], true]))
 		_button(row, "Empty", world._send_debug.bind("need", [need[1], false]))
 	_button(box, "Starve me (collapse)", world._send_debug.bind("starve"))
+	var dummy := _row(box, "Test survivor")
+	_button(dummy, "Starve it", world._send_debug.bind("dummy_starve"))
+	dummy_buttons["save"] = _button(dummy, "Saves you", world._send_debug.bind("dummy_mode", "save"))
+	dummy_buttons["save"].toggle_mode = true
 	var pts := _row(box, "Points")
 	points_buttons = [
 		_button(pts, "+%d (P)" % T.AP_TEST_GRANT, world._send_cmd.bind("ap_give", 0)),
@@ -253,10 +257,10 @@ func _world_tab(box: VBoxContainer) -> void:
 	_button(dummy, "Place", world._send_debug.bind("dummy", true))
 	_button(dummy, "Remove", world._send_debug.bind("dummy", false))
 	var modes := _row(box, "It does")
-	var rescue := _row(box, "Collapse")
-	_button(rescue, "Starve it", world._send_debug.bind("dummy_starve"))
 	for mode in T.DUMMY_MODES:
-		dummy_buttons[mode] = _button(rescue if mode == "save" else modes, "It saves you" if mode == "save" else T.DUMMY_MODES[mode], world._send_debug.bind("dummy_mode", mode))
+		if mode == "save":
+			continue   # on the Player tab, next to "Starve me"
+		dummy_buttons[mode] = _button(modes, T.DUMMY_MODES[mode], world._send_debug.bind("dummy_mode", mode))
 		dummy_buttons[mode].toggle_mode = true
 	var trees := _row(box, "Trees")
 	_button(trees, "Regrow trees", world._send_debug.bind("regrow", null))
