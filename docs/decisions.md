@@ -72,4 +72,8 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - After playing: a new survivor sees only fibre, flint axe and fishing rod. The stone axe is a higher tier, made at the crafting table with 2 stones.
 - After playing: flint axe and old fire axe slightly weaker. A heavy is released the moment it is charged and takes a little longer to charge.
 - After playing: a pen lasts 5,000 pixels, and the map's paper is 1.75 times as wide and as high.
-
+- After playing: a blueprint takes each material only as often as it asks. A campfire is 2 branches and 2 stones; tinder lights it.
+- After playing: one clear prompt card instead of small passing lines, and messages stay long enough to read.
+- After playing: dragging an item onto a blueprint is back as a second way to add it. Items onto items stays out.
+- After playing: item slots sit in a wooden tray, the same on the island and at the table, whose title card is gone.
+- After playing: the admin menu is smaller, with no hunger and no thirst as their own switches and sliders for slots and speed.

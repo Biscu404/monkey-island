@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 26                # 26: trees cut down by swinging an axe, giants too, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 27                # 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -23,8 +23,8 @@ const SPEEDS := [1.0, 10.0, 60.0, 600.0]
 const ADMIN_LABEL_SIZE := 16        # the "ADMIN" label on your own screen
 const ADMIN_LABEL_COLOR := Color("ffd166")
 const DEBUG_SPEEDS := [1.0, 1.5, 10.0, 60.0, 600.0]
-const DEBUG_WALK := [1, 2, 5, 10]   # walking speed multipliers
-const DEBUG_SLOTS := 10             # item slots with "10 slots" on (keys 1..9 and 0)
+const DEBUG_WALK_MAX := 10.0        # the walking speed slider goes from x1 to this
+const DEBUG_SLOTS := 10             # the most item slots the slider gives (keys 1..9 and 0)
 const DEBUG_HOURS := [["Morning", 8], ["Noon", 12], ["Evening", 18], ["Night", 23]]
 const DUMMY_MODES := {"still": "Still", "guard": "Guard", "quick": "Quick", "heavy": "Heavy", "chop": "Chop"}   # the test survivor
 const DUMMY_STRIKE_EVERY := 1.6     # seconds between the test survivor's swings
@@ -115,7 +115,7 @@ const ITEM_USE := {
 	"pen_charcoal": "Draws on your map (M) and on signs.",
 	"branch": "Building and fire wood. A weapon. Start of most tools.", "stone": "Campfire and stone axe. A weapon.",
 	"palm_leaf": "Stashes, leaf walls and fibre.", "vine": "Leaf walls and fibre.", "moss": "Leaf walls.",
-	"dry_grass": "Campfires, torches, tinder.", "flint": "The flint axe. Sharpens a branch into a pen.", "log": "Planks (on the crafting table), log walls.",
+	"dry_grass": "Torches and tinder.", "flint": "The flint axe. Sharpens a branch into a pen.", "log": "Planks (on the crafting table), log walls.",
 	"resin": "Chests, torches. Lets a log wall burn.", "fibre": "Tools, the crafting table. Rope, on the table.",
 	"rope": "Stone axe, walls, alarms, bridges. Ties up the knocked down.", "plank": "Chests and plank tiles.",
 	"stone_axe": "The higher axe, made at the crafting table: fells small trees fast.", "flint_axe": "A simple axe: fells small trees.",
@@ -259,7 +259,7 @@ const BRIDGE_NOISE_RANGE := 1200.0
 # wall = blocks walking and snaps into lines. stash = holds things (that many slots), one per survivor.
 # break = seconds to break by hand.
 const BUILDS := {
-	"campfire": {"label": "Campfire", "use": "Light and cooking.", "points": 2, "cost": {"branch": 2, "stone": 2, "dry_grass": 1}, "gap": 44.0, "breakable": true},
+	"campfire": {"label": "Campfire", "use": "Light and cooking.", "points": 2, "cost": {"branch": 2, "stone": 2}, "gap": 44.0, "breakable": true},
 	"leaf_stash": {"label": "Leaf stash", "use": "Keeps a few things. One each.", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false, "stash": LEAF_STASH_SLOTS},
 	"leaf_wall": {"label": "Leaf wall", "use": "A weak wall.", "points": 1, "cost": {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1}, "gap": 16.0, "breakable": true, "wall": true},
 	"crafting_table": {"label": "Crafting table", "use": "Press E: planks and rope.", "points": 2, "cost": {"log": 2, "fibre": 1}, "gap": 44.0, "breakable": true},
@@ -322,7 +322,9 @@ const IDLE_BLUEPRINT := 24.0        # E treats a blueprint you have nothing for 
 const FUEL := {"branch": 1.0, "resin": 2.0}   # how many branches' worth of fire each one is
 const BUILD_REACH := 135.0          # how far from your feet an outline can be placed
 const BUILD_COUNT_RANGE := 110.0    # this close to an outline shows what it still needs
-const ITEM_NAME_SECS := 1.2         # an item's name after you press its slot number
+const PROMPT_HELD_SECS := 7.0       # what you can do with the thing in your hand stays this long
+const MESSAGE_SECS := Vector2(5.0, 9.0)   # a short and a long message stay this long
+const DRAG_MOVE := 10.0             # the mouse moving this far from a slot makes it a drag, not a click
 const FIGHT_LINE_SECS := 4.0        # "Fighting with" stays this long after the last strike, block or hit
 const WALL_SIZE := 32.0             # walls snap to squares this big, so a line has no gaps
 const WALL_BLOCK := 18.0            # half the side of what a wall blocks

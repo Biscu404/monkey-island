@@ -197,3 +197,10 @@ Each of the four new builds also has `<name>_outline.png` and `<name>_part_<mate
 
 The `art/builds/rope_*` and `plank_*` part pictures are no longer drawn on the ground (table work shows its parts in the menu).
 
+## Item slots (tools/gen_ui_art.py)
+
+| File | Size | What it is | Where |
+|---|---|---|---|
+| `art/ui/slot.png` | 68x68 | a hollow carved in wood | each item slot |
+| `art/ui/slot_on.png` | 68x68 | the same with a gold rim | the selected slot |
+| `art/ui/slot_tray.png` | 64x64, nine-piece | the board the slots sit in | behind the slots |
