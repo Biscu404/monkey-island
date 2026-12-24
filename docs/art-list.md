@@ -240,12 +240,16 @@ Like the other item pictures, the drops are drawn at 2 units per pixel.
 | `art/ui/slot_on.png` | 68x68 | the same with a gold rim | the selected slot |
 | `art/ui/slot_tray.png` | 64x64, nine-piece | the board the slots sit in | behind the slots |
 
-## Stand-ins for animal part 1
+## Animal tools, pens, the snare and the alarm ropes
 
-One file each, waiting for real drawings; `tools/gen_animal_standins.py` wrote them (run it from `tools/`, it overwrites them).
+`tools/finish_art.lua` (Aseprite) draws these and **overwrites** them, so don't run it over art that was changed by hand: `aseprite -b --script tools/finish_art.lua` from the repo root. 1 pixel = 2 units. Sources in `art/source/`.
 
-- `art/items/`: snips.png, hook_rod.png, pen_quill.png, pen_red.png
-- `art/builds/`: snare.png, snare_sprung.png, and the outline and part pictures for snare, quill_pen, rod_lure, snips, hook_rod, pen_red
+- `art/items/`: snips, hook_rod, pen_quill, pen_red, empty_can
+- `art/builds/`: snare, snare_sprung, alarm_post, alarm_shell, alarm_can, alarm_moss, and the outline and part pictures for snare, quill_pen, snips, hook_rod, pen_red
+
+## Better tools, materials and builds (second round)
+
+`tools/tool_art.lua` (Aseprite) redraws the fishing rod, hook rod, both axes, the three torches, cooked meat, log, leather, fat, vine, charcoal pile, leaf stash, crafting table, chest, sign, clay and resin on walls, and the fished-out spot, with their blueprint pictures. It **overwrites** them, and `tools/draw_art.py` and `tools/finish_art.lua` list some of the same files, so don't run those over the newer art. The pictures from before are in `art/previous/` under the same folders: copy one back to return to it.
 
 ## Scenery pieces (sector 1)
 
