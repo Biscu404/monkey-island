@@ -1,0 +1,134 @@
+extends RefCounted
+## The bots' walk grid (32-unit cells) and A* over it. A cell is solid when map.walkable says its middle is.
+## Built once, the first time there is a bot; the cells round a change are looked at again when a wall or a bridge
+## is built or broken, or a small tree is cut or grows back.
+
+const T = preload("res://scripts/tune.gd")
+
+var map
+var grid := AStarGrid2D.new()
+var lo := Vector2i.ZERO         # the grid's first cell
+var size := Vector2i.ZERO
+var _label := PackedInt32Array()   # which connected piece each cell is in, -1 solid
+var _labels_old := true
+var builds := 0                 # how many times labels were worked out (for tests)
+
+
+func _init(map_) -> void:
+	map = map_
+	lo = Vector2i((map.bounds.position / T.BOT_CELL).floor())
+	var hi := Vector2i((map.bounds.end / T.BOT_CELL).ceil())
+	size = hi - lo
+	grid.region = Rect2i(lo, size)
+	grid.cell_size = Vector2(T.BOT_CELL, T.BOT_CELL)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	grid.update()
+	for y in size.y:
+		for x in size.x:
+			_check(lo + Vector2i(x, y))
+
+
+func cell_of(p: Vector2) -> Vector2i:
+	return Vector2i((p / T.BOT_CELL).floor()).clamp(lo, lo + size - Vector2i.ONE)
+
+
+func centre(c: Vector2i) -> Vector2:
+	return (Vector2(c) + Vector2(0.5, 0.5)) * T.BOT_CELL
+
+
+func _check(c: Vector2i) -> void:
+	grid.set_point_solid(c, not map.walkable(centre(c)))
+
+
+## Look again at every cell within `radius` of `pos` (a wall, a bridge or a tree changed there).
+func changed(pos: Vector2, radius := 72.0) -> void:
+	var a := cell_of(pos - Vector2(radius, radius))
+	var b := cell_of(pos + Vector2(radius, radius))
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			_check(Vector2i(x, y))
+	_labels_old = true
+
+
+func _relabel() -> void:
+	_labels_old = false
+	builds += 1
+	_label.resize(size.x * size.y)
+	_label.fill(-1)
+	var next := 0
+	for i in _label.size():
+		var c := lo + Vector2i(i % size.x, i / size.x)
+		if _label[i] >= 0 or grid.is_point_solid(c):
+			continue
+		_label[i] = next
+		var open: Array[Vector2i] = [c]
+		while not open.is_empty():
+			var at: Vector2i = open.pop_back()
+			for d in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+				var n: Vector2i = at + d
+				if not grid.region.has_point(n) or grid.is_point_solid(n):
+					continue
+				var k: int = (n.y - lo.y) * size.x + (n.x - lo.x)
+				if _label[k] < 0:
+					_label[k] = next
+					open.append(n)
+		next += 1
+
+
+func piece(c: Vector2i) -> int:
+	if _labels_old:
+		_relabel()
+	return _label[(c.y - lo.y) * size.x + (c.x - lo.x)]
+
+
+## The nearest open cell to `p`, within a few cells, or Vector2i.MAX.
+func open_cell(p: Vector2, reach := 6) -> Vector2i:
+	var c := cell_of(p)
+	if not grid.is_point_solid(c):
+		return c
+	var best := Vector2i.MAX
+	var bd := INF
+	for r in range(1, reach + 1):
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
+				if maxi(absi(x), absi(y)) != r:
+					continue
+				var n := c + Vector2i(x, y)
+				if grid.region.has_point(n) and not grid.is_point_solid(n):
+					var d := centre(n).distance_squared_to(p)
+					if d < bd:
+						bd = d
+						best = n
+		if best != Vector2i.MAX:
+			return best
+	return best
+
+
+## Points to walk through from `from` to `to`, the last one `to` itself (or the nearest open cell to it).
+## Empty when there is no way: nothing is searched when the two are on different pieces of ground.
+func path(from: Vector2, to: Vector2) -> PackedVector2Array:
+	var a := open_cell(from)
+	var b := open_cell(to)
+	if a == Vector2i.MAX or b == Vector2i.MAX or piece(a) != piece(b):
+		return PackedVector2Array()
+	var ids := grid.get_id_path(a, b)
+	var out := PackedVector2Array()
+	for i in range(1, ids.size()):
+		out.append(centre(ids[i]))
+	if map.walkable(to):
+		if out.is_empty():
+			out.append(to)
+		else:
+			out[out.size() - 1] = to
+	elif out.is_empty():
+		out.append(centre(b))
+	return out
+
+
+## Is there any way from one to the other?
+func reachable(from: Vector2, to: Vector2) -> bool:
+	var a := open_cell(from)
+	var b := open_cell(to)
+	return a != Vector2i.MAX and b != Vector2i.MAX and piece(a) == piece(b)
