@@ -335,10 +335,13 @@ const CRAB_BACK_DAYS := 0.5         # game days until a caught crab is replaced
 const PARROT_HOMES := [["red", "Grove spring", 6990, 12390], ["red", "Grove east", 7700, 12800], ["red", "Big Berry Meadow", 8300, 11100],
 	["blue", "Crash Beach palms", 9182, 14588], ["blue", "East palms", 10900, 14700], ["blue", "Hook Bay palms", 5600, 14600]]
 const PARROTS_AT_HOME := 3
-const PARROT_TREE_RANGE := 350.0    # they sit in trees this close to their home
+const PARROT_TREE_RANGE := 350.0    # each picks a tree at random this close to its home
+const PARROT_TREES_WANTED := 6      # look further until there are this many to pick from
 const PARROT_SEATS := [Vector2(-22, 2), Vector2(2, -12), Vector2(24, 4)]   # where each sits in their tree
 const PARROT_PERCH_UP := 40.0       # how high in the tree they are drawn
 const PARROT_FLUSH := 260.0         # somebody walking this close sends them up
+const PARROT_MOVE_RANGE := 900.0    # how far they look for another tree when theirs is chopped
+const PARROT_FLY_SPEED := 260.0
 const PARROT_UP_SECS := 4.0
 const PARROT_CIRCLE := 60.0
 const PARROT_REST_SECS := 60.0      # before they can be startled again
