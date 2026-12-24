@@ -3,7 +3,6 @@ extends RefCounted
 
 const World = preload("res://scripts/world.gd")
 const Fire = preload("res://scripts/fire.gd")
-const Craft = preload("res://scripts/craft.gd")
 const T = preload("res://scripts/tune.gd")
 
 const SAVE := "user://selftest_draw.save"
@@ -88,19 +87,23 @@ func _draw(a: Vector2i, b: Vector2i, size := 1, erase := false) -> void:
 
 # --- checks ----------------------------------------------------------------------
 
+## Puts a blueprint of `kind` down and adds `parts` with E, one by one.
+func _make(kind: String, parts: Array) -> void:
+	_reset()
+	w._on_build(1, kind, ann.pos + Vector2(30, 0))
+	for k in parts:
+		var at: int = w._free_slot(ann)
+		ann.slots[at] = w._new_item(k)
+		ann.sel = at
+		w._on_cmd(1, "interact", 0)
+		w._finish(ann)
+
+
 func _pens() -> void:
-	_reset("branch", "flint")
-	Craft.combine(w, ann, 1, 0)
-	check(_kind(0) == "pen" and _kind(1) == "flint", "flint dragged onto a branch makes a pen, and you keep the flint")
-	_reset("flint", "branch")
-	Craft.combine(w, ann, 0, 1)
-	check(_kind(1) == "pen" and _kind(0) == "flint", "the pen ends up where the branch was")
-	_reset("pen", "charcoal")
-	Craft.combine(w, ann, 1, 0)
+	_make("pen", ["branch", "flint"])
+	check(_kind(0) == "pen" and _kind(1) == "flint", "a branch and a flint make a pen, and you keep the flint")
+	_make("pen_charcoal", ["pen", "charcoal"])
 	check(_kind(0) == "pen_charcoal" and _kind(1) == "" and ann.slots[0].uses == T.PEN_PIXELS, "charcoal dips one pen and is used up")
-	_reset("pen_charcoal", "charcoal")
-	Craft.combine(w, ann, 1, 0)
-	check(_kind(1) == "charcoal", "a dipped pen doesn't waste a second charcoal")
 
 
 func _charcoal() -> void:

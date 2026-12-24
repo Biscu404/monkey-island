@@ -57,7 +57,6 @@ func show_picture(of: String, pic, write: bool, pen_left: int, pen_dye: int, msg
 		erasing = false
 		world._release_combat()
 		world._close_crafting()
-		world.drag_from = -1
 		zoom_index = 0
 		origin = Vector2.ZERO
 	panning = false

@@ -57,3 +57,10 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Biscu likes animals, and wants walkable mountains and bases on different heights. The designs for both are still proposals.
 - ChatGPT does the art; Claude does the programming.
 - Build order: the 8 steps in game-doc.md section 14.
+
+## Wheel, blueprints and the table menu (2026-12-24)
+- Decided: no more dragging items onto each other. Everything is a yellow blueprint on the ground, filled with E, picked on a radial wheel (B) that replaces the notebook. Four groups: Tools, Fire, Camp, Building.
+- Decided: a new survivor sees fibre, flint axe, campfire and leaf stash; the rest appears once one of its parts has been held.
+- Decided: the crafting table gets a proper menu (planks and rope), and the wheel and menu should look finished. Biscu will judge the table's look after seeing it.
+- Kept from ChatGPT's work: only the new map (M). Its crafting was not used.
+

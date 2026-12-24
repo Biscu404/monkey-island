@@ -254,7 +254,7 @@ func _debug() -> void:
 	var labels: Array = Debug.item_list().map(func(k): return T.ITEMS[k].label.to_lower())
 	var sorted := labels.duplicate()
 	sorted.sort()
-	check(labels == sorted and labels.size() == T.ITEMS.size() - 1, "the item list is in alphabetical order")
+	check(labels == sorted and labels.size() == T.ITEMS.size(), "the item list is in alphabetical order")
 	var menu = DebugMenu.new()
 	menu.world = w
 	t.root.add_child(menu)

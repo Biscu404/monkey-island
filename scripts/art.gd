@@ -79,7 +79,10 @@ const BUILD_ART := {
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
 	"flint_axe": preload("res://art/items/flint_axe.png"), "fishing_rod": preload("res://art/items/fishing_rod.png"),
-	"torch": preload("res://art/items/torch.png"),
+	"torch": preload("res://art/items/torch.png"), "fire_bow": preload("res://art/items/fire_bow.png"),
+	"half_coconut": preload("res://art/items/half_coconut.png"), "tinder_husk": preload("res://art/materials/tinder.png"),
+	"tinder_grass": preload("res://art/materials/tinder.png"), "tinder_branch": preload("res://art/materials/tinder.png"),
+	"pen": preload("res://art/items/pen.png"), "pen_charcoal": preload("res://art/items/pen_charcoal.png"),
 	"plank_tile": preload("res://art/builds/plank_tile.png"), "bridge_support": preload("res://art/builds/bridge_support.png"),
 	"shell_alarm": preload("res://art/builds/rattle_shells.png"), "can_alarm": preload("res://art/builds/rattle_cans.png"),
 }
@@ -100,6 +103,13 @@ const BUILD_PARTS := {
 	"flint_axe": [["branch", 1], ["flint", 1], ["fibre", 1]],
 	"fishing_rod": [["branch", 1], ["fibre", 1]],
 	"torch": [["branch", 1], ["resin", 1], ["dry_grass", 1], ["fibre", 1]],
+	"fire_bow": [["branch", 1], ["fibre", 1]],
+	"half_coconut": [["coconut", 1], ["stone", 1]],
+	"tinder_husk": [["husk", 1], ["stone", 1]],
+	"tinder_grass": [["dry_grass", 1], ["stone", 1]],
+	"tinder_branch": [["branch", 1], ["stone", 1]],
+	"pen": [["branch", 1], ["flint", 1]],
+	"pen_charcoal": [["pen", 1], ["charcoal", 1]],
 	"plank_tile": [["plank", 1], ["plank", 2], ["rope", 1]],
 	"bridge_support": [["stone", 1], ["stone", 2], ["stone", 3], ["stone", 4], ["log", 1], ["log", 2], ["log", 3], ["log", 4], ["rope", 1], ["rope", 2]],
 	"shell_alarm": [["rope", 1], ["shell", 1], ["shell", 2]],
@@ -109,6 +119,7 @@ const BUILD_PARTS := {
 const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
 	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0, "sign": 8.0,
 	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0,
+	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,
 	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0}
 
 const SHADOW := Color(0, 0, 0, 0.16)
@@ -394,21 +405,13 @@ static func build_layer(ci: CanvasItem, p: Vector2, kind: String, file: String, 
 	ci.draw_texture_rect(tex, Rect2((p + Vector2(-size.x / 2.0, BUILD_FOOT[kind] - size.y)).round(), size), false, tint)
 
 
-## An item as it is: a half-made one shows as its blueprint, filled in as far as it has got.
-static func thing(ci: CanvasItem, p: Vector2, it: Dictionary, s := 1.0) -> void:
-	if it.type == "unfinished":
-		half_made(ci, p, it.of, it.cost, it.need, s)
-	else:
-		item(ci, p, it.type, s)
-
-
 const BLUEPRINT := Color(1.6, 1.35, 0.25, 0.3)     # what is still missing: a faint yellow ghost
 const BLUEPRINT_IN := Color(1.5, 1.25, 0.35, 0.8)  # what is in: yellow and still see-through, so it never looks finished
 
 
-## The thing being made as a yellow ghost, filled in part by part.
+## A small thing being made, as a yellow ghost filled in part by part. `id` is its recipe.
 static func half_made(ci: CanvasItem, p: Vector2, id: String, cost: Dictionary, need: Dictionary, s := 1.0) -> void:
-	var tex: Texture2D = ITEM_ART[id]
+	var tex: Texture2D = BUILD_ART[id]
 	var size := tex.get_size() * 1.15 * s
 	var box := Rect2(p - size / 2.0, size)
 	ci.draw_texture_rect(tex, box, false, BLUEPRINT)

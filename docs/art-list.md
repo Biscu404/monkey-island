@@ -175,3 +175,22 @@ Each of the four new builds also has `<name>_outline.png` and `<name>_part_<mate
 |---|---|---|---|
 | `art/builds/charcoal_pile.png` | 16x16 | a small black heap of charcoal | lies on a campfire that burned out |
 | `art/builds/stone_axe_part_rope_1.png` | 16x16 | rope tied round the axe head | the half-made stone axe (replaces `_fibre_1`) |
+
+## The wheel, the table menu and small blueprints
+
+`tools/gen_ui_art.py` paints all of these and **overwrites** them, so don't run it over art that was replaced by hand. 1 painted pixel is 2 on screen.
+
+| File | Size (px) | What it shows | Used for |
+|---|---|---|---|
+| `art/ui/wheel_disc.png` | 392x392 | carved wooden disc with pegs | behind the wheel (B) |
+| `art/ui/wheel_hub.png` | 128x128 | round paper label | the group's name |
+| `art/ui/plaque.png`, `plaque_hot.png`, `plaque_dark.png` | 80x80 | round wooden plaque: plain, under the mouse, undiscovered | each thing on the wheel; what the table made |
+| `art/ui/tab.png`, `tab_on.png` | 112x36 | wooden and paper tab | the four groups |
+| `art/ui/paper.png` | 48x48, edges 8 | paper label, stretched to any size | parts and cost, recipe cards, title |
+| `art/ui/wood_frame.png` | 96x96, edges 20 | wooden frame with nails | the table menu |
+| `art/ui/tabletop.png` | 64x64, edges 12 | planks | where the blueprint lies |
+| `art/ui/table_spot.png`, `table_spot_full.png` | 64x64 | carved hollow, empty and filled | one per part |
+| `art/builds/<thing>_outline.png`, `<thing>_part_<material>_1.png` | 16x16 | blueprint pictures | fire bow, coconut halves, the three tinders, both pens |
+
+The `art/builds/rope_*` and `plank_*` part pictures are no longer drawn on the ground (table work shows its parts in the menu).
+

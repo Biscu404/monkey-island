@@ -119,20 +119,16 @@ static func charcoal_in(e: Dictionary) -> int:
 
 ## {act, slot} for what E would do, {} for nothing. The selected slot wins; lighting a fire comes before feeding it.
 ## With an empty hand selected, a burnt-out campfire gives charcoal before anything in the other slot is used.
-## `only` >= 0: a drag from that slot (an item is used there; onto an empty one, charcoal is taken into it).
-static func use(w, p: Dictionary, e: Dictionary, only := -1) -> Dictionary:
-	if only >= 0 and p.slots[only] == null:
-		return {"act": "charcoal", "slot": only} if charcoal_in(e) > 0 else {}
+static func use(w, p: Dictionary, e: Dictionary) -> Dictionary:
 	var free: int = w._free_slot(p)
-	var take := {"act": "charcoal", "slot": free} if only < 0 and free >= 0 and charcoal_in(e) > 0 else {}
+	var take := {"act": "charcoal", "slot": free} if free >= 0 and charcoal_in(e) > 0 else {}
 	if not take.is_empty() and (w._sel(p) < 0 or p.slots[w._sel(p)] == null):
 		return take
-	var order: Array = [only] if only >= 0 else [w._sel(p)] + range(p.slots.size())
 	var later := {}
-	for i in order:
+	for i in [w._sel(p)] + range(p.slots.size()):
 		if i < 0 or p.slots[i] == null:
 			continue
-		var act := _use_of(w, p, e, i, only >= 0 or i == w._sel(p))
+		var act := _use_of(w, p, e, i, i == w._sel(p))
 		if act == "ignite":
 			return {"act": act, "slot": i}
 		if act != "" and later.is_empty():
@@ -142,18 +138,18 @@ static func use(w, p: Dictionary, e: Dictionary, only := -1) -> Dictionary:
 
 static func start(w, p: Dictionary, e: Dictionary, u: Dictionary) -> void:
 	var secs: float = {"cook": T.TIME_COOK, "ignite": T.TIME_IGNITE}.get(u.act, T.TIME_ADD)
-	w._start(p, u.act, secs, LABELS[u.act], {"id": e.id} if not u.has("only") else {"id": e.id, "only": u.only})
+	w._start(p, u.act, secs, LABELS[u.act], {"id": e.id})
 
 
 ## A campfire, wall or stash action that ran its full time. False = it didn't happen (so it costs nothing).
-static func finish(w, p: Dictionary, act: String, id: int, only := -1) -> bool:
+static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 	var e: Dictionary = w._find_by_id(w.S.builds, id)
 	if e.is_empty():
 		e = w._find_by_id(w.S.stashes, id)
 	if e.is_empty():
 		w._tell(p, "It's gone.")
 		return false
-	var u := use(w, p, e, only)
+	var u := use(w, p, e)
 	if u.get("act", "") != act:
 		w._tell(p, "That doesn't work now.")
 		return false

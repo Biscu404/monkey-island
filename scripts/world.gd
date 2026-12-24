@@ -16,7 +16,9 @@ const SkillTree = preload("res://scripts/skill_tree.gd")
 const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
 const Craft = preload("res://scripts/craft.gd")
-const Notebook = preload("res://scripts/notebook.gd")
+const Wheel = preload("res://scripts/wheel.gd")
+const TableMenu = preload("res://scripts/table_menu.gd")
+const Ui = preload("res://scripts/ui_art.gd")
 const Fire = preload("res://scripts/fire.gd")
 const Drawing = preload("res://scripts/drawing.gd")
 const Bridge = preload("res://scripts/bridge.gd")
@@ -110,10 +112,10 @@ var hud: Control
 var build_mode := ""     # client: the kind whose outline follows the mouse, "" = not building
 var glow_node: Node2D    # warm light round lit fires
 var glow_tex: GradientTexture2D
-var notebook_open := false   # client: B
-var choose := {}             # client: the "make what?" pop-up: {from, to, ids}
-var drag_world := 0          # client: a build being dragged from (charcoal pile, something on the table)
-var drag_from := -1      # client: the item slot being dragged with the mouse, -1 = none
+var wheel_open := false      # client: B
+var wheel_group := 0         # client: the group showing on the wheel, kept between openings
+var table_id := 0            # client: the crafting table whose menu is open, 0 = none
+var table_pick := "rope"     # client: the recipe clicked in that menu
 var chat: LineEdit
 var skill_ui: Control
 var debug_ui: Control   # the F1 menu, made the first time it is opened
@@ -610,9 +612,10 @@ func _load_save() -> void:
 		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "stock", "prices", "bags", "deck", "alarms"]:
 			if not S.has(k):
 				S[k] = blank[k]
-		# blueprints of items, from before small things were made by hand: what went in comes back, and the points
+		Craft.unmake_old(self)   # half-made things in hands, from the dragging system
+		# blueprints of things that are only made on the table now: what went in comes back, and the points
 		for b in S.builds.duplicate():
-			if T.BUILDS.has(b.kind):
+			if T.BUILDS.has(b.kind) or Craft.recipe(b.kind).get("at", "") == "ground":
 				continue
 			var cost: Dictionary = b.get("cost", T.OLD_COSTS.get(b.kind, Craft.recipe(b.kind).get("parts", {})))
 			for k in b.need:
@@ -635,8 +638,8 @@ func _load_save() -> void:
 					p.made[b.kind] = true
 		for b in S.builds:   # blueprints from before they remembered their own price
 			if not b.has("cost"):
-				b["cost"] = T.OLD_COSTS.get(b.kind, T.BUILDS[b.kind].cost).duplicate()
-				b["paid"] = int(T.BUILDS[b.kind].points) if S.ap_on and not b.done else 0
+				b["cost"] = T.OLD_COSTS.get(b.kind, Craft.parts(self, b.kind)).duplicate()
+				b["paid"] = Craft.points(self, b.kind) if not b.done else 0
 				b["placed"] = S.time
 		for nm in S.players:
 			_points_init(nm)
@@ -1376,18 +1379,35 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 	# a shell in hand, like a rod, beats what grows on the bank
 	if (best.is_empty() or (best.kind == "spot" and not me.is_empty() and _held_type(me) == "shell")) and map.at_lake(pos):
 		return lake
-	if best.is_empty():   # the crafting table last: nothing lying by it or placed beside it is ever hidden by it
+	# the crafting table last, so nothing lying by it is hidden by it. But what you couldn't pick up anyway, or
+	# don't need while you carry something for the table, doesn't stand in its way
+	var loose: bool = best.get("kind", "") in ["spot", "ground"] and not me.is_empty() and _table_first(me)
+	if best.is_empty() or loose:
 		for b in S.builds:
 			if b.kind == "crafting_table" and b.done and pos.distance_to(b.pos) < T.INTERACT_RANGE:
 				table = {"kind": "table", "id": b.id}
-		return table if not table.is_empty() else litter
-	return best
+		if not table.is_empty():
+			return table
+	return litter if best.is_empty() else best
+
+
+## Full hands, or something in them that the table takes.
+func _table_first(me: Dictionary) -> bool:
+	if _free_slot(me) < 0:
+		return true
+	return _slot_with(me, func(k): return Craft.table_ids().any(func(id): return Craft.parts(self, id).has(k))) >= 0
 
 
 ## What `point` stands for, if it is still there and within reach, else {}. It comes from a client, so every
 ## part is checked.
 func _pointed(pos: Vector2, point: Dictionary) -> Dictionary:
 	match str(point.get("kind", "")):
+		"table":
+			var id = point.get("id")
+			if id is int:
+				var b := _find_by_id(S.builds, id)
+				if not b.is_empty() and b.kind == "crafting_table" and b.done and pos.distance_to(b.pos) < T.INTERACT_RANGE:
+					return {"kind": "table", "id": id}
 		"ground":
 			var id = point.get("id")
 			if id is int:
@@ -1429,6 +1449,12 @@ func point_at_ground(pos: Vector2, mouse: Vector2) -> Dictionary:
 
 ## E on this screen. With the mouse on an item, that one is taken.
 func _interact() -> void:
+	var me: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
+	if not me.is_empty() and me.cs == "" and not me.down and not Traps.tied(me):
+		var t := find_target(me.pos, my_name, pointed)
+		if t.get("kind", "") == "table":
+			_open_table(t.id)
+			return
 	if pointed.is_empty():
 		_send_cmd("interact")
 	elif is_host:
@@ -1531,7 +1557,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					if b.has("cell") and Bridge.break_error(self, b.cell) != "":
 						_tell(p, Bridge.break_error(self, b.cell))
 						return
-					_start(p, "break", float(T.BUILDS[b.kind].get("break", T.TIME_BREAK)) if b.done else T.TIME_ADD, "Breaking" if b.done else "Removing", {"id": b.id} if not b.has("cell") else {"id": -1, "cell": b.cell})
+					_start(p, "break", float(Craft.def(b.kind).get("break", T.TIME_BREAK)) if b.done else T.TIME_ADD, "Breaking" if b.done else "Removing", {"id": b.id} if not b.has("cell") else {"id": -1, "cell": b.cell})
 				else:
 					_tell(p, "Nobody downed within reach.")
 			elif cmd == "revive":
@@ -1557,16 +1583,9 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 				p.sel = -1
 			elif p.cs == "":
 				_start(p, "eat", T.TIME_EAT, "Drinking" if _is_drink(it) else "Eating", {"slot": arg})
-		"combine":   # from * 100 + to, and from the pop-up (recipe number + 1) * 10000
-			if arg is int and arg >= 0:
-				var pick: int = arg / 10000 - 1
-				Craft.combine(self, p, arg / 100 % 100, arg % 100, T.RECIPES[pick].id if pick >= 0 and pick < T.RECIPES.size() else "")
-		"apart":
-			if arg is int:
-				Craft.take_apart(self, p, arg)
-		"use_on":   # a slot dragged onto something in the world, or something dragged from it into a slot
+		"table":   # the crafting table's menu: {id, do, slot, recipe, n}
 			if arg is Dictionary:
-				_use_on(p, arg)
+				_use_table(p, arg)
 		"interact":
 			var t := find_target(p.pos, p.name, arg if arg is Dictionary else {})
 			if t.is_empty():
@@ -1596,7 +1615,6 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 						_start(p, "rob", T.TIME_ROB, "Robbing %s" % t.name, {"name": t.name})
 				"ground": _start(p, "ground", T.TIME_GROUND, "Picking up", t)
 				"tree": _start(p, "chop", T.TOOLS[_held_type(p)].chop, "Chopping", {"key": t.key, "pos": t.pos, "slot": _sel(p)})
-				"table": _tell(p, "Put fibre or a log on the table.")
 				"spot": _start(p, "gather", T.MATERIALS[t.item].secs, "Picking up %s" % T.ITEMS[t.item].label.to_lower(), t)
 				"build": _use_build(p, _find_by_id(S.builds, t.id))
 				"alarm":
@@ -1721,7 +1739,7 @@ func _spot_ready(key: Vector2i, rank: float, share: float, item: String) -> bool
 
 
 func _is_wall(kind: String) -> bool:
-	return T.BUILDS[kind].get("wall", false)
+	return Craft.def(kind).get("wall", false)
 
 
 ## What a stash or chest holds.
@@ -1736,7 +1754,7 @@ func cost_of(kind: String) -> Dictionary:
 
 ## Where an outline really goes: walls snap to squares so they line up.
 func snap_build(kind: String, at: Vector2) -> Vector2:
-	if not _is_wall(kind) and not T.BUILDS[kind].has("deck"):
+	if not _is_wall(kind) and not Craft.def(kind).has("deck"):
 		return at.round()
 	return (at / T.WALL_SIZE).floor() * T.WALL_SIZE + Vector2.ONE * T.WALL_SIZE * 0.5
 
@@ -1745,33 +1763,38 @@ func snap_build(kind: String, at: Vector2) -> Vector2:
 func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 	if p.pos.distance_to(at) > T.BUILD_REACH:
 		return "Too far away: place it closer to you."
-	if T.BUILDS[kind].has("deck"):
+	var def := Craft.def(kind)
+	var small: bool = def.has("item")   # a small thing may go anywhere you can stand, the start beach too
+	if def.has("deck"):
 		var c := Bridge.cell(at)
-		if S.builds.any(func(b): return T.BUILDS[b.kind].has("deck") and Bridge.cell(b.pos) == c):
+		if S.builds.any(func(b): return Craft.def(b.kind).has("deck") and Bridge.cell(b.pos) == c):
 			return "There is already an outline there."
-		return Bridge.place_error(self, T.BUILDS[kind].deck, c)
-	if T.BUILDS[kind].has("stash"):
+		return Bridge.place_error(self, def.deck, c)
+	if def.has("stash"):
 		var field := "chest" if kind == "chest" else "stash"
 		var id: int = p.get(field, 0)
 		if not _find_by_id(S.stashes, id).is_empty() or _find_by_id(S.builds, id).get("kind", "") == kind:
 			return "You already have a %s. (One each for now.)" % ("chest" if kind == "chest" else "stash")
-	if map.build_banned(at) and not Debug.on(p, "free"):
+	if map.build_banned(at) and not small and not Debug.on(p, "free"):
 		return "You can't build here: this place stays open for everyone."
 	if not map.walkable(at):
 		return "Nothing can stand there."
-	if not map.decor.young_near(at, maxf(24.0, T.WALL_BLOCK + 10.0)).is_empty():
-		return "Too close to a tree."
-	var gap: float = T.BUILDS[kind].gap
-	for th in map.things:
-		if at.distance_to(th.pos) < th.def.get("build_gap", 0.0):
-			return "Too close to something. Find an open spot."
+	var gap: float = def.gap
+	if not small:
+		if not map.decor.young_near(at, maxf(24.0, T.WALL_BLOCK + 10.0)).is_empty():
+			return "Too close to a tree."
+		for th in map.things:
+			if at.distance_to(th.pos) < th.def.get("build_gap", 0.0):
+				return "Too close to something. Find an open spot."
 	for st in S.stashes:
-		if at.distance_to(st.pos) < maxf(gap, T.BUILDS.leaf_stash.gap):
+		if at.distance_to(st.pos) < (gap if small else maxf(gap, T.BUILDS.leaf_stash.gap)):
 			return "Too close to a stash."
 	for b in S.builds:
 		if not b.done and b.owner != p.name:
 			continue   # somebody else's blueprint is never in the way
-		if at.distance_to(b.pos) < maxf(gap, T.BUILDS[b.kind].gap):
+		var other := Craft.def(b.kind)
+		var apart: float = T.ITEM_BLUEPRINT_GAP if small or other.has("item") else maxf(gap, other.gap)
+		if at.distance_to(b.pos) < apart:
 			return "Too close to something already there."
 	return ""
 
@@ -1785,19 +1808,24 @@ func _send_build(kind: String, at: Vector2, to := Vector2.INF) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func srv_build(kind: String, at: Vector2, to: Vector2) -> void:
-	if not is_host or not T.BUILDS.has(kind):
+	if not is_host or not _placeable(kind):
 		return
 	var p := _player_of(multiplayer.get_remote_sender_id())
 	if not p.is_empty() and Craft.discovered(self, p, kind):
 		_on_build(multiplayer.get_remote_sender_id(), kind, at, to)
 
 
-## Puts an outline on the ground. Whoever places it pays the points; anyone can then fill it.
+## Can a blueprint of `kind` be put on the ground? Buildings, and every small thing that is not table work.
+func _placeable(kind: String) -> bool:
+	return T.BUILDS.has(kind) or Craft.recipe(kind).get("at", "") == "ground"
+
+
+## Puts a blueprint on the ground. Whoever places it pays the points; anyone can then fill it.
 func _on_build(peer: int, kind: String, at: Vector2, to := Vector2.INF) -> void:
 	var p := _player_of(peer)
-	if p.is_empty() or p.asleep or p.down or Traps.tied(p) or p.cs != "" or not T.BUILDS.has(kind) or not at.is_finite():
+	if p.is_empty() or p.asleep or p.down or Traps.tied(p) or p.cs != "" or not _placeable(kind) or not at.is_finite():
 		return
-	var line: bool = T.BUILDS[kind].has("line")
+	var line: bool = Craft.def(kind).has("line")
 	if line and not to.is_finite():
 		return
 	var from := at.round()
@@ -1806,14 +1834,15 @@ func _on_build(peer: int, kind: String, at: Vector2, to := Vector2.INF) -> void:
 	if why != "":
 		_tell(p, why)
 		return
-	if not _can_pay(p, kind):
-		return
 	var free := Debug.on(p, "free")
-	if not free and not Debug.on(p, "ap"):
-		points[p.name] = int(points.get(p.name, 0)) - ap_cost(kind)
-	var paid := 0 if free or Debug.on(p, "ap") else ap_cost(kind)
+	var paid := 0 if free or Debug.on(p, "ap") else Craft.points(self, kind)
+	if paid > int(points.get(p.name, 0)):
+		_tell(p, "Not enough points: that costs %d, you have %d. Next refill in %s." % [paid, int(points.get(p.name, 0)), _refill_in()])
+		return
+	if paid > 0:
+		points[p.name] = int(points.get(p.name, 0)) - paid
 	var b := {"id": S.next_id, "kind": kind, "pos": at, "owner": p.name, "cost": cost_of(kind).duplicate(), "need": cost_of(kind).duplicate(),
-		"paid": paid, "placed": S.time, "done": false, "fuel": 0.0, "out": false}
+		"parts": [], "paid": paid, "placed": S.time, "done": false, "fuel": 0.0, "out": false}
 	if line:
 		b["a"] = from
 		b["b"] = to.round()
@@ -1825,7 +1854,10 @@ func _on_build(peer: int, kind: String, at: Vector2, to := Vector2.INF) -> void:
 	if kind == "chest":
 		p["chest"] = b.id
 	if not free:
-		_tell(p, "Outline placed. Drag materials onto it, or press E.")
+		_tell(p, "Blueprint placed. Press E to add each part.")
+	elif Craft.def(kind).has("item"):
+		b.need = {}
+		Craft.finish(self, p, b)
 	elif not (_is_wall(kind) and _someone_in(at)):   # never a wall on top of somebody
 		b.need = {}
 		_complete(b)
@@ -1852,7 +1884,7 @@ func build_parts(b: Dictionary) -> Array:
 ## "stone 1/2 · dry grass 0/1": what is still missing, as put in / wanted.
 func missing_text(b: Dictionary) -> String:
 	var out: Array = []
-	var order: Array = T.BUILDS[b.kind].cost.keys()   # the recipe's order, also after a save has re-sorted `need`
+	var order: Array = Craft.parts(self, b.kind).keys()   # the recipe's order, also after a save has re-sorted `need`
 	order.append_array(b.cost.keys().filter(func(k): return not order.has(k)))
 	for k in order:
 		if b.need.get(k, 0) > 0:
@@ -1890,102 +1922,57 @@ func _fire_has_room(b: Dictionary, wood := 1.0) -> bool:
 	return b.fuel <= (T.FIRE_MAX_BRANCHES - wood) * T.FIRE_BRANCH_HOURS * 3600.0
 
 
-## What E would do at this outline, table, campfire or wall with what you carry: {act, slot}, or {} for nothing.
-## `only` >= 0: the same for a drag from that slot.
-func build_use(p: Dictionary, b: Dictionary, only := -1) -> Dictionary:
+## What E would do at this blueprint, campfire or wall with what you carry: {act, slot}, or {} for nothing.
+## A crafting table has a menu of its own (table_menu.gd).
+func build_use(p: Dictionary, b: Dictionary) -> Dictionary:
 	if not b.done:
-		var i := -1
-		if only < 0:
-			i = _slot_with(p, func(k): return b.need.get(k, 0) > 0)
-		elif p.slots[only] != null and b.need.get(p.slots[only].type, 0) > 0:
-			i = only
+		var i := _slot_with(p, func(k): return Craft.fits(self, b, k) != "")
 		return {} if i < 0 else {"act": "add", "slot": i}
 	if b.kind == "crafting_table":
-		return Craft.table_use(self, p, b, only)
-	return Fire.use(self, p, b, only)
+		return {}
+	return Fire.use(self, p, b)
 
 
-func _use_build(p: Dictionary, b: Dictionary, only := -1) -> void:
-	if b.done and b.kind == "sign" and (only < 0 or drawing.pen_slot(p) >= 0):
+func _use_build(p: Dictionary, b: Dictionary) -> void:
+	if b.done and b.kind == "sign":
 		drawing._on_open(p.peer, "sign", b.id)
 		return
-	var use := build_use(p, b, only)
+	var use := build_use(p, b)
 	if use.is_empty():
 		if not b.done:
-			_tell(p, "%s needs %s." % [T.BUILDS[b.kind].label, need_text(b)])
-		elif b.kind == "crafting_table":
-			_tell(p, "The table can't use that." if only >= 0 else "Put fibre or a log on the table.")
-		elif b.kind == "campfire" and only < 0:
+			_tell(p, "%s needs %s." % [Craft.def(b.kind).label, need_text(b)])
+		elif b.kind == "campfire":
 			_tell(p, _unlit_text(b) if b.out else "Hold a raw fish to cook it, or a branch to feed the fire.")
-		else:
+		elif b.kind != "crafting_table":
 			_tell(p, "That doesn't go there.")
 		return
-	if only >= 0:
-		use["only"] = only
-		if p.slots[only] != null:
-			p.sel = only
-	var target := {"id": b.id} if only < 0 else {"id": b.id, "only": only}
-	match use.act:
-		"add": _start(p, "add", T.TIME_ADD, "Adding", target)
-		"put": _start(p, "put", T.TIME_ADD, "Putting it on the table", target)
-		"takeback": _start(p, "takeback", T.TIME_ADD, "Taking it back", target)
-		_: Fire.start(self, p, b, use)
+	if use.act == "add":
+		_start(p, "add", T.TIME_ADD, "Adding", {"id": b.id})
+	else:
+		Fire.start(self, p, b, use)
 
 
-## A drag between a slot and something in the world. `arg` comes from a client: {slot, kind, id}.
-func _use_on(p: Dictionary, arg: Dictionary) -> void:
-	var i = arg.get("slot")
+## A click in a table's menu. `arg` comes from a client: {id, do, slot, recipe, n}.
+func _use_table(p: Dictionary, arg: Dictionary) -> void:
 	var id = arg.get("id")
-	if not (i is int and id is int and i >= 0 and i < p.slots.size()):
+	var act := str(arg.get("do", ""))
+	if not (id is int and act in TableMenu.ACTS):
 		return
-	var held: String = "" if p.slots[i] == null else p.slots[i].type
-	var far := "Get closer first."
-	match str(arg.get("kind", "")):
-		"build":
-			var b := _find_by_id(S.builds, id)
-			if b.is_empty():
-				return
-			if p.pos.distance_to(b.pos) > T.INTERACT_RANGE:
-				_tell(p, far)
-				return
-			_use_build(p, b, i)
-		"stash":
-			var st := _find_by_id(S.stashes, id)
-			if st.is_empty() or held == "":
-				return
-			if p.pos.distance_to(st.pos) > T.INTERACT_RANGE:
-				_tell(p, far)
-				return
-			var u := Fire.use(self, p, st, i)
-			if not u.is_empty():
-				p.sel = i
-				u["only"] = i
-				Fire.start(self, p, st, u)
-			elif st.items.size() >= stash_slots(st):
-				_tell(p, "That stash is full.")
-			elif held == "torch_lit" or Fire.burning(st):
-				_tell(p, "Not with that fire.")
-			else:
-				p.sel = i
-				_start(p, "store", T.TIME_STORE, "Storing", {"id": st.id, "slot": i})
-		"water":
-			if held != "shell":
-				_tell(p, "Only an empty shell can be filled.")
-				return
-			var near: bool = map.at_lake(p.pos) if id == -1 else false
-			if id >= 0:
-				near = map.usable.any(func(th): return th.use == "water" and th.id == id and p.pos.distance_to(th.stand) - th.reach < T.INTERACT_RANGE)
-			if not near:
-				_tell(p, far)
-			elif stock_left(water_key(id)) <= 0:
-				_tell(p, "It's just mud right now. It fills up again in a few hours.")
-			else:
-				p.sel = i
-				_start(p, "fill", T.TIME_SPRING, "Filling the shell", {"id": id})
-		"wreck":
-			if held == "torch" and Fire.plane_smoulders(self) and p.pos.distance_to(map.wreck) < T.INTERACT_RANGE + 60.0:
-				p.sel = i
-				_start(p, "torch_plane", T.TIME_ADD, "Lighting the torch", {"id": 0})
+	var b := _find_by_id(S.builds, id)
+	if b.is_empty() or b.kind != "crafting_table" or not b.done:
+		return
+	if p.pos.distance_to(b.pos) > T.TABLE_MENU_RANGE:
+		_tell(p, "Get closer first.")
+		return
+	var slot = arg.get("slot", -1)
+	var n = arg.get("n", -1)
+	var target := {"id": id, "slot": slot if slot is int else -1, "recipe": str(arg.get("recipe", "")), "n": n if n is int else -1}
+	if act == "put":
+		var why := Craft.put_error(self, p, b, target.slot, target.recipe)
+		if why != "":
+			_tell(p, why)
+			return
+	_start(p, act, T.TIME_ADD, {"put": "Putting it on the table", "takeback": "Taking it back", "pickup": "Picking it up"}[act], target)
 
 
 ## What an unlit campfire is still waiting for.
@@ -2003,11 +1990,10 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 	if kind == "break":
 		_break(p, b)
 		return
-	var only: int = p.act_target.get("only", -1)
 	if kind != "add":
-		Craft.table_finish(self, p, b, kind, only)
+		Craft.table_finish(self, p, b, kind, p.act_target)
 		return
-	var use := build_use(p, b, only)
+	var use := build_use(p, b)
 	if use.get("act", "") != "add":
 		_tell(p, "Not needed any more.")
 		return
@@ -2019,16 +2005,23 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 	if left == 1 and _is_wall(b.kind) and _someone_in(b.pos):
 		_tell(p, "Someone is standing there.")
 		return
-	if left == 1 and T.BUILDS[b.kind].has("deck"):   # the bridge may have changed since the outline
-		var why := Bridge.place_error(self, T.BUILDS[b.kind].deck, Bridge.cell(b.pos))
+	if left == 1 and Craft.def(b.kind).has("deck"):   # the bridge may have changed since the outline
+		var why := Bridge.place_error(self, Craft.def(b.kind).deck, Bridge.cell(b.pos))
 		if why != "":
 			_tell(p, why)
 			return
+	Craft.adapt(self, b, item)
+	if not b.has("parts"):
+		b["parts"] = []
+	b.parts.append(p.slots[i])
 	p.slots[i] = null
 	_emptied(p, i)
 	b.need[item] -= 1
 	if left == 1:
-		_complete(b)
+		if Craft.def(b.kind).has("item"):
+			Craft.finish(self, p, b)
+		else:
+			_complete(b)
 
 
 func _someone_in(at: Vector2) -> bool:
@@ -2041,6 +2034,7 @@ func _someone_in(at: Vector2) -> bool:
 
 func _complete(b: Dictionary) -> void:
 	b.done = true
+	b.erase("parts")   # they are the thing now
 	var def: Dictionary = T.BUILDS[b.kind]
 	for o in S.builds.duplicate():   # somebody else's blueprint right under it makes way: nothing of theirs is lost
 		if not o.done and o.owner != b.owner and b.pos.distance_to(o.pos) < def.gap * 0.5:
@@ -2110,7 +2104,7 @@ func _break(p: Dictionary, b: Dictionary) -> void:
 			used.append(k)
 	for n in used.size() / 2:   # every other one of what went in
 		_drop_at(b.pos, _new_item(used[n * 2]))
-	for it in b.get("on", []):   # what was lying on a table
+	for it in b.get("on", []) + b.get("ready", []):   # what was lying on a table
 		_drop_at(b.pos, it)
 	_index_walls()
 	_tell_near(p, "%s broke a %s." % [p.name, T.BUILDS[b.kind].label.to_lower()])
@@ -2119,8 +2113,12 @@ func _break(p: Dictionary, b: Dictionary) -> void:
 ## A blueprint goes away: what was put in drops there, and whoever placed it gets their points back.
 func _call_off(b: Dictionary) -> void:
 	S.builds.erase(b)
-	for k in b.need:
-		for n in b.cost[k] - b.need[k]:
+	var dropped := {}
+	for it in b.get("parts", []):   # the very things that went in, as old as they were
+		_drop_at(b.pos, it)
+		dropped[it.type] = dropped.get(it.type, 0) + 1
+	for k in b.need:   # a blueprint from a save that only counted them
+		for n in b.cost[k] - b.need[k] - dropped.get(k, 0):
 			_drop_at(b.pos, _new_item(k))
 	var back := int(b.get("paid", 0))
 	if back <= 0 or not points.has(b.owner):
@@ -2128,7 +2126,7 @@ func _call_off(b: Dictionary) -> void:
 	points[b.owner] += back
 	for q in S.players.values():
 		if q.name == b.owner:
-			_tell(q, "%s blueprint removed: %d point%s back." % [T.BUILDS[b.kind].label, back, "" if back == 1 else "s"])
+			_tell(q, "%s blueprint removed: %d point%s back." % [Craft.label(b.kind), back, "" if back == 1 else "s"])
 
 
 ## Breaking is loud: a crack everyone around sees, and a warning when it starts.
@@ -2221,7 +2219,7 @@ func _finish(p: Dictionary) -> void:
 				return
 			p.slots[slot] = _new_item(t.item)
 			S.picked[t.key] = S.time
-		"add", "put", "takeback":
+		"add", "put", "takeback", "pickup":
 			_finish_build(p, kind, _find_by_id(S.builds, t.id))
 		"break":
 			_finish_build(p, kind, _break_subject(t))
@@ -2239,7 +2237,7 @@ func _finish(p: Dictionary) -> void:
 				Traps.release(self, q, p.name)
 				_tell(p, "You cut %s loose." % q.name)
 		"cook", "feed", "tinder", "ignite", "torch", "burn", "douse", "clay", "resin", "charcoal", "dip":
-			if not Fire.finish(self, p, kind, t.id, t.get("only", -1)):
+			if not Fire.finish(self, p, kind, t.id):
 				return
 		"torch_plane":
 			if _held_type(p) != "torch" or not Fire.plane_smoulders(self):
@@ -2955,6 +2953,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton:
+		if wheel_open and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			wheel_group = posmod(wheel_group + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), T.WHEEL.size())
+			get_viewport().set_input_as_handled()
+			return
 		if event.pressed and can_zoom() and not skill_ui.visible and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			_set_zoom(zoom_target * (ZOOM_STEP if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / ZOOM_STEP))
 			get_viewport().set_input_as_handled()
@@ -2973,7 +2975,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if build_mode != "" and event.pressed and not skill_ui.visible and not chat.visible:
 			if event.button_index == MOUSE_BUTTON_LEFT:
 				var spot: Vector2 = make_input_local(event).position
-				if T.BUILDS[build_mode].has("line"):   # two clicks: one end, then the other
+				if Craft.def(build_mode).has("line"):   # two clicks: one end, then the other
 					if not line_from.is_finite():
 						line_from = spot
 						get_viewport().set_input_as_handled()
@@ -2982,7 +2984,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					line_from = Vector2.INF
 				else:
 					_send_build(build_mode, spot)
-				if not (_is_wall(build_mode) or T.BUILDS[build_mode].has("deck")):   # walls and tiles come in rows: keep placing
+				if not (_is_wall(build_mode) or Craft.def(build_mode).has("deck")):   # walls and tiles come in rows: keep placing
 					build_mode = ""
 				get_viewport().set_input_as_handled()
 				return
@@ -3008,7 +3010,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var k: Key = event.physical_keycode
-	if k == KEY_ESCAPE and (build_mode != "" or notebook_open or not choose.is_empty()):
+	if k == KEY_ESCAPE and (build_mode != "" or wheel_open or table_id != 0):
 		_close_crafting()
 		get_viewport().set_input_as_handled()
 		return
@@ -3024,10 +3026,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_R: _send_cmd("store")
 		KEY_Q: _send_cmd("drop")
 		KEY_B:
-			var opening := build_mode == "" and not notebook_open
+			var opening := build_mode == "" and not wheel_open and table_id == 0
 			_close_crafting()
-			notebook_open = opening and not skill_ui.visible
-			if notebook_open:
+			wheel_open = opening and not skill_ui.visible
+			if wheel_open:
 				_release_combat()
 		KEY_G: _send_cmd("give")
 		KEY_F: _send_cmd("strike_down")
@@ -3079,154 +3081,97 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-## The mouse on anything to do with making things: the pop-up, the notebook, the slots and what is dragged
-## from or onto them. True if this click was for that, so it is not also a strike or a placed outline.
+## The mouse on anything to do with making things: the wheel, the table's menu and the item slots. True if
+## this click was for that, so it is not also a strike or a placed blueprint.
 func _craft_click(event: InputEventMouseButton) -> bool:
 	var me: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
 	if me.is_empty() or zoom_now < ZOOM_SIMPLE or skill_ui.visible:
-		drag_from = -1
-		drag_world = 0
 		return false
 	var left := event.button_index == MOUSE_BUTTON_LEFT
 	if not left and event.button_index != MOUSE_BUTTON_RIGHT:
 		return false
+	if wheel_open:
+		if event.pressed:
+			var h := Wheel.hit(hud.size, wheel_group, event.position) if left else {}
+			if h.has("tab"):
+				wheel_group = h.tab
+			elif h.has("item"):
+				if Craft.discovered(self, me, h.item):
+					wheel_open = false
+					build_mode = h.item
+			elif not h.has("inside"):
+				wheel_open = false
+		return true
+	if table_id != 0:
+		var b := _find_by_id(S.builds, table_id)
+		if event.pressed and not b.is_empty():
+			var h := TableMenu.hit(self, b, hud.size, table_pick, me.slots.size(), event.position) if left else {}
+			if h.has("recipe"):
+				table_pick = h.recipe
+			elif h.has("on"):
+				_send_table({"id": table_id, "do": "takeback", "n": h.on})
+			elif h.has("ready"):
+				_send_table({"id": table_id, "do": "pickup", "n": h.ready})
+			elif h.has("slot"):
+				_send_cmd("slot", h.slot) if me.slots[h.slot] == null else _put_on_table(b, h.slot)
+			elif not h.has("inside"):
+				_close_crafting()
+		return true
 	var over := slot_at(event.position, me.slots.size(), hud.size)
-	if event.pressed and not choose.is_empty():
-		var rects := Notebook.pick_rects(choose.ids.size(), hud.size)
-		for i in rects.size():
-			if left and rects[i].has_point(event.position):
-				var nr := 0
-				for n in T.RECIPES.size():
-					if T.RECIPES[n].id == choose.ids[i]:
-						nr = n + 1
-				_send_cmd("combine", nr * 10000 + choose.from * 100 + choose.to)
-		choose = {}
-		return true
-	if event.pressed and notebook_open:
-		if left:
-			var id := Notebook.id_at(self, me, hud.size, event.position)
-			if T.BUILDS.has(id):
-				notebook_open = false
-				build_mode = id
-			if over < 0:
-				return true
-		else:
-			notebook_open = false
-			return true
-	if not left:
-		if event.pressed and over >= 0 and me.slots[over] != null and me.slots[over].type == Craft.UNFINISHED:
-			_send_cmd("apart", over)
-		return over >= 0
-	if event.pressed:
-		if over >= 0:
-			drag_from = over if me.slots[over] != null else -1
-			if drag_from < 0 and over != _sel(me):
-				_send_cmd("slot", over)
-			return true
-		drag_world = 0 if build_mode != "" or chat.visible else _take_target(me, get_global_mouse_position())
-		return drag_world != 0
-	if drag_world != 0:
-		if over >= 0:
-			_send_use_on(over, "build", drag_world)
-		drag_world = 0
-		return true
-	if drag_from < 0:
-		return over >= 0
-	if over >= 0 and over != drag_from and me.slots[drag_from] != null and me.slots[over] != null:
-		var a: Dictionary = me.slots[drag_from]
-		var b: Dictionary = me.slots[over]
-		var ids: Array = [] if a.type == Craft.UNFINISHED or b.type == Craft.UNFINISHED else Craft.options(self, me, a.type, b.type)
-		if ids.size() > 1:
-			choose = {"from": drag_from, "to": over, "ids": ids, "types": [a.type, b.type]}
-		else:
-			_send_cmd("combine", drag_from * 100 + over)
-	elif over == drag_from and over != _sel(me):
+	if over < 0:
+		return false
+	if left and event.pressed and over != _sel(me):
 		_send_cmd("slot", over)
-	elif over < 0:
-		var t := drag_target(me, get_global_mouse_position())
-		if not t.is_empty():
-			_send_use_on(drag_from, t.kind, t.id)
-	drag_from = -1
 	return true
 
 
 func _close_crafting() -> void:
 	build_mode = ""
-	notebook_open = false
-	choose = {}
-	drag_from = -1
-	drag_world = 0
+	wheel_open = false
+	table_id = 0
 
 
-func _send_use_on(slot: int, kind: String, id: int) -> void:
-	var arg := {"slot": slot, "kind": kind, "id": id}
-	if is_host:
-		_on_cmd(1, "use_on", arg)
+func _open_table(id: int) -> void:
+	_close_crafting()
+	_release_combat()
+	table_id = id
+
+
+func _put_on_table(b: Dictionary, slot: int) -> void:
+	_send_table({"id": table_id, "do": "put", "slot": slot, "recipe": TableMenu.shown(self, b, table_pick)})
+
+
+## E with the table's menu open: take what it made, else put a part on, else (empty hand) take one back.
+func _table_e() -> void:
+	var me: Dictionary = S.players.get(my_name, {})
+	var b := _find_by_id(S.builds, table_id)
+	if me.is_empty() or b.is_empty() or me.act in TableMenu.ACTS:
+		return
+	if not b.get("ready", []).is_empty():
+		_send_table({"id": table_id, "do": "pickup", "n": 0})
+		return
+	var id := TableMenu.shown(self, b, table_pick)
+	var i := Craft.put_slot(self, me, b, id)
+	var sel := _sel(me)
+	if i >= 0:
+		_put_on_table(b, i)
+	elif (sel < 0 or me.slots[sel] == null) and not b.get("on", []).is_empty():
+		_send_table({"id": table_id, "do": "takeback", "n": b.on.size() - 1})
 	else:
-		srv_use_on.rpc_id(1, arg)
+		_toast("Nothing in your hands goes into %s." % Craft.label(id).to_lower())
+
+
+func _send_table(arg: Dictionary) -> void:
+	if is_host:
+		_on_cmd(1, "table", arg)
+	else:
+		srv_table.rpc_id(1, arg)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func srv_use_on(arg: Dictionary) -> void:
+func srv_table(arg: Dictionary) -> void:
 	if is_host:
-		_on_cmd(multiplayer.get_remote_sender_id(), "use_on", arg)
-
-
-## A build under the mouse that has something to drag out of it: charcoal, or what lies on a table. 0 = none.
-func _take_target(me: Dictionary, mouse: Vector2) -> int:
-	for b in S.builds:
-		if mouse.distance_to(b.pos + Vector2(0, -8)) < T.DRAG_SNAP and me.pos.distance_to(b.pos) <= T.INTERACT_RANGE and b.done:
-			if Fire.charcoal_in(b) > 0 or not b.get("on", []).is_empty():
-				return b.id
-	return 0
-
-
-## What a slot dragged to `mouse` (world) would land on: {kind, id}, or {}.
-func drag_target(me: Dictionary, mouse: Vector2) -> Dictionary:
-	var best := {}
-	var bd: float = T.DRAG_SNAP
-	for b in S.builds:
-		var d := mouse.distance_to(b.pos + Vector2(0, -8))
-		if d < bd:
-			bd = d
-			best = {"kind": "build", "id": b.id}
-	for st in S.stashes:
-		var d := mouse.distance_to(st.pos + Vector2(0, -8))
-		if d < bd:
-			bd = d
-			best = {"kind": "stash", "id": st.id}
-	if not best.is_empty():
-		return best
-	for th in map.usable:
-		if th.use == "water" and (mouse.distance_to(th.stand) < T.DRAG_SNAP * 2.0 or mouse.distance_to(th.pos) < T.DRAG_SNAP * 2.0):
-			return {"kind": "water", "id": th.id}
-	if mouse.distance_to(map.wreck) < T.DRAG_SNAP * 2.0:
-		return {"kind": "wreck", "id": 0}
-	if map.at_lake(me.pos) and not map.walkable(mouse) and me.pos.distance_to(mouse) < T.INTERACT_RANGE * 2.0:
-		return {"kind": "water", "id": -1}
-	return {}
-
-
-## The one line under a drag: what letting go here would do.
-func _drag_hint(me: Dictionary) -> String:
-	if drag_from < 0 or drag_from >= me.slots.size() or me.slots[drag_from] == null or slot_at(hud.get_local_mouse_position(), me.slots.size(), hud.size) >= 0:
-		return ""
-	var t := drag_target(me, get_global_mouse_position())
-	var held: String = me.slots[drag_from].type
-	match t.get("kind", ""):
-		"build":
-			var b := _find_by_id(S.builds, t.id)
-			if b.done and b.kind == "sign":
-				return "Let go: draw on the sign"
-			var u := build_use(me, b, drag_from)
-			if u.is_empty():
-				return ""
-			return "Let go: " + _fire_hint(me, b, u).trim_prefix("E: ")
-		"stash":
-			return "Let go: " + ("use it on the stash" if not Fire.use(self, me, _find_by_id(S.stashes, t.id), drag_from).is_empty() else "store")
-		"water": return "Let go: fill the shell" if held == "shell" else ""
-		"wreck": return "Let go: light the torch" if held == "torch" and Fire.plane_smoulders(self) else ""
-	return ""
+		_on_cmd(multiplayer.get_remote_sender_id(), "table", arg)
 
 
 ## Where item slot `i` of `count` is on screen.
@@ -3242,7 +3187,10 @@ func slot_at(at: Vector2, count: int, size: Vector2) -> int:
 
 
 func _press_e() -> void:
-	_interact()
+	if table_id != 0:
+		_table_e()
+	else:
+		_interact()
 
 
 ## The F1 menu is for whoever may use it: the host of a test island, and admins.
@@ -3357,15 +3305,13 @@ func _update_pointing() -> void:
 		var me_now: Dictionary = S.players[my_name]
 		if me_now.down or Traps.tied(me_now):
 			_close_crafting()
-		elif not choose.is_empty():   # the hands changed under the pop-up
-			for n in 2:
-				var it = me_now.slots[[choose.from, choose.to][n]]
-				if it == null or it.type != choose.types[n]:
-					choose = {}
-					break
+		elif table_id != 0:   # walked off, or the table is gone
+			var table := _find_by_id(S.builds, table_id)
+			if table.is_empty() or me_now.pos.distance_to(table.pos) > T.TABLE_MENU_RANGE:
+				table_id = 0
 	var was := looked_id
 	looked_id = 0
-	if S.is_empty() or not S.players.has(my_name) or zoom_now < ZOOM_SIMPLE or build_mode != "" or notebook_open or skill_ui.visible or drawing.is_open():
+	if S.is_empty() or not S.players.has(my_name) or zoom_now < ZOOM_SIMPLE or build_mode != "" or wheel_open or table_id != 0 or skill_ui.visible or drawing.is_open():
 		return
 	var me: Dictionary = S.players[my_name]
 	var mouse := hud.get_local_mouse_position()
@@ -3376,6 +3322,10 @@ func _update_pointing() -> void:
 			st = {}
 	if st.is_empty():
 		pointed = point_at_ground(me.pos, get_global_mouse_position())
+		if pointed.is_empty():
+			for b in S.builds:   # a table under the mouse: E opens it, whatever lies around
+				if b.kind == "crafting_table" and b.done and me.pos.distance_to(b.pos) < T.INTERACT_RANGE and Art.build_rect(b.pos, b.kind).has_point(get_global_mouse_position()):
+					pointed = {"kind": "table", "id": b.id}
 		return
 	looked_id = st.id
 	var cells := stash_view_cells(st, hud.size)
@@ -3495,7 +3445,7 @@ func _draw() -> void:
 			if g.item.type == "branch":
 				Art.spot(self, Vector2.ZERO, "branch")   # as big as the ones that grew there
 			else:
-				Art.thing(self, Vector2.ZERO, g.item)
+				Art.item(self, Vector2.ZERO, g.item.type)
 			_local(Vector2.ZERO)
 	# y-sorted props and survivors (only the ones near the screen)
 	var things := []
@@ -3641,8 +3591,10 @@ func _draw_build(b: Dictionary) -> void:
 		_draw_coating(b, b.kind)
 		if Fire.charcoal_in(b) > 0:
 			Art.charcoal_pile(self)
-		if not b.get("on", []).is_empty():
+		if b.kind == "crafting_table":
 			_draw_table_top(b)
+	elif Craft.def(b.kind).has("item"):   # a small thing: its own picture as a yellow ghost, filling in
+		Art.half_made(self, Vector2.ZERO, b.kind, b.cost, b.need, 2.0 / 1.15)
 	else:
 		if _is_wall(b.kind):   # the square it will stand on, to line the next one up
 			draw_rect(Rect2(Vector2.ONE * -T.WALL_SIZE / 2.0, Vector2.ONE * T.WALL_SIZE), Color(1, 0.95, 0.7, 0.35), false, 1.0)
@@ -3656,17 +3608,14 @@ func _draw_build(b: Dictionary) -> void:
 	_local(Vector2.ZERO)
 
 
-## What lies on a crafting table, and above it the thing it is becoming, filling in.
+## What lies on a crafting table: the parts, and above them what it has made and nobody has picked up.
 func _draw_table_top(b: Dictionary) -> void:
-	var on: Array = b.on
+	var on: Array = b.get("on", [])
 	for i in on.size():
-		Art.thing(self, Vector2((i - (on.size() - 1) / 2.0) * 12.0, -18), on[i], 0.8)
-	var id := Craft.table_plan(self, on)
-	if id != "":
-		var need := Craft.parts(self, id).duplicate()
-		for it in on:
-			need[it.type] -= 1
-		Art.half_made(self, Vector2(0, -48), id, Craft.parts(self, id), need, 1.3)
+		Art.item(self, Vector2((i - (on.size() - 1) / 2.0) * 12.0, -18), on[i].type, 0.8)
+	var ready: Array = b.get("ready", [])
+	for i in ready.size():
+		Art.item(self, Vector2((i - (ready.size() - 1) / 2.0) * 18.0, -34 + sin(clock * 3.0 + i) * 2.0), ready[i].type, 1.1)
 
 
 ## Clay and resin on a wall.
@@ -3684,8 +3633,8 @@ func _draw_ghost() -> void:
 		return
 	var at := snap_build(build_mode, get_global_mouse_position())
 	var paid := Debug.on(me, "ap") or Debug.on(me, "free")
-	var ok := (paid or ap_cost(build_mode) <= maxi(0, shown_points()))
-	if T.BUILDS[build_mode].has("line"):
+	var ok := (paid or Craft.points(self, build_mode) <= maxi(0, shown_points()))
+	if Craft.def(build_mode).has("line"):
 		at = get_global_mouse_position()
 		if line_from.is_finite():
 			ok = ok and Traps.line_error(self, me, line_from, at) == ""
@@ -3833,10 +3782,7 @@ func _draw_combat(p: Dictionary, at: Vector2) -> void:
 		return
 	var held := _fight_item(p)   # everyone sees what you have in your hand
 	if held != "":
-		if held == Craft.UNFINISHED:
-			Art.thing(self, at + Vector2(14.0 * p.face, -12), p.slots[_sel(p)], 1.0)
-		else:
-			Art.item(self, at + Vector2(14.0 * p.face, -12), held, 1.0)
+		Art.item(self, at + Vector2(14.0 * p.face, -12), held, 1.0)
 	var c := at + Vector2(0, -18)
 	var aim: Vector2 = p.aim
 	var a0 := aim.angle()
@@ -3996,12 +3942,12 @@ func _target_hint(me: Dictionary) -> String:
 		var b := break_target(me)
 		if b.is_empty():
 			return ""
-		return "X: break %s" % T.BUILDS[b.kind].label.to_lower() if b.done else "X: remove outline"
+		return "X: break %s" % Craft.def(b.kind).label.to_lower() if b.done else "X: remove blueprint"
 	match t.kind:
 		"spot": return "E: pick up %s" % T.ITEMS[t.item].label.to_lower()
 		"tree": return "E: chop tree%s" % _cost_note("chop")
 		"build": return _build_hint(me, _find_by_id(S.builds, t.id))
-		"table": return "Drag fibre or a log onto the table"
+		"table": return "E: use the crafting table"
 		"downed":
 			var q: Dictionary = S.players[t.name]
 			if Traps.tied(q):
@@ -4012,7 +3958,7 @@ func _target_hint(me: Dictionary) -> String:
 		"alarm":
 			var u := Traps.use(self, me, _find_by_id(S.alarms, t.id))
 			return "" if u.is_empty() else ("E: stuff with moss" if u.act == "muffle" else "E: set the alarm")
-		"ground": return "E: pick up %s" % Craft.item_label(_find_by_id(S.ground, t.id).item).to_lower()
+		"ground": return "E: pick up %s" % T.ITEMS[_find_by_id(S.ground, t.id).item.type].label.to_lower()
 		"palm":
 			var n := stock_left(map.thing("palm", t.id).key)
 			return "E: pick coconut (%d)" % n if n > 0 else "No coconuts yet"
@@ -4048,12 +3994,14 @@ func _build_hint(me: Dictionary, b: Dictionary) -> String:
 	var use := build_use(me, b)
 	if not use.is_empty():
 		return _fire_hint(me, b, use)
+	if b.done and b.kind == "crafting_table":
+		return "E: use the crafting table"
 	if b.done and b.kind == "campfire" and b.out:
 		return _unlit_text(b)
 	if b.done and b.kind == "sign":
 		return "E: draw on the sign" if drawing.pen_slot(me) >= 0 else "E: look at the sign"
 	if break_target(me).get("id", -1) == b.id:
-		return "X: break %s" % T.BUILDS[b.kind].label.to_lower() if b.done else "X: remove outline"
+		return "X: break %s" % Craft.def(b.kind).label.to_lower() if b.done else "X: remove blueprint"
 	return ""
 
 
@@ -4061,12 +4009,9 @@ func _build_hint(me: Dictionary, b: Dictionary) -> String:
 func _fire_hint(me: Dictionary, e: Dictionary, u: Dictionary) -> String:
 	if u.act == "charcoal":
 		return "E: take charcoal"
-	if u.act == "takeback":
-		return "E: take back the %s" % T.ITEMS[e.on[-1].type].label.to_lower()
 	var item: String = T.ITEMS[me.slots[u.slot].type].label.to_lower()
 	match u.act:
 		"add": return "E: add %s" % item
-		"put": return "E: put the %s on the table" % item
 		"dip": return "E: dip the pen"
 		"cook": return "E: cook fish"
 		"feed": return "E: add %s (%d h of wood)" % [item, ceili(e.fuel / 3600.0)]
@@ -4193,7 +4138,7 @@ func _draw_hud() -> void:
 	var count: int = me.slots.size()
 	var base := slot_rect(0, count, size).position
 	var mid := base.x + (80 * count - 12) / 2.0
-	for i in count:
+	for i in (0 if table_id != 0 else count):   # the table menu shows them itself
 		var k := _slot_glow(i)
 		var r := slot_rect(i, count, size).grow(SLOT_GROW * k)
 		Art.round_rect(hud, r, Color(1, 0.97, 0.9, 0.9), 12, SLOT_BORDER.lerp(SLOT_BORDER_SEL, k), roundi(lerpf(3.0, 5.0, k)))
@@ -4203,15 +4148,13 @@ func _draw_hud() -> void:
 		if it != null:
 			if r.has_point(mouse):
 				card = item_card(it.type, it)
-			Art.thing(hud, c + Vector2(0, -2), it, lerpf(2.6, 2.9, k))
+			Art.item(hud, c + Vector2(0, -2), it.type, lerpf(2.6, 2.9, k))
 			_wear_bar(it, r)
-			if i == drag_from and not r.has_point(mouse):
-				Art.thing(hud, mouse, it, 2.6)
 			if _going_off(it):   # a small mark, so the warning stays without words
 				hud.draw_circle(r.position + Vector2(r.size.x - 11, 11), 5.0, Color("8a7a2a"))
-	if name_until > clock and name_slot < count and me.slots[name_slot] != null:
+	if table_id == 0 and name_until > clock and name_slot < count and me.slots[name_slot] != null:
 		var it = me.slots[name_slot]
-		var label: String = Craft.item_label(it)
+		var label: String = T.ITEMS[it.type].label
 		if _going_off(it):
 			label += " (going off)"
 		if name_slot == _sel(me) and _use_hint(me) != "":
@@ -4225,14 +4168,13 @@ func _draw_hud() -> void:
 
 	_draw_debug_hud(me)
 
-	# context hint (the notebook has the screen to itself)
+	# context hint (the wheel and the table menu have the screen to themselves)
 	var hint := ""
-	if drawing.is_open() or notebook_open or not choose.is_empty():
+	if drawing.is_open() or wheel_open or table_id != 0:
 		pass
 	elif build_mode != "":
-		hint = "Click: place the %s%s · right click: cancel" % [T.BUILDS[build_mode].label.to_lower(), _cost_note(build_mode)]
-	elif drag_from >= 0:
-		hint = _drag_hint(me)
+		var cost := Craft.points(self, build_mode)
+		hint = "Click: place the %s%s · right click: cancel" % [Craft.label(build_mode).to_lower(), "" if cost == 0 else " (%d point%s)" % [cost, "" if cost == 1 else "s"]]
 	else:
 		hint = _hint(me)
 	if hint != "":
@@ -4241,7 +4183,7 @@ func _draw_hud() -> void:
 	# stash contents when standing next to one: small at the bottom, or big beside it under the mouse
 	var t := find_target(me.pos, my_name)
 	var looked := _find_by_id(S.stashes, looked_id)
-	if looked.is_empty() and t.get("kind", "") == "stash" and build_mode == "" and not notebook_open:
+	if looked.is_empty() and t.get("kind", "") == "stash" and build_mode == "" and not wheel_open and table_id == 0:
 		var st := _find_by_id(S.stashes, t.id)
 		var shown := maxi(stash_slots(st), st.items.size())
 		var w := 30.0 * shown + 16
@@ -4251,26 +4193,29 @@ func _draw_hud() -> void:
 			var c := r.position + Vector2(23 + i * 30, 22)
 			hud.draw_circle(c, 12, Color(1, 1, 1, 0.12))
 			if i < st.items.size():
-				Art.thing(hud, c, st.items[i], 1.3)
+				Art.item(hud, c, st.items[i].type, 1.3)
 				if c.distance_to(mouse) < 14.0:
 					card = item_card(st.items[i].type, st.items[i])
 
-	# toasts
-	var y := 130.0
-	for tt in toasts:
-		Art.text(hud, Vector2(size.x / 2.0, y), tt.text, 16, Color.WHITE, Color(0.1, 0.1, 0.2, 0.8))
-		y += 24
-	if not looked.is_empty():   # over the messages, so nothing is written across the items
+	if not looked.is_empty():
 		_draw_stash_view(looked, size)
 		if pointed.get("kind", "") == "stash" and pointed.i < looked.items.size():
 			card = item_card(looked.items[pointed.i].type, looked.items[pointed.i])
-	if notebook_open:
-		Notebook.draw(self, hud, me, size, mouse)
-		var id := Notebook.id_at(self, me, size, mouse)
-		card = item_card(id) if id != "" else []
-	if not choose.is_empty():
-		Notebook.draw_pick(self, hud, choose.ids, size, mouse)
+	var table := _find_by_id(S.builds, table_id) if table_id != 0 else {}
+	if not table.is_empty():
+		hud.draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.1, 0.45))
+		TableMenu.draw(self, hud, me, table, size, table_pick, mouse)
 		card = []
+	if wheel_open:
+		hud.draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.1, 0.3))
+		Wheel.draw(self, hud, me, size, wheel_group, mouse)
+		card = []
+	# toasts: over the menus, and above the messages nothing is written across a stash's items
+	var y := 62.0 if not table.is_empty() else 130.0
+	if looked.is_empty():
+		for tt in toasts:
+			Art.text(hud, Vector2(size.x / 2.0, y), tt.text, 16, Color.WHITE, Color(0.1, 0.1, 0.2, 0.8))
+			y += 24
 	_draw_card(card, mouse, size)
 
 	# help
@@ -4280,12 +4225,12 @@ func _draw_hud() -> void:
 			"E  interact (pick, search, drink, take, fish)",
 			"M  your map (a dipped pen in hand draws on it)",
 			"1 / 2  select a slot; press it again to eat or drink",
-			"R  store in stash     B  notebook: what you can make, and buildings",
+			"R  store in stash     B  the wheel: everything you can make",
 			"Axe selected: E chops a small tree. Rod selected: E fishes.",
 			"Q  drop     G  give to the nearest survivor",
-			"Drag one held item onto the other to make things",
-			"Drag an item onto a fire, wall, table or blueprint to use it",
-			"Right click a half-made thing to take it apart",
+			"B, pick a thing, click to put its blueprint down, then E adds each part",
+			"E with something in hand uses it on a fire, wall or water",
+			"E at a crafting table opens its menu: planks and rope",
 			"Left mouse  strike (tap = light, hold = heavy: breaks guard)",
 			"Right mouse / V  guard (slow; raise it as a hit lands = parry)",
 			"Space  step (quick dodge, costs stamina)",
@@ -4355,8 +4300,6 @@ func item_card(kind: String, it = null) -> Array:
 		return [T.BUILDS[kind].label, T.BUILDS[kind].use]
 	if not T.ITEMS.has(kind):   # a recipe that is not the item's own name (the kinds of tinder)
 		kind = Craft.makes(kind)
-	if kind == Craft.UNFINISHED and it != null:
-		return [Craft.item_label(it), "Needs %s." % Craft.need_text(it.need), "Right click: take it apart."]
 	var def: Dictionary = T.ITEMS[kind]
 	var out: Array = [def.label, T.ITEM_USE[kind]]
 	var gives: Array = []
@@ -4428,7 +4371,7 @@ func _draw_stash_view(st: Dictionary, size: Vector2) -> void:
 		Art.round_rect(hud, r, Color(1, 0.97, 0.9, 0.9 if full else 0.14), 10)
 		if full:
 			var it = st.items[i]
-			Art.thing(hud, r.get_center(), it, 2.8)
+			Art.item(hud, r.get_center(), it.type, 2.8)
 			_wear_bar(it, r)
 			if _going_off(it):
 				hud.draw_circle(r.position + Vector2(VIEW_BOX - 10, 10), 5.0, Color("8a7a2a"))

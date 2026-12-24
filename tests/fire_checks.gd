@@ -1,10 +1,9 @@
 extends RefCounted
-## Combining, coconuts, lighting campfires, torches, burning builds and clay. Run by selftest.gd, on the small test island.
+## Coconuts, lighting campfires, torches, burning builds and clay. Run by selftest.gd, on the small test island.
 
 const World = preload("res://scripts/world.gd")
 const Fire = preload("res://scripts/fire.gd")
 const T = preload("res://scripts/tune.gd")
-const Notebook = preload("res://scripts/notebook.gd")
 
 const SAVE := "user://selftest_fire.save"
 
@@ -20,8 +19,6 @@ func check(ok: bool, what: String) -> void:
 func run(selftest) -> void:
 	t = selftest
 	w = _world()
-	_combining()
-	_dragging()
 	_coconuts()
 	_lighting()
 	_torches()
@@ -88,66 +85,7 @@ func _e() -> String:
 	return act
 
 
-## `pick`: the recipe chosen in the pop-up, when two things can make more than one.
-func _drag(from: int, to: int, pick := "") -> void:
-	var nr := 0
-	for n in T.RECIPES.size():
-		if T.RECIPES[n].id == pick:
-			nr = n + 1
-	w._on_cmd(1, "combine", nr * 10000 + from * 100 + to)
-
-
 # --- checks --------------------------------------------------------------------
-
-func _combining() -> void:
-	_reset("coconut", "stone")
-	w._on_cmd(1, "slot", 0)
-	check(ann.act == "", "a whole coconut can't be eaten")
-	_reset("coconut", "stone")
-	_drag(0, 1)
-	check(_kind(0) == "half_coconut" and _kind(1) == "stone" and _ground() == ["half_coconut"], "coconut + stone: one half in hand, one on the ground, the stone stays")
-	_reset("stone", "coconut")
-	_drag(0, 1)
-	check(_kind(0) == "stone" and _kind(1) == "half_coconut", "dragging the stone onto the coconut does the same")
-	_reset("branch", "fibre")
-	_drag(1, 0, "fire_bow")
-	check(_kind(0) == "fire_bow" and _kind(1) == "" and ann.slots[0].uses == 5, "branch + fibre make a fire bow with 5 fires in it")
-	for k in ["husk", "dry_grass", "branch"]:
-		_reset(k, "stone")
-		_drag(0, 1)
-		check(_kind(0) == "tinder" and _kind(1) == "stone", "tinder from %s" % k)
-	_reset("can", "stone")
-	_drag(0, 1)
-	check(_kind(0) == "can" and _kind(1) == "stone" and w.S.ground.is_empty(), "things that don't go together stay as they are")
-
-
-func _mouse(slot: int, pressed: bool) -> void:
-	var ev := InputEventMouseButton.new()
-	ev.button_index = MOUSE_BUTTON_LEFT
-	ev.pressed = pressed
-	ev.position = w.slot_rect(slot, ann.slots.size(), w.hud.size).get_center()
-	w._unhandled_input(ev)
-
-
-## The mouse itself: press on a slot, let go on the other.
-func _dragging() -> void:
-	_reset("fibre", "branch")
-	_mouse(0, true)
-	_mouse(0, true)
-	check(ann.cs == "", "pressing on a slot is not a strike")
-	_mouse(1, false)
-	check(w.choose.get("ids", []) == ["fishing_rod", "fire_bow"], "dragging one slot onto the other asks which of two things to make")
-	var ev := InputEventMouseButton.new()
-	ev.button_index = MOUSE_BUTTON_LEFT
-	ev.pressed = true
-	ev.position = Notebook.pick_rects(2, w.hud.size)[1].get_center()
-	w._unhandled_input(ev)
-	check(_kind(1) == "fire_bow" and _kind(0) == "" and w.choose.is_empty() and ann.cs == "", "clicking its picture makes it")
-	_reset("can", "")
-	_mouse(1, true)
-	_mouse(1, false)
-	check(ann.sel == 1 and ann.act == "", "a click on a slot selects it")
-
 
 func _coconuts() -> void:
 	var whole: Dictionary = T.ITEMS.coconut

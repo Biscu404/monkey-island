@@ -97,7 +97,7 @@ func _prompts() -> void:
 	ann.slots = [{"type": "stone", "born": 0.0}, null]
 	check(w._hint(ann) == "E: add stone", "outline prompt: " + w._hint(ann))
 	ann.slots = [null, null]
-	check(w._hint(ann) == "X: remove outline", "empty-handed at your own outline: " + w._hint(ann))
+	check(w._hint(ann) == "X: remove blueprint", "empty-handed at your own outline: " + w._hint(ann))
 	b.done = true
 	b.fuel = 12.0 * 3600.0
 	ann.slots = [{"type": "fish", "born": w.S.time}, null]

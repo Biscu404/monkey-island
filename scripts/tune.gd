@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 22                # 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 24                # 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -99,29 +99,27 @@ const ITEMS := {
 	"stone_axe": {"label": "Stone axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"flint_axe": {"label": "Flint axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"fishing_rod": {"label": "Fishing rod", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
-	# a half-made thing in your hand (scripts/craft.gd)
-	"unfinished": {"label": "Half-made thing", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
 # What the card says an item is for, when you point at it.
 const ITEM_USE := {
 	"empty_can": "Two on a rope make an alarm.", "cutlass": "Still sharp.",
-	"coconut": "Drag a stone onto it to crack it.", "berries": "A small snack.", "can": "A good meal that never rots.",
+	"coconut": "Crack it on the ground: B, Camp, coconut halves.", "berries": "A small snack.", "can": "A good meal that never rots.",
 	"bottle": "Water you can carry.", "half_coconut": "A bite and a sip. Leaves a shell and husk.",
 	"shell": "Fill it at a drinking spot.", "shell_water": "Two drinks, then it cracks. Puts out fires.",
-	"husk": "Drag a stone onto it: tinder.", "tinder": "Put it on a campfire, then light it.",
+	"husk": "Makes tinder (B, Fire).", "tinder": "Put it on a campfire, then light it.",
 	"fire_bow": "Lights a campfire that has tinder.", "steel": "With flint, lights tinder for ever.",
 	"torch": "Light it at any fire.", "torch_lit": "Lights campfires. Burns leaf builds.",
 	"clay": "Fireproofs a wall for a while.", "fish": "Food. Better cooked on a campfire.", "big_fish": "Two meals. Better cooked.",
 	"cooked_fish": "A good meal.", "cooked_big_fish": "A feast.",
-	"charcoal": "Drag it onto a pen to dip it.", "pen": "Drag charcoal onto it before it draws.",
+	"charcoal": "Dips a dry pen.", "pen": "Press E at charcoal to dip it before it draws.",
 	"pen_charcoal": "Draws on your map (M) and on signs.",
 	"branch": "Building and fire wood. A weapon. Start of most tools.", "stone": "Campfire and stone axe. A weapon.",
 	"palm_leaf": "Stashes, leaf walls and fibre.", "vine": "Leaf walls and fibre.", "moss": "Leaf walls.",
-	"dry_grass": "Campfires, torches, tinder.", "flint": "The flint axe. Drag it onto a branch: a pen.", "log": "Planks (on the crafting table), log walls.",
+	"dry_grass": "Campfires, torches, tinder.", "flint": "The flint axe. Sharpens a branch into a pen.", "log": "Planks (on the crafting table), log walls.",
 	"resin": "Chests, torches. Lets a log wall burn.", "fibre": "Tools, the crafting table. Rope, on the table.",
 	"rope": "Stone axe, walls, alarms, bridges. Ties up the knocked down.", "plank": "Chests and plank tiles.",
 	"stone_axe": "The strong axe: fells small trees fast.", "flint_axe": "A simple axe: fells small trees.",
-	"fishing_rod": "Fishing.", "unfinished": "Drag the next part onto it.",
+	"fishing_rod": "Fishing.",
 }
 const POINT_RANGE := 16.0           # the mouse this close to an item on the ground points at it
 const RENAMED_ITEMS := {"stick": "branch", "rock": "stone"}   # old saves are converted when they load
@@ -235,14 +233,14 @@ const TIME_BREAK_SUPPORT := 40.0
 const BRIDGE_NOISE_RANGE := 1200.0
 
 # --- Building -------------------------------------------------------------------
-# Pick one in the notebook (B), place the outline, then drag the materials onto it (or E). Whoever places it pays the points.
+# Pick one on the wheel (B), place the blueprint, then add the materials with E. Whoever places it pays the points.
 # wall = blocks walking and snaps into lines. stash = holds things (that many slots), one per survivor.
 # break = seconds to break by hand.
 const BUILDS := {
 	"campfire": {"label": "Campfire", "use": "Light and cooking.", "points": 2, "cost": {"branch": 2, "stone": 2, "dry_grass": 1}, "gap": 44.0, "breakable": true},
 	"leaf_stash": {"label": "Leaf stash", "use": "Keeps a few things. One each.", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false, "stash": LEAF_STASH_SLOTS},
 	"leaf_wall": {"label": "Leaf wall", "use": "A weak wall.", "points": 1, "cost": {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1}, "gap": 16.0, "breakable": true, "wall": true},
-	"crafting_table": {"label": "Crafting table", "use": "Put the parts on top: planks and rope.", "points": 2, "cost": {"log": 2, "fibre": 1}, "gap": 44.0, "breakable": true},
+	"crafting_table": {"label": "Crafting table", "use": "Press E: planks and rope.", "points": 2, "cost": {"log": 2, "fibre": 1}, "gap": 44.0, "breakable": true},
 	"log_wall": {"label": "Log wall", "use": "A strong wall.", "points": 2, "cost": {"log": 3, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": TIME_BREAK * 4.0},
 	"chest": {"label": "Chest", "use": "Keeps many things. One each.", "points": 3, "cost": {"plank": 4, "rope": 1, "resin": 1}, "gap": 70.0, "breakable": false, "stash": CHEST_SLOTS},
 	"sign": {"label": "Sign", "use": "Draw on it with a dipped pen.", "points": 1, "cost": {"plank": 2}, "gap": 40.0, "breakable": true},
@@ -252,30 +250,38 @@ const BUILDS := {
 	"shell_alarm": {"label": "Shell alarm", "use": "Rattles once when someone walks through.", "points": 1, "cost": {"rope": 1, "shell": 2}, "gap": 0.0, "breakable": true, "line": "shell"},
 	"can_alarm": {"label": "Can alarm", "use": "Clanks four times, loud.", "points": 1, "cost": {"rope": 1, "empty_can": 2}, "gap": 0.0, "breakable": true, "line": "can"},
 }
-# --- Making things by hand and on the table -------------------------------------
-# The rule: woodwork and twisting (planks, rope) needs the crafting table. Everything tied together from loose
-# parts is made by hand: drag one held thing onto the other. Two parts are done at once; more give a half-made
-# thing in your hand that you drag the rest onto.
-# parts = what goes in (the result lands in the first part's slot). keep = a tool that stays in your hand.
-# count = how many come out. points = action points, paid when you start.
+# --- Making things ---------------------------------------------------------------
+# Everything is picked on the wheel (B), put down as a yellow blueprint and filled part by part with E.
+# The exception: woodwork and twisting (planks, rope) is done on the crafting table, through its menu (E at it).
+# parts = what goes in. keep = a tool that comes back when the thing is done. count = how many come out.
+# points = action points, paid when the blueprint is placed. at = "ground" (a blueprint) or "table".
 const RECIPES := [
-	{"id": "fibre", "makes": "fibre", "at": "hand", "parts": {"vine": 1, "palm_leaf": 1}},
-	{"id": "flint_axe", "makes": "flint_axe", "at": "hand", "parts": {"branch": 1, "flint": 1, "fibre": 1}, "points": 1},
-	{"id": "stone_axe", "makes": "stone_axe", "at": "hand", "parts": {"branch": 1, "stone": 1, "rope": 1}, "points": 1},
-	{"id": "fishing_rod", "makes": "fishing_rod", "at": "hand", "parts": {"branch": 1, "fibre": 1}, "points": 1},
-	{"id": "torch", "makes": "torch", "at": "hand", "parts": {"branch": 1, "resin": 1, "dry_grass": 1, "fibre": 1}, "points": 1},
-	{"id": "fire_bow", "makes": "fire_bow", "at": "hand", "parts": {"branch": 1, "fibre": 1}},
-	{"id": "half_coconut", "makes": "half_coconut", "at": "hand", "parts": {"coconut": 1, "stone": 1}, "keep": "stone", "count": 2},
-	{"id": "tinder_husk", "makes": "tinder", "at": "hand", "parts": {"husk": 1, "stone": 1}, "keep": "stone"},
-	{"id": "tinder_grass", "makes": "tinder", "at": "hand", "parts": {"dry_grass": 1, "stone": 1}, "keep": "stone"},
-	{"id": "tinder_branch", "makes": "tinder", "at": "hand", "parts": {"branch": 1, "stone": 1}, "keep": "stone"},
-	{"id": "pen", "makes": "pen", "at": "hand", "parts": {"branch": 1, "flint": 1}, "keep": "flint"},   # flint sharpens it
-	{"id": "pen_charcoal", "makes": "pen_charcoal", "at": "hand", "parts": {"pen": 1, "charcoal": 1}},
+	{"id": "fibre", "makes": "fibre", "at": "ground", "parts": {"vine": 1, "palm_leaf": 1}},
+	{"id": "flint_axe", "makes": "flint_axe", "at": "ground", "parts": {"branch": 1, "flint": 1, "fibre": 1}, "points": 1},
+	{"id": "stone_axe", "makes": "stone_axe", "at": "ground", "parts": {"branch": 1, "stone": 1, "rope": 1}, "points": 1},
+	{"id": "fishing_rod", "makes": "fishing_rod", "at": "ground", "parts": {"branch": 1, "fibre": 1}, "points": 1},
+	{"id": "torch", "makes": "torch", "at": "ground", "parts": {"branch": 1, "resin": 1, "dry_grass": 1, "fibre": 1}, "points": 1},
+	{"id": "fire_bow", "makes": "fire_bow", "at": "ground", "parts": {"branch": 1, "fibre": 1}},
+	{"id": "half_coconut", "makes": "half_coconut", "at": "ground", "parts": {"coconut": 1, "stone": 1}, "keep": "stone", "count": 2},
+	{"id": "tinder_husk", "makes": "tinder", "at": "ground", "parts": {"husk": 1, "stone": 1}, "keep": "stone"},
+	{"id": "tinder_grass", "makes": "tinder", "at": "ground", "parts": {"dry_grass": 1, "stone": 1}, "keep": "stone"},
+	{"id": "tinder_branch", "makes": "tinder", "at": "ground", "parts": {"branch": 1, "stone": 1}, "keep": "stone"},
+	{"id": "pen", "makes": "pen", "at": "ground", "parts": {"branch": 1, "flint": 1}, "keep": "flint"},   # flint sharpens it
+	{"id": "pen_charcoal", "makes": "pen_charcoal", "at": "ground", "parts": {"pen": 1, "charcoal": 1}},
 	{"id": "rope", "makes": "rope", "at": "table", "parts": {"fibre": 2}},
 	{"id": "plank", "makes": "plank", "at": "table", "parts": {"log": 1}, "count": 2},
 ]
 const KEEP_NOTEBOOK := false        # true: a new survivor of the same player keeps the old one's discoveries
-const DRAG_SNAP := 36.0             # a drag let go this close to something in the world lands on it
+# The wheel (B): its groups, clockwise from the top. Tinder is one entry: the blueprint takes husk, grass or a branch.
+const WHEEL := [
+	{"name": "Tools", "ids": ["fibre", "flint_axe", "stone_axe", "fishing_rod", "pen", "pen_charcoal"]},
+	{"name": "Fire", "ids": ["campfire", "fire_bow", "tinder_husk", "torch"]},
+	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "shell_alarm", "can_alarm"]},
+	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
+]
+const STARTERS := ["fibre", "flint_axe", "campfire", "leaf_stash"]   # a new survivor sees these; the rest appear once one part has been held
+const ITEM_BLUEPRINT_GAP := 24.0    # how close a small thing's blueprint may lie to another one
+const TABLE_MENU_RANGE := 70.0      # walking this far from the table closes its menu
 
 # Two sets of prices, picked for the whole island in the debug menu. The costs above are A (cheap, the default);
 # B replaces these ones. A blueprint keeps the price it was placed with.

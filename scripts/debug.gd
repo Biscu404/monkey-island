@@ -12,7 +12,7 @@ const DUMMY_COLOR := Color("9aa0a6")
 
 ## Every item in the game, straight from the dials, so a new one shows up in the menu by itself.
 static func item_list() -> Array:
-	var out: Array = T.ITEMS.keys().filter(func(k): return k != "unfinished")
+	var out: Array = T.ITEMS.keys()
 	out.sort_custom(func(a, b): return T.ITEMS[a].label.naturalnocasecmp_to(T.ITEMS[b].label) < 0)
 	return out
 
@@ -73,7 +73,7 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 			if arg is Array and arg.size() == 2 and arg[1] is bool:
 				_need(p, str(arg[0]), arg[1])
 		"give":
-			if arg is Array and arg.size() == 2 and T.ITEMS.has(str(arg[0])) and str(arg[0]) != "unfinished" and arg[1] is int:
+			if arg is Array and arg.size() == 2 and T.ITEMS.has(str(arg[0])) and arg[1] is int:
 				for i in clampi(arg[1], 1, 10):
 					var it: Dictionary = w._new_item(str(arg[0]))
 					var slot: int = w._free_slot(p)
@@ -205,7 +205,7 @@ static func _remove_build(w, p: Dictionary) -> void:
 			w._drop_at(best.pos, it)
 		w.S.stashes.erase(best)
 	else:
-		for it in best.get("on", []):
+		for it in best.get("on", []) + best.get("ready", []):
 			w._drop_at(best.pos, it)
 		w.S.builds.erase(best)
 	w._index_walls()
