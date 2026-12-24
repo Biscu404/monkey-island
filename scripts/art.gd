@@ -141,11 +141,39 @@ const INK := Color("3b2f2f")
 
 
 static func ellipse(ci: CanvasItem, c: Vector2, rx: float, ry: float, col: Color) -> void:
-	var pts := PackedVector2Array()
-	for i in 24:
-		var a := TAU * i / 24.0
-		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	ci.draw_colored_polygon(pts, col)
+	var key := [rx, ry, col]
+	var mesh: ArrayMesh = _ellipses.get(key)
+	if mesh == null:   # the shape and its triangles are worked out once, then only placed
+		var pts := PackedVector2Array()
+		for i in 24:
+			var a := TAU * i / 24.0
+			pts.append(Vector2(cos(a) * rx, sin(a) * ry))
+		mesh = _flat_mesh(pts, Geometry2D.triangulate_polygon(pts), col)
+		if _ellipses.size() < MESHES_MOST:
+			_ellipses[key] = mesh
+	ci.draw_mesh(mesh, null, Transform2D(0.0, c))
+
+
+static var _ellipses := {}
+const MESHES_MOST := 500   # past this many shapes of a kind, new ones are made afresh each time
+
+
+static func _flat_mesh(pts: PackedVector2Array, idx: PackedInt32Array, col: Color) -> ArrayMesh:
+	var cols := PackedColorArray()
+	cols.resize(pts.size())
+	cols.fill(col)
+	return _colour_mesh(pts, cols, idx)
+
+
+static func _colour_mesh(pts: PackedVector2Array, cols: PackedColorArray, idx: PackedInt32Array) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pts
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, col := Color.WHITE, outline := Color(0, 0, 0, 0.55)) -> void:
@@ -161,13 +189,15 @@ static func text_width(s: String, size: int) -> float:
 	return ThemeDB.fallback_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
+static var _box := StyleBoxFlat.new()
+
+
 static func round_rect(ci: CanvasItem, r: Rect2, col: Color, radius := 6, border := Color(0, 0, 0, 0), bw := 0) -> void:
-	var sb := StyleBoxFlat.new()
+	var sb := _box   # one box, set up again each time: draw() copies what it needs
 	sb.bg_color = col
 	sb.set_corner_radius_all(radius)
-	if bw > 0:
-		sb.border_color = border
-		sb.set_border_width_all(bw)
+	sb.border_color = border
+	sb.set_border_width_all(maxi(bw, 0))
 	sb.draw(ci.get_canvas_item(), r)
 
 
@@ -500,17 +530,44 @@ const SKIN := {"O": Color8(28, 24, 22), "H": Color8(52, 40, 32), "S": Color8(170
 
 ## `lie` = lay the figure on its side around that point (`top_left` is then measured from it).
 static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color, lie := Vector2.INF) -> void:
+	if tint.a > 0:   # hurt or dead: the colours change from frame to frame, so it is drawn square by square
+		for run in _runs_of(rows, flip):
+			var col: Color = (pal[run[3]] as Color).lerp(Color(tint.r, tint.g, tint.b), tint.a)
+			var box := _run_rect(run, top_left, lie)
+			ci.draw_rect(box, col)
+		return
+	# the usual case: the whole picture as one mesh, made the first time someone looks like this
+	var from := Vector2.ZERO if lie == Vector2.INF else lie
+	var key := [rows, flip, pal["T"], top_left if lie != Vector2.INF else Vector2.ZERO, lie != Vector2.INF]
+	var mesh: ArrayMesh = _people.get(key)
+	if mesh == null:
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var idx := PackedInt32Array()
+		for run in _runs_of(rows, flip):
+			var box := _run_rect(run, top_left if lie != Vector2.INF else Vector2.ZERO, Vector2.ZERO if lie != Vector2.INF else Vector2.INF)
+			var n := pts.size()
+			pts.append_array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
+			var col: Color = pal[run[3]]
+			cols.append_array([col, col, col, col])
+			idx.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+		mesh = _colour_mesh(pts, cols, idx)
+		if _people.size() < MESHES_MOST:
+			_people[key] = mesh
+	ci.draw_mesh(mesh, null, Transform2D(0.0, top_left if lie == Vector2.INF else from))
+
+
+static var _people := {}
+
+
+static func _run_rect(run: Array, top_left: Vector2, lie: Vector2) -> Rect2:
 	var u := 2.0
-	for run in _runs_of(rows, flip):   # [column, row, how many the same colour side by side, letter]
-		var col: Color = pal[run[3]]
-		if tint.a > 0:
-			col = col.lerp(Color(tint.r, tint.g, tint.b), tint.a)
-		var at := top_left + Vector2(run[0] * u, run[1] * u)
-		var size := Vector2(run[2] * u, u)
-		if lie != Vector2.INF:   # turned on its side: the run stands up
-			at = lie + Vector2(at.y, -at.x - size.x)
-			size = Vector2(u, size.x)
-		ci.draw_rect(Rect2(at, size), col)
+	var at := top_left + Vector2(run[0] * u, run[1] * u)
+	var size := Vector2(run[2] * u, u)
+	if lie != Vector2.INF:   # turned on its side: the run stands up
+		at = lie + Vector2(at.y, -at.x - size.x)
+		size = Vector2(u, size.x)
+	return Rect2(at, size)
 
 
 static var _runs := {}   # [rows, flipped] -> its runs, read out of the letters once
@@ -574,7 +631,7 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 	var bob := -2.0 if moving and frame % 2 == 1 else 0.0
 	var tl := p + Vector2(-12, -34 + bob)
 	if not pose.is_empty():
-		_cells(Pose.cells(pose, LEGS), ci, p + Vector2(-12, -34), pal, face < 0, tint)
+		_posed(pose, ci, p + Vector2(-12, -34), pal, face < 0, tint)
 	else:
 		_sprite_rows(BODY, ci, tl, pal, face < 0, tint)
 		_sprite_rows(LEGS[frame], ci, tl + Vector2(0, BODY.size() * 2), pal, face < 0, tint)
@@ -596,6 +653,36 @@ static func raised_hand(ci: CanvasItem, p: Vector2, col: Color, t: float) -> voi
 	ci.draw_rect(Rect2(at + Vector2(sway - 2, -12), Vector2(8, 6)), SKIN.S)
 	for f in 3:   # fingers
 		ci.draw_rect(Rect2(at + Vector2(sway - 2 + f * 3, -16), Vector2(2, 4)), SKIN.S)
+
+
+## A posed figure: one mesh for each way of standing, made the first time it is seen.
+static func _posed(pose: Dictionary, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color) -> void:
+	if tint.a > 0:   # hurt or dead: the colours change from frame to frame
+		_cells(Pose.cells(pose, LEGS), ci, top_left, pal, flip, tint)
+		return
+	var key := [pose.upper, pose.head, pose.legs, pose.low, pose.back, pose.front, flip, pal["T"]]
+	var mesh: ArrayMesh = _poses.get(key)
+	if mesh == null:
+		var cells := Pose.cells(pose, LEGS)
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var idx := PackedInt32Array()
+		for c in cells:
+			var x: int = 11 - c.x if flip else c.x
+			var at := Vector2(x, c.y) * 2.0
+			var n := pts.size()
+			pts.append_array([at, at + Vector2(2, 0), at + Vector2(2, 2), at + Vector2(0, 2)])
+			var col: Color = pal[cells[c]]
+			cols.append_array([col, col, col, col])
+			idx.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+		mesh = _colour_mesh(pts, cols, idx)
+		if _poses.size() >= MESHES_MOST * 4:
+			_poses.clear()
+		_poses[key.duplicate(true)] = mesh
+	ci.draw_mesh(mesh, null, Transform2D(0.0, top_left))
+
+
+static var _poses := {}
 
 
 static func _cells(cells: Dictionary, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color) -> void:
