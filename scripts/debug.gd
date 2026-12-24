@@ -60,6 +60,9 @@ static func active(S: Dictionary, me: Dictionary) -> bool:
 
 static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 	match what:
+		"noise":
+			if arg is Array and arg.size() == 2 and arg[1] is int:
+				_noise(w, p, str(arg[0]), arg[1])
 		"god", "ap", "free", "alone", "nohunger", "nothirst":
 			if arg is bool:
 				_flag(p, what, arg)
@@ -201,6 +204,25 @@ static func _need(p: Dictionary, kind: String, full: bool) -> void:
 			p.hp = 100.0 if full else 1.0   # 0 would be a permanent death
 			if full:
 				p.down = false
+
+
+## A sound for this screen only, from one side (0 right, 4 below, 8 left, 12 above) or on the spot (-1).
+## "ten" plays ten different ones at once.
+static func _noise(w, p: Dictionary, kind: String, dir: int) -> void:
+	var kinds: Array = T.NOISE.keys()
+	if kind == "ten":
+		for i in 10:
+			_noise(w, p, kinds[i % kinds.size()], (i * 3) % 16)
+		return
+	if not T.NOISE.has(kind):
+		return
+	w.sounds.next_id += 1
+	var ev := {"k": kind, "s": 2, "id": w.sounds.next_id}
+	if dir < 0:
+		ev["at"] = p.pos + Vector2(110, -20)
+	else:
+		ev["d"] = posmod(dir, 16)
+	w.sounds.send(p, ev)
 
 
 static func _remove_build(w, p: Dictionary) -> void:

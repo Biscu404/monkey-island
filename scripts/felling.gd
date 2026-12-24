@@ -82,13 +82,11 @@ static func strike(w, p: Dictionary, reached: bool) -> bool:
 		w.S.chips[key] = chip
 	if not p.name in chip.paid:
 		chip.paid.append(p.name)
-		for q in w.S.players.values():
-			if q.name != p.name and q.pos.distance_to(tree.pos) <= T.CHOP_NOISE_RANGE:
-				w._tell(q, "You hear chopping nearby...")
 	chip.by[p.name] = mini(cap, mine + int(T.TOOLS[axe].cut))
 	chip.axes[p.name] = axe
 	chip.left = T.CUT_HEAL_SECS
 	w._fx("chop", tree.pos)
+	w.noise("chop", tree.pos, p)
 	if total(chip) >= full(tree.giant):
 		_start(w, key, chip)
 	return true
@@ -160,6 +158,7 @@ static func land(w, f: Dictionary, live: bool) -> void:
 	if not live or not f.giant:
 		return
 	w._fx("crash", foot)
+	w.noise("fall", foot)
 	var hurt: bool = T.TREE_HURT > 0.0 and not w.S.get("trees_safe", false)
 	for q in w.S.players.values():
 		if q.asleep:
@@ -174,13 +173,6 @@ static func land(w, f: Dictionary, live: bool) -> void:
 			w._fx("heavy", q.pos, int(T.TREE_HURT))
 			if q.hp <= 0.0:
 				w._down(q, {"name": "a falling tree", "peer": 0, "asleep": false})
-		var to: Vector2 = foot - q.pos
-		if to.length() <= T.FALL_HEARD:
-			var where := ""
-			if to.length() > 240.0:
-				const WAYS := ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
-				where = " to the " + WAYS[posmod(roundi(to.angle() / (PI / 4.0)), 8)]
-			w._tell(q, "A giant tree fell%s" % where)
 
 
 ## `want`, or the free ground nearest it that can be walked to from the stump: never water, a build or a trunk.

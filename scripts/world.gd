@@ -23,6 +23,7 @@ const Fire = preload("res://scripts/fire.gd")
 const Drawing = preload("res://scripts/drawing.gd")
 const Bridge = preload("res://scripts/bridge.gd")
 const Traps = preload("res://scripts/traps.gd")
+const Sounds = preload("res://scripts/noise.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 const Felling = preload("res://scripts/felling.gd")
 const FallView = preload("res://scripts/fall_view.gd")
@@ -63,6 +64,8 @@ var ap_choice := {}     # host only: {on, hours} picked in the menu, empty = kee
 var disp := {}          # name -> smoothed draw position
 var walk := {}          # name -> walk animation phase
 var bubbles := {}       # name -> {text, until}
+var sounds: Node         # who hears what, and the marks on screen (noise.gd)
+var near_fx: Array = []  # client: markers sent only to me, waiting to be shown
 var toasts := []        # [{text, until}]
 var map                 # the island: where you can walk, what places are called, how they are drawn (scripts/island_map.gd)
 var clock := 0.0
@@ -149,6 +152,10 @@ func _ready() -> void:
 	drawing.w = self
 	drawing.name = "Drawing"
 	add_child(drawing)
+	sounds = Sounds.new()
+	sounds.w = self
+	sounds.name = "Sounds"
+	add_child(sounds)
 	map = IslandMap.get_map(island_id)
 	if dedicated:
 		_load_or_new()
@@ -443,6 +450,8 @@ func snapshot() -> PackedByteArray:
 	out.erase("deck")
 	out.erase("cut")
 	out.erase("big")
+	if out.has("fx"):
+		out.fx = out.fx.filter(func(f): return not f.kind in T.LOCAL_FX)
 	return var_to_bytes(out).compress(FileAccess.COMPRESSION_DEFLATE)
 
 
@@ -988,12 +997,14 @@ func _refill_in() -> String:
 func _simulate(dt: float) -> void:
 	var gdt: float = 0.0 if S.get("paused", false) else dt * S.speed
 	S.time += gdt
+	sounds.tick(dt)
 	_advance_points(gdt)   # refills follow the time speed, like everything else
 	for p in S.players.values():
 		var was: Vector2 = p.pos
 		_tick_player(p, dt, gdt)
 		if p.pos != was:
-			Traps.walked(self, was, p.pos)
+			sounds.stepped(p)
+			Traps.walked(self, was, p.pos, p)
 	for f in S.fx:
 		f.ttl -= dt
 	S.fx = S.fx.filter(func(f): return f.ttl > 0.0)
@@ -2261,13 +2272,9 @@ func _break_noise(p: Dictionary, dt: float) -> bool:
 		p.act = ""
 		_tell(p, "Someone is standing on it.")
 		return false
-	if p.act_t == 0.0:
-		var far := T.BRIDGE_NOISE_RANGE if b.has("cell") else T.BREAK_NOISE_RANGE
-		for q in S.players.values():
-			if q.name != p.name and q.pos.distance_to(b.pos) <= far:
-				_tell(q, "You hear something being broken nearby...")
 	if int(p.act_t / T.BREAK_NOISE_EVERY) != int((p.act_t - dt) / T.BREAK_NOISE_EVERY) or p.act_t == 0.0:
 		_fx("crack", b.pos)
+		noise("bridge" if b.has("cell") else "break", b.pos, p)
 	return true
 
 
@@ -2575,6 +2582,13 @@ func _spend(p: Dictionary, amount: float) -> void:
 func _fx(kind: String, pos: Vector2, n := 0) -> void:
 	S.fx.append({"id": S.next_id, "kind": kind, "pos": pos, "n": n, "ttl": T.FX_TTL})
 	S.next_id += 1
+	if kind in T.LOCAL_FX:
+		sounds.show_fx(S.fx[-1])
+
+
+## Somebody, or something, made a sound here. Those who can hear it see it.
+func noise(kind: String, pos: Vector2, maker := {}, skip: Array = []) -> void:
+	sounds.make(kind, pos, maker, skip)
 
 
 func _tick_combat(p: Dictionary, dt: float) -> void:
@@ -2723,6 +2737,7 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
 	if t.cs == "step" and t.cs_t < T.STEP_IFRAMES:
 		_fx("dodge", spot)
 		return
+	noise("fight", spot, a, [t.name])   # the two in it need no telling
 	var facing: float = t.aim.dot(dir)
 	if t.cs == "guard" and absf(t.aim.angle_to(dir)) <= deg_to_rad(guard_arc(t)) * 0.5:
 		if not heavy and t.guard_t <= T.PARRY_WINDOW:
@@ -2844,6 +2859,7 @@ func _on_chat(peer: int, msg: String) -> void:
 			_bubble(p.name, msg)
 		else:
 			cl_bubble.rpc_id(q.peer, p.name, msg)
+	noise("talk", p.pos, p)   # further off: only that someone spoke
 
 
 # =====================================================================
@@ -3459,7 +3475,9 @@ func _stash_area(st: Dictionary) -> Rect2:
 func _collect_fx() -> void:
 	if S.is_empty() or not S.has("fx"):
 		return
-	for f in S.fx:
+	var mine := near_fx
+	near_fx = []
+	for f in S.fx + mine:
 		if fx_seen.has(f.id):
 			continue
 		fx_seen[f.id] = true
@@ -4006,6 +4024,7 @@ func _draw_overlay() -> void:
 		if bubbles.has(nm) and bubbles[nm].until > clock:
 			Art.bubble(ci, head + Vector2(0, -12 - (26 if p.act != "" else 0)), bubbles[nm].text)
 		ci.draw_set_transform(Vector2.ZERO)
+	sounds.draw_world(ci, cam.get_screen_center_position(), hud.size / 2.0, cam.zoom.x)
 
 
 ## Text on its own dark backing, so it stays readable over anything behind it. `at` is the text's baseline.
@@ -4466,7 +4485,19 @@ func _draw_hud() -> void:
 		Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.55), 10)
 		for i in lines.size():
 			hud.draw_string(ThemeDB.fallback_font, r.position + Vector2(14, 24 + i * 19), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
-	_draw_smoke(size)   # last, so no panel hides it
+	_draw_smoke(size)   # late, so no panel hides it
+	sounds.draw_edge(hud, size, cam.get_screen_center_position(), cam.zoom.x, _hud_boxes(size))
+
+
+## The parts of the screen an edge mark stays out of: the bars, the clock, the area name and the item slots.
+func _hud_boxes(size: Vector2) -> Array:
+	var bars := (222.0 if S.ap_on else 150.0) + (56.0 if admin_on() else 0.0)
+	var out: Array = [Rect2(0, 0, 280, bars), Rect2(size.x - 250, 0, 250, 116)]
+	if T.TEST_BUILD:
+		out.append(Rect2(size.x / 2.0 - 195, 0, 390, 60))
+	var count := Debug.slot_count(S.players.get(my_name, {}))
+	out.append(slot_rect(0, count, size).merge(slot_rect(count - 1, count, size)).grow(16.0))
+	return out
 
 
 ## Where the "ADMIN" label sits, with the "Debug on" sign and the info box under it.

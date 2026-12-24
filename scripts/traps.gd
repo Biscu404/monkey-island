@@ -94,7 +94,7 @@ static func string_up(w, b: Dictionary) -> void:
 
 
 ## Somebody walked from `was` to `now`: any rope in between shakes.
-static func walked(w, was: Vector2, now: Vector2) -> void:
+static func walked(w, was: Vector2, now: Vector2, walker := {}) -> void:
 	for e in w.S.get("alarms", []):
 		if e.left <= 0 or e.quiet:
 			continue
@@ -107,15 +107,7 @@ static func walked(w, was: Vector2, now: Vector2) -> void:
 		e.left -= 1
 		var def: Dictionary = T.ALARMS[e.noise]
 		w._fx(def.fx, hit)
-		for q in w.S.players.values():
-			var d: float = q.pos.distance_to(hit)
-			if d <= def.range and d > 40.0:
-				w._tell(q, "You hear %s %s." % [def.sound, _way(q.pos, hit)])
-
-
-static func _way(from: Vector2, to: Vector2) -> String:
-	var names := ["to the east", "to the south-east", "to the south", "to the south-west", "to the west", "to the north-west", "to the north", "to the north-east"]
-	return names[posmod(roundi((to - from).angle() / (TAU / 8.0)), 8)]
+		w.noise(e.noise, hit, walker)
 
 
 ## What E would do at this alarm: {act, slot}, or {}.

@@ -79,6 +79,7 @@ func _ready() -> void:
 	_items_tab(_tab("Items"))
 	_world_tab(_tab("World"))
 	places_box = _tab("Places")
+	_sounds_tab(_tab("Sounds"))
 	foot = HBoxContainer.new()
 	box.add_child(foot)
 	_button(foot, "Turn all cheats off", func():
@@ -269,6 +270,15 @@ func _world_tab(box: VBoxContainer) -> void:
 		_unask())
 	_button(reset_row, "No", _unask)
 	reset_row.hide()
+
+
+func _sounds_tab(box: VBoxContainer) -> void:
+	_button(box, "Ten at once", world._send_debug.bind("noise", ["ten", 0]))
+	for kind in T.NOISE:
+		var row := _row(box, kind.capitalize())
+		for way in [["Left", 8], ["Right", 0], ["Up", 12], ["Down", 4], ["Here", -1]]:
+			_button(row, way[0], world._send_debug.bind("noise", [kind, way[1]]))
+		row.get_child(0).custom_minimum_size.x = 44
 
 
 func _unask() -> void:
