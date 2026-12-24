@@ -9,6 +9,11 @@ const GROUND = preload("res://art/ground.png")
 const TRUNKS = preload("res://art/trunks.png")
 const CANOPY = preload("res://art/canopy.png")
 const PALM = preload("res://art/palm.png")
+const BAG := preload("res://art/things/bag.png")
+const BAG_OPEN := preload("res://art/things/bag_open.png")
+const CRATE := preload("res://art/things/crate.png")
+const GRAVE := preload("res://art/things/grave.png")
+const COCONUT_HANG := preload("res://art/things/coconut_hang.png")
 const SEA := Color8(42, 74, 86)
 const MAP_SIZE := Vector2(1600, 1600)
 
@@ -37,6 +42,7 @@ const ITEM_ART := {
 	"bottle": preload("res://art/items/bottle.png"), "fish": preload("res://art/items/fish.png"),
 	"big_fish": preload("res://art/items/big_fish.png"),
 	"empty_can": preload("res://art/items/empty_can.png"), "cutlass": preload("res://art/items/fire_axe.png"),
+	"meat": preload("res://art/items/meat.png"), "cooked_meat": preload("res://art/items/cooked_meat.png"), "crab": preload("res://art/items/crab.png"), "cooked_crab": preload("res://art/items/cooked_crab.png"), "feather_white": preload("res://art/materials/feather_white.png"), "red_claw": preload("res://art/materials/red_claw.png"), "snips": preload("res://art/items/snips.png"), "hook_rod": preload("res://art/items/hook_rod.png"), "pen_quill": preload("res://art/items/pen_quill.png"), "pen_red": preload("res://art/items/pen_red.png"),
 }
 const LANDMARK_ART := {
 	"whale_bones": preload("res://art/landmarks/whale_skeleton.png"),
@@ -79,14 +85,18 @@ const BUILD_ART := {
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
 	"flint_axe": preload("res://art/items/flint_axe.png"), "fishing_rod": preload("res://art/items/fishing_rod.png"),
-	"torch": preload("res://art/items/torch.png"),
+	"torch": preload("res://art/items/torch.png"), "fire_bow": preload("res://art/items/fire_bow.png"),
+	"half_coconut": preload("res://art/items/half_coconut.png"), "tinder_husk": preload("res://art/materials/tinder.png"),
+	"tinder_grass": preload("res://art/materials/tinder.png"), "tinder_branch": preload("res://art/materials/tinder.png"),
+	"pen": preload("res://art/items/pen.png"), "pen_charcoal": preload("res://art/items/pen_charcoal.png"),
 	"plank_tile": preload("res://art/builds/plank_tile.png"), "bridge_support": preload("res://art/builds/bridge_support.png"),
 	"shell_alarm": preload("res://art/builds/rattle_shells.png"), "can_alarm": preload("res://art/builds/rattle_cans.png"),
+	"snare": preload("res://art/builds/snare.png"), "snare_sprung": preload("res://art/builds/snare_sprung.png"), "quill_pen": preload("res://art/items/pen_quill.png"), "rod_lure": preload("res://art/items/fishing_rod.png"), "snips": preload("res://art/items/snips.png"), "hook_rod": preload("res://art/items/hook_rod.png"), "pen_red": preload("res://art/items/pen_red.png"),
 }
 # An unfinished build: a faint outline, plus one picture per material that has been put in. [material, which one],
 # listed back to front. Files: art/builds/<kind>_part_<material>_<n>.png and <kind>_outline.png.
 const BUILD_PARTS := {
-	"campfire": [["stone", 1], ["stone", 2], ["branch", 1], ["branch", 2], ["dry_grass", 1]],
+	"campfire": [["stone", 1], ["stone", 2], ["branch", 1], ["branch", 2]],
 	"leaf_stash": [["palm_leaf", 1], ["palm_leaf", 2]],
 	"leaf_wall": [["palm_leaf", 1], ["branch", 1], ["branch", 2], ["vine", 1], ["moss", 1]],
 	"crafting_table": [["log", 1], ["log", 2], ["fibre", 1]],
@@ -100,27 +110,70 @@ const BUILD_PARTS := {
 	"flint_axe": [["branch", 1], ["flint", 1], ["fibre", 1]],
 	"fishing_rod": [["branch", 1], ["fibre", 1]],
 	"torch": [["branch", 1], ["resin", 1], ["dry_grass", 1], ["fibre", 1]],
+	"fire_bow": [["branch", 1], ["fibre", 1]],
+	"half_coconut": [["coconut", 1], ["stone", 1]],
+	"tinder_husk": [["husk", 1], ["stone", 1]],
+	"tinder_grass": [["dry_grass", 1], ["stone", 1]],
+	"tinder_branch": [["branch", 1], ["stone", 1]],
+	"pen": [["branch", 1], ["flint", 1]],
+	"pen_charcoal": [["pen", 1], ["charcoal", 1]],
 	"plank_tile": [["plank", 1], ["plank", 2], ["rope", 1]],
 	"bridge_support": [["stone", 1], ["stone", 2], ["stone", 3], ["stone", 4], ["log", 1], ["log", 2], ["log", 3], ["log", 4], ["rope", 1], ["rope", 2]],
 	"shell_alarm": [["rope", 1], ["shell", 1], ["shell", 2]],
 	"can_alarm": [["rope", 1], ["empty_can", 1], ["empty_can", 2]],
+	"snare": [["rope", 1], ["branch", 1]],
+	"quill_pen": [["feather_white", 1], ["charcoal", 1]],
+	"rod_lure": [["fishing_rod", 1], ["feather_white", 1]],
+	"snips": [["red_claw", 1], ["fibre", 1]],
+	"hook_rod": [["fishing_rod", 1], ["red_claw", 1]],
+	"pen_red": [["pen", 1], ["red_claw", 1]],
 }
 # how far below its spot the image ends
 const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
 	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0, "sign": 8.0,
 	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0,
-	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0}
+	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,
+	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0,
+	"snare": 6.0, "snare_sprung": 6.0, "quill_pen": 16.0, "rod_lure": 16.0, "snips": 16.0, "hook_rod": 16.0, "pen_red": 16.0}
 
 const SHADOW := Color(0, 0, 0, 0.16)
 const INK := Color("3b2f2f")
 
 
 static func ellipse(ci: CanvasItem, c: Vector2, rx: float, ry: float, col: Color) -> void:
-	var pts := PackedVector2Array()
-	for i in 24:
-		var a := TAU * i / 24.0
-		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	ci.draw_colored_polygon(pts, col)
+	var key := [rx, ry, col]
+	var mesh: ArrayMesh = _ellipses.get(key)
+	if mesh == null:   # the shape and its triangles are worked out once, then only placed
+		var pts := PackedVector2Array()
+		for i in 24:
+			var a := TAU * i / 24.0
+			pts.append(Vector2(cos(a) * rx, sin(a) * ry))
+		mesh = _flat_mesh(pts, Geometry2D.triangulate_polygon(pts), col)
+		if _ellipses.size() < MESHES_MOST:
+			_ellipses[key] = mesh
+	ci.draw_mesh(mesh, null, Transform2D(0.0, c))
+
+
+static var _ellipses := {}
+const MESHES_MOST := 500   # past this many shapes of a kind, new ones are made afresh each time
+
+
+static func _flat_mesh(pts: PackedVector2Array, idx: PackedInt32Array, col: Color) -> ArrayMesh:
+	var cols := PackedColorArray()
+	cols.resize(pts.size())
+	cols.fill(col)
+	return _colour_mesh(pts, cols, idx)
+
+
+static func _colour_mesh(pts: PackedVector2Array, cols: PackedColorArray, idx: PackedInt32Array) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pts
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, col := Color.WHITE, outline := Color(0, 0, 0, 0.55)) -> void:
@@ -136,13 +189,15 @@ static func text_width(s: String, size: int) -> float:
 	return ThemeDB.fallback_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
+static var _box := StyleBoxFlat.new()
+
+
 static func round_rect(ci: CanvasItem, r: Rect2, col: Color, radius := 6, border := Color(0, 0, 0, 0), bw := 0) -> void:
-	var sb := StyleBoxFlat.new()
+	var sb := _box   # one box, set up again each time: draw() copies what it needs
 	sb.bg_color = col
 	sb.set_corner_radius_all(radius)
-	if bw > 0:
-		sb.border_color = border
-		sb.set_border_width_all(bw)
+	sb.border_color = border
+	sb.set_border_width_all(maxi(bw, 0))
 	sb.draw(ci.get_canvas_item(), r)
 
 
@@ -253,9 +308,7 @@ static func plane_piece(ci: CanvasItem, p: Vector2, piece: Array, fresh: bool, t
 static func wreck_crates(ci: CanvasItem, p: Vector2, remaining: int) -> void:
 	for i in mini(remaining, 5):
 		var c := p + Vector2(-46 + i * 20, 74 + (i % 2) * 6)
-		ellipse(ci, c + Vector2(2, 5), 9, 3, SHADOW)
-		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 12)), Color8(122, 94, 64))
-		ci.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 3)), Color8(90, 68, 46))
+		ci.draw_texture_rect(CRATE, Rect2(c - Vector2(10, 12), Vector2(20, 22)), false)
 
 
 static func spring(ci: CanvasItem, p: Vector2, charges: int, full: int, t: float) -> void:
@@ -394,21 +447,13 @@ static func build_layer(ci: CanvasItem, p: Vector2, kind: String, file: String, 
 	ci.draw_texture_rect(tex, Rect2((p + Vector2(-size.x / 2.0, BUILD_FOOT[kind] - size.y)).round(), size), false, tint)
 
 
-## An item as it is: a half-made one shows as its blueprint, filled in as far as it has got.
-static func thing(ci: CanvasItem, p: Vector2, it: Dictionary, s := 1.0) -> void:
-	if it.type == "unfinished":
-		half_made(ci, p, it.of, it.cost, it.need, s)
-	else:
-		item(ci, p, it.type, s)
-
-
 const BLUEPRINT := Color(1.6, 1.35, 0.25, 0.3)     # what is still missing: a faint yellow ghost
 const BLUEPRINT_IN := Color(1.5, 1.25, 0.35, 0.8)  # what is in: yellow and still see-through, so it never looks finished
 
 
-## The thing being made as a yellow ghost, filled in part by part.
+## A small thing being made, as a yellow ghost filled in part by part. `id` is its recipe.
 static func half_made(ci: CanvasItem, p: Vector2, id: String, cost: Dictionary, need: Dictionary, s := 1.0) -> void:
-	var tex: Texture2D = ITEM_ART[id]
+	var tex: Texture2D = BUILD_ART[id]
 	var size := tex.get_size() * 1.15 * s
 	var box := Rect2(p - size / 2.0, size)
 	ci.draw_texture_rect(tex, box, false, BLUEPRINT)
@@ -454,6 +499,8 @@ static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
 const DOWN := preload("res://art/survivor/down.png")
 const DOWN_SHIRT := preload("res://art/survivor/down_shirt.png")
 
+const Pose = preload("res://scripts/pose.gd")
+
 # 12 x 17 art pixels, one art pixel = 2 world units. Letters map to colors below;
 # T/t (shirt) take the player's color, muted.
 const BODY := [
@@ -483,24 +530,71 @@ const SKIN := {"O": Color8(28, 24, 22), "H": Color8(52, 40, 32), "S": Color8(170
 
 ## `lie` = lay the figure on its side around that point (`top_left` is then measured from it).
 static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color, lie := Vector2.INF) -> void:
+	if tint.a > 0:   # hurt or dead: the colours change from frame to frame, so it is drawn square by square
+		for run in _runs_of(rows, flip):
+			var col: Color = (pal[run[3]] as Color).lerp(Color(tint.r, tint.g, tint.b), tint.a)
+			var box := _run_rect(run, top_left, lie)
+			ci.draw_rect(box, col)
+		return
+	# the usual case: the whole picture as one mesh, made the first time someone looks like this
+	var from := Vector2.ZERO if lie == Vector2.INF else lie
+	var key := [rows, flip, pal["T"], top_left if lie != Vector2.INF else Vector2.ZERO, lie != Vector2.INF]
+	var mesh: ArrayMesh = _people.get(key)
+	if mesh == null:
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var idx := PackedInt32Array()
+		for run in _runs_of(rows, flip):
+			var box := _run_rect(run, top_left if lie != Vector2.INF else Vector2.ZERO, Vector2.ZERO if lie != Vector2.INF else Vector2.INF)
+			var n := pts.size()
+			pts.append_array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
+			var col: Color = pal[run[3]]
+			cols.append_array([col, col, col, col])
+			idx.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+		mesh = _colour_mesh(pts, cols, idx)
+		if _people.size() < MESHES_MOST:
+			_people[key] = mesh
+	ci.draw_mesh(mesh, null, Transform2D(0.0, top_left if lie == Vector2.INF else from))
+
+
+static var _people := {}
+
+
+static func _run_rect(run: Array, top_left: Vector2, lie: Vector2) -> Rect2:
 	var u := 2.0
+	var at := top_left + Vector2(run[0] * u, run[1] * u)
+	var size := Vector2(run[2] * u, u)
+	if lie != Vector2.INF:   # turned on its side: the run stands up
+		at = lie + Vector2(at.y, -at.x - size.x)
+		size = Vector2(u, size.x)
+	return Rect2(at, size)
+
+
+static var _runs := {}   # [rows, flipped] -> its runs, read out of the letters once
+
+
+static func _runs_of(rows: Array, flip: bool) -> Array:
+	var key := [rows, flip]
+	if _runs.has(key):
+		return _runs[key]
+	var out: Array = []
 	for j in rows.size():
 		var row: String = rows[j]
-		for i in row.length():
+		if flip:
+			row = row.reverse()
+		var i := 0
+		while i < row.length():
 			var ch := row[i]
-			if ch == ".":
-				continue
-			var col: Color = pal[ch]
-			if tint.a > 0:
-				col = col.lerp(Color(tint.r, tint.g, tint.b), tint.a)
-			var x := (row.length() - 1 - i) if flip else i
-			var at := top_left + Vector2(x * u, j * u)
-			if lie != Vector2.INF:
-				at = lie + Vector2(at.y, -at.x - u)
-			ci.draw_rect(Rect2(at, Vector2(u, u)), col)
+			var from := i
+			while i < row.length() and row[i] == ch:
+				i += 1
+			if ch != ".":
+				out.append([from, j, i - from, ch])
+	_runs[key] = out
+	return out
 
 
-static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep: bool, hurt: float, phase: float, moving: bool, swing: float, t: float, dead := false, downed := false, tied := false) -> void:
+static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep: bool, hurt: float, phase: float, moving: bool, swing: float, t: float, dead := false, downed := false, tied := false, pose := {}) -> void:
 	var shirt := Color.from_hsv(col.h, col.s * 0.45, col.v * 0.62)
 	var pal := SKIN.duplicate()
 	pal["T"] = shirt
@@ -521,8 +615,7 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 			_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint, c)
 		if dead:
 			var g := p + Vector2(22, -4)
-			ci.draw_line(g, g + Vector2(0, -16), Color("6b5a43"), 3.0)
-			ci.draw_line(g + Vector2(-5, -11), g + Vector2(5, -11), Color("6b5a43"), 3.0)
+			ci.draw_texture_rect(GRAVE, Rect2(g - Vector2(12, 22), Vector2(28, 24)), false)
 			return
 		if downed:   # knocked out in a fight: a red cross, not a sleeping "z"
 			var g := p + Vector2(0, -26)
@@ -537,8 +630,11 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 		frame = int(fmod(phase / 4.0, 4.0))
 	var bob := -2.0 if moving and frame % 2 == 1 else 0.0
 	var tl := p + Vector2(-12, -34 + bob)
-	_sprite_rows(BODY, ci, tl, pal, face < 0, tint)
-	_sprite_rows(LEGS[frame], ci, tl + Vector2(0, BODY.size() * 2), pal, face < 0, tint)
+	if not pose.is_empty():
+		_posed(pose, ci, p + Vector2(-12, -34), pal, face < 0, tint)
+	else:
+		_sprite_rows(BODY, ci, tl, pal, face < 0, tint)
+		_sprite_rows(LEGS[frame], ci, tl + Vector2(0, BODY.size() * 2), pal, face < 0, tint)
 	if swing > 0:
 		var c := p + Vector2(0, -18)
 		var k := 1.0 - swing / 0.25
@@ -546,18 +642,61 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 		ci.draw_arc(c + Vector2(face * 6, 2), 24, a0 if face > 0 else PI - a0 - 1.0, (a0 if face > 0 else PI - a0 - 1.0) + 1.0, 10, Color(0.9, 0.88, 0.8, 0.7 * (1.0 - k)), 3.0)
 
 
-## A bag from the wreck, flat and open once it has been searched.
-static func bag(ci: CanvasItem, empty: bool) -> void:
-	ellipse(ci, Vector2(0, 2), 14, 4, SHADOW)
-	if empty:
-		ci.draw_rect(Rect2(-14, -6, 28, 8), Color8(94, 70, 48))
-		ci.draw_rect(Rect2(-10, -5, 20, 3), Color8(48, 36, 28))
-		ci.draw_rect(Rect2(10, -12, 8, 6), Color8(118, 90, 60))
+## A hand in the air over someone lying down who is calling for help, waving a little.
+static func raised_hand(ci: CanvasItem, p: Vector2, col: Color, t: float) -> void:
+	var shirt := Color.from_hsv(col.h, col.s * 0.45, col.v * 0.62)
+	var sway := 2.0 if fmod(t * 2.5, 2.0) < 1.0 else 0.0
+	var at := p.snapped(Vector2(2, 2)) + Vector2(10, -16)
+	ci.draw_rect(Rect2(at + Vector2(-1, -7), Vector2(6, 16)), Color(0.14, 0.1, 0.08, 0.8))
+	ci.draw_rect(Rect2(at + Vector2(0, -6), Vector2(4, 14)), shirt)
+	ci.draw_rect(Rect2(at + Vector2(sway - 3, -17), Vector2(10, 12)), Color(0.14, 0.1, 0.08, 0.8))
+	ci.draw_rect(Rect2(at + Vector2(sway - 2, -12), Vector2(8, 6)), SKIN.S)
+	for f in 3:   # fingers
+		ci.draw_rect(Rect2(at + Vector2(sway - 2 + f * 3, -16), Vector2(2, 4)), SKIN.S)
+
+
+## A posed figure: one mesh for each way of standing, made the first time it is seen.
+static func _posed(pose: Dictionary, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color) -> void:
+	if tint.a > 0:   # hurt or dead: the colours change from frame to frame
+		_cells(Pose.cells(pose, LEGS), ci, top_left, pal, flip, tint)
 		return
-	ci.draw_rect(Rect2(-13, -16, 26, 18), Color8(130, 92, 58))
-	ci.draw_rect(Rect2(-13, -16, 26, 6), Color8(158, 116, 74))
-	ci.draw_rect(Rect2(-6, -22, 12, 6), Color8(92, 66, 44), false, 2.0)
-	ci.draw_rect(Rect2(-2, -12, 4, 6), Color8(196, 168, 110))
+	var key := [pose.upper, pose.head, pose.legs, pose.low, pose.back, pose.front, flip, pal["T"]]
+	var mesh: ArrayMesh = _poses.get(key)
+	if mesh == null:
+		var cells := Pose.cells(pose, LEGS)
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var idx := PackedInt32Array()
+		for c in cells:
+			var x: int = 11 - c.x if flip else c.x
+			var at := Vector2(x, c.y) * 2.0
+			var n := pts.size()
+			pts.append_array([at, at + Vector2(2, 0), at + Vector2(2, 2), at + Vector2(0, 2)])
+			var col: Color = pal[cells[c]]
+			cols.append_array([col, col, col, col])
+			idx.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+		mesh = _colour_mesh(pts, cols, idx)
+		if _poses.size() >= MESHES_MOST * 4:
+			_poses.clear()
+		_poses[key.duplicate(true)] = mesh
+	ci.draw_mesh(mesh, null, Transform2D(0.0, top_left))
+
+
+static var _poses := {}
+
+
+static func _cells(cells: Dictionary, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color) -> void:
+	for c in cells:
+		var col: Color = pal[cells[c]]
+		if tint.a > 0:
+			col = col.lerp(Color(tint.r, tint.g, tint.b), tint.a)
+		var x: int = 11 - c.x if flip else c.x
+		ci.draw_rect(Rect2(top_left + Vector2(x, c.y) * 2.0, Vector2(2, 2)), col)
+
+
+## A piece of luggage from the wreck, gaping open once it has been searched.
+static func bag(ci: CanvasItem, empty: bool) -> void:
+	ci.draw_texture_rect(BAG_OPEN if empty else BAG, Rect2(-18, -22, 36, 26), false)
 
 
 ## The places to find (placeholder art), drawn with their foot at the origin.

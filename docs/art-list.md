@@ -27,9 +27,12 @@ In the hand, in the item slot and on the ground. The wear bar is drawn by the ga
 
 | File | Size (px) | What it shows | How it is seen |
 |---|---|---|---|
-| `art/items/stone_axe.png` | 16x16 | a handle with a grey stone head, tied with fibre | the strong axe: cuts twice as fast |
+| `art/items/stone_axe.png` | 16x16 | a handle with a grey stone head, tied with fibre | the strong axe: fells faster than the flint axe |
 | `art/items/flint_axe.png` | 16x16 | the same with a dark flint head | the simple first axe: cuts small trees |
 | `art/items/fishing_rod.png` | 16x16 | a thin pole with a line and hook | needed to fish |
+
+## Giant trees
+Three kinds of one forest: kapok, strangler fig and sea almond. All of their pictures (leaves, trunks, cut depths, stumps, the lean and fall poses, leaf bursts, shadows, chips and the patch of sunlight) are drawn by `tools/big_trees.lua` into `art/trees/trees.png`, with the sources in `art/source/tree_*.aseprite`. To change them, change the script and run `aseprite -b --script tools/big_trees.lua`: it overwrites all of those files.
 
 ## Small trees
 The bottom middle of the file is the foot of the trunk.
@@ -175,3 +178,86 @@ Each of the four new builds also has `<name>_outline.png` and `<name>_part_<mate
 |---|---|---|---|
 | `art/builds/charcoal_pile.png` | 16x16 | a small black heap of charcoal | lies on a campfire that burned out |
 | `art/builds/stone_axe_part_rope_1.png` | 16x16 | rope tied round the axe head | the half-made stone axe (replaces `_fibre_1`) |
+
+## The wheel, the table menu and small blueprints
+
+`tools/gen_ui_art.py` paints all of these and **overwrites** them, so don't run it over art that was replaced by hand. 1 painted pixel is 2 on screen.
+
+| File | Size (px) | What it shows | Used for |
+|---|---|---|---|
+| `art/ui/wheel_disc.png` | 392x392 | carved wooden disc with pegs | behind the wheel (B) |
+| `art/ui/wheel_hub.png` | 128x128 | round paper label | the group's name |
+| `art/ui/plaque.png`, `plaque_hot.png`, `plaque_dark.png` | 80x80 | round wooden plaque: plain, under the mouse, undiscovered | each thing on the wheel; what the table made |
+| `art/ui/tab.png`, `tab_on.png` | 112x36 | wooden and paper tab | the four groups |
+| `art/ui/paper.png` | 48x48, edges 8 | paper label, stretched to any size | parts and cost, recipe cards, title |
+| `art/ui/wood_frame.png` | 96x96, edges 20 | wooden frame with nails | the table menu |
+| `art/ui/tabletop.png` | 64x64, edges 12 | planks | where the blueprint lies |
+| `art/ui/table_spot.png`, `table_spot_full.png` | 64x64 | carved hollow, empty and filled | one per part |
+| `art/builds/<thing>_outline.png`, `<thing>_part_<material>_1.png` | 16x16 | blueprint pictures | fire bow, coconut halves, the three tinders, both pens |
+
+The `art/builds/rope_*` and `plank_*` part pictures are no longer drawn on the ground (table work shows its parts in the menu).
+
+
+## Animals and their drops
+
+`tools/animal_art.lua` (Aseprite) draws everything in this section and **overwrites** it, so don't run it over art that was changed by hand: `aseprite -b --script tools/animal_art.lua` from the repo root. Plan: the "Monkey Island animals plan" doc.
+
+**Scale:** 1 pixel in these sheets = 4/3 units in the world, the same as the plane (`Art.PLANE_UNIT`), so a survivor is 26 of them tall. At normal zoom that is 2 screen pixels each.
+
+**Sheets:** one PNG per animal in `art/animals/`, one row per animation, frames left to right. The `.json` beside it gives the frame size, the foot point (where the animal stands: bottom middle), each animation's row, whether it loops and each frame's time in milliseconds. Layered sources with the same tags: `art/source/animals_<name>.aseprite` (layers `animal` and `effects`; the sheet holds both).
+
+Every animal faces **right**; mirror it to face left. No ground shadow is drawn in: the game draws it, as for survivors.
+
+| Sheet | Frame (px) | Animations (frames) |
+|---|---|---|
+| `chicken` | 20x16 | idle 2, walk 4, peck 5, flap 4 (running away), sleep 2 (in its tree), dead 1, preen 5, shake 6, happy_hop 5 |
+| `crab` | 18x14 | idle 2, walk 4 (sideways, works both ways), eat 2, pinch 3, hide 3 (ends as eyes only; play backwards to come out), held 2, wave 6, dance 4, bubbles 4 |
+| `boar` | 34x24 | idle 2, walk 4, graze 4, mud_roll 4, warn 5 (exactly 1 second), charge 4, stunned 3, dead 1 |
+| `boar_fat` | 38x24 | the same animations, for a boar left alone long enough to fatten |
+| `parrot_red`, `parrot_blue` | 22x20 | perch 2, look 4, talk 4 (while repeating gossip), screech 3 (take off), fly 4, tilt 6, dance 4, preen 5, fluff 7 |
+| `monkey` | 26x21 | sit 3, walk 4, run 4, grab 4, carry 4, eat 2, hit 2, tongue 8 (turns to you and sticks its tongue out), scratch 5, clap 4 |
+
+The cute ones (after `dead`, `held`, `fly` and `hit`) are for quiet moments: play one now and then instead of the idle. Hearts, notes and bubbles are on the `effects` layer and are part of the sheet.
+
+While the monkey plays `carry`, draw the stolen item (16x16 picture, at world scale) with its middle on frame pixel (21, 12), mirrored with the monkey.
+
+| File | Size (px) | What it shows |
+|---|---|---|
+| `art/materials/feather_white.png`, `feather_red`, `feather_blue` | 16x16 | chicken and parrot feathers |
+| `art/materials/hide.png`, `leather`, `fat`, `bone`, `tusk` | 16x16 | from the boar (leather is cured hide) |
+| `art/materials/red_claw.png` | 16x16 | left after eating a cooked crab |
+| `art/items/meat.png`, `cooked_meat`, `dried_meat` | 16x16 | boar and chicken meat |
+| `art/items/crab.png`, `cooked_crab` | 16x16 | a live crab in hand or slot; cooked, it turns red |
+| `art/spots/mud_wallow.png` | 44x26 | the mud patch at a boar's home; the middle of the file is the spot |
+| `art/spots/charge_path.png` | 8x8 | tile of the reddish pixels showing where the boar will charge; repeat it over the path |
+
+Like the other item pictures, the drops are drawn at 2 units per pixel.
+## Item slots (tools/gen_ui_art.py)
+
+| File | Size | What it is | Where |
+|---|---|---|---|
+| `art/ui/slot.png` | 68x68 | a hollow carved in wood | each item slot |
+| `art/ui/slot_on.png` | 68x68 | the same with a gold rim | the selected slot |
+| `art/ui/slot_tray.png` | 64x64, nine-piece | the board the slots sit in | behind the slots |
+
+## Animal tools, pens, the snare and the alarm ropes
+
+`tools/finish_art.lua` (Aseprite) draws these and **overwrites** them, so don't run it over art that was changed by hand: `aseprite -b --script tools/finish_art.lua` from the repo root. 1 pixel = 2 units. Sources in `art/source/`.
+
+- `art/items/`: snips, hook_rod, pen_quill, pen_red, empty_can
+- `art/builds/`: snare, snare_sprung, alarm_post, alarm_shell, alarm_can, alarm_moss, and the outline and part pictures for snare, quill_pen, snips, hook_rod, pen_red
+
+## Better tools, materials and builds (second round)
+
+`tools/tool_art.lua` (Aseprite) redraws the fishing rod, hook rod, both axes, the three torches, cooked meat, log, leather, fat, vine, charcoal pile, leaf stash, crafting table, chest, sign, clay and resin on walls, and the fished-out spot, with their blueprint pictures. It **overwrites** them, and `tools/draw_art.py` and `tools/finish_art.lua` list some of the same files, so don't run those over the newer art. The pictures from before are in `art/previous/` under the same folders: copy one back to return to it.
+
+## Scenery pieces (sector 1)
+
+One PNG per piece in `art/plants`, `art/wood`, `art/rocks`, `art/debris`, `art/shore`, `art/ground` and `art/movers`; `tools/gen_scenery_art.py` wrote them (running it overwrites them). One art pixel is 2 world units. They are packed into one atlas when the game loads, so a replacement only needs the same file name. There are no `.aseprite` sources yet.
+
+## Sound symbols
+
+`art/ui/noise_<shape>.png`, 16x16, drawn twice as big: help, fall, plank, can, shell, axe, fight, talk, step. `tools/noise_symbols.lua` (Aseprite) draws them and **overwrites** them, so don't run it over art that was changed by hand. They must be told apart by shape, not only colour.
+
+## Every object (third round)
+`tools/every_art.lua` draws the things that code used to draw as plain shapes (`art/things/`: luggage shut and open, the crate from the plane, the coconut in a palm, the grave, the bridge post and its moss, and the planned places of the big island), redraws nine materials and foods, the mud wallow, the boar's tracks, and the rocks and grass tufts inside `art/decor.png`. The pictures from before are in `art/previous/`; copy one back over the new file to undo it. Before and after: `docs/art/every-object-old-vs-new.png`.

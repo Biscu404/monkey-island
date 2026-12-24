@@ -2,22 +2,22 @@
 
 > Source: the roadmap page in the project (last full edit 2026-12-14; statuses may be behind). Status words: done / now / next / later. Step lines: [x] finished, [ ] open. Owners: B=Biscu, C=Claude, F=Friends, A=Art tools, O=Outside help.
 
-## Current build order (2026-12-22)
+## Current state (2026-12-24)
 
-The live page with every task and step: https://claude.ai/artifact/3Crne8bpiE4e3Lo4u2AouK. The milestone detail further down is from 2026-12-14.
+The state of every current decision is in [decisions.md](decisions.md) ("Where things stand"). In short:
 
-| Step | What | State |
-|---|---|---|
-| 1 | Action points and the Real time setting | On main (PR 16), waiting for Biscu's verdict |
-| 2 | Materials, campfire, leaf stash, leaf wall | Not merged (PR 20), waiting for Biscu's test |
-| 3 | Working food and water spots on the big island | Next |
-| 4 | Crafting table, tool grades, planks, taking things apart | Later |
-| 5 | Camps that give points, log walls, raiding | Later |
-| 6 | Rest bonus and newcomer head start | Later |
-| 7 | Upkeep, stronger walls, metal, extra carry slots | Later |
-| 8 | Fight-only bots, then the bully penalty | Later |
+| Work | State |
+|---|---|
+| Action points, materials, fire, drawing, tying, bridges, Sector 1, debug menu | built, on `main` |
+| B wheel, ground blueprints, table menu, big trees, chicken and crab | built, draft PRs 40 to 43, waiting for Biscu to play |
+| Seeing sounds on screen | built, draft PR 45, on its own branch |
+| Sector 1 plants and tall grass; bots; friendly play | being built |
+| Night; eight skills; boar, then parrot and monkey | planned |
+| Weapons and armour; more items | planned, not approved |
+| Camps that give points, rest bonus, newcomer head start, upkeep, bully penalty | planned |
+| Sound recordings | parked |
 
-Also built: full-size island with temporary art (on main), small test island and item slot selection (PR 18, not merged).
+The older [live roadmap page](https://claude.ai/artifact/3Crne8bpiE4e3Lo4u2AouK) may be behind this. The milestone detail below is from 2026-12-14 and is history: several of its steps have since been built or replaced.
 
 ## Pillars (draft, not yet approved by Biscu)
 
@@ -345,6 +345,8 @@ Gate: itch.io page live (private or public, Biscu's choice); Server always on; A
 - 14 Dec | Work moves to game mechanics | Server is online, so the game itself is next
 - 13 Dec | Art direction: less cartoonish, slightly faded colours, more detail, not cute (act later) | v1 art was only a test
 - 13 Dec | Rename before any public release | "Monkey Island" is a LucasArts/Disney trademark
+
+- [Personal map trial](personal-map.md) — finer hand-drawn directions for Fellowship while navigation still depends on memory. Test 512 × 320, local zoom and an authorised palette at the original ink cost per area.
 
 ## Open questions
 

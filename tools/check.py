@@ -4,7 +4,7 @@
     python tools/check.py          (Windows: tools\\check.bat)
 
 Steps: import project, load every script/scene, rules self-test, boot a headless
-server, connect a headless client to it, boot the offline client. Needs Godot 4.8:
+server, connect a headless client to it, boot the offline client, and the bot tests. Needs Godot 4.8:
 uses $GODOT, then PATH, then the winget install on Windows, then (Linux only) downloads
 the official 4.8 build into ~/.cache after checking its SHA-512.
 
@@ -116,6 +116,9 @@ def main():
         step("load all scripts and scenes", rc, out)
         rc, out = run(godot, ["-s", "res://tests/selftest.gd"], 600, env, log)
         step("rules self-test", rc, out, only=re.compile(r"^FAIL |SCRIPT ERROR|Parse Error|couldn't save the island"))  # fake peers make harmless RPC ERRORs
+
+        rc, out = run(godot, ["-s", "res://tests/bot_checks.gd"], 600, env, log)
+        step("bot checks", rc, out)
 
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]

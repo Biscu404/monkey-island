@@ -3,6 +3,7 @@ extends RefCounted
 
 const World = preload("res://scripts/world.gd")
 const T = preload("res://scripts/tune.gd")
+const Felling = preload("res://scripts/felling.gd")
 
 const SAVE := "user://selftest_craft.save"
 
@@ -170,8 +171,8 @@ func _tools() -> void:
 	_reset()
 	check(not w.S.ground.any(func(g): return T.TOOLS.has(g.item.type)) and w.S.players.values().all(func(p): return p.slots.all(func(i): return i == null)), "nobody starts with a tool")
 	for k in T.TOOLS:
-		check(_item(k).uses == {"stone_axe": 60, "flint_axe": 30, "fishing_rod": 30, "fire_bow": 5, "shell_water": 2, "pen": 2048, "pen_charcoal": 2048}[k], "%s lasts %d uses" % [k, T.TOOLS[k].uses])
-	check(T.TOOLS.stone_axe.chop * 2.0 == T.TOOLS.flint_axe.chop and T.TOOLS.flint_axe.chop == 15.0, "a stone axe cuts twice as fast")
+		check(_item(k).uses == {"stone_axe": 60, "flint_axe": 30, "fishing_rod": 30, "fire_bow": 5, "shell_water": 2, "pen": 5000, "pen_charcoal": 5000, "hook_rod": 60, "pen_quill": 10000, "pen_red": 5000}[k], "%s lasts %d uses" % [k, T.TOOLS[k].uses])
+	check(T.TOOLS.stone_axe.cut == 4 and T.TOOLS.flint_axe.cut == 3, "a stone axe cuts deeper than a flint one")
 	for k in ["stone_axe", "flint_axe"]:
 		check(T.WEAPONS[k].quick[0] > T.WEAPONS.stone.quick[1] and T.WEAPONS[k].heavy[0] > T.WEAPONS.stone.heavy[1], "%s hits harder than a stone" % k)
 		ann.slots = [_item(k), null]
@@ -188,6 +189,24 @@ func _tree() -> Dictionary:
 	return best
 
 
+func _swing(p: Dictionary, tree: Dictionary) -> void:
+	p.aim = (tree.pos - p.pos).normalized()
+	p.swing_item = w._held_type(p)
+	p.heavy = false
+	p.fought = 0.0
+	w._resolve_strike(p)
+
+
+## Ann swings until the tree starts to fall (or `most` times), then it comes down. How many swings it took.
+func _chop(tree: Dictionary, most := 20) -> int:
+	for i in most:
+		_swing(ann, tree)
+		if not w.S.falls.is_empty():
+			Felling.tick(w, T.SMALL_FALL_SECS + 0.1)
+			return i + 1
+	return 0
+
+
 func _trees() -> void:
 	_reset()
 	var tree := _tree()
@@ -198,22 +217,16 @@ func _trees() -> void:
 	check(w.find_target(ann.pos, "Ann").get("kind", "") != "tree", "without an axe, E ignores the tree")
 	ann.slots = [_item("flint_axe"), _item("can")]
 	check(w.find_target(ann.pos, "Ann").get("kind", "") == "tree", "with an axe selected, E aims at it (even with full hands)")
+	w._on_cmd(1, "interact", 0)
+	check(ann.act == "" and w.S.chips.is_empty(), "E only hints: trees are cut by swinging")
 	w.points["Ann"] = 0
-	w._on_cmd(1, "interact", 0)
-	check(ann.act == "", "cutting a tree takes a point")
+	_swing(ann, tree)
+	check(w.S.chips.is_empty(), "cutting a tree takes a point")
 	w.points["Ann"] = 5
-	w._on_cmd(1, "interact", 0)
-	check(ann.act == "chop" and ann.act_len == 15.0 and w.points["Ann"] == 5, "a flint axe needs 15 s, charged when the tree falls")
-	for i in 100:
-		w._simulate(0.02)
+	check(_chop(tree) == 8, "a flint axe needs 8 swings")
 	check(w.S.fx.any(func(f): return f.kind == "chop"), "chopping is loud")
-	w._on_cmd(1, "slot", 1)
-	w._finish(ann)
-	check(w.S.cut.is_empty() and w.points["Ann"] == 5, "putting the axe away stops the tree falling, at no cost")
-	w._on_cmd(1, "slot", 0)
-	w.S.ground.clear()
-	_interact(ann)
 	check(w.S.cut.has(tree.key) and _on_ground("log") == 2 and w.points["Ann"] == 4, "it falls: 2 logs and 1 point")
+	check(_on_ground("palm_leaf") >= 2 and _on_ground("palm_leaf") <= 4, "and a few leaves")
 	check(ann.slots[0].uses == 29, "the axe wore once")
 	check(w.map.walkable(tree.pos), "a stump doesn't block")
 	ann.slots = [_item("stone_axe"), null]
@@ -225,42 +238,39 @@ func _trees() -> void:
 	w._spoil()
 	check(w.S.cut.has(tree.key), "not grown back before 3 days")
 	w.S.time += 200.0
-	ann.pos = tree.pos
-	w._spoil()
-	check(w.S.cut.has(tree.key), "never grows back on top of a survivor")
-	ann.pos = w.map.test_ground
 	w.S.builds.append({"id": 9001, "kind": "campfire", "pos": tree.pos, "owner": "Ann", "need": {}, "done": true, "fuel": 0.0, "out": true})
 	w._spoil()
 	check(w.S.cut.has(tree.key), "never grows back on top of a building")
 	w.S.builds.clear()
+	ann.pos = tree.pos
 	w._spoil()
-	check(not w.S.cut.has(tree.key) and not w.map.walkable(tree.pos), "grows back once the stump is free")
+	check(not w.S.cut.has(tree.key) and not w.map.walkable(tree.pos), "grows back once the stump is free, survivor or not")
 
 	ann.pos = tree.pos + Vector2(-60, 0)
 	check(_place("campfire", Vector2(60, 0)).is_empty(), "nothing is built on a standing tree")
 
 	ann.pos = beside
-	w.S.ground.clear()   # the logs lie at the stump, closer than the tree
+	w.S.ground.clear()
 	ann.slots = [_item("stone_axe"), null]
-	w._on_cmd(1, "interact", 0)
-	check(ann.act == "chop" and ann.act_len == 7.5, "a stone axe needs half the time")
-	ann.act = ""
+	check(_chop(tree) == 6, "a stone axe needs 6 swings")
 
 	var resin := 0
 	for i in 300:
 		w.S.cut.clear()
 		w.S.ground.clear()
 		w.points["Ann"] = 40
+		ann.pos = beside
 		ann.slots = [_item("flint_axe"), null]
-		_interact(ann)
+		_chop(tree)
 		resin += _on_ground("resin")
 	check(resin > 60 and resin < 140, "resin from about a third of the trees (%d of 300)" % resin)
 
+	ann.pos = beside
 	ann.slots = [_item("stone_axe"), null]
 	ann.slots[0].uses = 1
 	w.S.cut.clear()
 	w.S.ground.clear()
-	_interact(ann)
+	_chop(tree)
 	check(ann.slots[0] == null, "a worn out axe breaks")
 
 

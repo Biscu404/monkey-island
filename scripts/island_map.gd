@@ -7,6 +7,17 @@ extends RefCounted
 ## Mountains, volcano, lake, sea and rivers block walking. Crossings (fords, fallen-tree bridges) cut passable
 ## rectangles through the rivers. Islands the mainland does not touch are drawn but cannot be walked to.
 
+const BRIDGE_POST := preload("res://art/things/post.png")
+const BARK_MOSS := preload("res://art/things/bark_moss.png")
+const MARK_ART := {   # planned places: a picture each, "ripples" stays moving rings on the water
+	"berries": preload("res://art/spots/berry_bush.png"),
+	"crabs": preload("res://art/things/mark_crabs.png"),
+	"drop": preload("res://art/spots/water_pool.png"),
+	"plane": preload("res://art/things/mark_plane.png"),
+	"case": preload("res://art/debris/suitcase_shut.png"),
+	"ruin": preload("res://art/things/mark_ruin.png"),
+	"hull": preload("res://art/things/mark_hull.png"),
+}
 const O = preload("res://scripts/objects.gd")
 const T = preload("res://scripts/tune.gd")
 const ISLANDS := {"big": preload("res://scripts/islands/big_island.gd"), "small": preload("res://scripts/islands/small_island.gd"), "sector1": preload("res://scripts/islands/sector1_island.gd")}
@@ -59,6 +70,7 @@ var route_len := 0.0
 var test_ground := Vector2.ZERO     # an open meadow, used by the self-test
 var areas: Array = []               # [{name, poly, rect, size}]
 var area_points: Array = []         # [{name, pos}]
+var rocks: Array = []              # flat rocks to draw on
 var mark_cells := {}                # planned-spot markers by square
 var bounds := Rect2()
 var chunks := {}                    # Vector2i -> ArrayMesh (built when first needed)
@@ -69,6 +81,7 @@ var border := PackedVector2Array()  # sector 1: the line nobody crosses
 var sector := PackedVector2Array()  # sector 1: the ground inside the line. Empty = the whole island.
 var lake_key := ""                  # the water stock you drink from along the lake shore
 var bags: Array = []                # wreck bags to search
+var animal_homes: Array = []        # [{key, kind, pos, max}]: where flocks and crabs live (animals.gd)
 var landmarks: Array = []           # places to find
 var no_build: Array = []            # [[pos, radius]]: nothing can be built here
 var walls := {}                     # square (Vector2i of T.WALL_SIZE) -> true: finished walls, set by the world
@@ -124,6 +137,7 @@ func _init(which := "big") -> void:
 	for i in range(0, D.SPAWNS.size(), 2):
 		spawns.append(Vector2(D.SPAWNS[i], D.SPAWNS[i + 1]) * scale)
 	_place(D.objects)
+	_place_animals()
 	if D.has("lake_water"):
 		lake_key = "water:%s" % D.lake_water.name
 		stocks[lake_key] = {"res": "water", "portions": float(D.lake_water.sips) * T.PORTIONS.water}
@@ -150,6 +164,10 @@ func _init(which := "big") -> void:
 
 
 ## Turns the island's object list into what the game looks things up in.
+	for p in D.get("flat_rocks", []):
+		rocks.append(near_walkable(p))
+
+
 func _place(objects: Array) -> void:
 	var counts := {}
 	for o in objects:
@@ -187,6 +205,27 @@ func _place(objects: Array) -> void:
 					fish_water = th.pos
 					fish_stand = th.stand
 			"marker": _cell_add(mark_cells, th.pos, th)
+
+
+## Flocks of chickens and places full of crabs. Each is a food stock too, so they share the one food budget.
+## An island lists them itself (small island), or they come from the plan: the flock points and the crab rocks.
+func _place_animals() -> void:
+	var homes: Array = []
+	if D.has("animal_homes"):
+		homes = D.animal_homes
+	else:
+		for h in T.CHICKEN_HOMES:
+			homes.append(["chicken", h[0], Vector2(h[1], h[2]) * scale])
+		for th in things:
+			if th.kind == "crab_rocks" and T.CRAB_HOMES.has(th.name):
+				homes.append(["crab", th.name, th.pos])
+	for h in homes:
+		if not inside(h[2]):
+			continue
+		var most := T.FLOCK_SIZE if h[0] == "chicken" else T.CRABS_AT_HOME
+		var key := "%s:%s" % [h[0], h[1]]
+		animal_homes.append({"key": key, "kind": h[0], "pos": h[2], "max": most})
+		stocks[key] = {"res": h[0], "portions": float(most * T.PORTIONS[h[0]])}
 
 
 ## Gives a food or water spot its stock key, and puts it where a survivor can use it.
@@ -293,8 +332,10 @@ func in_crossing(p: Vector2) -> bool:
 
 
 ## May a survivor stand here? The ground must allow it and no tree trunk may be in the way.
-func walkable(p: Vector2) -> bool:
-	return open_ground(p) and not decor.blocked(p) and not walled(p) and not _in_lone_tree(p)
+## `from`: where the walker stands. A trunk they are already inside (they woke there, or it grew back around
+## them) doesn't stop them, until they have walked out of it.
+func walkable(p: Vector2, from := Vector2.INF) -> bool:
+	return open_ground(p) and not decor.blocked(p, from) and not walled(p) and not _in_lone_tree(p)
 
 
 func _in_lone_tree(p: Vector2) -> bool:
@@ -380,7 +421,7 @@ func natural_ground(p: Vector2) -> bool:
 func move(from: Vector2, delta: Vector2) -> Vector2:
 	if delta == Vector2.ZERO:
 		return from
-	if not walkable(from):          # stuck somewhere odd (a teleport, an old save): let them walk out
+	if not walkable(from, from):    # stuck somewhere odd (a teleport, an old save): let them walk out
 		var out := from + delta   # even then, never over the border
 		return from if inside(from) and not inside(out) else out
 	var steps := maxi(1, ceili(delta.length() / STEP_MAX))
@@ -388,16 +429,16 @@ func move(from: Vector2, delta: Vector2) -> Vector2:
 	var pos := from
 	for i in steps:
 		var nxt := pos + step
-		if walkable(nxt) and not _no_step(pos, nxt):
+		if walkable(nxt, pos) and not _no_step(pos, nxt):
 			pos = nxt
 			continue
 		var along_x := Vector2(nxt.x, pos.y)
 		var along_y := Vector2(pos.x, nxt.y)
 		var first := along_x if absf(step.x) >= absf(step.y) else along_y
 		var second := along_y if absf(step.x) >= absf(step.y) else along_x
-		if first != pos and walkable(first) and not _no_step(pos, first):
+		if first != pos and walkable(first, pos) and not _no_step(pos, first):
 			pos = first
-		elif second != pos and walkable(second) and not _no_step(pos, second):
+		elif second != pos and walkable(second, pos) and not _no_step(pos, second):
 			pos = second
 		else:
 			break
@@ -624,11 +665,12 @@ func _add_tris(poly: PackedVector2Array, color: Color, verts: PackedVector2Array
 
 ## Draws the ground, the flat decoration and planned-spot markers that are inside `view` (world units). Cheap when you stand still
 ## and when you walk: at most a few chunks of terrain and a few dozen markers are touched per frame.
-func draw(ci: CanvasItem, view: Rect2, t: float) -> void:
+func draw(ci: CanvasItem, view: Rect2, t: float, sea := Rect2()) -> void:
 	var w := view.grow(64.0)
-	var from := (w.position / WATER_TILE).floor() * WATER_TILE
+	var wet := (sea if sea.has_area() else view).grow(64.0)
+	var from := (wet.position / WATER_TILE).floor() * WATER_TILE
 	ci.draw_set_transform(from, 0.0, Vector2(2, 2))     # one art pixel = 2 world units
-	ci.draw_texture_rect(DecorArt.WATER, Rect2(Vector2.ZERO, ((w.end - from) / WATER_TILE).ceil() * WATER_TILE * 0.5), true)
+	ci.draw_texture_rect(DecorArt.WATER, Rect2(Vector2.ZERO, ((wet.end - from) / WATER_TILE).ceil() * WATER_TILE * 0.5), true)
 	ci.draw_set_transform(Vector2.ZERO)
 	var c0 := Vector2i((view.position / CHUNK).floor())
 	var c1 := Vector2i((view.end / CHUNK).floor())
@@ -697,9 +739,7 @@ func _fence(ci: CanvasItem, view: Rect2) -> void:
 		return
 	ci.draw_multiline(rails, Color8(150, 116, 76), 3.0)
 	for p in posts:
-		ci.draw_rect(Rect2(p + Vector2(-6, -28), Vector2(12, 30)), Color8(52, 36, 24))
-		ci.draw_rect(Rect2(p + Vector2(-4, -26), Vector2(8, 26)), Color8(112, 82, 52))
-		ci.draw_rect(Rect2(p + Vector2(-4, -26), Vector2(8, 5)), Color8(182, 148, 100))
+		ci.draw_texture_rect(BRIDGE_POST, Rect2(p + Vector2(-8, -30), Vector2(16, 34)), false)
 
 
 ## Bark streaks and moss on a fallen-tree bridge, only the stretch near the screen.
@@ -714,7 +754,7 @@ func _bark(ci: CanvasItem, c: Dictionary, view: Rect2) -> void:
 		var along: Vector2 = c.n * (24.0 + h % 50)
 		ci.draw_line(at, at + along, Color8(84, 64, 42) if h % 3 else Color8(132, 106, 74), 4.0)
 		if h % 11 == 0:
-			ci.draw_rect(Rect2(at, Vector2(14, 8)), Color8(88, 112, 62))
+			ci.draw_texture_rect(BARK_MOSS, Rect2(at - Vector2(2, 2), Vector2(18, 12)), false)
 
 
 func _label(ci: CanvasItem, p: Vector2, s: String, col := Color.WHITE) -> void:
@@ -725,34 +765,18 @@ func _label(ci: CanvasItem, p: Vector2, s: String, col := Color.WHITE) -> void:
 
 ## Planned spots are markers only: nothing happens when you stand on one yet.
 func _mark(ci: CanvasItem, s: Dictionary, t: float) -> void:
-	if s.get("hidden", false):
+	if s.get("hidden", false) or D.get("hide_marks", false):
 		return
 	var p: Vector2 = s.pos
 	var label: String = s.name
 	if s.cap != "":
 		label += " · %s %s" % [s.cap, s.unit]
-	match s.def.shape:
-		"berries":
-			ci.draw_circle(p, 30.0, Color(0.76, 0.25, 0.36, 0.85))
-			ci.draw_circle(p + Vector2(-9, -6), 6.0, Color("ffd1dc"))
-			ci.draw_circle(p + Vector2(10, 4), 6.0, Color("ffd1dc"))
-		"crabs":
-			ci.draw_circle(p, 26.0, Color(0.55, 0.58, 0.58, 0.9))
-			ci.draw_circle(p + Vector2(8, -6), 8.0, Color("ef8a3c"))
-		"ripples":
-			for i in 3:
-				var k := fmod(t * 0.4 + i / 3.0, 1.0)
-				ci.draw_arc(p, 10.0 + k * 44.0, 0.0, TAU, 24, Color(1, 1, 1, 0.55 * (1.0 - k)), 2.0)
-		"drop":
-			ci.draw_circle(p + Vector2(0, 6), 18.0, Color("2f80ed"))
-			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-17, 2), p + Vector2(0, -34), p + Vector2(17, 2)]), Color("2f80ed"))
-		"plane":
-			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -34), p + Vector2(32, 24), p + Vector2(-32, 24)]), Color(0.93, 0.93, 0.93, 0.95))
-		"case":
-			ci.draw_rect(Rect2(p + Vector2(-17, -14), Vector2(34, 28)), Color("a0653a"))
-			ci.draw_rect(Rect2(p + Vector2(-17, -14), Vector2(34, 8)), Color("c98550"))
-		"ruin":
-			ci.draw_rect(Rect2(p + Vector2(-34, -34), Vector2(68, 68)), Color(0.55, 0.38, 0.2, 0.5), false, 5.0)
-		"hull":
-			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-50, 0), p + Vector2(-20, -20), p + Vector2(50, -10), p + Vector2(40, 18), p + Vector2(-30, 20)]), Color("7a5230"))
+	if s.def.shape == "ripples":
+		for i in 3:
+			var k := fmod(t * 0.4 + i / 3.0, 1.0)
+			ci.draw_arc(p, 10.0 + k * 44.0, 0.0, TAU, 24, Color(1, 1, 1, 0.55 * (1.0 - k)), 2.0)
+	elif MARK_ART.has(s.def.shape):
+		var tex: Texture2D = MARK_ART[s.def.shape]
+		var size := tex.get_size() * 2.0
+		ci.draw_texture_rect(tex, Rect2((p + Vector2(-size.x / 2.0, 30.0 - size.y)).round(), size), false)
 	_label(ci, p + Vector2(0, 52), label, Color("fff3c4"))

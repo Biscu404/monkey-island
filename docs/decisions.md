@@ -18,7 +18,7 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 
 ## Death and respawn (2026-12-16, firm)
 - Permadeath (PR 6): fainting = death, make a new character. Respawn after a cooldown at random preset spawn points. New survivor keeps about 25% of skill XP. Death must have real consequences.
-- PvP knockouts are OK; knocked-out players can be revived; revived players are immune to that attacker.
+- PvP knockouts are OK; knocked-out players can be revived; revived players are immune to that attacker. (Replaced 2026-12-23: a revive gives no immunity.)
 - No death or theft notices by default (maybe a skill perk).
 - Sleepers get hungry slower. Better need warnings ("getting tired").
 - All food sources share one supply formula.
@@ -55,5 +55,61 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Materials: the trimmed list was approved. Fibre is made from vines and palm leaves. Wood has grades, with hidden ironwood at the top. Each area has a premium material (obsidian at the top of the volcano). Sulphur between volcano and mountains, bamboo in its own area, dry grass at beaches, volcano and a later desert. Coral parked; no bark or seat foam.
 - Giant trees can be felled (tall trees need two players). Finished builds can be broken slowly and loudly, half drops; unfinished: anyone adds, nobody takes.
 - Biscu likes animals, and wants walkable mountains and bases on different heights. The designs for both are still proposals.
-- ChatGPT does the art; Claude does the programming.
+- ChatGPT does the art; Claude does the programming. (Refined 2026-12-23, see below.)
 - Build order: the 8 steps in game-doc.md section 14.
+
+## Choppable trees (2026-12-24)
+- Decided: a falling giant tree hurts (40 of 100), as a test. One switch turns it off. The warning is the tree leaning, drifting leaves and its shadow: no red zone or text.
+- Decided: the three giant kinds replace the old giant trees everywhere, in the same places, and look like one forest.
+- Decided: two survivors cut a giant. A very good axe, much later, will let one do it alone.
+- Decided: a felled tree gives 2 to 4 leaves; the item is now called "Leaf".
+
+## Wheel, blueprints and the table menu (2026-12-24)
+- Decided: no more dragging items onto each other. Everything is a yellow blueprint on the ground, filled with E, picked on a radial wheel (B) that replaces the notebook. Four groups: Tools, Fire, Camp, Building.
+- Decided: a new survivor sees fibre, flint axe, campfire and leaf stash; the rest appears once one of its parts has been held.
+- Decided: the crafting table gets a proper menu (planks and rope), and the wheel and menu should look finished. Biscu will judge the table's look after seeing it.
+- Kept from ChatGPT's work: only the new map (M). Its crafting was not used.
+- After playing: a new survivor sees only fibre, flint axe and fishing rod. The stone axe is a higher tier, made at the crafting table with 2 stones.
+- After playing: flint axe and old fire axe slightly weaker. A heavy is released the moment it is charged and takes a little longer to charge.
+- After playing: a pen lasts 5,000 pixels, and the map's paper is 1.75 times as wide and as high.
+- After playing: a blueprint takes each material only as often as it asks. A campfire is 2 branches and 2 stones; tinder lights it.
+- After playing: one clear prompt card instead of small passing lines, and messages stay long enough to read.
+- After playing: dragging an item onto a blueprint is back as a second way to add it. Items onto items stays out.
+- After playing: item slots sit in a wooden tray, the same on the island and at the table, whose title card is gone.
+- After playing: the admin menu is smaller, with no hunger and no thirst as their own switches and sliders for slots and speed.
+
+## Sector 1 atmosphere (2026-12-24)
+
+- Players can break only what is made breakable: driftwood, root tangles and rock piles, which are new looks for some branch and stone spots and give the same.
+- Tall grass hides people, items and leaf stashes beyond 100 units, and can be burnt.
+- Fixed hiding places (suitcases, hollow logs, rock gaps) are on hold: Biscu does not want hiding places in a fixed spot, and stashes are being rethought.
+- No sound and no night here; they are planned separately.
+
+## Decisions of 2026-12-23 and 24 on revives, art and starting points
+- A revive gives no immunity (23 December; replaces the 16 December rule).
+- ChatGPT makes the final art later. Claude draws the art for the alpha when Biscu asks (asked on 23 and 24 December; the latter for all tools, items and animations). Claude does the programming.
+- A new player starts with 70 action points (23 December; replaces 40).
+
+## Where things stand (2026-12-24)
+**Built** means it is in the combined test version (branch `claude/project-thread-s7q88f`; not all of it is on `main`). **Being built** means a chat is on it or it sits on its own branch. **Planned** means not built.
+
+| Decision | State |
+|---|---|
+| Crafting: B wheel, ground blueprints and a crafting table menu. Items are never dragged onto each other; dragging an item onto a blueprint is allowed. The wheel starts with fibre, flint axe and fishing rod. The stone axe is made at the table | built |
+| Big trees need two people. The trunk breaks above the roots | built |
+| Animals come in steps: chicken and crab, then boar, then parrot and monkey. [Plan](https://claude.ai/artifact/9r7Tarqu2dNLjzaZdJ5TjL) | chicken and crab built; boar, parrot, monkey planned |
+| Sector 1 plants and tall grass (PR 44). Fixed hiding places are on hold. [Plan](https://claude.ai/artifact/PySA1fq2guD1rPRjWT6g4i) | built |
+| Bots, for testing and for filling the island; 4 on the online server at first. [Plan](https://claude.ai/artifact/QsXjHGd6iKGUkmTratye11) | built, off by default |
+| Seeing sounds on screen (PR 45). [Plan](https://claude.ai/artifact/GviLXioh4sjiNZRmZwZvHo) | built |
+| Friendly play, in parts. [Plan](https://claude.ai/artifact/GviLXioh4sjiNZRmZwZvHo) | part 1 built |
+| Night: sunrise 10, day 60, sunset 10, night 20 real minutes. [Plan](https://claude.ai/artifact/39x6af55nYknj2cG9HoNPM) | planned |
+| Eight skills in five prompts, started one at a time by Biscu. At most five slots: 2 at the start, two from levels, one from a worn leather bag. [Plan](https://claude.ai/artifact/P9AjGcHkstoM58PokgFwzX) | planned |
+| Weapons, shields and armour. [Proposal](https://claude.ai/artifact/QD5voMW3FmHYtkhHqLd78b), not approved yet | planned |
+| More items. [Proposal](https://claude.ai/artifact/3BDueWTMCpRJeyMMcnmWPt), Biscu is still reviewing it | planned |
+| Sound recordings | parked by Biscu |
+
+## Friendly play, part 1 (2026-12-24)
+- Decided: hunger and thirst no longer kill at once. At 0 health an awake survivor collapses, with 180 s to be saved, then 90 and 45 s if it happens again within a game day.
+- Decided: C while holding food or water saves them. They stand with 15 health and at least 15 in both bars. Eating their own does the same.
+- Decided: C while down calls for help (the "help" noise, 2,000, every 5 s at most), with no name and a raised hand.
+- Claude's call, to check in play: a collapsed survivor can't be tied up, since a rope would stand them up without food.

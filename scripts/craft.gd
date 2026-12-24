@@ -1,18 +1,16 @@
 extends RefCounted
-## One way to make things. Everything starts as a blueprint and is filled by dragging things onto it:
-## small things in your hands (hand recipes), planks and rope on the crafting table (table recipes), and
-## buildings on the ground (world.gd). Also: what a survivor has discovered, for the notebook.
-## The host decides; clients use the same checks to draw pop-ups and hints. Recipes are in tune.gd.
+## One way to make things. Everything is picked on the wheel (B), put down as a yellow blueprint and filled part
+## by part with E (world.gd). Planks and rope are the exception: they are made on the crafting table, through its
+## menu. Also: what a survivor has discovered, for the wheel.
+## The host decides; clients use the same checks to draw menus and hints. Recipes are in tune.gd.
 
 const T = preload("res://scripts/tune.gd")
 const Debug = preload("res://scripts/debug.gd")
 
-const UNFINISHED := "unfinished"   # the item type of a half-made thing in your hand
-
 
 # --- recipes --------------------------------------------------------------------
 
-## The hand or table recipe called `id`, or {}.
+## The recipe called `id`, or {}.
 static func recipe(id: String) -> Dictionary:
 	for r in T.RECIPES:
 		if r.id == id:
@@ -35,25 +33,55 @@ static func makes(id: String) -> String:
 
 
 static func label(id: String) -> String:
-	return T.BUILDS[id].label if T.BUILDS.has(id) else T.ITEMS[recipe(id).makes].label
+	if T.BUILDS.has(id):
+		return T.BUILDS[id].label
+	var r := recipe(id)
+	return r.get("label", T.ITEMS[r.makes].label)
 
 
-## "hand", "table" or "ground".
+## "table" or "ground": where `id` is put together.
 static func place_of(id: String) -> String:
 	return "ground" if T.BUILDS.has(id) else recipe(id).at
 
 
-static func item_label(it: Dictionary) -> String:
-	if it.type == UNFINISHED:
-		return "Half-made %s" % label(it.of).to_lower()
-	return T.ITEMS[it.type].label
+## What world.gd needs to know about a blueprint of `id`: a building's own line in tune.gd, or for a small thing
+## the same fields with nothing special in them.
+static func def(id: String) -> Dictionary:
+	if T.BUILDS.has(id):
+		return T.BUILDS[id]
+	return {"label": label(id), "gap": T.ITEM_BLUEPRINT_GAP, "breakable": false, "item": true}
 
 
+## Action points `id` costs: paid when its blueprint is placed, or when the table finishes it.
 static func points(w, id: String) -> int:
-	return int(recipe(id).get("points", 0)) if w.S.ap_on else 0
+	if not w.S.ap_on:
+		return 0
+	return int(T.BUILDS[id].points) if T.BUILDS.has(id) else int(recipe(id).get("points", 0))
 
 
-## "1 fibre, 2 flint": what a half-made thing is still waiting for.
+## Every id that makes the same thing as `id` (the three kinds of tinder), `id` included.
+static func variants(id: String) -> Array:
+	if T.BUILDS.has(id):
+		return [id]
+	var out: Array = []
+	for r in T.RECIPES:
+		if r.makes == recipe(id).makes and r.get("onto", "") == recipe(id).get("onto", ""):
+			out.append(r.id)
+	return out
+
+
+## Every recipe and building there is.
+static func all_ids() -> Array:
+	var out: Array = T.RECIPES.map(func(r): return r.id)
+	out.append_array(T.BUILDS.keys())
+	return out
+
+
+static func table_ids() -> Array:
+	return T.RECIPES.filter(func(r): return r.at == "table").map(func(r): return r.id)
+
+
+## "2 fibre": parts and how many of each.
 static func need_text(need: Dictionary) -> String:
 	var out: Array = []
 	for k in need:
@@ -64,38 +92,24 @@ static func need_text(need: Dictionary) -> String:
 
 # --- discovery ------------------------------------------------------------------
 
-## Is `id` in this survivor's notebook? Once every part has been held, or once made.
+## Does this survivor see `id` on the wheel? The starters always; anything else once one of its parts has been held.
 static func discovered(w, p: Dictionary, id: String) -> bool:
-	if Debug.on(p, "free") or p.get("made", {}).has(id):
+	if Debug.on(p, "free") or T.STARTERS.has(id):
 		return true
+	var made: Dictionary = p.get("made", {})
 	var known: Dictionary = p.get("known", {})
-	return parts(w, id).keys().all(func(k): return known.has(k))
+	return variants(id).any(func(v): return made.has(v) or parts(w, v).keys().any(func(k): return known.has(k)))
 
 
-## Every recipe and building there is, in the notebook's order.
-static func all_ids() -> Array:
-	var out: Array = []
-	for place in ["hand", "table"]:
-		for r in T.RECIPES:
-			if r.at == place:
-				out.append(r.id)
-	out.append_array(T.BUILDS.keys())
-	return out
-
-
-## Remembers what is in `p`'s hands, and says so when that puts something new in the notebook.
+## Remembers what is in `p`'s hands, and says so when that puts something new on the wheel.
 static func notice(w, p: Dictionary, quiet := false) -> void:
 	if not p.has("known"):
 		p["known"] = {}
 		p["made"] = {}
 	var fresh: Array = []
 	for it in p.slots:
-		if it == null:
-			continue
-		var held: Array = it.parts if it.type == UNFINISHED else [it]
-		for part in held:
-			if not p.known.has(part.type):
-				fresh.append(part.type)
+		if it != null and not p.known.has(it.type):
+			fresh.append(it.type)
 	if fresh.is_empty():
 		return
 	var before := all_ids().filter(func(id): return discovered(w, p, id))
@@ -106,10 +120,17 @@ static func notice(w, p: Dictionary, quiet := false) -> void:
 	var new_names: Array = []
 	for id in all_ids():
 		var word: String = label(id).to_lower()
-		if discovered(w, p, id) and not before.has(id) and not new_names.has(word):
+		if discovered(w, p, id) and not before.has(id) and not before.any(func(b): return label(b).to_lower() == word) and not new_names.has(word):
 			new_names.append(word)
-	if not new_names.is_empty():
-		w._tell(p, "New in your notebook (B): %s." % ", ".join(new_names))
+	var at_table := table_ids().map(func(id): return label(id).to_lower())
+	var on_table := new_names.filter(func(word): return at_table.has(word))
+	var on_wheel := new_names.filter(func(word): return not at_table.has(word))
+	if on_wheel.size() > 3:
+		w._tell(p, "%d new things on your wheel (B)." % on_wheel.size())
+	elif not on_wheel.is_empty():
+		w._tell(p, "New on your wheel (B): %s." % ", ".join(on_wheel))
+	if not on_table.is_empty():
+		w._tell(p, "New at the crafting table: %s." % ", ".join(on_table))
 
 
 static func made(w, p: Dictionary, id: String) -> void:
@@ -118,138 +139,90 @@ static func made(w, p: Dictionary, id: String) -> void:
 	p.made[id] = true
 
 
-# --- making things in your hands --------------------------------------------------
+# --- blueprints of small things, on the ground -------------------------------------
 
-## The hand recipes that take both of these. What the notebook already has comes first; only when
-## nothing there fits is something new offered, so the pop-up never shows more than it has to.
-static func options(w, p: Dictionary, a: String, b: String) -> Array:
-	var all: Array = []
-	for r in T.RECIPES:
-		if r.at != "hand":
-			continue
-		var need := parts(w, r.id)
-		if need.has(a) and need.has(b) and (a != b or need[a] >= 2):
-			all.append(r.id)
-	var known := all.filter(func(id):
-		if discovered(w, p, id):
-			return true
-		return parts(w, id).keys().all(func(k): return k == a or k == b or p.get("known", {}).has(k)))
-	return known if not known.is_empty() else all
+## The recipe a blueprint would turn into if `item` went in: its own id if it takes it, a sibling recipe (tinder
+## from grass instead of husk) if that one takes it and everything already in, else "".
+static func fits(w, b: Dictionary, item: String) -> String:
+	if b.need.get(item, 0) > 0:
+		return b.kind
+	if b.done or T.BUILDS.has(b.kind):
+		return ""
+	for id in variants(b.kind):
+		var cost := parts(w, id)
+		if cost.get(item, 0) > b.cost.get(item, 0) - b.need.get(item, 0) and b.cost.keys().all(func(k): return cost.get(k, 0) >= b.cost[k] - b.need.get(k, 0)):
+			return id
+	return ""
 
 
-static func _filled(p: Dictionary, i: int) -> bool:
-	return i >= 0 and i < p.slots.size() and p.slots[i] != null
-
-
-## Slot `from` was dragged onto slot `to`. `choice` is the recipe picked in the pop-up, if there was one.
-static func combine(w, p: Dictionary, from: int, to: int, choice := "") -> void:
-	if from == to or not _filled(p, from) or not _filled(p, to):
+## Makes `b` ready to take `item`, switching to the sibling recipe if that is what `item` belongs to.
+static func adapt(w, b: Dictionary, item: String) -> void:
+	var id := fits(w, b, item)
+	if id == "" or id == b.kind:
 		return
-	var a: Dictionary = p.slots[from]
-	var b: Dictionary = p.slots[to]
-	if a.type == UNFINISHED or b.type == UNFINISHED:
-		var u := from if a.type == UNFINISHED else to
-		_add(w, p, u, to if u == from else from)
-		return
-	var ids := options(w, p, a.type, b.type)
-	if ids.is_empty():
-		w._tell(p, "Those don't go together.")
-		return
-	if choice == "" and ids.size() == 1:
-		choice = ids[0]
-	if not ids.has(choice):
-		w._tell(p, "That can be more than one thing: drag it again and pick.")
-		return
-	var r := recipe(choice)
-	var cost := points(w, choice)
-	if not Debug.on(p, "ap") and not Debug.on(p, "free") and cost > int(w.points.get(p.name, 0)):
-		w._tell(p, "Not enough points: that costs %d, you have %d." % [cost, int(w.points.get(p.name, 0))])
-		return
-	var paid := 0 if Debug.on(p, "ap") or Debug.on(p, "free") else cost
-	if paid > 0:
-		w.points[p.name] = int(w.points.get(p.name, 0)) - paid
-	var need: Dictionary = parts(w, choice).duplicate()
-	need[a.type] -= 1
-	need[b.type] -= 1
-	p.act = ""
-	if need.values().all(func(n): return n <= 0):
-		# the result goes where the recipe's first part was; a kept tool stays in its own slot
-		var first: String = parts(w, choice).keys()[0]
-		var main := from if a.type == first else to
-		var other := to if main == from else from
-		var born: float = p.slots[main].born
-		if p.slots[main].type == r.get("keep", ""):
-			var swap := main
-			main = other
-			other = swap
-		if p.slots[other].type != r.get("keep", ""):
-			p.slots[other] = null
-		p.slots[main] = null
-		_produce(w, p, main, choice, born)
-		return
-	p.slots[to] = {"type": UNFINISHED, "of": choice, "cost": parts(w, choice).duplicate(), "need": need,
-		"parts": [b, a], "paid": paid, "born": w.S.time}
-	p.slots[from] = null
-	p.sel = to
-	notice(w, p)
+	var cost: Dictionary = parts(w, id).duplicate()
+	var need: Dictionary = cost.duplicate()
+	for k in b.cost:
+		var put_in: int = b.cost[k] - b.need.get(k, 0)
+		if put_in > 0:
+			need[k] -= put_in
+	b.kind = id
+	b.cost = cost
+	b.need = need
 
 
-## One more part onto the half-made thing in slot `u`.
-static func _add(w, p: Dictionary, u: int, other: int) -> void:
-	var half: Dictionary = p.slots[u]
-	var it: Dictionary = p.slots[other]
-	if it.type == UNFINISHED:
-		w._tell(p, "Finish one thing at a time.")
+## The last part went in: the thing is made. It goes into `p`'s hands, and so does the tool that was only used.
+static func finish(w, p: Dictionary, b: Dictionary) -> void:
+	w.S.builds.erase(b)
+	var r := recipe(b.kind)
+	if r.has("onto"):
+		_tie_on(w, p, b, r)
 		return
-	if half.need.get(it.type, 0) <= 0:
-		w._tell(p, "That %s still needs %s." % [label(half.of).to_lower(), need_text(half.need)])
-		return
-	half.need[it.type] -= 1
-	half.parts.append(it)
-	p.slots[other] = null
-	p.sel = u
-	p.act = ""
-	if half.need.values().all(func(n): return n <= 0):
-		p.slots[u] = null
-		_produce(w, p, u, half.of, w.S.time)
-
-
-static func _produce(w, p: Dictionary, slot: int, id: String, born: float) -> void:
-	var r := recipe(id)
+	var born: float = w.S.time
+	for it in b.get("parts", []):
+		if T.ITEMS[it.type].spoil_days > 0.0:
+			born = minf(born, it.born)
+	var out: Array = []
 	for n in int(r.get("count", 1)):
 		var it: Dictionary = w._new_item(r.makes)
 		if T.ITEMS[r.makes].spoil_days > 0.0:
 			it.born = born   # cracking a coconut doesn't make it keep longer
-		if n == 0:
-			p.slots[slot] = it
-		else:
+		out.append(it)
+	for it in b.get("parts", []):
+		if it.type == r.get("keep", ""):
+			out.insert(1, it)   # your stone or flint comes back, ahead of a second half
+	for it in out:
+		var slot: int = w._free_slot(p)
+		if slot < 0:
 			w._drop_at(p.pos, it)
-	p.sel = slot
-	made(w, p, id)
-	notice(w, p)
-
-
-## Gives back every part of the half-made thing in slot `i`, and the points it cost.
-static func take_apart(w, p: Dictionary, i: int) -> void:
-	if not _filled(p, i) or p.slots[i].type != UNFINISHED:
-		return
-	var half: Dictionary = p.slots[i]
-	p.slots[i] = null
-	for n in half.parts.size():
-		var free: int = w._free_slot(p)
-		if n == 0:
-			p.slots[i] = half.parts[n]
-		elif free >= 0:
-			p.slots[free] = half.parts[n]
 		else:
-			w._drop_at(p.pos, half.parts[n])
-	if half.paid > 0 and w.points.has(p.name):
-		w.points[p.name] += half.paid
-	p.act = ""
-	w._tell(p, "Taken apart.")
+			p.slots[slot] = it
+			if it == out[0]:
+				p.sel = slot
+	made(w, p, b.kind)
+	notice(w, p)
+	w._tell(p, "Made: %s." % T.ITEMS[r.makes].label.to_lower())
+
+
+## Something tied onto a tool: the tool that went in comes back, a little more than it was.
+static func _tie_on(w, p: Dictionary, b: Dictionary, r: Dictionary) -> void:
+	for it in b.get("parts", []):
+		if it.type != r.onto:
+			continue
+		if r.id == "rod_lure":
+			it["lure"] = T.LURE_CASTS
+		var slot: int = w._free_slot(p)
+		if slot < 0:
+			w._drop_at(p.pos, it)
+		else:
+			p.slots[slot] = it
+			p.sel = slot
+	made(w, p, b.kind)
+	w._tell(p, "Made: %s." % label(b.kind).to_lower())
 
 
 # --- the crafting table -----------------------------------------------------------
+# What lies on a table is b.on; what it has made and nobody has picked up yet is b.ready. Anyone may use both.
 
 static func _counts(items: Array) -> Dictionary:
 	var out := {}
@@ -258,71 +231,148 @@ static func _counts(items: Array) -> Dictionary:
 	return out
 
 
-## The table recipe these items are on the way to, or "".
+## The recipe the things on this table are on the way to, or "".
 static func table_plan(w, items: Array) -> String:
 	var have := _counts(items)
 	if have.is_empty():
 		return ""
-	for r in T.RECIPES:
-		if r.at != "table":
-			continue
-		var need := parts(w, r.id)
+	for id in table_ids():
+		var need := parts(w, id)
 		if have.keys().all(func(k): return need.get(k, 0) >= have[k]):
-			return r.id
+			return id
 	return ""
 
 
-static func _fits_table(w, b: Dictionary, kind: String) -> bool:
-	return kind != UNFINISHED and table_plan(w, b.get("on", []) + [{"type": kind}]) != ""
-
-
-## What E (or a drag, with `only` >= 0) would do at this table: {act, slot}, or {}.
-static func table_use(w, p: Dictionary, b: Dictionary, only := -1) -> Dictionary:
+## Why slot `i` can't go on this table towards `id`, or "" if it can.
+static func put_error(w, p: Dictionary, b: Dictionary, i: int, id: String) -> String:
+	if i < 0 or i >= p.slots.size() or p.slots[i] == null:
+		return "That slot is empty."
+	if not table_ids().has(id):
+		return "The table can't make that."
+	if not b.get("ready", []).is_empty():
+		return "Pick up what is on the table first."
 	var on: Array = b.get("on", [])
-	if only >= 0:
-		if _filled(p, only):
-			return {"act": "put", "slot": only} if _fits_table(w, b, p.slots[only].type) else {}
-		return {"act": "takeback", "slot": only} if not on.is_empty() else {}
-	var free: int = w._free_slot(p)
-	var back := {"act": "takeback", "slot": free} if free >= 0 and not on.is_empty() else {}
-	var sel: int = w._sel(p)
-	if not back.is_empty() and (sel < 0 or p.slots[sel] == null):
-		return back   # an empty hand takes back, before anything in the other slot goes on
-	var i: int = w._slot_with(p, func(k): return _fits_table(w, b, k))
-	return {"act": "put", "slot": i} if i >= 0 else back
-
-
-## A "put" or "takeback" that ran its full time.
-static func table_finish(w, p: Dictionary, b: Dictionary, act: String, only := -1) -> void:
-	var u := table_use(w, p, b, only)
-	if u.get("act", "") != act:
-		w._tell(p, "That doesn't work now.")
-		return
-	if not b.has("on"):
-		b["on"] = []
-	var i: int = u.slot
-	if act == "takeback":
-		p.slots[i] = b.on.pop_back()
-		notice(w, p)
-		return
-	var on: Array = b.on + [p.slots[i]]
-	var id := table_plan(w, on)
+	if not on.is_empty() and table_plan(w, on) != id:
+		return "Finish the %s first, or take it back." % label(table_plan(w, on)).to_lower()
 	var need := parts(w, id)
-	var have := _counts(on)
+	var kind: String = p.slots[i].type
+	if need.get(kind, 0) <= _counts(on).get(kind, 0):
+		return "%s doesn't need %s." % [label(id), T.ITEMS[kind].label.to_lower()]
+	return ""
+
+
+## The slot E would put on the table for `id`: the selected one if it fits, else any that does. -1 if none.
+static func put_slot(w, p: Dictionary, b: Dictionary, id: String) -> int:
+	for i in [w._sel(p)] + range(p.slots.size()):
+		if i >= 0 and put_error(w, p, b, i, id) == "":
+			return i
+	return -1
+
+
+## A "put", "takeback" or "pickup" at this table that ran its full time. `arg`: {slot, recipe, n}.
+static func table_finish(w, p: Dictionary, b: Dictionary, act: String, arg: Dictionary) -> void:
+	var on: Array = b.get("on", [])
+	var ready: Array = b.get("ready", [])
+	if act == "takeback" or act == "pickup":
+		var list: Array = on if act == "takeback" else ready
+		var n: int = arg.get("n", -1)
+		var free: int = w._free_slot(p)
+		if n < 0 or n >= list.size():
+			w._tell(p, "Someone got there first.")
+		elif free < 0:
+			w._tell(p, "Your hands are full.")
+		else:
+			p.slots[free] = list.pop_at(n)
+			p.sel = free
+			notice(w, p)
+		return
+	var i: int = arg.get("slot", -1)
+	var id: String = arg.get("recipe", "")
+	var why := put_error(w, p, b, i, id)
+	if why != "":
+		w._tell(p, why)
+		return
+	var all: Array = on + [p.slots[i]]
+	var need := parts(w, id)
+	var have := _counts(all)
 	var full: bool = need.keys().all(func(k): return have.get(k, 0) >= need[k])
-	if full and points(w, id) > int(w.points.get(p.name, 0)):
-		w._tell(p, "Not enough points.")
+	var cost := 0 if Debug.on(p, "ap") or Debug.on(p, "free") else points(w, id)
+	if full and cost > int(w.points.get(p.name, 0)):
+		w._tell(p, "Not enough points: that costs %d, you have %d." % [cost, int(w.points.get(p.name, 0))])
 		return
 	p.slots[i] = null
 	w._emptied(p, i)
 	if not full:
-		b.on = on
+		b["on"] = all
 		return
-	if points(w, id) > 0:
-		w.points[p.name] -= points(w, id)
-	b.on = []
+	if cost > 0:
+		w.points[p.name] -= cost
+	b["on"] = []
 	var r := recipe(id)
 	for n in int(r.get("count", 1)):
-		w._drop_at(b.pos + Vector2(0, 26), w._new_item(r.makes))
+		ready.append(w._new_item(r.makes))
+	b["ready"] = ready
 	made(w, p, id)
-	w._tell(p, "Made: %s." % T.ITEMS[r.makes].label.to_lower())
+
+
+# --- saves from the dragging system ------------------------------------------------
+
+## A half-made thing in a hand, a stash or on the ground is turned back into its parts, and the points come back.
+static func unmake_old(w) -> void:
+	for b in w.S.builds:
+		if b.done or b.has("quantity"):
+			continue
+		# the same material taken twice: the extra one comes back
+		for k in b.need:
+			while b.need[k] < 0:
+				var extra: Array = b.get("parts", []).filter(func(it): return it.type == k)
+				var back: Dictionary = extra.back() if not extra.is_empty() else w._new_item(k)
+				b.get("parts", []).erase(back)
+				w._drop_at(b.pos, back)
+				b.need[k] += 1
+		# a campfire from when it took dry grass: the grass comes back, and it needs only wood and stone
+		if b.kind == "campfire" and b.get("cost", {}).has("dry_grass"):
+			for n in int(b.cost.dry_grass) - int(b.need.get("dry_grass", 0)):
+				w._drop_at(b.pos, w._new_item("dry_grass"))
+			b.cost.erase("dry_grass")
+			b.need.erase("dry_grass")
+			if b.has("parts"):
+				b["parts"] = b.parts.filter(func(it): return it.type != "dry_grass")
+			if b.need.values().all(func(n): return n <= 0):
+				b.done = true
+				b.erase("parts")
+				b.fuel = b.cost.branch * T.FIRE_BRANCH_HOURS * 3600.0
+				b.out = true
+	# batch blueprints: what was put in comes back onto the ground, and the points that were not used up
+	for b in w.S.builds.duplicate():
+		if not b.has("quantity"):
+			continue
+		for part in b.get("stock", []):
+			w._drop_at(b.pos, part)
+		if w.points.has(b.owner):
+			w.points[b.owner] += int(b.get("paid", 0))
+		w.S.builds.erase(b)
+	for p in w.S.players.values():
+		for i in p.slots.size():
+			var half = p.slots[i]
+			if half == null or half.type != "unfinished":
+				continue
+			p.slots[i] = null
+			for part in half.parts:
+				var free: int = w._free_slot(p)
+				if free < 0:
+					w._drop_at(p.pos, part)
+				else:
+					p.slots[free] = part
+			if w.points.has(p.name):
+				w.points[p.name] += int(half.get("paid", 0))
+	for st in w.S.stashes:
+		var kept: Array = []
+		for it in st.items:
+			kept.append_array(it.parts if it.type == "unfinished" else [it])
+		st.items = kept
+	for g in w.S.ground.duplicate():
+		if g.item.type == "unfinished":
+			w.S.ground.erase(g)
+			for part in g.item.parts:
+				w._drop_at(g.pos, part)

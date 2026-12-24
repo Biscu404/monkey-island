@@ -12,7 +12,7 @@ const DUMMY_COLOR := Color("9aa0a6")
 
 ## Every item in the game, straight from the dials, so a new one shows up in the menu by itself.
 static func item_list() -> Array:
-	var out: Array = T.ITEMS.keys().filter(func(k): return k != "unfinished")
+	var out: Array = T.ITEMS.keys()
 	out.sort_custom(func(a, b): return T.ITEMS[a].label.naturalnocasecmp_to(T.ITEMS[b].label) < 0)
 	return out
 
@@ -41,39 +41,52 @@ static func on(p: Dictionary, key: String) -> bool:
 
 
 static func walk_mult(p: Dictionary) -> float:
-	return float(p.get("dbg", {}).get("walk", 1))
+	return float(p.get("dbg", {}).get("walk", 1.0))
+
+
+static func slot_count(p: Dictionary) -> int:
+	return int(p.get("dbg", {}).get("slots", T.HAND_SLOTS))
 
 
 ## Is any cheat running, for `me` or for the whole island? Drives the "Debug on" sign.
 static func active(S: Dictionary, me: Dictionary) -> bool:
+	if walk_mult(me) != 1.0 or slot_count(me) != T.HAND_SLOTS:
+		return true
 	for k in me.get("dbg", {}):
-		if k == "walk":
-			if me.dbg[k] != 1:
-				return true
-		elif me.dbg[k]:
+		if k != "walk" and k != "slots" and me.dbg[k]:
 			return true
-	return S.get("paused", false) or S.players.values().any(func(q): return q.get("dummy", false))
+	return S.get("paused", false) or S.get("trees_safe", false) or S.players.values().any(func(q): return q.get("dummy", false))
 
 
 static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 	match what:
-		"god", "ap", "free":
+		"starve":
+			_starve(w, p)
+		"dummy_starve":
+			if not w.S.players.has(DUMMY):
+				_dummy(w, p)
+			if w.S.players.get(DUMMY, {}).get("dummy", false):
+				_starve(w, w.S.players[DUMMY])
+		"noise":
+			if arg is Array and arg.size() == 2 and arg[1] is int:
+				_noise(w, p, str(arg[0]), arg[1])
+		"god", "ap", "free", "alone", "nohunger", "nothirst":
 			if arg is bool:
 				_flag(p, what, arg)
 		"walk":
-			if arg is int and arg in T.DEBUG_WALK:
-				_flag(p, "walk", arg)
+			if (arg is int or arg is float) and arg >= 1.0 and arg <= T.DEBUG_WALK_MAX:
+				_flag(p, "walk", float(arg))
 		"noclip":
 			if arg is bool:
 				_noclip(w, p, arg)
-		"ten":
-			if arg is bool:
-				_ten(w, p, arg)
+		"slots":
+			if arg is int and arg >= T.HAND_SLOTS and arg <= T.DEBUG_SLOTS:
+				_slots(w, p, arg)
 		"need":
 			if arg is Array and arg.size() == 2 and arg[1] is bool:
 				_need(p, str(arg[0]), arg[1])
 		"give":
-			if arg is Array and arg.size() == 2 and T.ITEMS.has(str(arg[0])) and str(arg[0]) != "unfinished" and arg[1] is int:
+			if arg is Array and arg.size() == 2 and T.ITEMS.has(str(arg[0])) and arg[1] is int:
 				for i in clampi(arg[1], 1, 10):
 					var it: Dictionary = w._new_item(str(arg[0]))
 					var slot: int = w._free_slot(p)
@@ -113,11 +126,27 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 					_dummy(w, p)
 				if w.S.players.has(DUMMY) and w.S.players[DUMMY].get("dummy", false):
 					w.S.players[DUMMY]["dummy_mode"] = arg
+		"grass":
+			w.S["burnt"] = {}
+			w._grass_changed()
 		"reset":
 			if w.dedicated:
 				w._tell(p, "Only a test island you host can be reset.")
 			else:
 				_reset(w)
+		"animal_add", "animal_here", "animal_reset":
+			w.Animals.debug(w, p, what, arg)
+		"regrow":
+			for key in w.S.cut.keys():
+				w.clear_cut(key)
+			w.S.chips.clear()
+			w.S.falls.clear()
+		"tree_hurt":
+			if arg is bool:
+				if arg:
+					w.S.erase("trees_safe")
+				else:
+					w.S["trees_safe"] = true
 		"all_off":
 			clear(w, p)
 			_clear_island(w)
@@ -137,6 +166,7 @@ static func set_mode(w, p: Dictionary, admin: bool) -> void:
 
 static func _clear_island(w) -> void:
 	w.S.erase("paused")
+	w.S.erase("trees_safe")
 	remove_dummies(w)
 
 
@@ -145,7 +175,7 @@ static func clear(w, p: Dictionary) -> void:
 	if not p.has("dbg"):
 		return
 	_noclip(w, p, false)   # first: what drops next should land where you can reach it
-	_ten(w, p, false)
+	_slots(w, p, T.HAND_SLOTS)
 	p.erase("dbg")
 
 
@@ -169,9 +199,8 @@ static func _noclip(w, p: Dictionary, on_now: bool) -> void:
 		p.pos = to if w.map.walkable(to) else w.map.spawns[w.map.nearest_spawn(p.pos)]
 
 
-static func _ten(w, p: Dictionary, on_now: bool) -> void:
-	_flag(p, "ten", on_now)
-	var count: int = T.DEBUG_SLOTS if on_now else T.HAND_SLOTS
+static func _slots(w, p: Dictionary, count: int) -> void:
+	_flag(p, "slots", count)
 	for i in range(count, p.slots.size()):
 		if p.slots[i] != null:
 			w._drop_at(p.pos, p.slots[i])
@@ -187,6 +216,35 @@ static func _need(p: Dictionary, kind: String, full: bool) -> void:
 			p.hp = 100.0 if full else 1.0   # 0 would be a permanent death
 			if full:
 				p.down = false
+				p["down_cause"] = ""
+
+
+## Out of food and water, and collapsed, as if it had just happened.
+static func _starve(w, p: Dictionary) -> void:
+	if p.down:
+		return
+	p.hunger = 0.0
+	p.thirst = 0.0
+	w._collapse(p)
+
+
+## A sound for this screen only, from one side (0 right, 4 below, 8 left, 12 above) or on the spot (-1).
+## "ten" plays ten different ones at once.
+static func _noise(w, p: Dictionary, kind: String, dir: int) -> void:
+	var kinds: Array = T.NOISE.keys()
+	if kind == "ten":
+		for i in 10:
+			_noise(w, p, kinds[i % kinds.size()], (i * 3) % 16)
+		return
+	if not T.NOISE.has(kind):
+		return
+	w.sounds.next_id += 1
+	var ev := {"k": kind, "s": 2, "id": w.sounds.next_id}
+	if dir < 0:
+		ev["at"] = p.pos + Vector2(110, -20)
+	else:
+		ev["d"] = posmod(dir, 16)
+	w.sounds.send(p, ev)
 
 
 static func _remove_build(w, p: Dictionary) -> void:
@@ -205,7 +263,7 @@ static func _remove_build(w, p: Dictionary) -> void:
 			w._drop_at(best.pos, it)
 		w.S.stashes.erase(best)
 	else:
-		for it in best.get("on", []):
+		for it in best.get("on", []) + best.get("ready", []):
 			w._drop_at(best.pos, it)
 		w.S.builds.erase(best)
 	w._index_walls()
@@ -240,6 +298,7 @@ static func _dummy(w, p: Dictionary) -> void:
 ## The test survivor's turn, every step the host takes: face the nearest awake survivor, then guard or swing.
 static func dummy_tick(w, d: Dictionary, dt: float) -> void:
 	var mode: String = d.get("dummy_mode", "still")
+	d.input = Vector2.ZERO   # it may still be walking from the "chop" job
 	if mode != "guard":
 		d.want_guard = false
 		if d.cs == "guard":
@@ -248,6 +307,9 @@ static func dummy_tick(w, d: Dictionary, dt: float) -> void:
 		d.want_strike = false   # a tap for a quick one; held just until it has charged for a heavy one
 	d["dummy_t"] = maxf(0.0, d.get("dummy_t", 0.0) - dt)
 	if mode == "still" or d.down:
+		return
+	if mode == "save":
+		_dummy_save(w, d)
 		return
 	var target := {}
 	var best := INF
@@ -270,11 +332,38 @@ static func dummy_tick(w, d: Dictionary, dt: float) -> void:
 			d.want_strike = false
 
 
+## The test survivor walks to whoever is down and gets them up, bringing its own berries for the starving.
+static func _dummy_save(w, d: Dictionary) -> void:
+	var target := {}
+	var best := INF
+	for q in w.S.players.values():
+		if q.down and not q.asleep and not q.get("dummy", false) and d.pos.distance_to(q.pos) < best:
+			best = d.pos.distance_to(q.pos)
+			target = q
+	if target.is_empty():
+		return
+	if best > T.INTERACT_RANGE * 0.7:
+		d.input = (target.pos - d.pos).normalized()
+		return
+	if d.act != "":
+		return
+	var slot: int = w._sel(d)
+	if w.starving(target) and (slot < 0 or not w._usable(d.slots[slot])):
+		slot = w._free_slot(d)
+		if slot < 0:
+			slot = 0
+		d.slots[slot] = w._new_item("berries")
+		d.sel = slot
+	w._start(d, "revive", T.REVIVE_TIME, "Saving %s" % target.name, {"name": target.name, "slot": slot})
+
+
 ## A new island, with whoever is connected washing up on it as if for the first time.
 static func _reset(w) -> void:
 	var here: Dictionary = w.peer_names.duplicate()
 	var old: Dictionary = w.S
 	var admins_on: Array = old.players.values().filter(func(q): return q.get("admin_mode", false)).map(func(q): return q.name)
+	if w.bots != null:
+		w.bots.drop_all()
 	w.S = w._new_world()
 	w.S.next_id = old.next_id   # markers already seen on other screens keep their own numbers
 	w.S.ap_on = old.ap_on

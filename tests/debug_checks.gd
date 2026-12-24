@@ -72,7 +72,7 @@ func run(selftest) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
 
-const EVERY := [["mode", true], ["god", true], ["ap", true], ["walk", 10], ["ten", true], ["noclip", true], ["free", true],
+const EVERY := [["mode", true], ["god", true], ["ap", true], ["walk", 10], ["slots", 10], ["nohunger", true], ["nothirst", true], ["noclip", true], ["free", true],
 	["need", ["food", false]], ["give", ["log", 10]], ["remove_build", null], ["time", 600.0], ["pause", true],
 	["hour", 23], ["spots", false], ["dummy", true], ["reset", null], ["all_off", null]]
 
@@ -88,7 +88,7 @@ func _not_for_players() -> void:
 	dbg("nonsense", true)
 	dbg("give", ["stick", 1])
 	dbg("give", "log")
-	dbg("walk", 7)
+	dbg("walk", 70)
 	dbg("time", 5000.0)
 	dbg("need", ["luck", true])
 	check(var_to_str(w.S) == before, "debug: nonsense from the host changes nothing either")
@@ -119,7 +119,7 @@ func _player_mode() -> void:
 
 	_reset_people()
 	w.S.ground.clear()
-	for c in [["god", true], ["ap", true], ["walk", 10], ["ten", true], ["noclip", true], ["free", true], ["pause", true], ["dummy", true], ["give", ["log", 1]]]:
+	for c in [["god", true], ["ap", true], ["walk", 10], ["slots", 10], ["nohunger", true], ["nothirst", true], ["noclip", true], ["free", true], ["pause", true], ["dummy", true], ["give", ["log", 1]]]:
 		dbg(c[0], c[1])
 	dbg("mode", false)
 	check(not Debug.active(w.S, ann) and not ann.has("dbg") and not w.S.has("paused") and not w.S.players.has(Debug.DUMMY) and ann.slots.size() == T.HAND_SLOTS, "mode: player mode switches running cheats off")
@@ -130,6 +130,8 @@ func _player_mode() -> void:
 func _player() -> void:
 	_reset_people()
 	dbg("god", true)
+	dbg("nohunger", true)
+	dbg("nothirst", true)
 	w._on_cmd(62, "strike_down", 0)
 	w._on_cmd(62, "strike_up", 0)
 	sim(0.5)
@@ -139,6 +141,12 @@ func _player() -> void:
 	check(ann.hunger == 70.0 and ann.thirst == 70.0 and bob.hunger < 70.0, "debug: no hunger or thirst, others still get hungry")
 	w.S.speed = 60.0
 	dbg("god", false)
+	dbg("nohunger", false)
+	w.S.speed = 600.0
+	sim(5.0)
+	check(ann.hunger < 70.0 and ann.thirst == 70.0, "debug: no thirst works on its own")
+	w.S.speed = 60.0
+	dbg("nothirst", false)
 
 	_reset_people()
 	w.points["Ann"] = 0
@@ -159,7 +167,9 @@ func _player() -> void:
 	dbg("walk", 1)
 
 	_reset_people()
-	dbg("ten", true)
+	dbg("slots", 5)
+	check(ann.slots.size() == 5 and bob.slots.size() == 2, "debug: five item slots from the slider")
+	dbg("slots", 10)
 	check(ann.slots.size() == 10 and bob.slots.size() == 2, "debug: ten item slots, for you only")
 	w._on_cmd(1, "slot", 9)
 	check(ann.sel == 9, "debug: the tenth slot can be selected")
@@ -167,7 +177,7 @@ func _player() -> void:
 	ann.slots[5] = {"type": "log", "born": w.S.time}
 	ann.slots[9] = {"type": "rope", "born": w.S.time}
 	var on_ground: int = w.S.ground.size()
-	dbg("ten", false)
+	dbg("slots", 2)
 	check(ann.slots.size() == 2 and ann.slots[1].type == "can" and ann.sel < 2 and w.S.ground.size() == on_ground + 2, "debug: back to two slots, the extras drop")
 
 	_reset_people()
@@ -198,7 +208,7 @@ func _items() -> void:
 	check(ann.slots[0].type == "stone_axe" and ann.slots[0].uses == T.TOOLS.stone_axe.uses, "debug: give a tool, ready to use")
 	dbg("give", ["log", 10])
 	check(ann.slots[1].type == "log" and w.S.ground.size() == 9, "debug: what doesn't fit lands at your feet")
-	check(Debug.item_list().size() == T.ITEMS.size() - 1 and Debug.item_list().all(func(k): return T.ITEMS.has(k)) and not Debug.item_list().has("stick") and not Debug.item_list().has("rock"), "debug: the list is every item in the game, no stick or rock")
+	check(Debug.item_list().size() == T.ITEMS.size() and Debug.item_list().all(func(k): return T.ITEMS.has(k)) and not Debug.item_list().has("stick") and not Debug.item_list().has("rock"), "debug: the list is every item in the game, no stick or rock")
 	check(Debug.places(w.map).any(func(p): return p.pos.distance_to(w.map.wreck) < 80.0), "debug: the wreck is in the list of places")
 
 	_reset_people()
@@ -289,11 +299,11 @@ func _world() -> void:
 func _all_off() -> void:
 	_reset_people()
 	check(not Debug.active(w.S, ann), "debug: no sign when nothing is on")
-	for c in [["god", true], ["ap", true], ["walk", 10], ["ten", true], ["noclip", true], ["free", true], ["pause", true], ["dummy", true]]:
+	for c in [["god", true], ["ap", true], ["walk", 10], ["slots", 10], ["nohunger", true], ["nothirst", true], ["noclip", true], ["free", true], ["pause", true], ["dummy", true]]:
 		dbg("all_off")
 		dbg(c[0], c[1])
 		check(Debug.active(w.S, ann), "debug: the sign shows with %s on" % c[0])
-	for c in [["god", true], ["ap", true], ["walk", 10], ["ten", true], ["noclip", true], ["free", true], ["pause", true]]:
+	for c in [["god", true], ["ap", true], ["walk", 10], ["slots", 10], ["nohunger", true], ["nothirst", true], ["noclip", true], ["free", true], ["pause", true]]:
 		dbg(c[0], c[1])
 	dbg("all_off")
 	check(not Debug.active(w.S, ann) and ann.slots.size() == T.HAND_SLOTS and not ann.has("dbg") and not w.S.has("paused") and not w.S.players.has(Debug.DUMMY), "debug: one button turns it all off")
@@ -310,7 +320,7 @@ func _all_off() -> void:
 
 func _saving() -> void:
 	_reset_people()
-	for c in [["god", true], ["ten", true], ["pause", true], ["dummy", true]]:
+	for c in [["god", true], ["slots", 10], ["nohunger", true], ["nothirst", true], ["pause", true], ["dummy", true]]:
 		dbg(c[0], c[1])
 	ann.slots[7] = {"type": "rope", "born": w.S.time}
 	w._save()

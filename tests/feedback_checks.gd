@@ -74,14 +74,14 @@ func _progress() -> void:
 	_reset()
 	var b := _place("campfire")
 	check(w.build_parts(b).is_empty(), "a new outline has nothing filled in")
-	check(w.missing_text(b) == "branch 0/2 · stone 0/2 · dry grass 0/1", "it lists all it needs: " + w.missing_text(b))
+	check(w.missing_text(b) == "branch 0/2 · stone 0/2", "it lists all it needs: " + w.missing_text(b))
 	_add(b, "stone")
 	check(w.build_parts(b) == ["campfire_part_stone_1"], "one stone fills half the ring")
-	check(w.missing_text(b) == "branch 0/2 · stone 1/2 · dry grass 0/1", "and counts it: " + w.missing_text(b))
+	check(w.missing_text(b) == "branch 0/2 · stone 1/2", "and counts it: " + w.missing_text(b))
 	_add(b, "branch")
 	_add(b, "stone")
 	check(w.build_parts(b) == ["campfire_part_stone_1", "campfire_part_stone_2", "campfire_part_branch_1"], "branches colour the logs")
-	check(w.missing_text(b) == "branch 1/2 · dry grass 0/1", "what is complete leaves the count")
+	check(w.missing_text(b) == "branch 1/2", "what is complete leaves the count")
 	check(w.count_target(b.pos + Vector2(60, 0)).get("id", -1) == b.id, "standing close shows the count")
 	check(w.count_target(b.pos + Vector2(T.BUILD_COUNT_RANGE + 5.0, 0)).is_empty(), "standing far doesn't")
 	# what another player is sent is enough to draw the same thing
@@ -97,7 +97,7 @@ func _prompts() -> void:
 	ann.slots = [{"type": "stone", "born": 0.0}, null]
 	check(w._hint(ann) == "E: add stone", "outline prompt: " + w._hint(ann))
 	ann.slots = [null, null]
-	check(w._hint(ann) == "X: remove outline", "empty-handed at your own outline: " + w._hint(ann))
+	check(w._hint(ann) == "X: remove blueprint", "empty-handed at your own outline: " + w._hint(ann))
 	b.done = true
 	b.fuel = 12.0 * 3600.0
 	ann.slots = [{"type": "fish", "born": w.S.time}, null]

@@ -20,6 +20,8 @@ static func data() -> Dictionary:
 		"scale": 1.0, "rules": Rules.RULES,
 		"bare": [[SPAWN, 520.0], [BUILD_GROUND, 420.0]],    # nothing grows here: the object row and the building ground
 		"test_ground": BUILD_GROUND,
+		"flat_rocks": [Vector2(2150, 2790)],
+		"grass_patches": [[Vector2(2000, 2790), 90.0, 52.0]],
 		# extra dry grass along the top of the south beach: the random rule alone leaves this small beach nearly bare
 		"mat_spots": [["dry_grass", Vector2(1950, 3012)], ["dry_grass", Vector2(2170, 3020)], ["dry_grass", Vector2(2205, 3072)],
 			["dry_grass", Vector2(2392, 3018)], ["dry_grass", Vector2(2610, 3032)], ["dry_grass", Vector2(2690, 2998)],
@@ -58,7 +60,10 @@ static func data() -> Dictionary:
 		{"kind": "loose_branch", "pos": SPAWN + Vector2(120, -50)},
 		{"kind": "loose_stone", "pos": SPAWN + Vector2(170, -20)},
 		# one of each piece of scenery, in a row just north of the spawn
-		{"kind": "giant_tree", "pos": Vector2(1960, 2000)},
+		# one giant of each kind on open ground, with room to fall both ways (0 kapok, 1 strangler fig, 2 sea almond)
+		{"kind": "giant_tree", "pos": Vector2(1960, 2000), "species": 0},
+		{"kind": "giant_tree", "pos": Vector2(2470, 2030), "species": 1},
+		{"kind": "giant_tree", "pos": Vector2(2930, 1970), "species": 2},
 		{"kind": "palm", "pos": Vector2(2760, 2130)},
 		{"kind": "leaf_roof", "pos": Vector2(1780, 2420)},
 		{"kind": "bush", "pos": Vector2(2180, 2220)},
@@ -76,4 +81,6 @@ static func data() -> Dictionary:
 	for i in marks.size():
 		var at := Vector2(1900 + (i % 7) * 140 + (i / 7) * 60, 2540 + (i / 7) * 160)
 		d.objects.append({"kind": marks[i][0], "pos": at, "name": marks[i][1], "cap": "", "unit": ""})
+	# a small flock by the building ground and crabs at the crab rocks, so both can be tried in seconds
+	d["animal_homes"] = [["chicken", "Test flock", Vector2(2950, 2420)], ["crab", "Crab rocks", Vector2(1900, 2540)]]
 	return d

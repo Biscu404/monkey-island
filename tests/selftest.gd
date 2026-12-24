@@ -111,21 +111,22 @@ func _timing_checks(ann: Dictionary, bob: Dictionary) -> void:
 	sim(0.08)
 	check(ann.hp < 100.0, "a quick punch has landed by 0.34 s")
 
-	fresh(ann, bob)   # a heavy swings 0.70 s after letting go
+	fresh(ann, bob)   # a heavy is charged at 0.75 s and swings as soon as you let go
 	w._on_cmd(99, "strike_down", 0)
-	sim(0.64)
+	sim(0.70)
+	check(not bob.heavy, "not charged yet at 0.70 s")
+	sim(0.1)
+	check(bob.heavy and ann.hp == 100.0, "charged by 0.80 s, and waiting for you")
 	w._on_cmd(99, "strike_up", 0)
-	sim(0.64)
-	check(bob.cs == "wind" and ann.hp == 100.0, "a heavy has not landed 0.64 s after letting go")
-	sim(0.1)
-	check(ann.hp < 100.0, "a heavy has landed 0.74 s after letting go")
+	sim(0.16)
+	check(ann.hp < 100.0, "a heavy has landed 0.16 s after letting go")
 
-	fresh(ann, bob)   # a heavy you keep holding swings by itself at 2.30 s
+	fresh(ann, bob)   # a heavy you keep holding swings by itself at 2.45 s
 	w._on_cmd(99, "strike_down", 0)
-	sim(2.24)
-	check(ann.hp == 100.0, "a held heavy has not swung at 2.24 s")
-	sim(0.1)
-	check(ann.hp < 100.0, "a held heavy has swung by 2.34 s")
+	sim(2.38)
+	check(ann.hp == 100.0, "a held heavy has not swung at 2.38 s")
+	sim(0.12)
+	check(ann.hp < 100.0, "a held heavy has swung by 2.50 s")
 	w._on_cmd(99, "strike_up", 0)
 
 	fresh(ann, bob)   # the shield stays yellow (parry) for 0.45 s
@@ -469,6 +470,9 @@ func _run() -> void:
 	cy.hunger = 0.0
 	cy.thirst = 0.0
 	w._tick_player(cy, 0.01, 0.01)
+	check(w.S.players.has("Cy") and cy.down, "starving at 0 health is a collapse first")
+	cy.down_t = w.bleed_time(cy)
+	w._tick_player(cy, 0.01, 0.01)
 	check(not w.S.players.has("Cy") and w.S.corpses.size() == 2, "dying of hunger/thirst/hp 0 is permanent too")
 	w.S.time += T.CORPSE_DAYS * T.DAY + 10.0
 	w._spoil()
@@ -668,7 +672,9 @@ func _run() -> void:
 	await load("res://tests/materials_checks.gd").new().run(self)
 	load("res://tests/food_checks.gd").new().run(self)
 	load("res://tests/craft_checks.gd").new().run(self)
-	load("res://tests/unify_checks.gd").new().run(self)
+	load("res://tests/tree_checks.gd").new().run(self)
+	load("res://tests/scenery_checks.gd").run(World, check)
+	load("res://tests/make_checks.gd").new().run(self)
 	await load("res://tests/feedback_checks.gd").new().run(self)
 	load("res://tests/debug_checks.gd").new().run(self)
 	load("res://tests/playtest_checks.gd").new().run(self)
@@ -676,6 +682,11 @@ func _run() -> void:
 	load("res://tests/draw_checks.gd").new().run(self)
 	await load("res://tests/sector_checks.gd").new().run(self)
 	load("res://tests/trap_checks.gd").new().run(self)
+	load("res://tests/animal_checks.gd").new().run(self)
+	await load("res://tests/bughunt_checks.gd").new().run(self)
+	load("res://tests/noise_checks.gd").new().run(self)
+	load("res://tests/friendly_checks.gd").new().run(self)
+	load("res://tests/pose_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 
@@ -860,6 +871,8 @@ func _check_islands() -> void:
 	check(uses.has("palm") and uses.has("wreck") and uses.has("water") and uses.has("fish"), "palm, wreck, spring and fishing spot can all be used")
 	check(World.SAVE_PATHS.big != World.SAVE_PATHS.small, "each island keeps its own save")
 	w2.queue_free()
+	load("res://tests/scenery_checks.gd").grass(World, w2, check)
+	load("res://tests/scenery_checks.gd").rock(w2, check)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://selftest_small.save"))
 
 

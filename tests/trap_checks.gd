@@ -174,7 +174,7 @@ func _alarms() -> void:
 	for i in 6:
 		_walk_through(bob, e)
 	check(not e.is_empty() and e.left == 0 and Traps.rattles(e) == 4, "with empty cans it rattles 4 times")
-	check(T.ALARMS.can.range > T.ALARMS.shell.range, "cans are louder")
+	check(T.NOISE.can.range > T.NOISE.shell.range, "cans are louder")
 	ann.pos = e.pos + Vector2(-20, 0)
 	w._break(ann, w.break_target(ann))
 	check(w.S.alarms.is_empty(), "it can be taken down")

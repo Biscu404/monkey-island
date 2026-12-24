@@ -3,6 +3,7 @@ extends RefCounted
 ## for their hints. Numbers are in tune.gd.
 
 const T = preload("res://scripts/tune.gd")
+const Animals = preload("res://scripts/animals.gd")
 
 ## What the bar over your head says.
 const LABELS := {"add": "Adding", "cook": "Cooking", "feed": "Feeding the fire", "tinder": "Laying tinder",
@@ -36,18 +37,21 @@ static func plane_smoulders(w) -> bool:
 
 
 ## Eating or drinking what is in slot `i` ran its full time.
-static func consume(w, p: Dictionary, i: int) -> void:
+static func consume(w, p: Dictionary, i: int, eater := {}) -> void:
 	var it = p.slots[i]
 	if it == null:
 		return
-	p.hunger = minf(100.0, p.hunger + T.ITEMS[it.type].food)
-	p.thirst = minf(100.0, p.thirst + T.ITEMS[it.type].water)
+	var fed: Dictionary = p if eater.is_empty() else eater   # someone collapsed is fed from your hand
+	fed.hunger = minf(100.0, fed.hunger + T.ITEMS[it.type].food)
+	fed.thirst = minf(100.0, fed.thirst + T.ITEMS[it.type].water)
 	if it.type == "shell_water":
 		use_water(w, p, i)
 		return
 	p.slots[i] = null
 	if it.type == "can":
 		w._drop_at(p.pos, w._new_item("empty_can"))   # at your feet, so it never fills a slot by itself
+	if it.type == "cooked_crab":
+		p.slots[i] = w._new_item("red_claw")   # what is left of it
 	if it.type == "half_coconut":
 		p.slots[i] = w._new_item("shell")
 		w._drop_at(p.pos, w._new_item("husk"))
@@ -119,20 +123,16 @@ static func charcoal_in(e: Dictionary) -> int:
 
 ## {act, slot} for what E would do, {} for nothing. The selected slot wins; lighting a fire comes before feeding it.
 ## With an empty hand selected, a burnt-out campfire gives charcoal before anything in the other slot is used.
-## `only` >= 0: a drag from that slot (an item is used there; onto an empty one, charcoal is taken into it).
-static func use(w, p: Dictionary, e: Dictionary, only := -1) -> Dictionary:
-	if only >= 0 and p.slots[only] == null:
-		return {"act": "charcoal", "slot": only} if charcoal_in(e) > 0 else {}
+static func use(w, p: Dictionary, e: Dictionary) -> Dictionary:
 	var free: int = w._free_slot(p)
-	var take := {"act": "charcoal", "slot": free} if only < 0 and free >= 0 and charcoal_in(e) > 0 else {}
+	var take := {"act": "charcoal", "slot": free} if free >= 0 and charcoal_in(e) > 0 else {}
 	if not take.is_empty() and (w._sel(p) < 0 or p.slots[w._sel(p)] == null):
 		return take
-	var order: Array = [only] if only >= 0 else [w._sel(p)] + range(p.slots.size())
 	var later := {}
-	for i in order:
+	for i in [w._sel(p)] + range(p.slots.size()):
 		if i < 0 or p.slots[i] == null:
 			continue
-		var act := _use_of(w, p, e, i, only >= 0 or i == w._sel(p))
+		var act := _use_of(w, p, e, i, i == w._sel(p))
 		if act == "ignite":
 			return {"act": act, "slot": i}
 		if act != "" and later.is_empty():
@@ -142,18 +142,18 @@ static func use(w, p: Dictionary, e: Dictionary, only := -1) -> Dictionary:
 
 static func start(w, p: Dictionary, e: Dictionary, u: Dictionary) -> void:
 	var secs: float = {"cook": T.TIME_COOK, "ignite": T.TIME_IGNITE}.get(u.act, T.TIME_ADD)
-	w._start(p, u.act, secs, LABELS[u.act], {"id": e.id} if not u.has("only") else {"id": e.id, "only": u.only})
+	w._start(p, u.act, secs, LABELS[u.act], {"id": e.id})
 
 
 ## A campfire, wall or stash action that ran its full time. False = it didn't happen (so it costs nothing).
-static func finish(w, p: Dictionary, act: String, id: int, only := -1) -> bool:
+static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 	var e: Dictionary = w._find_by_id(w.S.builds, id)
 	if e.is_empty():
 		e = w._find_by_id(w.S.stashes, id)
 	if e.is_empty():
 		w._tell(p, "It's gone.")
 		return false
-	var u := use(w, p, e, only)
+	var u := use(w, p, e)
 	if u.get("act", "") != act:
 		w._tell(p, "That doesn't work now.")
 		return false
@@ -170,6 +170,8 @@ static func finish(w, p: Dictionary, act: String, id: int, only := -1) -> bool:
 	match act:
 		"cook":
 			p.slots[i].type = T.COOKS_INTO[item]   # same age: cooking doesn't make it keep longer
+			if item == "crab":
+				p.slots[i].born = w.S.time   # but a crab was alive until now
 			w._tell(p, "Cooked!")
 		"feed":
 			_spend(w, p, i)
@@ -246,5 +248,6 @@ static func tick(w, secs: float) -> void:
 			st.burn -= secs
 			if st.burn <= 0.0:   # the stash is lost; what was in it lies in the ashes
 				for it in st.items:
+					Animals.unstored(w, it)
 					w._drop_at(st.pos, it)
 				w.S.stashes.erase(st)

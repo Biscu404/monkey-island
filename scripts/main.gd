@@ -8,6 +8,7 @@ extends Node
 ##   --solo | --host | --join IP   offline / LAN testing
 ##   --island small|big|sector1   which island to run (default big; the menu's Host button defaults to small)
 ##   --name N   --bot   --quit-after SEC   --shot file.png
+##   --bots N   N computer survivors, on the small test island only (an online server allows 4 at most)
 
 const T = preload("res://scripts/tune.gd")
 const World = preload("res://scripts/world.gd")
@@ -22,6 +23,7 @@ var mode_box: OptionButton
 var refill_box: OptionButton
 var island_box: OptionButton
 var island_arg := ""
+var bots_arg := 0
 var world: Node
 var server_addr := ""
 var player_key := ""
@@ -31,6 +33,7 @@ func _ready() -> void:
 	get_tree().set_auto_accept_quit(true)
 	var args := OS.get_cmdline_user_args()
 	island_arg = _arg(args, "--island", "")
+	bots_arg = int(_arg(args, "--bots", "0"))
 	if args.has("--server") or OS.has_feature("dedicated_server"):
 		_run_server(args)
 		return
@@ -80,6 +83,7 @@ func _run_server(args: PackedStringArray) -> void:
 	world.name = "World"
 	world.island_id = island_arg if World.SAVE_PATHS.has(island_arg) else "big"
 	world.setup_server(_arg(args, "--save", World.SAVE_PATHS[world.island_id]), float(_arg(args, "--speed", "0")))
+	world.bots_wanted = bots_arg
 	add_child(world)
 	print("[mi] island server running on UDP port %d (protocol %d)" % [port, T.PROTOCOL])
 
@@ -311,6 +315,7 @@ func _start(mode: String, addr: String, as_bot := false, island := "big") -> voi
 	world.player_key = player_key
 	if mode != "join":
 		world.ap_choice = _island_choice()
+		world.bots_wanted = bots_arg
 		world.island_id = island_arg if World.SAVE_PATHS.has(island_arg) else island
 		world.save_path = World.SAVE_PATHS[world.island_id]
 	world.leave.connect(_on_leave)

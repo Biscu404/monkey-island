@@ -19,6 +19,21 @@ class Picture extends RefCounted:
 		high = of.y
 		if not packed.is_empty():
 			pix = packed.decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE)
+		if of == T.MAP_PIXELS and pix.size() == T.LEGACY_MAP.x * T.LEGACY_MAP.y:
+			var old := pix
+			pix = PackedByteArray()
+			pix.resize(T.MAP_OLD.x * T.MAP_OLD.y)
+			for y in T.MAP_OLD.y:
+				for x in T.MAP_OLD.x:
+					pix[y * T.MAP_OLD.x + x] = old[(y >> 1) * T.LEGACY_MAP.x + (x >> 1)]
+		if of == T.MAP_PIXELS and pix.size() == T.MAP_OLD.x * T.MAP_OLD.y:
+			var small := pix
+			var edge: Vector2i = (T.MAP_PIXELS - T.MAP_OLD) / 2
+			pix = PackedByteArray()
+			pix.resize(wide * high)
+			for y in T.MAP_OLD.y:
+				for x in T.MAP_OLD.x:
+					pix[(y + edge.y) * wide + x + edge.x] = small[y * T.MAP_OLD.x + x]
 		if pix.size() != wide * high:   # nothing yet, or saved when the canvas was another size
 			pix = PackedByteArray()
 			pix.resize(wide * high)
@@ -66,6 +81,7 @@ static func size_of(key: String) -> Vector2i:
 
 ## The pixel value the pen `kind` draws with, 0 if it isn't a dipped pen.
 static func dye_of(kind: String) -> int:
+	kind = T.PEN_SAME_INK.get(kind, kind)
 	for i in T.DYES.size():
 		if T.DYES[i].pen == kind:
 			return i + 1
@@ -99,11 +115,11 @@ func send_close() -> void:
 		srv_close.rpc_id(1)
 
 
-func send_stroke(a: Vector2i, b: Vector2i, size: int, erase: bool) -> void:
+func send_stroke(a: Vector2i, b: Vector2i, size: int, erase: bool, colour := 1) -> void:
 	if w.is_host:
-		_on_stroke(1, a, b, size, erase)
+		_on_stroke(1, a, b, size, erase, colour)
 	else:
-		srv_stroke.rpc_id(1, a, b, size, erase)
+		srv_stroke.rpc_id(1, a, b, size, erase, colour)
 
 
 func send_wipe() -> void:
@@ -126,9 +142,9 @@ func srv_close() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func srv_stroke(a: Vector2i, b: Vector2i, size: int, erase: bool) -> void:
+func srv_stroke(a: Vector2i, b: Vector2i, size: int, erase: bool, colour := 1) -> void:
 	if w.is_host:
-		_on_stroke(multiplayer.get_remote_sender_id(), a, b, size, erase)
+		_on_stroke(multiplayer.get_remote_sender_id(), a, b, size, erase, colour)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -140,9 +156,9 @@ func srv_wipe() -> void:
 # --- host -> a screen ----------------------------------------------------------------
 
 @rpc("authority", "call_remote", "reliable")
-func cl_picture(key: String, packed: PackedByteArray, write: bool, left: int, dye: int, note: String) -> void:
+func cl_picture(key: String, packed: PackedByteArray, write: bool, left: int, dye: int, note: String, palette: bool) -> void:
 	if screen != null:
-		screen.show_picture(key, Picture.new(size_of(key), packed), write, left, dye, note)
+		screen.show_picture(key, Picture.new(size_of(key), packed), write, left, dye, note, palette)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -179,6 +195,9 @@ func pen_slot(p: Dictionary) -> int:
 
 
 func _sign_of(key: String) -> Dictionary:
+	if key.begins_with("rock:"):   # a flat rock is a sign that was always there
+		var i := int(key.get_slice(":", 1))
+		return {"pos": w.map.rocks[i]} if i >= 0 and i < w.map.rocks.size() else {}
 	var b: Dictionary = w._find_by_id(w.S.builds, int(key.get_slice(":", 1)))
 	return b if b.get("kind", "") == "sign" and b.done else {}
 
@@ -204,6 +223,11 @@ func _on_open(peer: int, what: String, id: int) -> void:
 		var b := _sign_of(key)
 		if b.is_empty() or p.pos.distance_to(b.pos) >= T.INTERACT_RANGE:
 			return
+	elif what == "rock":
+		key = "rock:%d" % id
+		var r := _sign_of(key)
+		if r.is_empty() or p.pos.distance_to(r.pos) >= T.INTERACT_RANGE:
+			return
 	elif what != "map":
 		return
 	close(peer)
@@ -228,9 +252,11 @@ func _show(peer: int) -> void:
 	var packed := PackedByteArray()
 	if pics.has(view.key):
 		packed = pics[view.key].packed()
-	var left := int(p.slots[i].uses) if i >= 0 else 0
+	var personal: bool = view.key.begins_with("map:")
+	var left := _budget(p.slots[i], personal) if i >= 0 else 0
+	var palette: bool = personal and w._is_admin(p.name, peer)
 	var dye := dye_of(p.slots[i].type) if i >= 0 else 0
-	_to(peer, &"cl_picture", [view.key, packed, view.write, left, dye, note])
+	_to(peer, &"cl_picture", [view.key, packed, view.write, left, dye, note, palette])
 
 
 func _viewers(key: String) -> Array:
@@ -243,8 +269,13 @@ func _picture(key: String) -> Picture:
 	return pics[key]
 
 
-func _on_stroke(peer: int, a: Vector2i, b: Vector2i, size: int, erase: bool) -> void:
-	if not views.has(peer) or not views[peer].write or not T.PEN_SIZES.has(size):
+# Keep whole uses for inventory and signs. Carry spent quarters on the pen through saves and trades.
+func _budget(pen: Dictionary, personal: bool) -> int:
+	return int(pen.uses) * T.MAP_INK - int(pen.get("ink_spent", 0)) if personal else int(pen.uses)
+
+
+func _on_stroke(peer: int, a: Vector2i, b: Vector2i, size: int, erase: bool, colour := 1) -> void:
+	if not views.has(peer) or not views[peer].write:
 		return
 	var p: Dictionary = w._player_of(peer)
 	if p.is_empty():
@@ -254,15 +285,26 @@ func _on_stroke(peer: int, a: Vector2i, b: Vector2i, size: int, erase: bool) -> 
 		_show(peer)
 		return
 	var key: String = views[peer].key
+	var personal := key.begins_with("map:")
+	if not (T.MAP_SIZES if personal else T.PEN_SIZES).has(size) or p.name != views[peer].name:
+		return
+	var own := dye_of(p.slots[i].type)   # the pen's own ink (its place is the same in DYES and MAP_COLOURS)
+	if colour != 1 and colour != own and (not personal or colour < 2 or colour > T.MAP_COLOURS.size() or not w._is_admin(p.name, peer)):
+		return
 	var last := size_of(key) - Vector2i.ONE
 	a = a.clamp(Vector2i.ZERO, last)
 	b = b.clamp(Vector2i.ZERO, last)
 	var pen: Dictionary = p.slots[i]
 	var brush := size * T.ERASER_MULT if erase else size
-	var value := 0 if erase else dye_of(pen.type)
-	var budget := int(pen.uses)
+	var value := 0 if erase else (own if not personal or colour == 1 else colour)
+	var budget := _budget(pen, personal)
 	var changed: Array = []
-	pen.uses = budget - _picture(key).stroke(a, b, brush, value, budget, changed)
+	var spent := _picture(key).stroke(a, b, brush, value, budget, changed)
+	if personal:
+		spent += int(pen.get("ink_spent", 0))
+		pen.ink_spent = spent % T.MAP_INK
+		spent = spent / T.MAP_INK
+	pen.uses -= spent
 	if changed.is_empty():
 		return
 	for other in _viewers(key):
@@ -277,6 +319,9 @@ func _on_stroke(peer: int, a: Vector2i, b: Vector2i, size: int, erase: bool) -> 
 
 func _on_wipe(peer: int) -> void:
 	if not views.has(peer) or not views[peer].write:
+		return
+	var p: Dictionary = w._player_of(peer)
+	if p.is_empty() or p.name != views[peer].name or pen_slot(p) < 0:
 		return
 	var key: String = views[peer].key
 	_picture(key).wipe()
@@ -312,7 +357,7 @@ func tick() -> void:
 		if p.is_empty() or p.name != view.name or p.asleep or p.down:
 			close(peer)
 			continue
-		if view.key.begins_with("sign:"):
+		if view.key.begins_with("sign:") or view.key.begins_with("rock:"):
 			var b := _sign_of(view.key)
 			if b.is_empty():
 				close(peer, "The sign is gone.")

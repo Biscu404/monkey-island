@@ -165,4 +165,5 @@ static func take_up(w, p: Dictionary, c: Vector2i) -> void:
 	for n in used.size() / 2:
 		w._drop_at(p.pos, w._new_item(used[n * 2]))
 	w._fx("crack", centre(c))
+	w.noise("bridge", centre(c), p)
 	w._tell_near(p, "%s broke a %s." % [p.name, label(kind).to_lower()])
