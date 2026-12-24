@@ -45,6 +45,8 @@ Picked up with **E**, free of action points, one per slot.
 | Fibre | vine + leaf | ground | 0 | |
 | Flint axe | branch + flint + fibre | ground | 1 | 30 uses, 8 swings for a small tree |
 | Fishing rod | branch + fibre | ground | 1 | 30 casts |
+| Flint knife | flint + fibre | ground | 1 | weapon; 40 jobs or throws, see [combat.md](combat.md) |
+| Flint spear | 2 branches + flint + fibre | ground | 1 | weapon; 25 throws or casts |
 | Torch | branch + resin + dry grass + fibre | ground | 1 | burns 4 minutes once lit |
 | Fire bow | branch + fibre | ground | 0 | lights 5 fires |
 | Two coconut halves | coconut + stone (stone comes back) | ground | 0 | |

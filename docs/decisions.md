@@ -104,7 +104,7 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 | Friendly play, in parts. [Plan](https://claude.ai/artifact/GviLXioh4sjiNZRmZwZvHo) | part 1 built |
 | Night: sunrise 10, day 60, sunset 10, night 20 real minutes. [Plan](https://claude.ai/artifact/39x6af55nYknj2cG9HoNPM) | planned |
 | Eight skills in five prompts, started one at a time by Biscu. At most five slots: 2 at the start, two from levels, one from a worn leather bag. [Plan](https://claude.ai/artifact/P9AjGcHkstoM58PokgFwzX) | planned |
-| Weapons, shields and armour. [Proposal](https://claude.ai/artifact/QD5voMW3FmHYtkhHqLd78b), not approved yet | planned |
+| Weapons, shields and armour. [Proposal](https://claude.ai/artifact/QD5voMW3FmHYtkhHqLd78b). Part 1: flint knife, flint spear, throwing with Z. Armour, shields, bow and bolas later, one at a time | part 1 being built |
 | More items. [Proposal](https://claude.ai/artifact/3BDueWTMCpRJeyMMcnmWPt), Biscu is still reviewing it | planned |
 | Sound recordings | parked by Biscu |
 

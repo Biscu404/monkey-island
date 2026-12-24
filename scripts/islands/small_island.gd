@@ -59,6 +59,8 @@ static func data() -> Dictionary:
 		{"kind": "fishing_mark", "pos": Vector2(2800, 1800), "stand": Vector2(2810, 1910), "name": "Test far shore", "cap": "3"},
 		{"kind": "loose_branch", "pos": SPAWN + Vector2(120, -50)},
 		{"kind": "loose_stone", "pos": SPAWN + Vector2(170, -20)},
+		{"kind": "loose_knife", "pos": SPAWN + Vector2(220, -50)},
+		{"kind": "loose_spear", "pos": SPAWN + Vector2(270, -20)},
 		# one of each piece of scenery, in a row just north of the spawn
 		# one giant of each kind on open ground, with room to fall both ways (0 kapok, 1 strangler fig, 2 sea almond)
 		{"kind": "giant_tree", "pos": Vector2(1960, 2000), "species": 0},
