@@ -8,6 +8,7 @@ extends RefCounted
 
 const T = preload("res://scripts/tune.gd")
 const Traps = preload("res://scripts/traps.gd")
+const Night = preload("res://scripts/night.gd")
 
 const SHEETS := {"chicken": preload("res://art/animals/chicken.png"), "crab": preload("res://art/animals/crab.png")}
 const META := {"chicken": preload("res://art/animals/chicken.json"), "crab": preload("res://art/animals/crab.json")}
@@ -55,8 +56,7 @@ static func _fat(w, key: String, home: Dictionary) -> Array:
 
 
 static func night(w) -> bool:
-	var hour := fmod(w.S.time, T.DAY) / 3600.0
-	return hour >= T.ROOST_FROM or hour < T.ROOST_UNTIL
+	return Night.is_night(w.S)   # the sky clock, not the world hour
 
 
 ## Players animals react to: awake, on their feet and not tied up.

@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 31                # 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 33                # 33: night (the sky clock), 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -343,8 +343,6 @@ const CHICKEN_LEASH := 320.0
 const CHICKEN_FLEE_SECS := 1.2      # keeps running this long after nobody is close
 const CHICKEN_FEATHERS := 2
 const CHICKEN_BACK_DAYS := 1.0
-const ROOST_FROM := 20.0            # hour: chickens go up a tree, out of reach
-const ROOST_UNTIL := 6.0
 const CRAB_WALK := 25.0
 const CRAB_ROAM := 90.0
 const CRAB_LEASH := 250.0
@@ -465,6 +463,36 @@ const FIRE_BRANCH_HOURS := 6.0      # game hours one branch burns
 const FIRE_MAX_BRANCHES := 8        # most that can be waiting on a fire
 const FIRE_LIGHT := 210.0           # radius of the glow
 const TIME_COOK := 5.0
+
+# --- Night (scripts/night.gd). Every number is a first guess to playtest ---------
+# The sky has its own clock in real seconds, so the time speed never changes how long a night lasts.
+const SKY_LOOKS := [["sunrise", 600.0], ["day", 3600.0], ["sunset", 600.0], ["night", 1200.0]]   # always in this order
+const SKY_FADE := 300.0             # getting light at the start of sunrise, getting dark at the end of sunset
+const SKY_START := 300.0            # a new island (and an old save) starts here: just light
+const SKY_FAST := 20.0              # the F1 "fast sky" switch
+const SKY_PICTURE_SECS := 30.0      # how often the sun in the clock moves
+# what the world is multiplied with
+const SKY_SUNRISE := Color("dcd4ea")
+const SKY_SUNSET := Color("e2b49a")
+const SKY_DUSK := Color("638893")   # passed through between night and the other looks
+const NIGHT_NEAR := Color("6b85b8")
+const NIGHT_EDGE := Color("142140")
+const NIGHT_NEAR_FULL := 70.0       # the near colour is full up to here from your survivor...
+const NIGHT_EDGE_AT := 400.0        # ...and has slid to the edge colour here
+const NIGHT_STEPS := 12             # dithered steps between the two
+const LEAF_NEAR := Color("455980")  # under the leaf roof you give much less light (lighter: 59709e, 40, 270)
+const LEAF_NEAR_FULL := 30.0
+const LEAF_EDGE_AT := 190.0
+const LEAF_SLIDE := 0.5             # seconds to shrink or grow the light
+const HAZE_SUNRISE := Color(0.13, 0.075, 0.10)   # added on top, or green grass looks olive
+const HAZE_SUNSET := Color(0.15, 0.05, 0.02)
+const LIGHT_COLOR := Color(1.0, 0.88, 0.76)      # what firelight shows the world in
+const LIGHT_STEPS := 5
+const NIGHT_MAX_LIGHTS := 24        # on screen, nearest first (the shader has room for 24)
+const TORCH_NIGHT_LIGHT := 150.0    # how far a torch lights the dark, carried or on the ground
+const GLOW_NIGHT := 0.12            # the old additive glow at night (0.16 by day), so fires don't turn yellow
+const SIGHT_DUSK := 700.0           # how far you see as it starts to get dark
+const SIGHT_NIGHT := 200.0
 
 # --- Fire, torches, burning and clay --------------------------------------------
 const TIME_IGNITE := 3.0            # lighting a campfire (1 action point, see AP_COSTS)

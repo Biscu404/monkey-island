@@ -22,6 +22,7 @@ var slots_slider: HSlider
 var slots_label: Label
 var speed_buttons := {}  # speed -> Button
 var pause_button: Button
+var sky_fast_button: Button
 var hurt_button: Button
 var price_buttons := {}   # price set -> Button
 var dummy_buttons := {}   # test survivor mode -> Button
@@ -251,6 +252,16 @@ func _world_tab(box: VBoxContainer) -> void:
 		speed_buttons[s] = _button(speeds, "x%s" % speed_text(s), world._send_debug.bind("time", s))
 		speed_buttons[s].toggle_mode = true
 	pause_button = _switch(box, "Pause the world clock", func(v): world._send_debug("pause", v))
+	var sky := Label.new()
+	sky.text = "Sky (the light outside)"
+	box.add_child(sky)
+	var looks := _row(box)
+	for entry in T.SKY_LOOKS:
+		_button(looks, entry[0].capitalize(), world._send_debug.bind("sky", entry[0]))
+	sky_fast_button = _switch(box, "Fast sky (%d times)" % int(T.SKY_FAST), func(v): world._send_debug("sky_fast", v))
+	var clock_label := Label.new()
+	clock_label.text = "World time (food, regrowth)"
+	box.add_child(clock_label)
 	var hours := _row(box)
 	for h in T.DEBUG_HOURS:
 		_button(hours, h[0], world._send_debug.bind("hour", h[1]))
@@ -358,6 +369,7 @@ func _process(_dt: float) -> void:
 	for s in speed_buttons:
 		speed_buttons[s].set_pressed_no_signal(world.S.speed == s)
 	_show(pause_button, world.S.get("paused", false))
+	_show(sky_fast_button, world.S.get("sky_fast", false))
 	for key in price_buttons:
 		price_buttons[key].set_pressed_no_signal(world.S.get("prices", "A") == key)
 	_show(info_button, world.dbg_info)

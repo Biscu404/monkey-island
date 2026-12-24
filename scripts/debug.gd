@@ -109,6 +109,15 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 			if arg is int and arg >= 0 and arg < 24:
 				var at: float = floorf(w.S.time / T.DAY) * T.DAY + arg * 3600.0
 				w.S.time = at if at > w.S.time else at + T.DAY
+		"sky":
+			if arg is String:
+				w.Night.jump(w.S, arg)
+		"sky_fast":
+			if arg is bool:
+				if arg:
+					w.S["sky_fast"] = true
+				else:
+					w.S.erase("sky_fast")
 		"prices":
 			if arg is String and T.PRICE_SETS.has(arg):
 				w.S["prices"] = arg
@@ -167,6 +176,7 @@ static func set_mode(w, p: Dictionary, admin: bool) -> void:
 static func _clear_island(w) -> void:
 	w.S.erase("paused")
 	w.S.erase("trees_safe")
+	w.S.erase("sky_fast")
 	remove_dummies(w)
 
 

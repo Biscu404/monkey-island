@@ -241,14 +241,15 @@ static func points(ci: CanvasItem, number: String, refill: String, none_left: bo
 
 
 ## The day, the time and the sun, top right, with any extra lines on a second board under it.
-static func clock(ci: CanvasItem, screen: Vector2, day: String, time: String, extra: Array) -> void:
+static func clock(ci: CanvasItem, screen: Vector2, day: String, time: String, extra: Array, picture: Texture2D = SUN) -> void:
 	var w := maxf(CLOCK_SIZE.x, maxf(Pix.width(day), Pix.width(time)) + 90.0)
 	begin(ci, Vector2(screen.x, 0))
 	var r := Rect2(-12 - w, 12, w, CLOCK_SIZE.y)
 	wood(ci, r)
-	sky(ci, r.position + Vector2(36, 35))
-	Pix.draw(ci, r.position + Vector2(70, 10), day, LIGHT)
-	Pix.draw(ci, r.position + Vector2(70, 34), time, LIGHT)
+	sky(ci, r.position + Vector2(36, 35), picture)
+	Pix.draw(ci, r.position + Vector2(70, 10 if time != "" else 22), day, LIGHT)
+	if time != "":
+		Pix.draw(ci, r.position + Vector2(70, 34), time, LIGHT)
 	if not extra.is_empty():
 		var wide := 0.0
 		for line in extra:
@@ -260,9 +261,9 @@ static func clock(ci: CanvasItem, screen: Vector2, day: String, time: String, ex
 	end(ci)
 
 
-## The picture in the clock's round window. The night will put its moon here.
-static func sky(ci: CanvasItem, at: Vector2) -> void:
-	ci.draw_texture_rect(SUN, Rect2(at - Vector2(26, 26), Vector2(52, 52)), false)
+## The picture in the clock's round window: the sun or the moon (night.sky_picture).
+static func sky(ci: CanvasItem, at: Vector2, picture: Texture2D) -> void:
+	ci.draw_texture_rect(picture, Rect2(at - Vector2(26, 26), Vector2(52, 52)), false)
 
 
 # --- messages ----------------------------------------------------------------------------
