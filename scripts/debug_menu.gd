@@ -245,6 +245,7 @@ func _world_tab(box: VBoxContainer) -> void:
 	var spots := _row(box, "All spots")
 	_button(spots, "Refill", world._send_debug.bind("spots", true))
 	_button(spots, "Empty", world._send_debug.bind("spots", false))
+	_button(spots, "Regrow grass", world._send_debug.bind("grass", true))
 	var dummy := _row(box, "Test survivor")
 	_button(dummy, "Place", world._send_debug.bind("dummy", true))
 	_button(dummy, "Remove", world._send_debug.bind("dummy", false))

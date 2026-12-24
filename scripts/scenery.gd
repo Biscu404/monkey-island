@@ -175,9 +175,14 @@ func fill(d: Dictionary, rect: Rect2) -> void:
 		if rect.grow(200.0).has_point(at):
 			keep.append(at)
 	_patches(list, rect)
+	var tall: Array = decor.grass.patches_in(rect)
+	for g in tall:   # darker ground under tall grass
+		if rect.has_point(g.pos):
+			list.append([1, g.pos.y, "dark_grass_1", g.pos + Vector2(-20, 40), false])
+			list.append([1, g.pos.y + 1.0, "dark_grass_2", g.pos + Vector2(24, 56), false])
 	for e in _edges.get(decor._cell_of(rect.position + Vector2.ONE), []):
 		list.append([1, e[1].y, e[0], e[1], false])
-	_carpet(list, rect)
+	_carpet(list, rect, tall)
 	_groups(list, rect, keep)
 	for e in _scenes.get(decor._cell_of(rect.position + Vector2.ONE), []):
 		list.append([1 if e[0] == "burn_mark" else 3, e[1].y, e[0], e[1], false])
@@ -210,7 +215,7 @@ func _patches(list: Array, rect: Rect2) -> void:
 				list.append([0, p.y, piece, p + Vector2(0, half.y), false])
 
 
-func _carpet(list: Array, rect: Rect2) -> void:
+func _carpet(list: Array, rect: Rect2, tall: Array) -> void:
 	var grid := T.SCENERY_CARPET_GRID
 	for y in range(floori(rect.position.y / grid), ceili(rect.end.y / grid)):
 		for x in range(floori(rect.position.x / grid), ceili(rect.end.x / grid)):
@@ -233,7 +238,7 @@ func _carpet(list: Array, rect: Rect2) -> void:
 				count += int(_rand(x, y, 323) < 0.25 + thick) + int(_rand(x, y, 324) < thick - 0.2)
 			for i in count:
 				var q := p if i == 0 else p + Vector2(_rand(x + i, y, 325) - 0.5, _rand(x, y + i, 326) - 0.5) * grid * 1.1
-				if not _dry(q) or decor.near_crossing(q, 30.0) or decor.trail_distance(q) < 30.0:
+				if tall.any(func(tg): return decor.grass.inside(tg, q, 8.0)) or not _dry(q) or decor.near_crossing(q, 30.0) or decor.trail_distance(q) < 30.0:
 					continue
 				var piece: String = low[int(_rand(x + i * 7, y, 327) * low.size())]
 				var flat := piece in ["pebbles", "shells", "sand_ripples"] or piece.begins_with("leaf_litter")

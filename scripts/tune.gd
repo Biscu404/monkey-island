@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 26                # 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 27                # 27: tall grass and sector 1's scenery, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -502,3 +502,15 @@ const CLOUD_GRID := 1100.0
 const CLOUD_SPEED := 14.0
 const CLOUD_DARK := 0.16
 const FLYERS_MOST := 40
+
+# --- tall grass (tall_grass.gd) ---
+const GRASS_GRID := 700.0              # at most one patch per square this big
+const GRASS_CHANCE := 0.85
+const GRASS_FROM_START := 700.0
+const GRASS_FROM_FOOD := 150.0         # none this close to food, water or the wreck
+const GRASS_HIDE_AFTER := 1.0          # seconds standing still before you are hidden
+const GRASS_SEE := 100.0               # closer than this you see who and what is in it
+const GRASS_BURN := 20.0               # real seconds a patch burns
+const GRASS_SPREAD := 60.0             # gap a fire can jump to the next patch
+const GRASS_FIRE_MOST := 6             # patches in one fire
+const GRASS_REGROW := 2.0              # game days

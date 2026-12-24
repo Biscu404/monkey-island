@@ -116,6 +116,9 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 					_dummy(w, p)
 				if w.S.players.has(DUMMY) and w.S.players[DUMMY].get("dummy", false):
 					w.S.players[DUMMY]["dummy_mode"] = arg
+		"grass":
+			w.S["burnt"] = {}
+			w._grass_changed()
 		"reset":
 			if w.dedicated:
 				w._tell(p, "Only a test island you host can be reset.")

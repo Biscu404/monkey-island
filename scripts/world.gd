@@ -20,6 +20,7 @@ const Wheel = preload("res://scripts/wheel.gd")
 const TableMenu = preload("res://scripts/table_menu.gd")
 const Ui = preload("res://scripts/ui_art.gd")
 const Fire = preload("res://scripts/fire.gd")
+const TallGrass = preload("res://scripts/tall_grass.gd")
 const Drawing = preload("res://scripts/drawing.gd")
 const Bridge = preload("res://scripts/bridge.gd")
 const Traps = preload("res://scripts/traps.gd")
@@ -56,6 +57,7 @@ var ap_choice := {}     # host only: {on, hours} picked in the menu, empty = kee
 # presentation only
 var disp := {}          # name -> smoothed draw position
 var walk := {}          # name -> walk animation phase
+var grass_view := {}    # square -> burning: what this PC knows of burnt tall grass
 var bubbles := {}       # name -> {text, until}
 var toasts := []        # [{text, until}]
 var map                 # the island: where you can walk, what places are called, how they are drawn (scripts/island_map.gd)
@@ -311,6 +313,7 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 		return
 	cl_welcome.rpc_id(id, nm, _is_admin(nm))
 	cl_deck.rpc_id(id, deck_packed())
+	cl_grass.rpc_id(id, grass_now())
 	points_sent.erase(id)   # tell them their balance with the next snapshot
 	print("[mi] ", nm, " joined (peer ", id, ")")
 
@@ -346,6 +349,7 @@ func cl_state(packed: PackedByteArray) -> void:
 		_use_island(state.get("island", "big"))
 	S = state
 	map.decor.cut = S.get("cut", {})
+	map.decor.grass.burnt = grass_view
 	map.deck = deck
 
 
@@ -393,10 +397,75 @@ func _send_deck(c: Vector2i, kind: int) -> void:
 		cl_deck_change.rpc(c, kind)
 
 
+## Which tall grass has burned (true while still burning): sent on joining and when it changes.
+@rpc("authority", "call_remote", "reliable")
+func cl_grass(now: Dictionary) -> void:
+	grass_view = now
+	map.decor.grass.burnt = now
+
+
+func grass_now() -> Dictionary:
+	var out := {}
+	for k in S.get("burnt", {}):
+		out[k] = S.burnt[k].left > 0.0
+	return out
+
+
+func _grass_changed() -> void:
+	grass_view = grass_now()
+	map.decor.grass.burnt = grass_view
+	if is_inside_tree() and multiplayer.get_peers().size() > 0:
+		cl_grass.rpc(grass_view)
+
+
+## Set a patch alight. `fire` counts the patches one fire has taken, shared between them.
+func light_grass(k: Vector2i, fire := {"n": 0}) -> void:
+	if not S.has("burnt"):
+		S["burnt"] = {}
+	var g: Dictionary = map.decor.grass.patch(k)
+	if g.is_empty() or S.burnt.has(k) or fire.n >= T.GRASS_FIRE_MOST:
+		return
+	fire.n += 1
+	S.burnt[k] = {"left": T.GRASS_BURN, "at": S.time, "fire": fire, "spread": false}
+	for e in S.builds + S.stashes:   # leaf walls and leaf stashes inside catch by the usual rules
+		var kind: String = e.get("kind", "leaf_stash")
+		if kind in ["leaf_wall", "leaf_stash"] and e.get("done", true) and TallGrass.inside(g, e.pos) and Fire.burnable(self, e):
+			e["burn"] = T.BURN_SECS[kind]
+	_grass_changed()
+
+
+func _grass_tick(secs: float) -> void:
+	var changed: bool = S.get("burnt", {}).size() != grass_view.size()   # a loaded or reset island
+	for k in S.get("burnt", {}).keys():
+		var b: Dictionary = S.burnt[k]
+		if b.left > 0.0:
+			b.left = maxf(0.0, b.left - secs)
+			changed = changed or b.left <= 0.0
+			if not b.spread and b.left < T.GRASS_BURN * 0.7:
+				b.spread = true
+				var g: Dictionary = map.decor.grass.patch(k)
+				for other in map.decor.grass.patches_in(Rect2(g.pos, Vector2.ZERO).grow(g.rx + T.GRASS_SPREAD)):
+					var gap: float = g.pos.distance_to(other.pos) - (g.rx + g.ry + other.rx + other.ry) * 0.5
+					if gap <= T.GRASS_SPREAD:
+						light_grass(other.key, b.fire)
+		elif S.time - b.at > T.GRASS_REGROW * T.DAY:
+			S.burnt.erase(k)
+			changed = true
+	if changed:
+		_grass_changed()
+
+
+## Something lying in tall grass or under the leaves that I am too far off to see.
+func _concealed(pos: Vector2) -> bool:
+	var mine: Vector2 = disp.get(my_name, Vector2.INF)
+	return mine.distance_to(pos) > T.GRASS_SEE and (map.decor.grass.covers(pos) or map.decor.under_canopy(pos))
+
+
 ## What goes to the players 20 times a second: everything but the deck.
 func snapshot() -> PackedByteArray:
 	var out := S.duplicate()
 	out.erase("deck")
+	out.erase("burnt")
 	return var_to_bytes(out).compress(FileAccess.COMPRESSION_DEFLATE)
 
 
@@ -946,6 +1015,7 @@ func _simulate(dt: float) -> void:
 	_grow(gdt)
 	_burn(gdt)
 	Fire.tick(self, 0.0 if S.get("paused", false) else dt)
+	_grass_tick(0.0 if S.get("paused", false) else dt)
 	drawing.tick()
 	spoil_timer -= dt
 	if spoil_timer <= 0:
@@ -1382,6 +1452,10 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		if d < bd:
 			bd = d
 			best = {"kind": th.use, "id": th.id}
+	if not me.is_empty() and _held_type(me) == "torch_lit" and (best.is_empty() or best.kind == "spot"):
+		var tg: Dictionary = map.decor.grass.at(pos, 30.0)
+		if not tg.is_empty() and not grass_view.has(tg.key):
+			return {"kind": "grass", "id": 0, "key": tg.key}
 	var lake := {"kind": "water", "id": -1}   # id -1: the lake shore, not a spot of its own
 	if best.is_empty() and map.at_lake(pos) and (me.is_empty() or _tool(me) != "fishing_rod"):
 		return lake
@@ -1631,6 +1705,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					else:
 						_start(p, "rob", T.TIME_ROB, "Robbing %s" % t.name, {"name": t.name})
 				"ground": _start(p, "ground", T.TIME_GROUND, "Picking up", t)
+				"grass": _start(p, "light_grass", T.TIME_ADD, "Setting the grass alight", t)
 				"tree": _start(p, "chop", T.TOOLS[_held_type(p)].chop, "Chopping", {"key": t.key, "pos": t.pos, "slot": _sel(p)})
 				"spot": _start(p, "gather", T.MATERIALS[t.item].secs, "Picking up %s" % T.ITEMS[t.item].label.to_lower(), t)
 				"build": _use_build(p, _find_by_id(S.builds, t.id))
@@ -1748,6 +1823,33 @@ func _mat_share() -> float:
 		if not p.asleep and not p.get("dummy", false):
 			awake += 1
 	return minf(1.0, T.MAT_SHARE_BASE + T.MAT_SHARE_PER_PLAYER * maxi(0, awake - 1))
+
+
+## A third of the loose branches and stones look like something you pull apart. Same spot, same item: only looks.
+func _breakable_look(pos: Vector2, item: String) -> String:
+	if item != "branch" and item != "stone":
+		return ""
+	var h := Vector2i(pos)
+	if map.decor._rand(h.x, h.y, 390) >= 1.0 / 3.0:
+		return ""
+	if item == "stone":
+		return "rock_pile"
+	var g: String = map.decor.ground_at(pos)
+	return "driftwood" if g == "sand" else ("root_tangle" if g == "forest" else "")
+
+
+func _draw_breakable(look: String, pos: Vector2, ready: bool) -> void:
+	var piece := look + ("" if ready else "_broken")
+	if look == "driftwood" and ready:
+		piece = "driftwood_%d" % (1 + (int(pos.x) & 1))
+	var working: Array = S.players.values().filter(func(p): return p.act == "gather" and p.act_target.get("key") == Vector2i(pos))
+	var shake := roundf(sin(clock * 30.0) * 2.0) if ready and not working.is_empty() else 0.0
+	var r: Rect2 = map.decor.Scenery.regions[piece]
+	draw_texture_rect_region(map.decor.Scenery.atlas, Rect2(Vector2(shake - r.size.x, 6.0 - r.size.y * 2.0).round(), r.size * 2.0), r)
+	if not working.is_empty():   # a few bits fly
+		for i in 4:
+			var k := fmod(clock * 2.0 + i * 0.25, 1.0)
+			draw_rect(Rect2(Vector2((i - 1.5) * 14.0 * k, -8.0 - 18.0 * sin(k * PI)), Vector2(3, 3)), Color(0.5, 0.42, 0.3, 1.0 - k))
 
 
 func _spot_ready(key: Vector2i, rank: float, share: float, item: String) -> bool:
@@ -2303,6 +2405,10 @@ func _finish(p: Dictionary) -> void:
 		"cook", "feed", "tinder", "ignite", "torch", "burn", "douse", "clay", "resin", "charcoal", "dip":
 			if not Fire.finish(self, p, kind, t.id):
 				return
+		"light_grass":
+			if _held_type(p) != "torch_lit":
+				return
+			light_grass(t.key)
 		"torch_plane":
 			if _held_type(p) != "torch" or not Fire.plane_smoulders(self):
 				return
@@ -3369,6 +3475,11 @@ func _process(dt: float) -> void:
 	glow_node.queue_redraw()
 	if overlay.visible:
 		map.decor.prefetch(_view_rect())
+		for nm in S.get("players", {}):
+			if disp.has(nm):
+				var q: Dictionary = S.players[nm]
+				var busy: bool = q.swing > 0.0 or q.hurt > 0.0 or q.act != "" or (bubbles.has(nm) and bubbles[nm].until > clock) or q.slots.any(func(it): return it != null and it.type == "torch_lit")
+				map.decor.grass.watch(nm, disp[nm], busy, clock)
 		var people := {}
 		for nm in disp:
 			if S.get("players", {}).has(nm) and (nm == my_name or not _hidden_from_me(nm)):
@@ -3511,9 +3622,14 @@ func _draw() -> void:
 		_local(Vector2.ZERO)
 	var share := _mat_share()
 	for m in map.decor.mats_in(view):   # materials to pick up
-		if _spot_ready(Vector2i(m[0]), m[2], share, m[1]):
+		var look := _breakable_look(m[0], m[1])
+		var ready := _spot_ready(Vector2i(m[0]), m[2], share, m[1])
+		if ready or (look != "" and S.picked.has(Vector2i(m[0]))):
 			_local(m[0])
-			Art.spot(self, Vector2.ZERO, m[1])
+			if look == "":
+				Art.spot(self, Vector2.ZERO, m[1])
+			else:
+				_draw_breakable(look, m[0], ready)
 			_local(Vector2.ZERO)
 	for c in S.corpses:
 		if near.has_point(c.pos):
@@ -3522,7 +3638,7 @@ func _draw() -> void:
 			_local(Vector2.ZERO)
 			Art.text(self, c.pos + Vector2(0, -30), c.name + " (died)", 11, Color(1, 1, 1, 0.8))
 	for g in S.ground:
-		if near.has_point(g.pos):
+		if near.has_point(g.pos) and not _concealed(g.pos):
 			_local(g.pos)
 			Art.ellipse(self, Vector2(0, 7), 7, 3, Art.SHADOW)
 			if g.item.type == "branch":
@@ -3550,9 +3666,16 @@ func _draw() -> void:
 				things.append([th.pos.y + 80, "crates", th])
 	for st in S.stashes:
 		if near.has_point(st.pos):
-			things.append([st.pos.y, "stash", st])
+			if not _concealed(st.pos):
+				things.append([st.pos.y, "stash", st])
+			if st.get("owner", "") == my_name and map.decor.grass.covers(st.pos):
+				things.append([st.pos.y + 200.0, "own_stash", st])
+	for tg in map.decor.grass.patches_in(near):
+		for c in map.decor.grass.clumps(tg):
+			if near.has_point(c[1]):
+				things.append([c[1].y, "grass", tg, c])
 	for b in S.builds:
-		if near.has_point(b.pos):
+		if near.has_point(b.pos) and not (not b.done and b.kind == "leaf_stash" and b.owner != my_name and _concealed(b.pos)):
 			things.append([b.pos.y, "build", b])
 	for nm in S.players:
 		var at: Vector2 = disp.get(nm, S.players[nm].pos)
@@ -3576,6 +3699,22 @@ func _draw() -> void:
 			"bag":
 				_local(th[2].pos)
 				Art.bag(self, S.bags.has(th[2].name))
+				_local(Vector2.ZERO)
+			"grass":
+				var shake := 0.0
+				for nm in disp:
+					if map.decor.grass.still_for(nm, clock) < 0.3 and disp[nm].distance_squared_to(th[3][1]) < 900.0:
+						shake = roundf(sin(clock * 24.0 + th[3][1].x) * 2.0)
+				map.decor.grass.draw_clump(self, th[2], th[3], shake)
+				if grass_view.get(th[2].key, false):
+					_local(th[3][1])
+					var lick := 3.0 * sin(clock * 11.0 + th[3][1].x)
+					draw_colored_polygon(PackedVector2Array([Vector2(-9, -4), Vector2(lick, -28 - lick), Vector2(9, -4)]), Color(1.0, 0.45, 0.1, 0.85))
+					draw_colored_polygon(PackedVector2Array([Vector2(-4, -4), Vector2(-lick * 0.5, -15), Vector2(4, -4)]), Color(1.0, 0.85, 0.3, 0.9))
+					_local(Vector2.ZERO)
+			"own_stash":
+				_local(th[2].pos)
+				draw_arc(Vector2(0, -6), 18.0, 0.0, TAU, 20, Color(1, 1, 1, 0.35), 1.5)
 				_local(Vector2.ZERO)
 			"wreck_part":
 				_local(th[2].pos)
@@ -3604,6 +3743,8 @@ func _draw() -> void:
 				var at: Vector2 = disp.get(th[2], p.pos)
 				_local(at)
 				var tied := Traps.tied(p)
+				if th[2] == my_name and map.decor.grass.hides(my_name, at, clock):
+					draw_set_transform(at)
 				Art.survivor(self, Vector2.ZERO, p.color, p.face, p.asleep or p.down or tied, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied)
 				_draw_combat(p, Vector2.ZERO)
 				# a burning torch in the other slot shows too (the selected one is drawn in the hand)
@@ -3834,9 +3975,11 @@ func _hidden_from_me(nm: String) -> bool:
 	if nm == my_name:
 		return false
 	var pos: Vector2 = disp.get(nm, S.players[nm].pos)
+	var mine: Vector2 = disp.get(my_name, Vector2.INF)
+	if map.decor.grass.hides(nm, pos, clock) and mine.distance_to(pos) > T.GRASS_SEE:
+		return true
 	if not map.decor.under_canopy(pos + Vector2(0, -16)):
 		return false
-	var mine: Vector2 = disp.get(my_name, Vector2.INF)
 	return mine.distance_to(pos) > REVEAL_RADIUS * reveal + 6.0
 
 
@@ -4007,6 +4150,7 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"alarm": return _find_by_id(S.alarms, t.id).get("pos", Vector2.ZERO) + Vector2(0, -24)
 		"spot": return t.pos + Vector2(0, -16)
 		"tree": return t.pos + Vector2(0, -84)
+		"grass": return map.decor.grass.patch(t.key).pos + Vector2(0, -40)
 		"palm": return map.palms[t.id] + Vector2(10, -88)
 		"water":
 			if t.id < 0:
@@ -4070,6 +4214,7 @@ func _target_name(t: Dictionary) -> String:
 		"bag": return "Bag"
 		"water": return "Water"
 		"stash": return "Stash"
+		"grass": return "Tall grass"
 		"fish": return "Fishing spot"
 	return Craft.def(t.kind).label if T.BUILDS.has(t.kind) else ""
 
@@ -4138,6 +4283,7 @@ func _target_hint(me: Dictionary) -> String:
 		"alarm":
 			var u := Traps.use(self, me, _find_by_id(S.alarms, t.id))
 			return "" if u.is_empty() else ("E: stuff with moss" if u.act == "muffle" else "E: set the alarm")
+		"grass": return "E: set the grass alight"
 		"ground": return "E: pick up %s" % T.ITEMS[_find_by_id(S.ground, t.id).item.type].label.to_lower()
 		"palm":
 			var n := stock_left(map.thing("palm", t.id).key)

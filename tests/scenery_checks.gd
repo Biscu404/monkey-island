@@ -35,3 +35,32 @@ static func run(World, check: Callable) -> void:
 					n += int(view.has_point(s.pos[i + 3]))
 		low = mini(low, n)
 	check.call(low >= 60, "no grassland view is empty: the barest of 100 has %d pieces" % low)
+
+
+## Tall grass, inside a hosted world `w` on the small test island.
+static func grass(World, w, check: Callable) -> void:
+	var g: Dictionary = {}
+	for one in w.map.decor.grass.patches_in(Rect2(Vector2(2000, 2790), Vector2.ZERO)):
+		g = one
+	check.call(not g.is_empty() and w.map.decor.grass.covers(g.pos), "the test island has a patch of tall grass")
+	var tg = w.map.decor.grass
+	tg.watch("Zed", g.pos, false, 10.0)
+	check.call(not tg.hides("Zed", g.pos, 10.5) and tg.hides("Zed", g.pos, 11.1), "standing still in it for a second hides you")
+	tg.watch("Zed", g.pos, true, 12.0)
+	check.call(not tg.hides("Zed", g.pos, 12.1), "hitting, talking or a lit torch gives you away")
+	w.disp[w.my_name] = g.pos + Vector2(60, 0)
+	var near: bool = w._concealed(g.pos)
+	w.disp[w.my_name] = g.pos + Vector2(400, 0)
+	check.call(not near and w._concealed(g.pos), "a stash in it is seen only up close")
+	w.light_grass(g.key)
+	check.call(w.S.burnt.has(g.key) and w.grass_view.get(g.key, false), "a patch catches fire")
+	w._grass_tick(T.GRASS_BURN + 1.0)
+	check.call(not w.grass_view.get(g.key, true) and not tg.covers(g.pos), "it burns out and hides nothing")
+	w.S.time += (T.GRASS_REGROW + 0.1) * T.DAY
+	w._grass_tick(0.1)
+	check.call(not w.S.burnt.has(g.key) and tg.covers(g.pos), "it grows back after two days")
+	var one := {"n": T.GRASS_FIRE_MOST}
+	w.light_grass(g.key, one)
+	check.call(not w.S.burnt.has(g.key), "one fire takes only so many patches")
+	var bytes: PackedByteArray = w.snapshot()
+	check.call(not bytes_to_var(bytes.decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE)).has("burnt"), "burnt grass is not in the 20 times a second state")

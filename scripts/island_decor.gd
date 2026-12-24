@@ -8,6 +8,7 @@ extends RefCounted
 const A = preload("res://scripts/decor_art.gd")
 const O = preload("res://scripts/objects.gd")
 const Scenery = preload("res://scripts/scenery.gd")
+const TallGrass = preload("res://scripts/tall_grass.gd")
 const T = preload("res://scripts/tune.gd")
 
 const SMALL_TREE := preload("res://art/spots/small_tree.png")
@@ -28,6 +29,7 @@ var rules: Dictionary               # islands/rules.gd, or the island's own
 var solid := true                   # off only in the self-test, to time walking in a straight line
 var cells := {}                     # Vector2i -> {solids, roof, bits, mats, young, scenery}
 var scenery                         # scenery.gd: ground patches, carpet, groups
+var grass                           # tall_grass.gd: patches to hide in
 var cut := {}                       # small trees felled: Vector2i(foot) -> world time. Set by the world.
 var _tasks := {}                    # Vector2i -> task id: squares being worked out in the background
 var _done := {}                     # their results, until the game takes them
@@ -105,6 +107,7 @@ func _init(m) -> void:
 	_add_trail(map.D.ROUTE)
 	_add_trail(map.D.CRASH_PATH)
 	_plan_features()
+	grass = TallGrass.new(self)
 	scenery = Scenery.new(self)
 
 

@@ -20,6 +20,7 @@ static func data() -> Dictionary:
 		"scale": 1.0, "rules": Rules.RULES,
 		"bare": [[SPAWN, 520.0], [BUILD_GROUND, 420.0]],    # nothing grows here: the object row and the building ground
 		"test_ground": BUILD_GROUND,
+		"grass_patches": [[Vector2(2000, 2790), 90.0, 52.0]],
 		# extra dry grass along the top of the south beach: the random rule alone leaves this small beach nearly bare
 		"mat_spots": [["dry_grass", Vector2(1950, 3012)], ["dry_grass", Vector2(2170, 3020)], ["dry_grass", Vector2(2205, 3072)],
 			["dry_grass", Vector2(2392, 3018)], ["dry_grass", Vector2(2610, 3032)], ["dry_grass", Vector2(2690, 2998)],
