@@ -90,6 +90,7 @@ func _open() -> void:
 		w.set_physics_process(false)
 		w.set_process(false)
 		w.my_name = "Ann"
+		w.cl_parts(w.Parts.pack(w.Parts.all(state)), true)
 		w.cl_state(_packed())
 	if mode != "server":
 		w.cam.position = _players()["Ann"].pos
@@ -133,8 +134,9 @@ func _walk(dt: float) -> void:
 
 func _packed() -> PackedByteArray:
 	var out := state.duplicate()
-	for k in ["deck", "homes", "cut", "big", "burnt"]:
+	for k in ["deck", "homes", "cut", "big", "burnt"] + w.Parts.LISTS + w.Parts.TABLES:
 		out.erase(k)
+	out.players = w.Parts.light(state.players)
 	return var_to_bytes(out).compress(FileAccess.COMPRESSION_DEFLATE)
 
 

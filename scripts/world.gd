@@ -30,6 +30,7 @@ const Sounds = preload("res://scripts/noise.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 const Animals = preload("res://scripts/animals.gd")
 const Pose = preload("res://scripts/pose.gd")
+const Parts = preload("res://scripts/island_parts.gd")
 const FALL_SECS := 0.4   # the knocked-down animation, drawing only
 const Felling = preload("res://scripts/felling.gd")
 const FallView = preload("res://scripts/fall_view.gd")
@@ -108,6 +109,7 @@ var fx_ready := false
 var shake := 0.0         # screen shake from nearby hits (presentation only)
 var floats := []        # [{text, pos, color, t0}] rising hit/miss/block words
 var snap_timer := 0.0
+var parts := Parts.new()   # what is only sent when it changes
 var land_timer := 0.0      # until the next look at which land will be needed soon
 var save_timer := 0.0
 var spoil_timer := 0.0
@@ -403,6 +405,7 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 		cl_kick.rpc_id(id, "You died. You can start a new survivor in %d s." % maxi(left, 1))
 		return
 	cl_welcome.rpc_id(id, nm, _is_admin(nm))
+	cl_parts.rpc_id(id, Parts.pack(Parts.all(S)), true)
 	cl_deck.rpc_id(id, deck_packed())
 	cl_grass.rpc_id(id, grass_now())
 	cl_felled.rpc_id(id, S.cut, S.big)
@@ -435,7 +438,10 @@ func srv_chat(msg: String) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func cl_state(packed: PackedByteArray) -> void:
+	if not parts.ready:
+		return
 	var state: Dictionary = bytes_to_var(packed.decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE))
+	parts.fill(state)
 	if S.is_empty():
 		print("[mi] got island state: ", state.players.size(), " survivors")
 		_use_island(state.get("island", "big"))
@@ -444,6 +450,14 @@ func cl_state(packed: PackedByteArray) -> void:
 	map.decor.big = felled_big
 	map.decor.grass.burnt = grass_view
 	map.deck = deck
+
+
+## What changed in the slow parts of the island (island_parts.gd), or all of them for someone who has just joined.
+@rpc("authority", "call_remote", "reliable")
+func cl_parts(packed: PackedByteArray, everything: bool) -> void:
+	parts.take(Parts.unpack(packed), everything)
+	if not S.is_empty():
+		parts.fill(S)
 
 
 ## A client draws and names the same island the host is on.
@@ -595,7 +609,8 @@ func clear_cut(key: Vector2i) -> void:
 		cl_felled_change.rpc(key, -1.0, false)
 
 
-## What goes to the players 20 times a second: everything but the deck, the felled trees and the burnt grass.
+## What goes to the players 20 times a second: people, the clock and what is happening right now. The deck, the felled
+## trees, the burnt grass and everything in island_parts.gd are sent when they change.
 func snapshot() -> PackedByteArray:
 	var out := S.duplicate()
 	out.erase("deck")
@@ -603,6 +618,9 @@ func snapshot() -> PackedByteArray:
 	out.erase("cut")
 	out.erase("big")
 	out.erase("burnt")
+	for part in Parts.LISTS + Parts.TABLES:
+		out.erase(part)
+	out.players = Parts.light(S.players)
 	if out.has("fx"):
 		out.fx = out.fx.filter(func(f): return not f.kind in T.LOCAL_FX)
 	return var_to_bytes(out).compress(FileAccess.COMPRESSION_DEFLATE)
@@ -1227,6 +1245,9 @@ func _simulate(dt: float) -> void:
 	if snap_timer <= 0:
 		snap_timer = 1.0 / T.SNAPSHOT_HZ
 		if multiplayer.get_peers().size() > 0:
+			var news := parts.changes(S)
+			if not news.is_empty():
+				cl_parts.rpc(Parts.pack(news), false)
 			cl_state.rpc(snapshot())
 		_send_animals()
 		_send_points()
