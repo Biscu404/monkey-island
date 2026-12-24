@@ -5,6 +5,7 @@ extends PanelContainer
 
 const T = preload("res://scripts/tune.gd")
 const Debug = preload("res://scripts/debug.gd")
+const BotMenu = preload("res://scripts/bots/menu.gd")
 
 const WIDTH := 292.0
 const HEIGHT := 440.0       # admin mode; it scrolls inside
@@ -235,6 +236,9 @@ func filter_items(text: String) -> void:
 
 
 func _world_tab(box: VBoxContainer) -> void:
+	var bot_menu := BotMenu.new()
+	bot_menu.world = world
+	box.add_child(bot_menu)
 	var l := Label.new()
 	l.text = "Time speed (T)"
 	box.add_child(l)

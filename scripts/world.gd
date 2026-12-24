@@ -31,6 +31,8 @@ const Pose = preload("res://scripts/pose.gd")
 const FALL_SECS := 0.4   # the knocked-down animation, drawing only
 const Felling = preload("res://scripts/felling.gd")
 const FallView = preload("res://scripts/fall_view.gd")
+const Bots = preload("res://scripts/bots/bots.gd")
+const BotPanel = preload("res://scripts/bots/panel.gd")
 
 const SAVE_PATH := "user://island.save"
 const SAVE_PATHS := {"big": SAVE_PATH, "small": "user://test_island.save", "sector1": "user://sector1.save"}   # each island keeps its own save
@@ -48,6 +50,8 @@ var my_name := ""
 var bot := false
 var is_admin := false   # may change the island's time speed (T)
 var admins := []        # host only: names allowed to change the time speed (server/admins.txt)
+var bots                # host only: the computer survivors (scripts/bots/bots.gd), null until there are any
+var bots_wanted := 0    # --bots N
 
 var S := {}             # the whole game state (host: authoritative, client: last snapshot)
 var _sums_of: Object = null
@@ -180,6 +184,8 @@ func _ready() -> void:
 			S.speed = float(get_meta("speed_override"))
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 		print("[mi] island day %d, time speed x%d, %d survivors on file" % [int(S.time / T.DAY) + 1, int(S.speed), S.players.size()])
+		if bots_wanted > 0:
+			Bots.start_from_line(self, bots_wanted)
 		return
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	map.build_overview()
@@ -270,6 +276,8 @@ func _ready() -> void:
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 		my_name = _join_player(1, wanted_name)
 		print("[mi] hosting as ", my_name)
+		if bots_wanted > 0:
+			Bots.start_from_line(self, bots_wanted)
 	else:
 		multiplayer.connected_to_server.connect(_on_connected)
 		multiplayer.connection_failed.connect(_on_connection_failed)
@@ -430,6 +438,8 @@ func deck_packed() -> PackedInt32Array:
 
 
 func _send_deck(c: Vector2i, kind: int) -> void:
+	if bots != null:
+		bots.terrain_changed(Bridge.centre(c))
 	if is_inside_tree() and multiplayer.get_peers().size() > 0:
 		cl_deck_change.rpc(c, kind)
 
@@ -684,7 +694,10 @@ func _on_debug(peer: int, what: String, arg: Variant) -> void:
 			Debug.set_mode(self, p, arg)
 		return
 	if _may_cheat(p, peer, refusal):
-		Debug.run(self, p, what, arg)
+		if what == "bots" or what == "bot_panel":
+			Bots.from_menu(self, p, peer, what, arg)
+		else:
+			Debug.run(self, p, what, arg)
 
 
 # =====================================================================
@@ -878,6 +891,8 @@ func _save() -> void:
 	out["keys"] = keys
 	out["points"] = points
 	out["pics"] = drawing.to_save()
+	if bots != null:
+		bots.leave_out_of(out)
 	var real := ProjectSettings.globalize_path(save_path)
 	DirAccess.make_dir_recursive_absolute(real.get_base_dir())
 	var f := FileAccess.open(real + ".tmp", FileAccess.WRITE)
@@ -1014,7 +1029,7 @@ func _player_of(peer: int) -> Dictionary:
 
 
 func _tell(p: Dictionary, msg: String) -> void:
-	if p.asleep or p.peer == 0:
+	if p.asleep or p.peer <= 0:   # 0: nobody there. Below 0: a bot (an rpc_id of -n would reach everyone else)
 		return
 	if p.peer == 1:
 		_toast(msg)
@@ -1134,6 +1149,8 @@ func _simulate(dt: float) -> void:
 	S.time += gdt
 	sounds.tick(dt)
 	_advance_points(gdt)   # refills follow the time speed, like everything else
+	if bots != null and gdt > 0.0:
+		bots.step(dt)
 	for p in S.players.values():
 		var was: Vector2 = p.pos
 		_tick_player(p, dt, gdt)
@@ -1522,7 +1539,7 @@ func _die(p: Dictionary, cause: String) -> void:
 	if p.get("dummy", false):
 		S.players.erase(p.name)
 		return
-	S.corpses.append({"id": S.next_id, "name": p.name, "pos": p.pos, "color": p.color, "died": S.time})
+	S.corpses.append({"id": S.next_id, "name": p.name, "pos": p.pos, "color": p.color, "died": S.time, "bot": p.get("bot", false)})
 	S.next_id += 1
 	var peer: int = p.peer
 	var msg := "You died: %s. Your skills are gone for good. Press Play to start a new survivor." % cause
@@ -1531,7 +1548,7 @@ func _die(p: Dictionary, cause: String) -> void:
 		peer_names.erase(peer)
 		if peer == 1 and not dedicated:
 			leave.emit.call_deferred(msg)
-		else:
+		elif peer > 0:
 			cl_died.rpc_id(peer, msg)
 	# the next survivor with this name keeps a small part of the skills (the pain, not the wipe)
 	var kept := {}
@@ -1547,6 +1564,8 @@ func _die(p: Dictionary, cause: String) -> void:
 	points[p.name] = maxi(int(points.get(p.name, 0)), T.AP_AFTER_DEATH)
 	respawn_at[p.name] = Time.get_ticks_msec() + int(T.RESPAWN_COOLDOWN * 1000.0)
 	S.players.erase(p.name)   # keys[p.name] stays, so only the same player can reuse the name
+	if bots != null:
+		bots.died(p.name, cause)
 	_tell_all("%s died (%s)." % [p.name, cause])
 	print("[mi] ", p.name, " died: ", cause)
 
@@ -2449,6 +2468,8 @@ func _index_walls() -> void:
 	for b in S.builds:
 		if _is_wall(b.kind) and b.done:
 			map.walls[Vector2i((b.pos / T.WALL_SIZE).floor())] = true
+	if bots != null:
+		bots.walls_changed()
 
 
 ## What X would break: a campfire or wall within reach, or your own unfinished blueprint.
@@ -2682,6 +2703,8 @@ func _finish(p: Dictionary) -> void:
 			_emptied(p, t.slot)
 			_tell(p, "You gave %s %s." % [q.name, _a(it.type)])
 			_tell(q, "%s gave you %s." % [p.name, _a(it.type)])
+			if bots != null:
+				bots.event("given", p.name, q.name)
 			print("[mi] give %s -> %s %s" % [p.name, q.name, it.type])
 		"bag":
 			var bag: String = map.thing("bag", t.id).name
@@ -2880,6 +2903,8 @@ func _fx(kind: String, pos: Vector2, n := 0) -> void:
 	S.next_id += 1
 	if kind in T.LOCAL_FX:
 		sounds.show_fx(S.fx[-1])
+	if bots != null:
+		bots.noise(kind, pos)
 
 
 ## Somebody, or something, made a sound here. Those who can hear it see it.
@@ -3074,6 +3099,8 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool) -> void:
 		t.want_strike = false
 		t.buf = ""
 	_fx("back" if behind else ("heavy" if heavy else "hit"), spot, int(round(amount)))
+	if bots != null:
+		bots.event("hit", a.name, t.name)
 	if t.hp <= 0.0:
 		_down(t, a)
 
@@ -3089,6 +3116,8 @@ func _down(t: Dictionary, a: Dictionary) -> void:
 	_tell(t, "You're down! Bleeding out in %d s unless someone helps you." % int(bleed_time(t)))
 	_tell(a, "You knocked %s down. [E] rob  [C] revive  [X] finish off" % t.name)
 	_tell_near(t, "%s was knocked down by %s." % [t.name, a.name])
+	if bots != null:
+		bots.event("downed", a.name, t.name)
 	print("[mi] down %s by %s" % [t.name, a.name])
 
 
@@ -3176,6 +3205,8 @@ func _finish_downed(p: Dictionary, kind: String, t: Dictionary, slot: int) -> vo
 			else:
 				p.slots[slot] = q.slots[i]
 				q.slots[i] = null
+				if bots != null:
+					bots.event("robbed", p.name, q.name)
 				print("[mi] rob %s took from downed %s" % [p.name, q.name])
 		"revive":
 			if starving(q):
@@ -3187,6 +3218,8 @@ func _finish_downed(p: Dictionary, kind: String, t: Dictionary, slot: int) -> vo
 				_stand(q)
 				_tell(q, "%s saved you." % p.name)
 				_tell(p, "You saved %s." % q.name)
+				if bots != null:
+					bots.event("revived", p.name, q.name)
 				print("[mi] saved %s by %s" % [q.name, p.name])
 				return
 			q.down = false
@@ -3198,6 +3231,8 @@ func _finish_downed(p: Dictionary, kind: String, t: Dictionary, slot: int) -> vo
 			q.calm_t = 0.0
 			_tell(q, "%s revived you." % p.name)
 			_tell(p, "You revived %s." % q.name)
+			if bots != null:
+				bots.event("revived", p.name, q.name)
 			print("[mi] revive %s by %s" % [q.name, p.name])
 		"finish":
 			_tell(p, "You finished off %s." % q.name)
@@ -3211,7 +3246,7 @@ func _on_chat(peer: int, msg: String) -> void:
 		return
 	print("[mi] chat ", p.name, ": ", msg)
 	for q in S.players.values():
-		if q.asleep or q.peer == 0 or p.pos.distance_to(q.pos) > T.CHAT_RANGE:
+		if q.asleep or q.peer <= 0 or p.pos.distance_to(q.pos) > T.CHAT_RANGE:
 			continue
 		if q.peer == 1:
 			_bubble(p.name, msg)
@@ -4519,7 +4554,10 @@ func _draw_overlay() -> void:
 		# drawn around the head (see _local): far from (0, 0) the bubble and bar shapes would fail to triangulate
 		ci.draw_set_transform(disp.get(nm, p.pos) + Vector2(0, -40))
 		var head := Vector2.ZERO
-		Art.text(ci, head, nm + (" (asleep)" if p.asleep else "") + (" (DOWN)" if p.down else "") + (" (tied up)" if Traps.tied(p) else ""), 10, Color("ff8a80") if p.down else Color.WHITE)
+		var label: String = nm + (" (asleep)" if p.asleep else "") + (" (DOWN)" if p.down else "") + (" (tied up)" if Traps.tied(p) else "")
+		Art.text(ci, head, label, 10, Color("ff8a80") if p.down else Color.WHITE)
+		if p.get("bot", false):
+			BotPanel.mark(ci, head, label)
 		if p.down:
 			var bw := 40.0
 			var br := Rect2(head + Vector2(-bw / 2, -22), Vector2(bw, 6))

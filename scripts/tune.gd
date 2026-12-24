@@ -12,6 +12,44 @@ const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
 const SAVE_EVERY := 20.0            # real seconds
 
+# --- Bots (scripts/bots/) -------------------------------------------------------
+# Computer-controlled survivors run by the server. Off by default: the F1 menu (host of the small test island)
+# or `--bots N` on the command line turns them on. What they do is in docs/bots.md.
+const BOT_CHOICES := [0, 4, 10, 20, 30, 50]   # the F1 buttons
+const BOT_SERVER_MAX := 4                     # an online server started with --bots allows no more than this
+const BOT_NAMES := ["Pip", "Mango", "Coco", "Tiko", "Bibi", "Zuri", "Kiki", "Momo", "Nono", "Lulu", "Fig", "Taro",
+	"Yuki", "Nia", "Ollie", "Pepe", "Rafa", "Sunny", "Dodo", "Kai", "Juno", "Otto", "Luma", "Pia", "Bruno", "Cleo",
+	"Ravi", "Tess", "Enzo", "Wren", "Ami", "Bo", "Dex", "Ivy", "Jax", "Lio", "Mina", "Ned", "Ona", "Quin",
+	"Rue", "Sol", "Uma", "Vic", "Wim", "Xan", "Yara", "Zeb", "Aya", "Gus"]
+const BOT_SEED := 20261224          # personalities come from this and each bot's number
+const BOT_SIGHT := 600.0            # how far a bot sees
+const BOT_NEAR := 1500.0            # a player this close: the bot thinks THINK_NEAR times a second
+const BOT_THINK_NEAR := 3.0
+const BOT_THINK_FAR := 1.0
+const BOT_BUDGET_MS := 1.0          # thinking time all bots together may take in one step
+const BOT_CELL := 32.0              # the route grid
+const BOT_REACT := Vector2(0.8, 0.25)   # seconds to react, from the least to the most skilled
+const BOT_MISTAKE := 0.35           # an unskilled bot's chance to fumble a choice (0 for a perfect one)
+const BOT_AIM_ERROR := 0.5          # radians an unskilled bot's aim can be off
+const BOT_STUCK_SECS := 2.0         # not getting anywhere this long: find a new route
+const BOT_STUCK_MOVE := 24.0        # "getting somewhere" means being at least this far from where it last did
+const BOT_GIVE_UP := 20.0           # seconds a goal that failed is left alone
+const BOT_GOAL_BONUS := 0.08        # the goal being done now gets this much more
+const BOT_NEAR_BEST := 0.05         # choose at random among goals within this share of the best
+const BOT_SPEECH_GAP := 20.0        # seconds between a bot's lines, at least
+# fading, in world hours to fall by half (the world runs x60 on a new island: 1 hour = 1 real minute)
+const BOT_TRUST_HALF := 48.0
+const BOT_FEAR_HALF := 6.0
+const BOT_GRUDGE_HALF := 24.0       # scaled up by how much the bot holds grudges
+const BOT_PLACE_HALF := 12.0        # a remembered place (water, food, stones, danger) goes stale
+const BOT_GIFT_TRUST := 25.0        # the first gift; repeats count less and less
+const BOT_HIT_TRUST := -25.0
+const BOT_HIT_FEAR := 20.0
+const BOT_HIT_GRUDGE := 22.0
+const BOT_ROB_TRUST := -30.0
+const BOT_ROB_GRUDGE := 30.0
+const BOT_REVIVE_TRUST := 40.0
+
 # --- World time --------------------------------------------------------
 const DAY := 86400.0                # world seconds in one day
 const START_HOUR := 8.0
