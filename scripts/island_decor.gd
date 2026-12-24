@@ -671,7 +671,7 @@ func _add_spot(d: Dictionary, rule: Dictionary, p: Vector2) -> void:
 			return
 	var h := Vector2i(p)
 	var item: String = rule.item
-	if item == "stone" and not rule.has("plain") and ground_at(p) == "sand" and _rand(h.x, h.y, 81) < T.FLINT_SHARE:
+	if item == "stone" and ground_at(p) == "sand" and _rand(h.x, h.y, 81) < T.FLINT_SHARE:
 		item = "flint"   # found among the beach stones
 	d.mats.append([p, item, _rand(h.x, h.y, 80)])
 

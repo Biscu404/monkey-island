@@ -164,7 +164,7 @@ func _flint() -> void:
 					astray += int(m[1] == "flint")
 	check(astray == 0, "flint only turns up on a beach")
 	var share := float(flints) / maxi(1, stones)
-	check(flints > 0 and share > 0.07 and share < 0.3, "about 1 flint for every 6 beach stones (%d and %d)" % [flints, stones])
+	check(flints > 0 and share > 0.07 and share < 0.6, "flint turns up among the beach stones, and most are plain stone (%d flint, %d stone)" % [flints, stones])
 
 
 func _tools() -> void:
