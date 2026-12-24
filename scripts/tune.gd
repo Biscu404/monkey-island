@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 31                # 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 32                # 32: the eight skills and sneaking, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -498,10 +498,80 @@ const TIME_STORE := 1.0
 const TIME_GROUND := 0.6
 const TIME_GIVE := 1.5
 
-# --- Fishing (level perks are in scripts/skills.gd) -----------------------------
+# --- Skills (scripts/skills.gd) ---------------------------------------------------
+const XP_BASE := 50                 # skill level L -> L+1 costs XP_BASE + XP_STEP * L
+const XP_STEP := 25
+const SKILL_MAX := 20
+const COMBAT_BAR_MAX := 10          # melee and ranged stop here for now
+const SURVIVOR_XP_BASE := 100       # survivor level N -> N+1
+const SURVIVOR_XP_STEP := 50
+const SURVIVOR_MAX := 20
+const SURVIVOR_AP := 5              # action points for each survivor level, the first time only
+const SURVIVOR_REFILLS := {10: 6, 20: 7}   # from this survivor level on, a refill gives this many
+const XP_FROM_ONE := 100            # most XP per skill from one other survivor per real day
+# what each finished thing gives
+const XP_MATERIAL := 2
+const XP_FRUIT := 3
+const XP_WRECK := 5
+const XP_NEW_ITEM := 20             # the first time a survivor ever holds that item
+const XP_CATCH := 15
+const XP_EMPTY_CAST := 5
+const XP_FELL := 10
+const XP_BUILD_POINT := 10          # per action point the build costs
+const XP_PART := 2                  # a part into somebody else's outline
+const XP_BREAK := 10
+const XP_CRAFT_POINT := 10          # per action point of the recipe...
+const XP_CRAFT_FREE := 2            # ...and for a free one
+const XP_QUICK := 3
+const XP_HEAVY := 5
+const XP_KNOCKDOWN := 20
+const XP_PARRY := 10
+const XP_BLOCK := 3
+const XP_STEAL := 15
+const XP_STEAL_CLEAR := 300.0       # only with no other awake survivor this close
+const XP_LIGHT := 10
+const XP_COOK := 4
+const XP_REVIVE := 15
+const XP_REFILL := 15               # alive and played since the last refill
+# what level 20 gives (level L gives L/20 of it)
+const FORAGE_TIME_CUT := 0.4
+const FORAGE_KEEP := 0.6
+const FORAGE_LUCK := 0.2
+# luck: what else may drop at your feet. Never food
+const LUCK_DROPS := {"branch": "resin", "vine": "resin", "stone": "flint", "dry_grass": "flint", "clay": "flint",
+	"flint": "flint", "palm_leaf": "vine", "moss": "clay"}
+const FISH_TIME_CUT := 0.4
+const FISH_CHANCE_ADD := 0.4
+const FISH_KEEP := 1.0
+const FELL_TIME_CUT := 0.4
+const BREAK_TIME_CUT := 0.4
+const BUILD_STURDY := 0.6
+const CRAFT_USES := 0.6
+const CRAFT_SAVE_PART := 0.3
+const CRAFT_TORCH := 0.6
+const FIGHT_ROLL_UP := 0.8          # reached at bar level 20; the bars stop at COMBAT_BAR_MAX
+const FIGHT_RECOVER_CUT := 0.2
+const FIGHT_WINDUP_CUT := 0.2
+const FIGHT_STAM_CUT := 0.3
+const DEF_ARC_ADD := 40.0
+const DEF_RELOWER_CUT := 0.2
+const DEF_TURN := 0.6
+const DEF_COST_CUT := 0.3
+const SNEAK_SPEED := 0.5            # share of walking speed at level 0
+const SNEAK_SPEED_ADD := 0.2
+const SNEAK_SEEN := 160.0           # under a tree or in tall grass you are seen from this far at level 0
+const SNEAK_SEEN_CUT := 0.4
+const SNEAK_TAKE_CUT := 0.4
+const SNEAK_SQUASH := 0.82          # how crouched you look to yourself
+const SNEAK_DARK := 0.45
+const SNEAK_CROWN := 70.0           # this close to a palm's crown counts as under it
+const SURV_NEED_CUT := 0.2
+const SURV_REGEN := 0.5
+const SURV_FUEL := 0.5
+
+# --- Fishing ---------------------------------------------------------------------
 const FISH_TIME := 10.0             # real seconds per cast at Fishing 0
 const FISH_CHANCE := 0.5            # chance a cast lands a fish at Fishing 0
-const FISH_XP := 10                 # Fishing XP per fish landed
 const FISH_AREA := 110.0            # you can walk around this far from a fishing spot while you fish
 
 # --- Movement ------------------------------------------------------------------

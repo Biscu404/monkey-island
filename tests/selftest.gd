@@ -220,14 +220,6 @@ func _run() -> void:
 		print("FAIL can't write and read back ", ProjectSettings.globalize_path(TEST_SAVE), " (is the user folder writable?)")
 		quit(1)
 		return
-	# skills: 8 skills, 20 levels each, XP curve 50 + 25 x level
-	check(Sk.ORDER.size() == 8, "there are 8 skills")
-	var full := true
-	for id in Sk.ORDER:
-		full = full and Sk.SKILLS[id].levels.size() == Sk.MAX_LEVEL
-	check(full, "every skill has 20 levels")
-	check(Sk.xp_for_level(10) == 1625 and Sk.xp_for_level(20) == 5750, "XP to reach 10 and 20")
-	check(Sk.level_of(0) == 0 and Sk.level_of(49) == 0 and Sk.level_of(50) == 1 and Sk.level_of(99999) == 20, "level from XP")
 	var ann: Dictionary = w.S.players["Ann"]
 	check(ann.xp is Dictionary and ann.xp.is_empty(), "new survivors start with no skill XP")
 	# a second (local, fake) survivor to fight and steal
@@ -510,15 +502,14 @@ func _run() -> void:
 		casts += 1
 		await wait(0.12)
 	check(ann.slots[1] != null and ann.slots[1].type == "fish", "a cast lands a raw fish (after %d casts)" % casts)
-	check(int(ann.xp.get("fishing", 0)) == T.FISH_XP, "a fish gives 10 Fishing XP")
+	check(int(ann.xp.get("fishing", 0)) >= T.XP_CATCH, "a fish gives Fishing XP")
 	ann.slots[1].born = w.S.time - T.DAY * 1.01
 	check(w._rotten(ann.slots[1]), "raw fish rots after a day")
-	check(Sk.fish_time(T.FISH_TIME, 1) < T.FISH_TIME and Sk.fish_chance(T.FISH_CHANCE, 2) > T.FISH_CHANCE and Sk.big_fish_chance(3) > 0.0 and Sk.big_fish_chance(2) == 0.0, "levels 1-3: faster, more reliable, big fish")
-	ann.xp["fishing"] = Sk.xp_for_level(4)
+	ann.xp["fishing"] = Sk.xp_for_level(5)
 	ann.slots = [{"type": "fishing_rod", "born": w.S.time, "uses": 999}, null]
 	ann.act = ""
 	w._on_cmd(1, "interact", 0)
-	check(is_equal_approx(ann.act_len, T.FISH_TIME * 0.9), "Fishing 4 casts 10% faster")
+	check(is_equal_approx(ann.act_len, T.FISH_TIME * 0.9), "Fishing 5 casts 10% faster")
 	casts = 0
 	while ann.slots[1] == null and casts < 60:
 		if ann.act == "":
@@ -526,10 +517,8 @@ func _run() -> void:
 		ann.act_len = 0.05
 		casts += 1
 		await wait(0.12)
-	check(ann.slots[1] != null and float(ann.slots[1].get("keep", 1.0)) == 1.25, "Fishing 4 fish stay fresh 25% longer")
-	var lv_xp := {}
-	Sk.add_xp(lv_xp, "fishing", 999999)
-	check(lv_xp.fishing == Sk.xp_for_level(Sk.MAX_LEVEL), "XP stops at level 20")
+	check(ann.slots[1] != null and is_equal_approx(float(ann.slots[1].get("keep", 1.0)), 1.25), "Fishing 5 fish stay fresh 25% longer")
+	ann.xp = {}
 
 	# give: hand the held item to the nearest survivor
 	w.S.players["Bob"].asleep = false
@@ -688,6 +677,7 @@ func _run() -> void:
 	load("res://tests/friendly_checks.gd").new().run(self)
 	load("res://tests/pose_checks.gd").new().run(self)
 	load("res://tests/ui_checks.gd").new().run(self)
+	load("res://tests/skill_checks.gd").run(World, root, check)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 

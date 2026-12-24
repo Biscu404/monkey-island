@@ -5,6 +5,7 @@ extends RefCounted
 ## The host decides; clients use the same checks to draw menus and hints. Recipes are in tune.gd.
 
 const T = preload("res://scripts/tune.gd")
+const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
 
 
@@ -117,6 +118,7 @@ static func notice(w, p: Dictionary, quiet := false) -> void:
 		p.known[k] = true
 	if quiet:
 		return
+	Sk.earn(w, p, "foraging", T.XP_NEW_ITEM * fresh.reduce(func(a, k): return a if k in a else a + [k], []).size())
 	var new_names: Array = []
 	for id in all_ids():
 		var word: String = label(id).to_lower()
@@ -191,6 +193,9 @@ static func finish(w, p: Dictionary, b: Dictionary) -> void:
 	for it in b.get("parts", []):
 		if it.type == r.get("keep", ""):
 			out.insert(1, it)   # your stone or flint comes back, ahead of a second half
+	var spare: Dictionary = Sk.crafted(w, b.get("owner", p.name), r, out, b.get("parts", []))
+	if not spare.is_empty():
+		out.append(spare)
 	for it in out:
 		var slot: int = w._free_slot(p)
 		if slot < 0:
@@ -218,6 +223,9 @@ static func _tie_on(w, p: Dictionary, b: Dictionary, r: Dictionary) -> void:
 			p.slots[slot] = it
 			p.sel = slot
 	made(w, p, b.kind)
+	var spare: Dictionary = Sk.crafted(w, b.get("owner", p.name), r, [], b.get("parts", []))
+	if not spare.is_empty():
+		w._drop_at(p.pos, spare)
 	w._tell(p, "Made: %s." % label(b.kind).to_lower())
 
 
@@ -309,8 +317,13 @@ static func table_finish(w, p: Dictionary, b: Dictionary, act: String, arg: Dict
 		w.points[p.name] -= cost
 	b["on"] = []
 	var r := recipe(id)
+	var out: Array = []
 	for n in int(r.get("count", 1)):
-		ready.append(w._new_item(r.makes))
+		out.append(w._new_item(r.makes))
+	var spare: Dictionary = Sk.crafted(w, p.name, r, out, all)
+	ready.append_array(out)
+	if not spare.is_empty():
+		ready.append(spare)
 	b["ready"] = ready
 	made(w, p, id)
 

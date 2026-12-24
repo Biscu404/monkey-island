@@ -3,6 +3,7 @@ extends RefCounted
 ## for their hints. Numbers are in tune.gd.
 
 const T = preload("res://scripts/tune.gd")
+const Sk = preload("res://scripts/skills.gd")
 const Animals = preload("res://scripts/animals.gd")
 
 ## What the bar over your head says.
@@ -173,13 +174,15 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 			if item == "crab":
 				p.slots[i].born = w.S.time   # but a crab was alive until now
 			w._tell(p, "Cooked!")
+			Sk.earn(w, p, "survival", T.XP_COOK)
 		"feed":
 			_spend(w, p, i)
-			e.fuel += T.FIRE_BRANCH_HOURS * 3600.0 * T.FUEL[item]
+			e.fuel += T.FIRE_BRANCH_HOURS * 3600.0 * T.FUEL[item] * Sk.fuel_mult(w.level(p, "survival"))
 		"tinder":
 			_spend(w, p, i)
 			e["tinder"] = true
 		"ignite":
+			Sk.earn(w, p, "survival", T.XP_LIGHT)
 			e.out = false
 			e["tinder"] = false
 			if item == "fire_bow":
@@ -216,7 +219,11 @@ static func _spend(w, p: Dictionary, i: int) -> void:
 
 
 static func light_torch(w, p: Dictionary, i: int) -> void:
+	var long := float(p.slots[i].get("long", 1.0))
 	p.slots[i] = w._new_item("torch_lit")
+	if long != 1.0:
+		p.slots[i]["long"] = long
+		p.slots[i].left *= long
 
 
 # --- time passing ---------------------------------------------------------------

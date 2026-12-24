@@ -6,6 +6,7 @@ extends RefCounted
 ## side is +1 or -1: for chips, the side of the trunk the first cut is on; for a fall, the way the tree goes.
 
 const T = preload("res://scripts/tune.gd")
+const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
 const Traps = preload("res://scripts/traps.gd")
 
@@ -24,10 +25,10 @@ static func most(p: Dictionary, axe: String, giant: bool) -> int:
 
 
 static func total(chip: Dictionary) -> int:
-	var n := 0
+	var n := 0.0
 	for nm in chip.by:
-		n += int(chip.by[nm])
-	return mini(n, full(chip.giant))
+		n += float(chip.by[nm])
+	return mini(int(n + 0.001), full(chip.giant))
 
 
 static func falling(w, key: Vector2i) -> bool:
@@ -62,7 +63,7 @@ static func strike(w, p: Dictionary, reached: bool) -> bool:
 	var axe: String = p.swing_item
 	var key: Vector2i = tree.key
 	var chip: Dictionary = w.S.chips.get(key, {})
-	var mine := int(chip.get("by", {}).get(p.name, 0))
+	var mine := float(chip.get("by", {}).get(p.name, 0.0))
 	var cap := most(p, axe, tree.giant)
 	if mine >= cap:
 		w._tell(p, "Needs a second axe")
@@ -82,7 +83,7 @@ static func strike(w, p: Dictionary, reached: bool) -> bool:
 		w.S.chips[key] = chip
 	if not p.name in chip.paid:
 		chip.paid.append(p.name)
-	chip.by[p.name] = mini(cap, mine + int(T.TOOLS[axe].cut))
+	chip.by[p.name] = minf(cap, mine + float(T.TOOLS[axe].cut) * Sk.cut_mult(w.level(p, "building")))
 	chip.axes[p.name] = axe
 	chip.left = T.CUT_HEAL_SECS
 	w._fx("chop", tree.pos)
@@ -103,6 +104,7 @@ static func _start(w, key: Vector2i, chip: Dictionary) -> void:
 		var p: Dictionary = w.S.players.get(nm, {})
 		if not p.is_empty():
 			_wear(w, p, chip.axes[nm], uses)
+			Sk.earn(w, p, "building", T.XP_FELL)
 	w._fx("fall", chip.pos)
 
 

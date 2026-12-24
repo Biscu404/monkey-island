@@ -1,5 +1,31 @@
 # Skills design
 
+Full plan: [eight skills plan](https://claude.ai/artifact/P9AjGcHkstoM58PokgFwzX). Part 1 of 5 is built: all eight skills, XP, stats, survivor level, sneak mode. Special abilities (parts 2 to 4) and the better skill window (part 5) are not.
+
+Skills: foraging, fishing, building, crafting, fighting, defence, sneaking, survival. 20 levels; L to L+1 costs 50 + 25L XP; every level gives 1/20 of the level 20 numbers. No limit on total levels yet. All numbers are in `scripts/tune.gd`, names and effects in `scripts/skills.gd`.
+
+| Skill | At level 20 |
+|---|---|
+| Foraging | picking 40% quicker, picked fruit fresh 60% longer, 20% luck (a bonus material, never food) |
+| Fishing | casts 40% quicker, catch chance +40 points, your fish fresh twice as long |
+| Building | felling 40% quicker, breaking others' builds 40% quicker, yours take 60% longer to break |
+| Crafting | tools 60% more uses, 30% chance a part is left over, torches burn 60% longer |
+| Fighting | see below |
+| Defence | shield +40 degrees, raised again 0.2 s sooner, turns 60% faster, blocks cost 30% less |
+| Sneaking | 50% to 70% of walking speed, seen from 40% closer, taking from a stash 40% quicker |
+| Survival | hunger and thirst 20% slower, healing 50% faster, fuel you add burns 50% longer |
+
+Fighting is one skill with two XP bars, melee and ranged (a proposal, not yet confirmed by Biscu); its level is the higher of the two, and both stop at level 10 for now. Each bar moves its own damage roll towards the top of that hit (never above it) and quickens its own recovery or wind-up; the Fighting level cuts stamina cost. Ranged stays at 0 until throwing exists.
+
+Survivor level: its own XP (all skill XP counts), N to N+1 costs 100 + 50N, up to 20. Each level pays 5 action points the first time a player reaches it; refills give 6 from level 10 and 7 from level 20. A new survivor keeps 25% of each bar and of the survivor XP.
+
+XP from another survivor (fighting, defence, stealing, reviving) is at most 100 per skill, per survivor, per real day.
+
+---
+
+# Older notes (history)
+
+
 > Replaced 2026-12-24 by the [eight skills plan](https://claude.ai/artifact/P9AjGcHkstoM58PokgFwzX) (planned, not built); kept as history. Status: DESIGNED; only Fishing levels 1-4 are built (skill tree UI on K, PR 4; fishing PR 5). Full 20 levels per skill are in `scripts/skills.gd`. Rule from Biscu: no new skill until the current one is proven; never show unbuilt skills in the UI. Screenshots: `docs/art/skill-tree-fishing.png`, `docs/art/skill-tree-sneaking.png`.
 
 Decisions after the first draft (2026-12-16):
