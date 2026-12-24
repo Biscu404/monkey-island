@@ -11,6 +11,8 @@ const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
 const SAVE_EVERY := 20.0            # real seconds
+const LAND_AHEAD := 700.0           # land this far around everyone is worked out in the background (5 s of walking)
+const LAND_CHECK := 0.5             # seconds between looks at who needs new land
 
 # --- Bots (scripts/bots/) -------------------------------------------------------
 # Computer-controlled survivors run by the server. Off by default: the F1 menu (host of the small test island)

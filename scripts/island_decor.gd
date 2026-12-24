@@ -39,6 +39,7 @@ var scenery                         # scenery.gd: ground patches, carpet, groups
 var grass                           # tall_grass.gd: patches to hide in
 var _tasks := {}                    # Vector2i -> task id: squares being worked out in the background
 var _done := {}                     # their results, until the game takes them
+var waited := 0                     # squares the game had to stand still for: each one is a visible hitch
 var _lock := Mutex.new()
 var _flint_lock := Mutex.new()
 var _trail_segs := {}               # Vector2i -> [[a, b]]
@@ -275,20 +276,32 @@ func _spread(rect: Rect2, rule: Dictionary, memo: Dictionary) -> Array:
 func cell(k: Vector2i) -> Dictionary:
 	if cells.has(k):
 		return cells[k]
-	if _tasks.has(k):
-		_take(k)
-	else:
+	if not _tasks.has(k):
+		waited += 1
 		cells[k] = _build(k)
+	else:
+		waited += int(not WorkerThreadPool.is_task_completed(_tasks[k]))
+		_take(k)
 	return cells[k]
 
 
 ## Work out the squares just beyond the screen on other threads, so walking never waits for them.
 func prefetch(view: Rect2) -> void:
+	collect()
+	ask(view.grow(CELL))
+
+
+## Take in the squares the other threads have finished.
+func collect() -> void:
 	for k in _tasks.keys():
 		if WorkerThreadPool.is_task_completed(_tasks[k]):
 			_take(k)
-	var c0 := _cell_of(view.position - Vector2(CELL, CELL))
-	var c1 := _cell_of(view.end + Vector2(CELL, CELL))
+
+
+## Have the squares `area` touches worked out on other threads, if they aren't yet.
+func ask(area: Rect2) -> void:
+	var c0 := _cell_of(area.position)
+	var c1 := _cell_of(area.end)
 	for y in range(c0.y, c1.y + 1):
 		for x in range(c0.x, c1.x + 1):
 			var k := Vector2i(x, y)

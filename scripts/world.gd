@@ -108,6 +108,7 @@ var fx_ready := false
 var shake := 0.0         # screen shake from nearby hits (presentation only)
 var floats := []        # [{text, pos, color, t0}] rising hit/miss/block words
 var snap_timer := 0.0
+var land_timer := 0.0      # until the next look at which land will be needed soon
 var save_timer := 0.0
 var spoil_timer := 0.0
 var bot_timer := 0.0
@@ -1196,6 +1197,7 @@ func _simulate(dt: float) -> void:
 	var gdt: float = 0.0 if S.get("paused", false) else dt * S.speed
 	S.time += gdt
 	sounds.tick(dt)
+	_look_ahead(dt)
 	_advance_points(gdt)   # refills follow the time speed, like everything else
 	if bots != null and gdt > 0.0:
 		bots.step(dt)
@@ -1232,6 +1234,26 @@ func _simulate(dt: float) -> void:
 	if save_timer > T.SAVE_EVERY:
 		save_timer = 0
 		_save()
+
+
+## The land people and animals are about to walk on is worked out on other threads (a square takes 34 ms on
+## average, 470 at worst): when it was done inside the step, everyone on the island froze for that long.
+func _look_ahead(dt: float) -> void:
+	land_timer -= dt
+	if land_timer > 0.0:
+		return
+	land_timer = T.LAND_CHECK
+	var decor = map.decor
+	decor.collect()
+	for at in map.spawns:   # somebody may arrive here...
+		decor.ask(Rect2(at, Vector2.ZERO).grow(T.LAND_AHEAD))
+	for p in S.players.values():   # ...or wake up where they fell asleep
+		decor.ask(Rect2(p.pos, Vector2.ZERO).grow(T.LAND_AHEAD))
+		if p.asleep:
+			continue
+		for home in S.homes.values():   # animals start to move at T.HOME_WAKE
+			if p.pos.distance_to(home.pos) < T.HOME_WAKE + T.LAND_AHEAD:
+				decor.ask(Rect2(home.pos, Vector2.ZERO).grow(T.CHICKEN_LEASH))
 
 
 func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
@@ -4459,6 +4481,10 @@ func _hidden_from_me(nm: String) -> bool:
 	if nm == my_name:
 		return false
 	var pos: Vector2 = disp.get(nm, S.players[nm].pos)
+	# Off my screen: nothing of them is drawn, and asking about the leaves over them would work out land far away
+	# in the middle of a frame.
+	if not _view_rect().grow(T.FIRE_LIGHT).has_point(pos):
+		return true
 	var mine: Vector2 = disp.get(my_name, Vector2.INF)
 	if map.decor.grass.hides(nm, pos, clock) and mine.distance_to(pos) > T.GRASS_SEE:
 		return true
