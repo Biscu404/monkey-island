@@ -153,10 +153,8 @@ func _marks() -> void:
 	check(n.edge_marks(size, ann.pos, 1.5, taken).is_empty(), "a spot on screen has no edge mark")
 	check(n.edge_marks(size, ann.pos + Vector2(2000, 0), 1.5, taken).size() == 1, "walk away and it moves to the edge")
 	for kind in T.NOISE:
-		var shape: Array = Sounds.SYMBOLS[T.NOISE[kind].shape]
-		if shape.size() != 16 or not shape.all(func(row): return row.length() == 16):
+		if Sounds.symbol(kind) == null or Sounds.symbol(kind).get_size() != Vector2(16, 16):
 			check(false, "symbol for %s is 16 x 16" % kind)
-		Sounds.symbol(kind)
 
 
 ## Under the trees, somebody you can't see is heard walking.

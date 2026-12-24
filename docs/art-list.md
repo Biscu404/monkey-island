@@ -250,3 +250,7 @@ One file each, waiting for real drawings; `tools/gen_animal_standins.py` wrote t
 ## Scenery pieces (sector 1)
 
 One PNG per piece in `art/plants`, `art/wood`, `art/rocks`, `art/debris`, `art/shore`, `art/ground` and `art/movers`; `tools/gen_scenery_art.py` wrote them (running it overwrites them). One art pixel is 2 world units. They are packed into one atlas when the game loads, so a replacement only needs the same file name. There are no `.aseprite` sources yet.
+
+## Sound symbols
+
+`art/ui/noise_<shape>.png`, 16x16, drawn twice as big: help, fall, plank, can, shell, axe, fight, talk, step. `tools/noise_symbols.lua` (Aseprite) draws them and **overwrites** them, so don't run it over art that was changed by hand. They must be told apart by shape, not only colour.
