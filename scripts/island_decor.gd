@@ -365,6 +365,8 @@ func _solid_rocks(d: Dictionary) -> Array:
 			continue
 		if d.solids.any(func(t): return foot.distance_squared_to(t[0]) < room * room):
 			continue
+		if trail_distance(foot - Vector2(0, ry)) < rx + 70.0 or near_crossing(foot - Vector2(0, ry), rx):
+			continue   # a path, bridge or ford stays open
 		out.append([foot - Vector2(0, ry), rx, ry])
 	return out
 
@@ -669,7 +671,7 @@ func _add_spot(d: Dictionary, rule: Dictionary, p: Vector2) -> void:
 			return
 	var h := Vector2i(p)
 	var item: String = rule.item
-	if item == "stone" and ground_at(p) == "sand" and _rand(h.x, h.y, 81) < T.FLINT_SHARE:
+	if item == "stone" and not rule.has("plain") and ground_at(p) == "sand" and _rand(h.x, h.y, 81) < T.FLINT_SHARE:
 		item = "flint"   # found among the beach stones
 	d.mats.append([p, item, _rand(h.x, h.y, 80)])
 

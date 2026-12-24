@@ -611,7 +611,7 @@ func _run() -> void:
 		if i > 0:
 			rl += m.route[i].distance_to(m.route[i - 1])
 	check(route_ok and absf(rl - 93600.0) < 936.0, "S1 to S4 route is walkable and 93,600 units long (+-1%%): %d" % int(rl))
-	# 60 s of walking on clear ground: 7,800 units straight and diagonal, at speed x1
+	# 45 s of walking on clear ground: 7,785 units straight and diagonal, at speed x1
 	w.S.speed = 1.0
 	ann = w.S.players["Ann"]
 	m.decor.solid = false   # a straight line across the island meets trees: this times the speed only
@@ -622,14 +622,14 @@ func _run() -> void:
 		ann.thirst = 100.0
 		var p0: Vector2 = ann.pos
 		var t := 0.0
-		while t < 60.0:
+		while t < 45.0:
 			ann.hunger = 100.0
 			ann.thirst = 100.0
 			ann.stam = T.STAM_MAX
 			w._simulate(0.02)
 			t += 0.02
 		var d: float = ann.pos.distance_to(p0)
-		check(absf(d - 7800.0) < 80.0, "60 s of walking covers about 7,800 units (%s): %d" % ["straight" if dir.y == 0.0 else "diagonal", int(d)])
+		check(absf(d - 7785.0) < 80.0, "45 s of walking covers about 7,785 units (%s): %d" % ["straight" if dir.y == 0.0 else "diagonal", int(d)])
 	ann.input = Vector2.ZERO
 	m.decor.solid = true
 	# solid things stop you

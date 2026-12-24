@@ -200,7 +200,7 @@ const MAT_EXTRA_RULES := [
 	{"item": "palm_leaf", "salt": 73, "at": "palm", "chance": 0.36, "ring": [30.0, 42.0]},
 	{"item": "vine", "salt": 74, "at": "tree", "ground": ["forest"], "chance": 0.36, "ring": [30.0, 40.0]},
 	# stones and vines all over, not only by the mountains and in the big forest
-	{"item": "stone", "salt": 75, "grid": 230.0, "ground": ["grass", "forest", "sand"], "chance": 0.22},
+	{"item": "stone", "salt": 75, "grid": 230.0, "ground": ["grass", "forest", "sand"], "chance": 0.22, "plain": true},   # plain: never flint
 	{"item": "vine", "salt": 76, "at": "tree", "ground": ["grass", "sand"], "chance": 0.75, "ring": [30.0, 40.0]},
 	{"item": "vine", "salt": 77, "at": "tree", "ground": ["forest"], "chance": 0.2, "ring": [30.0, 40.0]},
 	# clay at the banks of rivers and lakes
