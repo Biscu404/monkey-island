@@ -9,6 +9,7 @@ const T = preload("res://scripts/tune.gd")
 
 const DIRS := ["plants", "wood", "rocks", "debris", "shore", "ground", "movers"]
 const U := 2.0
+const FLYER_GRID := 170.0
 
 static var atlas: ImageTexture
 static var regions := {}            # piece name -> Rect2 in the atlas, in art pixels
@@ -21,6 +22,7 @@ var _areas: Array = []              # [[centre, radius, mix name]] world units
 
 # moving things, all local to this PC
 var _sway := {}                     # [square, first vertex] -> time it started
+var _homes := {}                    # flyer squares
 var _meshes := {}                   # square -> its mesh, made on first drawing (never in the square's own data)
 var _moved := {}                    # player name -> last position seen
 var prints: Array = []              # [pos, time]
@@ -394,33 +396,42 @@ func draw_clouds(ci: CanvasItem, view: Rect2, clock: float) -> void:
 				ci.draw_texture_rect_region(atlas, Rect2(at, size), shade, Color(0, 0, 0, T.CLOUD_DARK))
 
 
+## What lives over grid square (x, y): [kind, home]. Worked out once: asking the ground every frame is slow.
+func _flyer(x: int, y: int) -> Array:
+	var key := Vector2i(x, y)
+	if _homes.has(key):
+		return _homes[key]
+	var roll := _rand(x, y, 370)
+	var home := (Vector2(x, y) + Vector2(_rand(x, y, 371), _rand(x, y, 372))) * FLYER_GRID
+	var g: String = decor.ground_at(home)
+	var kind := ""
+	if g == "forest" and roll < 0.5:
+		kind = "leaf"
+	elif g == "grass" and roll < (0.2 if _mix_at(home) == G.MIXES.berry_meadow else 0.06):
+		kind = "butterfly"
+	elif g == "grass" and roll < 0.35 and _mix_at(home) == G.MIXES.lake_shore:
+		kind = "dragonfly"
+	_homes[key] = [kind, home]
+	return _homes[key]
+
+
 ## Falling leaves under trees, butterflies over meadows, dragonflies by the lake. Above everyone.
 func draw_flyers(ci: CanvasItem, view: Rect2, clock: float) -> void:
-	var grid := 170.0
 	var left := T.FLYERS_MOST
-	for y in range(floori(view.position.y / grid), ceili(view.end.y / grid)):
-		for x in range(floori(view.position.x / grid), ceili(view.end.x / grid)):
-			if left <= 0:
-				return
-			var roll := _rand(x, y, 370)
-			var home := (Vector2(x, y) + Vector2(_rand(x, y, 371), _rand(x, y, 372))) * grid
-			var g: String = decor.ground_at(home)
-			var t := clock + _rand(x, y, 373) * 40.0
-			var frame := 1 + (int(t * 6.0) & 1)
-			var piece := ""
-			var at := home
-			if g == "forest" and roll < 0.5:
-				var fall := fmod(t * 0.22, 1.0)
-				piece = "leaf_%d" % (1 + (int(t * 2.0) & 1))
-				at += Vector2(sin(t * 1.7) * 14.0, -90.0 + fall * 100.0)
-			elif g == "grass" and roll < (0.2 if _mix_at(home) == G.MIXES.berry_meadow else 0.06):
-				piece = "butterfly_%d" % frame
-				at += Vector2(sin(t * 0.7) * 50.0 + sin(t * 1.9) * 14.0, cos(t * 0.53) * 30.0 - 24.0)
-			elif g == "grass" and roll < 0.35 and _mix_at(home) == G.MIXES.lake_shore:
-				piece = "dragonfly_%d" % frame
-				at += Vector2(sin(t * 1.1) * 60.0, sin(t * 2.3) * 12.0 - 20.0)
-			if piece == "":
+	for y in range(floori(view.position.y / FLYER_GRID), ceili(view.end.y / FLYER_GRID)):
+		for x in range(floori(view.position.x / FLYER_GRID), ceili(view.end.x / FLYER_GRID)):
+			var e := _flyer(x, y)
+			if e[0] == "" or left <= 0:
 				continue
+			var t := clock + _rand(x, y, 373) * 40.0
+			var piece: String = e[0] + "_%d" % (1 + (int(t * (2.0 if e[0] == "leaf" else 6.0)) & 1))
+			var at: Vector2 = e[1]
+			if e[0] == "leaf":
+				at += Vector2(sin(t * 1.7) * 14.0, -90.0 + fmod(t * 0.22, 1.0) * 100.0)
+			elif e[0] == "butterfly":
+				at += Vector2(sin(t * 0.7) * 50.0 + sin(t * 1.9) * 14.0, cos(t * 0.53) * 30.0 - 24.0)
+			else:
+				at += Vector2(sin(t * 1.1) * 60.0, sin(t * 2.3) * 12.0 - 20.0)
 			var r: Rect2 = regions[piece]
 			ci.draw_texture_rect_region(atlas, Rect2((at - r.size).round(), r.size * U), r)
 			left -= 1
