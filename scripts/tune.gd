@@ -448,6 +448,11 @@ const BUILD_REACH := 135.0          # how far from your feet an outline can be p
 const BUILD_COUNT_RANGE := 110.0    # this close to an outline shows what it still needs
 const PROMPT_HELD_SECS := 7.0       # what you can do with the thing in your hand stays this long
 const MESSAGE_SECS := Vector2(5.0, 9.0)   # a short and a long message stay this long
+const MESSAGES_MAX := 3             # this many on screen at once
+const UI_SCALE := 0.92              # the size of the wooden HUD, slots, signs and messages (1.0 = as first drawn)
+const WARN_LOW := 25.0              # food or water under this: the row turns red-brown and says so once
+const WARN_BAD := 10.0              # under this: the row blinks and says so once more
+const WARN_AGAIN := 35.0            # back above this, the two messages may come again
 const DRAG_MOVE := 10.0             # the mouse moving this far from a slot makes it a drag, not a click
 const FIGHT_LINE_SECS := 4.0        # "Fighting with" stays this long after the last strike, block or hit
 const WALL_SIZE := 32.0             # walls snap to squares this big, so a line has no gaps

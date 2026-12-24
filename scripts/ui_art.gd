@@ -5,6 +5,7 @@ extends RefCounted
 const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
 const Craft = preload("res://scripts/craft.gd")
+const Pix = preload("res://scripts/pix.gd")
 
 const DISC := preload("res://art/ui/wheel_disc.png")
 const HUB := preload("res://art/ui/wheel_hub.png")
@@ -22,6 +23,8 @@ const TOP := preload("res://art/ui/tabletop.png")
 const SLOT := preload("res://art/ui/slot.png")
 const SLOT_ON := preload("res://art/ui/slot_on.png")
 const TRAY := preload("res://art/ui/slot_tray.png")
+const NUM := preload("res://art/ui/num_tab.png")
+const NUM_ON := preload("res://art/ui/num_tab_on.png")
 
 const INK := Color("3b2f2f")
 const INK_SOFT := Color("7a6450")
@@ -81,8 +84,13 @@ static func tray(ci: CanvasItem, slots: Array) -> void:
 		ci.draw_style_box(_box(TRAY, 16), slots[0].merge(slots[-1]).grow(10.0))
 
 
-## One slot with its number, the selected one bigger and gold. `glow` 0..1 grows it.
-static func slot(ci: CanvasItem, r: Rect2, number: int, selected: bool, glow := 0.0) -> void:
+## One slot, the selected one bigger and gold, its number on a tab above it. `glow` 0..1 grows it; `size` is
+## the HUD's scale.
+static func slot(ci: CanvasItem, r: Rect2, number: int, selected: bool, glow := 0.0, size := 1.0) -> void:
 	var box := r.grow(5.0 * glow)
 	ci.draw_texture_rect(SLOT_ON if selected else SLOT, box, false)
-	ci.draw_string(ThemeDB.fallback_font, box.position + Vector2(9, 18), str(number % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK)
+	var tab := Rect2(Vector2(box.get_center().x - 13.0 * size, box.position.y - 19.0 * size).round(), Vector2(26, 24) * size)
+	ci.draw_texture_rect(NUM_ON if selected else NUM, tab, false)
+	ci.draw_set_transform(tab.position, 0.0, Vector2.ONE * size)
+	Pix.centred(ci, Vector2(13, 11), str(number % 10), INK if selected else LIGHT, not selected)
+	ci.draw_set_transform(Vector2.ZERO)

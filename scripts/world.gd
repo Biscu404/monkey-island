@@ -19,6 +19,8 @@ const Craft = preload("res://scripts/craft.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const TableMenu = preload("res://scripts/table_menu.gd")
 const Ui = preload("res://scripts/ui_art.gd")
+const Hud = preload("res://scripts/hud.gd")
+const Pix = preload("res://scripts/pix.gd")
 const Fire = preload("res://scripts/fire.gd")
 const TallGrass = preload("res://scripts/tall_grass.gd")
 const Drawing = preload("res://scripts/drawing.gd")
@@ -82,6 +84,10 @@ var bubbles := {}       # name -> {text, until}
 var sounds: Node         # who hears what, and the marks on screen (noise.gd)
 var near_fx: Array = []  # client: markers sent only to me, waiting to be shown
 var toasts := []        # [{text, until}]
+var warned := {}        # client: how far each low bar has warned (Hud.warning)
+var sign_at := {}       # client: {key, side, me} of the prompt sign, so it stays put
+var blink: Control      # the slow blink over a bar that is nearly empty
+var low_bars: Array = []   # the rows of the needs board under T.WARN_BAD
 var map                 # the island: where you can walk, what places are called, how they are drawn (scripts/island_map.gd)
 var clock := 0.0
 var pointed := {}       # client: the item under the mouse (see _pointed), {} = none
@@ -261,14 +267,24 @@ func _ready() -> void:
 	hud = Control.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var sharp := ShaderMaterial.new()
+	sharp.shader = preload("res://scripts/hud_sharp.gdshader")
+	hud.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	hud.material = sharp
 	hud.draw.connect(_draw_hud)
 	panels = Control.new()
 	panels.set_anchors_preset(Control.PRESET_FULL_RECT)
 	panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panels.show_behind_parent = true
 	panels.draw.connect(_draw_panels)
+	panels.use_parent_material = true
 	hud.add_child(panels)
+	blink = Control.new()
+	blink.set_anchors_preset(Control.PRESET_FULL_RECT)
+	blink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	blink.visible = false
+	blink.draw.connect(_draw_blink)
+	panels.add_child(blink)
 	layer.add_child(hud)
 	chat = LineEdit.new()
 	chat.placeholder_text = "Say something... (Enter to send, Esc to cancel)"
@@ -279,6 +295,15 @@ func _ready() -> void:
 	chat.offset_right = 436
 	chat.offset_top = -52
 	chat.offset_bottom = -18
+	var wooden := StyleBoxTexture.new()
+	wooden.texture = Ui.TRAY
+	wooden.set_texture_margin_all(16)
+	wooden.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	wooden.set_content_margin_all(10)
+	for look in ["normal", "focus"]:
+		chat.add_theme_stylebox_override(look, wooden)
+	chat.add_theme_color_override("font_color", Ui.LIGHT)
+	chat.add_theme_color_override("font_placeholder_color", Ui.LIGHT_SOFT)
 	chat.hide()
 	chat.text_submitted.connect(_on_chat_submitted)
 	layer.add_child(chat)
@@ -3284,8 +3309,9 @@ func _on_chat(peer: int, msg: String) -> void:
 # =====================================================================
 
 func _toast(msg: String) -> void:
+	toasts = toasts.filter(func(x): return x.text != msg)   # said again: once, with its time renewed
 	toasts.append({"text": msg, "until": clock + clampf(2.5 + msg.length() * 0.09, T.MESSAGE_SECS.x, T.MESSAGE_SECS.y)})
-	if toasts.size() > 4:
+	if toasts.size() > T.MESSAGES_MAX:
 		toasts.pop_front()
 
 
@@ -3714,7 +3740,8 @@ func srv_table(arg: Dictionary) -> void:
 
 ## Where item slot `i` of `count` is on screen.
 func slot_rect(i: int, count: int, size: Vector2) -> Rect2:
-	return Rect2(Vector2(size.x / 2.0 - (80 * count - 12) / 2.0 + i * 80, size.y - 106), Vector2(68, 68))
+	var k := T.UI_SCALE
+	return Rect2(Vector2(size.x / 2.0 + (i * 80 - (80 * count - 12) / 2.0) * k, size.y - 106.0 * k), Vector2(68, 68) * k)
 
 
 func slot_at(at: Vector2, count: int, size: Vector2) -> int:
@@ -3855,6 +3882,7 @@ func _process(dt: float) -> void:
 	_redraw_roof()
 	flyer_node.queue_redraw()
 	hidden_node.queue_redraw()
+	_warn_tick()
 	hud.queue_redraw()
 	var shown := _panels_key()
 	if shown != panels_key:
@@ -4549,16 +4577,7 @@ func _draw_overlay() -> void:
 		var under := blueprint_at(get_local_mouse_position())
 		if not under.is_empty():
 			ci.draw_arc(under.pos, 30.0, 0.0, TAU, 32, Color(1.0, 0.85, 0.4, 0.9), 2.0)
-	# what you'd interact with
 	var me: Dictionary = S.players.get(my_name, {})
-	if not me.is_empty() and me.act == "":
-		var t := _seen_target(me, pointed)
-		if not t.is_empty():
-			var at := _target_pos(t) + Vector2(0, -8 + sin(clock * 5.0) * 3.0)
-			# drawn around the origin: far from (0, 0) the triangulator loses precision and rejects a 12-unit triangle
-			ci.draw_set_transform(at)
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-6, -10), Vector2(6, -10), Vector2.ZERO]), Color(1, 1, 1, 0.9))
-			ci.draw_set_transform(Vector2.ZERO)
 	if pointed.get("kind", "") in ["ground", "spot"] and not me.is_empty():   # a ring round the item under the mouse
 		var under := _pointed(me.pos, pointed)
 		if not under.is_empty():
@@ -4611,7 +4630,7 @@ func _draw_overlay() -> void:
 ## Text on its own dark backing, so it stays readable over anything behind it. `at` is the text's baseline.
 func _pill(ci: CanvasItem, at: Vector2, s: String, size: int, col: Color) -> void:
 	var half := Art.text_width(s, size) / 2.0 + 7.0
-	Art.round_rect(ci, Rect2(at + Vector2(-half, -size - 1.0), Vector2(half * 2.0, size + 6.0)), Color(0.1, 0.15, 0.2, 0.85), 7)
+	Art.round_rect(ci, Rect2(at + Vector2(-half, -size - 1.0), Vector2(half * 2.0, size + 6.0)), Color("4f3624"), 4, Color("241811"), 1)
 	Art.text(ci, at, s, size, col, Color(0, 0, 0, 0))
 
 
@@ -4648,89 +4667,115 @@ func _target_pos(t: Dictionary) -> Vector2:
 	return Vector2.ZERO
 
 
-## The prompt's card: {title, rows: [[key, what it does]], notes: [line]}, {} for none. The nearest thing you can
-## use comes first; with nothing in reach, the thing in your hand, for a while after you pick it up or select it.
+## What to say beside the thing you can use and beside your hand:
+## {sign: {title, note, items, spaces, acts, thing} or {}, held: {name, acts} or {}}, both {} for none.
+## Each action is [key, label]; "LMB" and "RMB" are drawn as a mouse.
 func prompt(me: Dictionary) -> Dictionary:
+	var out := {"sign": {}, "held": {}}
 	if me.act != "" or me.down or Traps.tied(me):
-		return {}
-	var card := {"title": "", "rows": [], "notes": []}
+		return out
 	var held := _held_type(me)
 	var h := _target_hint(me)
+	var t := _my_target(me)
+	if t.is_empty():   # a wall or blueprint of your own that X is about
+		var b := break_target(me)
+		if not b.is_empty():
+			t = {"kind": "broken", "id": b.id, "pos": b.pos}
 	if h != "":
-		var t := _my_target(me)
-		card.title = _target_name(t if not t.is_empty() else break_target(me))
-	else:
-		h = _hint(me)
-		if held == "" or clock >= held_until and h == "":
-			return {}
-		card.title = T.ITEMS[held].label + (" (going off)" if _going_off(me.slots[_sel(me)]) else "")
-		if _use_hint(me) != "":
-			card.rows.append([str(_sel(me) + 1), "Drink" if _is_drink(me.slots[_sel(me)]) else "Eat"])
-		card.notes.append(T.ITEM_USE[held])
-	for piece in h.split(" · ", false):
-		var at := piece.find(": ")
-		if at > 0 and at <= 5:
-			var what := piece.substr(at + 2)
-			card.rows.append([piece.left(at), what.left(1).to_upper() + what.substr(1)])
+		var sign := {"title": "", "note": "", "items": [], "spaces": 0, "acts": [], "thing": t}
+		if t.get("kind", "") == "stash" and h.begins_with("E: take"):
+			var st := _find_by_id(S.stashes, t.id)
+			sign.title = "%s %d of %d" % ["Your stash" if st.owner == my_name else "%s's stash" % st.owner, st.items.size(), stash_slots(st)]
+			sign.items = st.items.map(func(it): return it.type)
+			sign.spaces = maxi(stash_slots(st), st.items.size())
+			sign.acts = [["E", "Take"], ["R", "Store"]]
 		else:
-			card.notes.append(piece)
-	if held != "" and _my_target(me).is_empty():
-		card.rows.append(["Q", "Drop"])
-	return card
+			for piece in h.split(" · ", false):
+				var at := piece.find(": ")
+				if at > 0 and at <= 5:
+					sign.acts.append([piece.left(at), _sentence(piece.substr(at + 2))])
+				elif piece.begins_with("Swing to "):
+					sign.acts.append(["LMB", _sentence(piece.substr(9))])
+				else:
+					sign.note = piece
+		out.sign = sign
+	var give := give_target(me)
+	if held == "" or clock >= held_until and (give.is_empty() or h != ""):
+		return out
+	var acts: Array = []
+	if _use_hint(me) != "":
+		acts.append([str(_sel(me) + 1), "Drink" if _is_drink(me.slots[_sel(me)]) else "Eat"])
+	if h == "" and not give.is_empty():
+		acts.append(["G", "Give to %s" % give.name])
+	acts.append(["Q", "Drop"])
+	out.held = {"name": T.ITEMS[held].label + (" (going off)" if _going_off(me.slots[_sel(me)]) else ""), "acts": acts}
+	return out
 
 
-## What the thing E or X is about is called.
-func _target_name(t: Dictionary) -> String:
+func _sentence(s: String) -> String:
+	return s.left(1).to_upper() + s.substr(1)
+
+
+## A big word across the upper middle, in the pixel letters at double size.
+func _headline(size: Vector2, s: String, col: Color) -> void:
+	hud.draw_set_transform(Vector2(size.x / 2.0, size.y * 0.3 - 16.0), 0.0, Vector2.ONE * 2.0)
+	Pix.centred(hud, Vector2.ZERO, s, col)
+	hud.draw_set_transform(Vector2.ZERO)
+
+
+## Your hand's name and actions, right of the slot tray, or above it where there is no room. -> its top
+func _draw_held(held: Dictionary, base: Vector2, last: Rect2, size: Vector2) -> float:
+	var k := T.UI_SCALE
+	var acts := Hud.acts_size(held.acts)
+	var block := Vector2(maxf(Pix.width(held.name), acts.x), 26.0 + acts.y) * k
+	var at := Vector2(last.end.x + 26.0 * k, size.y - block.y - 38.0 * k)
+	var above := at.x + block.x > size.x - 8.0
+	if above:
+		at = Vector2(size.x / 2.0 - block.x / 2.0, base.y - block.y - 34.0 * k)
+	at = at.round()
+	Hud.begin(hud, at)
+	Pix.draw(hud, Vector2.ZERO, held.name, Ui.GOLD)
+	Hud.draw_acts(hud, Vector2(0, 28), held.acts)
+	Hud.end(hud)
+	return at.y - 6.0 if above else size.y
+
+
+## How far under its arrow point (_target_pos) each thing's middle is.
+const THING_DROP := {"downed": 42.0, "stash": 32.0, "build": 28.0, "table": 28.0, "alarm": 20.0, "spot": 16.0, "ground": 0.0,
+	"crab": 22.0, "tree": 62.0, "rock": 22.0, "grass": 34.0, "palm": 62.0, "water": 26.0, "berries": 24.0, "bag": 26.0,
+	"wreck": 24.0, "fish": 22.0}
+
+
+## Where a thing is on screen, roughly: the box the sign must not cover.
+func _thing_box(t: Dictionary) -> Rect2:
+	var world_at: Vector2 = t.pos if t.kind == "broken" else _target_pos(t) + Vector2(0, THING_DROP.get(t.kind, 20.0))
+	var to_screen := get_viewport().get_canvas_transform()
+	return Rect2(to_screen * (world_at - Vector2(16, 18)), Vector2(32, 34) * cam.zoom.x)
+
+
+## The sign beside the thing. -> the item of a stash under the mouse, "" for none
+func _draw_prompt_sign(me: Dictionary, sign: Dictionary, looked: Dictionary, size: Vector2, mouse: Vector2) -> String:
+	var t: Dictionary = sign.thing
 	if t.is_empty():
 		return ""
-	if not t.has("kind") or not t.kind is String:
-		return ""
-	match t.kind:
-		"spot": return T.ITEMS[t.item].label
-		"ground": return T.ITEMS[_find_by_id(S.ground, t.id).item.type].label
-		"tree": return "Small tree"
-		"build": return Craft.def(_find_by_id(S.builds, t.id).kind).label
-		"table": return T.BUILDS.crafting_table.label
-		"downed": return t.name
-		"alarm": return "Rattle alarm"
-		"palm": return "Coconut palm"
-		"berries": return "Berry bush"
-		"wreck": return "Plane wreck"
-		"bag": return "Bag"
-		"water": return "Water"
-		"stash": return "Stash"
-		"grass": return "Tall grass"
-		"rock": return "Flat rock"
-		"fish": return "Fishing spot"
-	return Craft.def(t.kind).label if T.BUILDS.has(t.kind) else ""
-
-
-## The prompt card, standing with its foot at `foot`. Returns where its top is.
-func _draw_prompt(card: Dictionary, foot: Vector2) -> float:
-	const KEY := 26.0
-	var w := Art.text_width(card.title, 17)
-	for row in card.rows:
-		w = maxf(w, maxf(KEY, Art.text_width(row[0], 14) + 14.0) + 10.0 + Art.text_width(row[1], 15))
-	for note in card.notes:
-		w = maxf(w, Art.text_width(note, 13))
-	var high: float = 16.0 + (24.0 if card.title != "" else 0.0) + card.rows.size() * 27.0 + card.notes.size() * 19.0
-	var r := Rect2((foot - Vector2((w + 36.0) / 2.0, high)).round(), Vector2(w + 36.0, high))
-	Ui.paper(hud, r)
-	var y := r.position.y + 8.0
-	var x := r.position.x + 18.0
-	if card.title != "":
-		Art.text(hud, Vector2(r.get_center().x, y + 18), card.title, 17, Ui.INK, Color(0, 0, 0, 0))
-		y += 24.0
-	for note in card.notes:
-		Art.text(hud, Vector2(r.get_center().x, y + 14), note, 13, Ui.INK_SOFT, Color(0, 0, 0, 0))
-		y += 19.0
-	for row in card.rows:
-		var cap := Rect2(x, y + 2, maxf(KEY, Art.text_width(row[0], 14) + 14.0), 22)
-		Art.round_rect(hud, cap, Ui.INK, 5)
-		Art.text(hud, cap.get_center() + Vector2(0, 5), row[0], 14, Ui.LIGHT, Color(0, 0, 0, 0))
-		hud.draw_string(ThemeDB.fallback_font, Vector2(cap.end.x + 10, y + 18), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Ui.INK)
-		y += 27.0
-	return r.position.y
+	if not looked.is_empty():   # the big view shows the contents already
+		sign.spaces = 0
+	var k := T.UI_SCALE
+	var to_screen := get_viewport().get_canvas_transform()
+	var mine: Vector2 = disp.get(my_name, me.pos)
+	var body := Rect2(to_screen * (mine + Vector2(-16, -52)), Vector2(32, 60) * cam.zoom.x)
+	var taken := _hud_boxes(size)
+	if not looked.is_empty():
+		taken.append(stash_view(looked, size).rect)
+	var key := "%s %s" % [t.get("kind", ""), t.get("id", t.get("name", ""))]
+	var keep: String = sign_at.side if sign_at.get("key", "") == key and sign_at.me.distance_to(mine) < 8.0 else ""
+	var spot := Hud.place_sign(Hud.sign_size(sign) * k, _thing_box(t), body, size, taken, keep)
+	sign_at = {"key": key, "side": spot.side, "me": mine if keep == "" else sign_at.me}
+	Hud.draw_sign(hud, spot.at, sign, spot.side)
+	for i in mini(sign.items.size(), sign.spaces):
+		if mouse.distance_to(spot.at + Hud.sign_item_at(sign, i) * k) < 15.0 * k:
+			return sign.items[i]
+	return ""
 
 
 ## The one prompt on screen: the nearest thing you can use, in one short line. "" = nothing to say.
@@ -4953,18 +4998,18 @@ func _draw_hud_now() -> void:
 
 	if me.down:
 		var left := maxi(0, int(ceil(bleed_time(me) - me.down_t)))
-		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3), "STARVING" if starving(me) else "YOU'RE DOWN", 34, Color("e8943a") if starving(me) else Color("ff5d73"), Color(0, 0, 0, 0.6))
+		_headline(size, "STARVING" if starving(me) else "YOU'RE DOWN", Color("f0a85a") if starving(me) else Color("ff8a80"))
 		var line := ("%d s left" if starving(me) else "Bleeding out in %d s") % left + " · C: call for help"
 		if starving(me):
 			for i in me.slots.size():
 				if _usable(me.slots[i]):   # one press if it is already the selected slot
 					line += " · %d%s: %s" % [i + 1, "" if _sel(me) == i else " twice", "drink" if _is_drink(me.slots[i]) else "eat"]
 					break
-		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3 + 30), line, 16, Color.WHITE, Color(0, 0, 0, 0.6))
+		Hud.message(hud, size, size.y * 0.3 + 30, line)
 
 	if Traps.tied(me):
-		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3), "TIED UP", 34, Color("ffd884"), Color(0, 0, 0, 0.6))
-		Art.text(hud, Vector2(size.x / 2.0, size.y * 0.3 + 30), "Free in %d s, or when someone cuts you loose. Enter still talks." % maxi(0, int(ceil(float(me.tied)))), 16, Color.WHITE, Color(0, 0, 0, 0.6))
+		_headline(size, "TIED UP", Ui.GOLD)
+		Hud.message(hud, size, size.y * 0.3 + 30, "Free in %d s, or when someone cuts you loose. Enter still talks." % maxi(0, int(ceil(float(me.tied)))))
 
 	var card: Array = []   # the lines about the item under the mouse (item_card)
 	var mouse := hud.get_local_mouse_position()
@@ -4982,53 +5027,42 @@ func _draw_hud_now() -> void:
 	for i in (0 if table_id != 0 else count):
 		var k := _slot_glow(i)
 		var r := slot_rect(i, count, size).grow(SLOT_GROW * k)
-		Ui.slot(hud, slot_rect(i, count, size), i + 1, i == _sel(me), k)
+		Ui.slot(hud, slot_rect(i, count, size), i + 1, i == _sel(me), k, T.UI_SCALE)
 		var c := r.get_center()
 		var it = me.slots[i]
 		if it != null and drag_slot != i:
 			if r.has_point(mouse) and drag_slot < 0:
 				card = item_card(it.type, it)
-			Art.item(hud, c + Vector2(0, -2), it.type, lerpf(2.6, 2.9, k))
+			Art.item(hud, c + Vector2(0, -1), it.type, lerpf(2.6, 2.9, k) * T.UI_SCALE)
 			_wear_bar(it, r)
 			if _going_off(it):   # a small mark, so the warning stays without words
 				hud.draw_circle(r.position + Vector2(r.size.x - 11, 11), 5.0, Color("8a7a2a"))
 	if T.TEST_BUILD and not hide_boxes:
 		_draw_test_hud(me, size)
-	if fight_until > clock:
-		var wp := _weapon(me)
-		_pill(hud, Vector2(mid, base.y - 22), "Fighting with: %s (reach %d, wind-up %.2f s, hit %s)" % [wp.label, int(wp.reach), wp.wind, damage_text(wp)], 11, Color.WHITE)
-
 	_draw_debug_hud(me)
 
-	# the prompt (the wheel and the table menu have the screen to themselves), and messages above it
-	var top := base.y - 16.0
+	# the prompt: a sign at the thing, your hand's actions by the slots (the wheel and table have the screen)
+	var last := slot_rect(count - 1, count, size)
+	var top := base.y - 30.0 * T.UI_SCALE   # messages stand on this, clear of the number tabs
+	var looked := _find_by_id(S.stashes, looked_id)
 	if drawing.is_open() or wheel_open or table_id != 0:
-		pass
+		sign_at = {}
 	elif build_mode != "":
 		var cost := Craft.points(self, build_mode)
-		var rows := [["Click", "Place it" + ("" if cost == 0 else " (%d point%s)" % [cost, "" if cost == 1 else "s"])], ["Right click", "Cancel"]]
-		top = _draw_prompt({"title": "%s blueprint" % Craft.label(build_mode), "rows": rows, "notes": []}, Vector2(size.x / 2.0, top))
-	elif fight_until <= clock:
+		var rows := [["LMB", "Place it" + ("" if cost == 0 else " (%d point%s)" % [cost, "" if cost == 1 else "s"])], ["RMB", "Cancel"]]
+		top = minf(top, _draw_held({"name": "%s blueprint" % Craft.label(build_mode), "acts": rows}, base, last, size))
+	else:
 		var what := prompt(me)
-		if not what.is_empty():
-			top = _draw_prompt(what, Vector2(size.x / 2.0, top))
-
-	# stash contents when standing next to one: small at the bottom, or big beside it under the mouse
-	var t := _seen_target(me, {})
-	var looked := _find_by_id(S.stashes, looked_id)
-	if looked.is_empty() and t.get("kind", "") == "stash" and build_mode == "" and not wheel_open and table_id == 0:
-		var st := _find_by_id(S.stashes, t.id)
-		var shown := maxi(stash_slots(st), st.items.size())
-		var w := 30.0 * shown + 16
-		var r := Rect2(Vector2(size.x / 2.0 - w / 2, size.y - 212), Vector2(w, 44))
-		Art.round_rect(hud, r, Color(0.35, 0.22, 0.1, 0.8), 8)
-		for i in shown:
-			var c := r.position + Vector2(23 + i * 30, 22)
-			hud.draw_circle(c, 12, Color(1, 1, 1, 0.12))
-			if i < st.items.size():
-				Art.item(hud, c, st.items[i].type, 1.3)
-				if c.distance_to(mouse) < 14.0:
-					card = item_card(st.items[i].type, st.items[i])
+		if not what.held.is_empty() and fight_until <= clock:
+			top = minf(top, _draw_held(what.held, base, last, size))
+		var sign: Dictionary = what.sign
+		# in a fight only a downed survivor gets a sign
+		if not sign.is_empty() and (fight_until <= clock or sign.thing.get("kind", "") == "downed"):
+			var under := _draw_prompt_sign(me, sign, looked, size, mouse)
+			if under != "":
+				card = item_card(under)
+		else:
+			sign_at = {}
 
 	if not looked.is_empty():
 		_draw_stash_view(looked, size)
@@ -5043,16 +5077,27 @@ func _draw_hud_now() -> void:
 		hud.draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.1, 0.3))
 		Wheel.draw(self, hud, me, size, wheel_group, mouse)
 		card = []
-	# toasts: over the menus, and above the messages nothing is written across a stash's items
+	# messages: over the menus, and above the messages nothing is written across a stash's items
 	if looked.is_empty():
 		var above := not table.is_empty() or wheel_open or drawing.is_open()
-		var y := 40.0 if above else top - 14.0
-		for i in toasts.size():   # newest nearest the prompt
-			var tt: Dictionary = toasts[i] if above else toasts[toasts.size() - 1 - i]
-			_pill(hud, Vector2(size.x / 2.0, y), tt.text, 16, Color.WHITE)
-			y += 28.0 if above else -28.0
+		var shown: Array = toasts.map(func(x): return x.text)
+		if fight_until > clock:   # your weapon stands first, nearest the slots
+			var wp := _weapon(me)
+			shown.append("Fighting with: %s (reach %d, wind-up %.2f s, hit %s)" % [wp.label, int(wp.reach), wp.wind, damage_text(wp)])
+		if above:
+			var y := 16.0
+			for msg in shown:
+				Hud.message(hud, size, y, msg)
+				y += Hud.message_high(msg, size) + 4.0
+		else:
+			var y := top - 4.0
+			for i in shown.size():   # newest nearest the slots
+				var msg: String = shown[shown.size() - 1 - i]
+				y -= Hud.message_high(msg, size)
+				Hud.message(hud, size, y, msg)
+				y -= 4.0
 	if drag_slot >= 0 and drag_slot < count and me.slots[drag_slot] != null:
-		Art.item(hud, mouse, me.slots[drag_slot].type, 2.9)
+		Art.item(hud, mouse, me.slots[drag_slot].type, 2.9 * T.UI_SCALE)
 		card = []
 	_draw_card(card, mouse, size)
 
@@ -5091,8 +5136,8 @@ func _draw_hud_now() -> void:
 			lines.insert(2, "Fishing, chopping and building cost points. Fighting is free.")
 			if can_zoom():
 				lines.append("P  +%d points     O  points to 0   (testing, admins)" % T.AP_TEST_GRANT)
-		var r := Rect2(14, 214 if S.ap_on else 144, 430, 22 + lines.size() * 19)
-		Art.round_rect(hud, r, Color(0.1, 0.15, 0.2, 0.55), 10)
+		var r := Rect2(14, (196 if S.ap_on else 132) * T.UI_SCALE, 440, 22 + lines.size() * 19)
+		Hud.wood(hud, r)
 		for i in lines.size():
 			hud.draw_string(ThemeDB.fallback_font, r.position + Vector2(14, 24 + i * 19), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 	_draw_smoke(size)   # late, so no panel hides it
@@ -5102,15 +5147,16 @@ func _draw_hud_now() -> void:
 ## The parts of the screen an edge mark stays out of: the bars, the clock, the area name and the item slots.
 func _hud_boxes(size: Vector2) -> Array:
 	var out: Array = []
+	var k := T.UI_SCALE
 	if not hide_boxes:
-		var bars := (222.0 if S.ap_on else 150.0) + (56.0 if admin_on() else 0.0)
-		out = [Rect2(0, 0, 280, bars), Rect2(size.x - 250, 0, 250, 116)]
+		var bars := (Hud.POINTS.end.y if S.ap_on else Hud.NEEDS.end.y) * k + 8.0 + (56.0 if admin_on() else 0.0)
+		out = [Rect2(0, 0, Hud.NEEDS.end.x * k + 8.0, bars), Rect2(size.x - 196.0 * k, 0, 196.0 * k, 116)]
 		if T.TEST_BUILD:
 			out.append(Rect2(size.x / 2.0 - 195, 0, 390, 60))
 	elif admin_on():
 		out = [Rect2(0, 0, 140, _debug_y() + 56.0)]   # the ADMIN and "Debug on" signs
 	var count := Debug.slot_count(S.players.get(my_name, {}))
-	out.append(slot_rect(0, count, size).merge(slot_rect(count - 1, count, size)).grow(16.0))
+	out.append(slot_rect(0, count, size).merge(slot_rect(count - 1, count, size)).grow(20.0))
 	return out
 
 
@@ -5129,27 +5175,58 @@ func _draw_panels() -> void:
 	if zoom_now < ZOOM_SIMPLE or hide_boxes:
 		return
 
-	# needs
-	Art.round_rect(panels, Rect2(14, 14, 250, 118), Color(0.1, 0.15, 0.2, 0.55), 10)
-	_bar(panels, Vector2(30, 34), me.hunger, Color("f0a23b"), "food")
-	_bar(panels, Vector2(30, 60), me.thirst, Color("4fb3ff"), "water")
-	_bar(panels, Vector2(30, 86), me.hp, Color("ff5d73"), "heart")
-	_bar(panels, Vector2(30, 112), me.stam, Color("9be38c"), "stam")
-	# stamina cap shrinks when hungry or thirsty (a tick shows where it ends)
-	var cap_x := 30.0 + 18.0 + 190.0 * _stam_cap(me) / T.STAM_MAX
-	panels.draw_line(Vector2(cap_x, 104), Vector2(cap_x, 120), Color(1, 1, 1, 0.8), 2.0)
-	# clock & speed
+	Hud.needs(panels, {"food": me.hunger, "water": me.thirst, "heart": me.hp}, me.stam, _stam_cap(me), T.STAM_MAX,
+			_low_rows(me, T.WARN_LOW), _numbered())
 	var hours: float = fmod(S.time, T.DAY) / 3600.0
-	var clock_s := "Day %d   %02d:%02d" % [int(S.time / T.DAY) + 1, int(hours), int(fmod(hours * 60.0, 60.0))]
-	var tip := clock < 20.0   # for the first moments only: where the keys went
-	Art.round_rect(panels, Rect2(size.x - 244, 14, 230, 58 + (22 if show_ip else 0) + (20 if tip else 0)), Color(0.1, 0.15, 0.2, 0.55), 10)
-	if tip:
-		Art.text(panels, Vector2(size.x - 129, 82 + (22 if show_ip else 0)), "Hold H to see the keys", 12, Color.WHITE)
-	Art.text(panels, Vector2(size.x - 129, 38), clock_s, 18, Color.WHITE)
-	var speed_s := "Time paused" if S.get("paused", false) else "Time speed x%s" % DebugMenu.speed_text(S.speed)
-	Art.text(panels, Vector2(size.x - 129, 60), speed_s + ("  (T)" if admin_on() else ""), 13, Color("ffe7a3"))
+	var extra: Array = []
+	if S.get("paused", false):
+		extra.append("Time paused")
+	elif admin_on():
+		extra.append("Time speed x%s  (T)" % DebugMenu.speed_text(S.speed))
 	if show_ip:
-		Art.text(panels, Vector2(size.x - 129, 82), "Friends join: " + (ips if ips != "" else "your IP"), 12, Color("b8f0ff"))
+		extra.append("Friends join: " + (ips if ips != "" else "your IP"))
+	if clock < 20.0:   # for the first moments only: where the keys went
+		extra.append("Hold H to see the keys")
+	Hud.clock(panels, size, "Day %d" % (int(S.time / T.DAY) + 1), "%02d:%02d" % [int(hours), int(fmod(hours * 60.0, 60.0))], extra)
+
+
+## The rows of the needs board under `mark`.
+func _low_rows(me: Dictionary, mark: float) -> Array:
+	var values := {"food": me.hunger, "water": me.thirst, "heart": me.hp}
+	return values.keys().filter(func(k): return values[k] < mark)
+
+
+## The bars showing their number: the one under the mouse, or all of them while H is held.
+func _numbered() -> Array:
+	if Input.is_physical_key_pressed(KEY_H) and not _typing():
+		return ["food", "water", "heart"]
+	var k := Hud.bar_at(hud.get_local_mouse_position())
+	return [] if k == "" else [k]
+
+
+## Says a low bar once, and runs the slow blink over a nearly empty one (on its own node, so the panels
+## are not drawn again for it).
+func _warn_tick() -> void:
+	var me: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
+	if me.is_empty():
+		blink.visible = false
+		return
+	for bar in [["food", me.hunger], ["water", me.thirst]]:
+		var msg := Hud.warning(warned, bar[0], bar[1])
+		if msg != "":
+			_toast(msg)
+	var bad := _low_rows(me, T.WARN_BAD)
+	if bad != low_bars:
+		low_bars = bad
+		blink.queue_redraw()
+	blink.visible = not bad.is_empty() and not hide_boxes and zoom_now >= ZOOM_SIMPLE and fmod(clock, 1.6) < 0.8
+
+
+func _draw_blink() -> void:
+	Hud.begin(blink, Vector2.ZERO)
+	for k in low_bars:
+		blink.draw_rect(Rect2(Hud.NEEDS.position.x + 6, Hud.ROW_Y[k] - 16, Hud.NEEDS.size.x - 12, 32), Color(1.0, 0.55, 0.4, 0.3))
+	Hud.end(blink)
 
 
 ## Everything the panels show, fine enough that a change too small to move a pixel is skipped.
@@ -5162,14 +5239,14 @@ func _panels_key() -> Array:
 		points = [shown_points(), Debug.on(me, "ap"), _refill_in()]
 	return [hud.size, zoom_now < ZOOM_SIMPLE, admin_on(), points, snappedf(me.hunger, PANEL_STEP), snappedf(me.thirst, PANEL_STEP),
 		snappedf(me.hp, PANEL_STEP), snappedf(me.stam, PANEL_STEP), snappedf(_stam_cap(me), PANEL_STEP), int(S.time / 60.0),
-		S.get("paused", false), S.speed, show_ip, ips, clock < 20.0, hide_boxes]
+		S.get("paused", false), S.speed, show_ip, ips, clock < 20.0, hide_boxes, admin_on(), _numbered()]
 
 
 ## Where the "ADMIN" label sits, with the "Debug on" sign and the info box under it.
 func _debug_y() -> float:
 	if hide_boxes:
 		return 24.0
-	return 222.0 if S.ap_on else 150.0
+	return (Hud.POINTS.end.y if S.ap_on else Hud.NEEDS.end.y) * T.UI_SCALE + 30.0
 
 
 ## The "Debug on" sign, and what the debug menu's info switch shows.
@@ -5229,15 +5306,16 @@ func item_card(kind: String, it = null) -> Array:
 func _draw_card(lines: Array, at: Vector2, size: Vector2) -> void:
 	if lines.is_empty():
 		return
-	var w := 0.0
-	for line in lines:
-		w = maxf(w, Art.text_width(line, 13))
-	var box := Vector2(w + 24.0, lines.size() * 18.0 + 12.0)
+	var w: float = Pix.width(lines[0])
+	for line in lines.slice(1):
+		w = maxf(w, Art.text_width(line, 14))
+	var box := Vector2(w + 28.0, lines.size() * 20.0 + 20.0)
 	var pos := at + Vector2(14.0, -box.y - 8.0)
-	pos = pos.clamp(Vector2.ONE * 8.0, size - box - Vector2.ONE * 8.0)
-	Art.round_rect(hud, Rect2(pos, box), Color(0.1, 0.15, 0.2, 0.95), 8, SLOT_BORDER, 2)
-	for i in lines.size():
-		hud.draw_string(ThemeDB.fallback_font, pos + Vector2(12, 20 + i * 18), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, SLOT_BORDER_SEL if i == 0 else Color.WHITE)
+	pos = pos.clamp(Vector2.ONE * 8.0, size - box - Vector2.ONE * 8.0).round()
+	Ui.paper(hud, Rect2(pos, box))
+	Pix.draw(hud, pos + Vector2(14, 6), lines[0], Hud.INK, false)
+	for i in range(1, lines.size()):
+		hud.draw_string(ThemeDB.fallback_font, pos + Vector2(14, 29 + i * 20), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("5a4636"))
 
 
 const VIEW_BOX := 64.0
@@ -5289,10 +5367,11 @@ func _draw_stash_view(st: Dictionary, size: Vector2) -> void:
 ## My action points and the wait for the next refill, under the needs bars.
 func _draw_points(ci: CanvasItem) -> void:
 	var n := shown_points()
-	Art.round_rect(ci, Rect2(14, 140, 250, 64), Color(0.1, 0.15, 0.2, 0.7), 10)
 	var endless := Debug.on(S.players.get(my_name, {}), "ap")
-	Art.text(ci, Vector2(139, 168), "Points: %s" % ("endless" if endless else str(n) if n >= 0 else "..."), 26, Color("ff8a80") if n == 0 and not endless else Color.WHITE)
-	Art.text(ci, Vector2(139, 192), "+%d in %s" % [T.AP_REFILL, _refill_in()], 16, Color("ffe7a3"))
+	var wait := _refill_in()
+	if wait.contains(" min ") and not wait.contains(" h "):   # seconds only in the last minute
+		wait = wait.left(wait.find(" min ") + 4)
+	Hud.points(ci, "-" if n < 0 and not endless else "all" if endless else str(n), "+%d in %s" % [T.AP_REFILL, wait], n == 0 and not endless)
 
 
 ## TEST BUILD: area name, S1 -> S4 stopwatch and the spawn-jump hint.
@@ -5332,19 +5411,6 @@ func _draw_test_hud(me: Dictionary, size: Vector2) -> void:
 		2: line = "Walk timer  %s   %d units" % [_mmss(walk_t), int(walk_dist)]
 		3: line = walk_msg
 	var cx := size.x / 2.0
-	Art.round_rect(hud, Rect2(cx - 190, 8, 380, 48), Color(0.1, 0.15, 0.2, 0.55), 10)
-	Art.text(hud, Vector2(cx, 28), where if where != "" else "Open ground", 16, Color.WHITE)
-	Art.text(hud, Vector2(cx, 48), line, 12, Color("ffe7a3"))
-
-
-func _bar(ci: CanvasItem, at: Vector2, value: float, col: Color, icon: String) -> void:
-	match icon:
-		"food": Art.icon_food(ci, at)
-		"water": Art.icon_water(ci, at)
-		"heart": Art.icon_heart(ci, at)
-		"stam": ci.draw_circle(at + Vector2(7, 0), 6.0, Color("9be38c"))
-	var r := Rect2(at + Vector2(18, -8), Vector2(190, 16))
-	Art.round_rect(ci, r, Color(0, 0, 0, 0.35), 8)
-	if value > 0.5:
-		Art.round_rect(ci, Rect2(r.position, Vector2(maxf(16, r.size.x * value / 100.0), 16)), col, 8)
-	Art.text(ci, r.get_center() + Vector2(0, 5), str(int(ceilf(value))), 12, Color.WHITE)
+	Hud.wood(hud, Rect2(cx - 170, 10, 340, 48))
+	Art.text(hud, Vector2(cx, 30), where if where != "" else "Open ground", 15, Ui.LIGHT)
+	Art.text(hud, Vector2(cx, 50), line, 12, Ui.GOLD)

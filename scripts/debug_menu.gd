@@ -179,7 +179,7 @@ func _slider(parent: Control, text: String, lo: float, hi: float, step: float, c
 
 func _player_tab(box: VBoxContainer) -> void:
 	# only this screen changes, so the host is not asked
-	boxes_button = _switch(box, "Hide the grey boxes (food, clock...)", func(v): world.hide_boxes = v)
+	boxes_button = _switch(box, "Hide the wooden boards (food, clock...)", func(v): world.hide_boxes = v)
 	var cheats := GridContainer.new()
 	cheats.columns = 2
 	box.add_child(cheats)
