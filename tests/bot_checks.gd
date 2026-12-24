@@ -179,6 +179,7 @@ func _check_needs() -> void:
 	b.mem.see_place("palm:0", "coconut", p.pos + Vector2(900, 0), true, w.S.time)
 	b.blocked_until.clear()
 	b.goal = ""
+	b.tr.skill = 1.0   # an unskilled bot fumbles a choice now and then, which is not what is tested here
 	Brain.decide(b, p)
 	check(b.goal == "find_food", "one that knows the water is dry goes for food, not looking for water (%s)" % b.goal)
 
