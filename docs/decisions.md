@@ -55,7 +55,7 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Materials: the trimmed list was approved. Fibre is made from vines and palm leaves. Wood has grades, with hidden ironwood at the top. Each area has a premium material (obsidian at the top of the volcano). Sulphur between volcano and mountains, bamboo in its own area, dry grass at beaches, volcano and a later desert. Coral parked; no bark or seat foam.
 - Giant trees can be felled (tall trees need two players). Finished builds can be broken slowly and loudly, half drops; unfinished: anyone adds, nobody takes.
 - Biscu likes animals, and wants walkable mountains and bases on different heights. The designs for both are still proposals.
-- ChatGPT does the art; Claude does the programming.
+- ChatGPT does the art; Claude does the programming. (Refined 2026-12-23, see below.)
 - Build order: the 8 steps in game-doc.md section 14.
 
 ## Choppable trees (2026-12-24)
