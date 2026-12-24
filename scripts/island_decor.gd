@@ -21,6 +21,7 @@ const U := 2.0                      # world units per art pixel
 
 const CANOPY_UP := Vector2(0, -118) # centre of a giant tree's leaves, from the foot of its trunk
 const CROWNS := [Vector2(122, 110), Vector2(118, 106), Vector2(114, 104)]   # art pixels of leaves: kapok, fig, almond
+const CROWN_REACH := 110.0          # further than this from the middle of any crown, sideways or up, is not under it
 const LEAN_SHIFT := 8.0             # how far the leaves of a leaning tree hang over
 
 const TRAIL_CLEAR := 110.0          # no trunk or palm closer than this to the middle of a trail
@@ -882,11 +883,21 @@ func under_canopy(p: Vector2) -> bool:
 	for y in range(c0.y, c1.y + 1):
 		for x in range(c0.x, c1.x + 1):
 			var d := cell(Vector2i(x, y))
-			for list in [d.solids, d.roof]:
-				for t in list:
-					if not O.KINDS[t[1]].look in ["tree", "roof"] or cut.has(Vector2i(t[0])):
-						continue
-					var half: Vector2 = CROWNS[t[2]] * U * 0.45
-					if ((p - t[0] - CANOPY_UP) / half).length_squared() < 1.0:
-						return true
+			if _under(d.solids, p) or _under(d.roof, p):
+				return true
+	return false
+
+
+## Asked for every person and loose thing in every frame, and nearly every trunk is nowhere near: that is checked first.
+func _under(list: Array, p: Vector2) -> bool:
+	var at := p - CANOPY_UP
+	for t in list:
+		var from: Vector2 = at - t[0]
+		if absf(from.x) >= CROWN_REACH or absf(from.y) >= CROWN_REACH:
+			continue
+		var look: String = O.KINDS[t[1]].look
+		if (look != "tree" and look != "roof") or cut.has(Vector2i(t[0])):
+			continue
+		if (from / (CROWNS[t[2]] * U * 0.45)).length_squared() < 1.0:
+			return true
 	return false

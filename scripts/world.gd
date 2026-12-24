@@ -107,6 +107,7 @@ var wt_ms0 := 0
 var wt_ticks := 0
 var wt_dist := 0.0
 var dbg_done := false
+const ROOF_STEP := 64.0
 const REVEAL_RADIUS := 100.0   # world units: the see-through circle in the leaves
 const REVEAL_EDGE := 28.0
 var fps_test := 0.0         # --fps-test=S: measure the frame rate for S seconds, print it, quit
@@ -117,6 +118,8 @@ var fps_t := 0.0
 var cam: Camera2D
 var overlay: Node2D
 var canopy_node: Node2D      # the leaf roof, above everyone
+var roof_rect := Rect2()     # what the leaf roof was last drawn for
+var roof_key: Array = []     # ...and everything else that decides how it looks
 var flyer_node: Node2D
 var hidden_node: Node2D     # your own survivor, faded, while the tall grass hides them
 var reveal := 0.0            # 0..1, how open the see-through circle is
@@ -174,7 +177,7 @@ func _ready() -> void:
 	canopy_node.z_index = 5
 	canopy_node.material = ShaderMaterial.new()
 	canopy_node.material.shader = CanopyShader
-	canopy_node.draw.connect(func(): map.decor.draw_canopy(canopy_node, _view_rect()))
+	canopy_node.draw.connect(func(): map.decor.draw_canopy(canopy_node, roof_rect))
 	hidden_node = Node2D.new()
 	hidden_node.modulate.a = 0.55
 	hidden_node.draw.connect(_draw_own_hidden)
@@ -1973,7 +1976,17 @@ func _mat_share() -> float:
 
 
 ## A third of the loose branches and stones look like something you pull apart. Same spot, same item: only looks.
+var _looks := {}   # [spot, item] -> its look: the ground never changes
+
+
 func _breakable_look(pos: Vector2, item: String) -> String:
+	var key := [pos, item]
+	if not _looks.has(key):
+		_looks[key] = _work_out_look(pos, item)
+	return _looks[key]
+
+
+func _work_out_look(pos: Vector2, item: String) -> String:
 	if item != "branch" and item != "stone":
 		return ""
 	var h := Vector2i(pos)
@@ -3671,10 +3684,23 @@ func _process(dt: float) -> void:
 			if S.get("players", {}).has(nm) and (nm == my_name or not _hidden_from_me(nm)):
 				people[nm] = disp[nm]
 		map.decor.scenery.moved(people, clock)
-	canopy_node.queue_redraw()
+	_redraw_roof()
 	flyer_node.queue_redraw()
 	hidden_node.queue_redraw()
 	hud.queue_redraw()
+
+
+## The leaf roof is hundreds of pictures that stay put, so it is only drawn again when the screen has moved on
+## to another step of the grid or a tree is shaking, falling or gone.
+func _redraw_roof() -> void:
+	var view := _view_rect()
+	var from := (view.position / ROOF_STEP).floor() * ROOF_STEP
+	var rect := Rect2(from, (view.end / ROOF_STEP).ceil() * ROOF_STEP - from)
+	var key := [rect, map.decor.cut.hash(), map.decor.big.hash(), map.decor.now.hash()]
+	if key != roof_key:
+		roof_key = key
+		roof_rect = rect
+		canopy_node.queue_redraw()
 
 
 ## What the mouse is on: a stash to look into, an item in it, or an item on the ground.
@@ -4420,7 +4446,7 @@ func prompt(me: Dictionary) -> Dictionary:
 	var held := _held_type(me)
 	var h := _target_hint(me)
 	if h != "":
-		var t := find_target(me.pos, my_name, pointed)
+		var t := _my_target(me)
 		card.title = _target_name(t if not t.is_empty() else break_target(me))
 	else:
 		h = _hint(me)
@@ -4437,7 +4463,7 @@ func prompt(me: Dictionary) -> Dictionary:
 			card.rows.append([piece.left(at), what.left(1).to_upper() + what.substr(1)])
 		else:
 			card.notes.append(piece)
-	if held != "" and find_target(me.pos, my_name, pointed).is_empty():
+	if held != "" and _my_target(me).is_empty():
 		card.rows.append(["Q", "Drop"])
 	return card
 
@@ -4511,7 +4537,7 @@ func _hint(me: Dictionary) -> String:
 
 
 func _target_hint(me: Dictionary) -> String:
-	var t := find_target(me.pos, my_name, pointed)
+	var t := _my_target(me)
 	if t.is_empty():
 		var b := break_target(me)
 		if b.is_empty():
@@ -4669,6 +4695,22 @@ func _wear_bar(it: Dictionary, r: Rect2) -> void:
 
 
 func _draw_hud() -> void:
+	if not S.is_empty() and S.players.has(my_name):
+		var me: Dictionary = S.players[my_name]
+		_hud_target = find_target(me.pos, my_name, pointed)
+	_draw_hud_now()
+	_hud_target = null
+
+
+## What E is about. While the HUD is being drawn that was already worked out.
+func _my_target(me: Dictionary) -> Dictionary:
+	return _hud_target if _hud_target != null else find_target(me.pos, my_name, pointed)
+
+
+var _hud_target = null   # Dictionary, only while the HUD draws
+
+
+func _draw_hud_now() -> void:
 	var size := hud.size
 	if S.is_empty() or not S.players.has(my_name):
 		Art.text(hud, size / 2.0, "Paddling to the island...", 22, Color.WHITE)

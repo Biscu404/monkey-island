@@ -496,20 +496,40 @@ const SKIN := {"O": Color8(28, 24, 22), "H": Color8(52, 40, 32), "S": Color8(170
 ## `lie` = lay the figure on its side around that point (`top_left` is then measured from it).
 static func _sprite_rows(rows: Array, ci: CanvasItem, top_left: Vector2, pal: Dictionary, flip: bool, tint: Color, lie := Vector2.INF) -> void:
 	var u := 2.0
+	for run in _runs_of(rows, flip):   # [column, row, how many the same colour side by side, letter]
+		var col: Color = pal[run[3]]
+		if tint.a > 0:
+			col = col.lerp(Color(tint.r, tint.g, tint.b), tint.a)
+		var at := top_left + Vector2(run[0] * u, run[1] * u)
+		var size := Vector2(run[2] * u, u)
+		if lie != Vector2.INF:   # turned on its side: the run stands up
+			at = lie + Vector2(at.y, -at.x - size.x)
+			size = Vector2(u, size.x)
+		ci.draw_rect(Rect2(at, size), col)
+
+
+static var _runs := {}   # [rows, flipped] -> its runs, read out of the letters once
+
+
+static func _runs_of(rows: Array, flip: bool) -> Array:
+	var key := [rows, flip]
+	if _runs.has(key):
+		return _runs[key]
+	var out: Array = []
 	for j in rows.size():
 		var row: String = rows[j]
-		for i in row.length():
+		if flip:
+			row = row.reverse()
+		var i := 0
+		while i < row.length():
 			var ch := row[i]
-			if ch == ".":
-				continue
-			var col: Color = pal[ch]
-			if tint.a > 0:
-				col = col.lerp(Color(tint.r, tint.g, tint.b), tint.a)
-			var x := (row.length() - 1 - i) if flip else i
-			var at := top_left + Vector2(x * u, j * u)
-			if lie != Vector2.INF:
-				at = lie + Vector2(at.y, -at.x - u)
-			ci.draw_rect(Rect2(at, Vector2(u, u)), col)
+			var from := i
+			while i < row.length() and row[i] == ch:
+				i += 1
+			if ch != ".":
+				out.append([from, j, i - from, ch])
+	_runs[key] = out
+	return out
 
 
 static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep: bool, hurt: float, phase: float, moving: bool, swing: float, t: float, dead := false, downed := false, tied := false) -> void:

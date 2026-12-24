@@ -22,7 +22,10 @@ var _areas: Array = []              # [[centre, radius, mix name]] world units
 
 # moving things, all local to this PC
 var _sway := {}                     # [square, first vertex] -> time it started
+var _pushed := {}                   # [square, first vertex] -> how far its mesh has it leaning now
 var _homes := {}                    # flyer squares
+var _flying_in := Rect2i()          # the flyer squares on screen...
+var _flying: Array = []             # ...and what lives there: [kind, home, time offset]
 var _meshes := {}                   # square -> its mesh, made on first drawing (never in the square's own data)
 var _moved := {}                    # player name -> last position seen
 var prints: Array = []              # [pos, time]
@@ -308,7 +311,11 @@ func _arrays(list: Array) -> Dictionary:
 		idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 		if e[4]:
 			sway.append([base, foot])
-	return {"pos": pos, "uv": uv, "idx": idx, "sway": sway, "pieces": list.size()}
+	sway.sort_custom(func(a, b): return a[1].x < b[1].x)
+	var sway_x := PackedFloat32Array()
+	for e in sway:
+		sway_x.append(e[1].x)
+	return {"pos": pos, "uv": uv, "idx": idx, "sway": sway, "sway_x": sway_x, "pieces": list.size()}
 
 
 func _mesh_of(s: Dictionary) -> ArrayMesh:
@@ -359,7 +366,11 @@ func _brush(p: Vector2, clock: float) -> void:
 	var d: Dictionary = decor.cells.get(k, {})
 	if not d.has("scenery"):
 		return
-	for e in d.scenery.sway:
+	var xs: PackedFloat32Array = d.scenery.sway_x   # sorted, like the plants: skip to the ones level with p
+	for n in range(xs.bsearch(p.x - T.SWAY_REACH), xs.size()):
+		if xs[n] > p.x + T.SWAY_REACH:
+			break
+		var e: Array = d.scenery.sway[n]
 		if p.distance_squared_to(e[1]) < T.SWAY_REACH * T.SWAY_REACH and not _sway.has([k, e[0]]):
 			_sway[[k, e[0]]] = clock
 
@@ -376,6 +387,9 @@ func _sway_tick(clock: float) -> void:
 			push = roundf(sin(age * 22.0) * (1.0 - age / T.SWAY_TIME) * 3.0)
 		else:
 			_sway.erase(key)
+		if push == _pushed.get(key, 0.0):   # whole units: most frames a plant is still where it was
+			continue
+		_pushed[key] = push
 		var i: int = key[1]
 		var top := PackedVector2Array([s.pos[i] + Vector2(push, 0), s.pos[i + 1] + Vector2(push, 0)])
 		_meshes[key[0]].surface_update_vertex_region(0, i * 8, top.to_byte_array())
@@ -424,21 +438,25 @@ func _flyer(x: int, y: int) -> Array:
 
 ## Falling leaves under trees, butterflies over meadows, dragonflies by the lake. Above everyone.
 func draw_flyers(ci: CanvasItem, view: Rect2, clock: float) -> void:
-	var left := T.FLYERS_MOST
-	for y in range(floori(view.position.y / FLYER_GRID), ceili(view.end.y / FLYER_GRID)):
-		for x in range(floori(view.position.x / FLYER_GRID), ceili(view.end.x / FLYER_GRID)):
-			var e := _flyer(x, y)
-			if e[0] == "" or left <= 0:
-				continue
-			var t := clock + _rand(x, y, 373) * 40.0
-			var piece: String = e[0] + "_%d" % (1 + (int(t * (2.0 if e[0] == "leaf" else 6.0)) & 1))
-			var at: Vector2 = e[1]
-			if e[0] == "leaf":
-				at += Vector2(sin(t * 1.7) * 14.0, -90.0 + fmod(t * 0.22, 1.0) * 100.0)
-			elif e[0] == "butterfly":
-				at += Vector2(sin(t * 0.7) * 50.0 + sin(t * 1.9) * 14.0, cos(t * 0.53) * 30.0 - 24.0)
-			else:
-				at += Vector2(sin(t * 1.1) * 60.0, sin(t * 2.3) * 12.0 - 20.0)
-			var r: Rect2 = regions[piece]
-			ci.draw_texture_rect_region(atlas, Rect2((at - r.size).round(), r.size * U), r)
-			left -= 1
+	var from := (view.position / FLYER_GRID).floor()
+	var squares := Rect2i(from, (view.end / FLYER_GRID).ceil() - from)
+	if squares != _flying_in:   # most squares have nothing: list the ones that do, once for where the screen is
+		_flying_in = squares
+		_flying = []
+		for y in range(squares.position.y, squares.end.y):
+			for x in range(squares.position.x, squares.end.x):
+				var found := _flyer(x, y)
+				if found[0] != "" and _flying.size() < T.FLYERS_MOST:
+					_flying.append([found[0], found[1], _rand(x, y, 373) * 40.0])
+	for e in _flying:
+		var t: float = clock + e[2]
+		var piece: String = e[0] + "_%d" % (1 + (int(t * (2.0 if e[0] == "leaf" else 6.0)) & 1))
+		var at: Vector2 = e[1]
+		if e[0] == "leaf":
+			at += Vector2(sin(t * 1.7) * 14.0, -90.0 + fmod(t * 0.22, 1.0) * 100.0)
+		elif e[0] == "butterfly":
+			at += Vector2(sin(t * 0.7) * 50.0 + sin(t * 1.9) * 14.0, cos(t * 0.53) * 30.0 - 24.0)
+		else:
+			at += Vector2(sin(t * 1.1) * 60.0, sin(t * 2.3) * 12.0 - 20.0)
+		var r: Rect2 = regions[piece]
+		ci.draw_texture_rect_region(atlas, Rect2((at - r.size).round(), r.size * U), r)
