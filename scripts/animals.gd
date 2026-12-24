@@ -92,7 +92,10 @@ static func tick(w, dt: float, gdt: float) -> void:
 		elif home.awake and near > T.HOME_SLEEP:
 			home.awake = false
 		if home.awake and dt > 0.0:
-			_tick_home(w, key, home, dt)
+			home.acc = float(home.get("acc", 0.0)) + dt
+			if home.acc >= T.ANIMAL_STEP - 0.001:   # they think as often as they are sent, not every step
+				_tick_home(w, key, home, home.acc)
+				home.acc = 0.0
 	_tick_snares(w, gdt)
 	_tick_guards(w, gdt)
 
@@ -318,8 +321,8 @@ static func _drop_chicken(w, key: String, at: Vector2, meat: bool) -> void:
 		w._drop_at(at, w._new_item("meat"))
 
 
-## The crab `pos` could reach, not hiding: {home, a} on the host.
-static func crab_near(w, pos: Vector2) -> Dictionary:
+## The nearest crab `pos` could reach, not hiding: {home, a} on the host. `only` = that one crab or none.
+static func crab_near(w, pos: Vector2, only := -1) -> Dictionary:
 	var best := {}
 	var bd: float = T.CRAB_CATCH_RANGE
 	if w.is_host:
@@ -328,7 +331,7 @@ static func crab_near(w, pos: Vector2) -> Dictionary:
 			if home.kind != "crab" or not home.awake:
 				continue
 			for a in home.a:
-				if a.st != "hide" and pos.distance_to(a.pos) < bd:
+				if a.st != "hide" and (only < 0 or a.id == only) and pos.distance_to(a.pos) < bd:
 					bd = pos.distance_to(a.pos)
 					best = {"key": key, "home": home, "a": a, "id": a.id, "pos": a.pos, "face": a.face}
 	else:
@@ -345,8 +348,8 @@ static func behind(a: Dictionary, from: Vector2) -> bool:
 
 ## E on a crab with an empty hand: from the front it pinches at once, from behind the hand creeps over it.
 static func press_crab(w, p: Dictionary, id: int) -> void:
-	var c := crab_near(w, p.pos)
-	if c.is_empty() or c.id != id:
+	var c := crab_near(w, p.pos, id)
+	if c.is_empty():
 		return
 	if behind(c.a, p.pos):
 		w._start(p, "catch", T.TIME_CATCH, "Catching", {"id": id})
@@ -366,8 +369,8 @@ static func pinch(w, p: Dictionary, a: Dictionary) -> void:
 
 ## The catch ran its full time.
 static func finish_catch(w, p: Dictionary, id: int) -> bool:
-	var c := crab_near(w, p.pos)
-	if c.is_empty() or c.id != id:
+	var c := crab_near(w, p.pos, id)
+	if c.is_empty():
 		w._tell(p, "It got away.")
 		return false
 	if not behind(c.a, p.pos):

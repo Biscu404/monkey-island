@@ -260,6 +260,7 @@ const FLOCK_SIZE := 4
 const CRAB_HOMES := ["Southwest hook", "South beach"]   # names of the "Crab rocks" places
 const CRABS_AT_HOME := 3
 const CRABS_LEAST := 2              # a place that is full never holds fewer than this
+const ANIMAL_STEP := 0.05          # seconds between an animal's moves
 const HOME_WAKE := 1500.0           # a home runs, and its animals are sent, when a waking player is this close
 const HOME_SLEEP := 1800.0          # and stops once everyone is this far
 const NOTICE_WALK := 220.0          # animals notice somebody walking
