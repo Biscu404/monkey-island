@@ -240,9 +240,9 @@ Like the other item pictures, the drops are drawn at 2 units per pixel.
 | `art/ui/slot_on.png` | 68x68 | the same with a gold rim | the selected slot |
 | `art/ui/slot_tray.png` | 64x64, nine-piece | the board the slots sit in | behind the slots |
 
-## Stand-ins for animal part 1
+## Animal tools, pens, the snare and the alarm ropes
 
-One file each, waiting for real drawings; `tools/gen_animal_standins.py` wrote them (run it from `tools/`, it overwrites them).
+`tools/finish_art.lua` (Aseprite) draws these and **overwrites** them, so don't run it over art that was changed by hand: `aseprite -b --script tools/finish_art.lua` from the repo root. 1 pixel = 2 units. Sources in `art/source/`.
 
-- `art/items/`: snips.png, hook_rod.png, pen_quill.png, pen_red.png
-- `art/builds/`: snare.png, snare_sprung.png, and the outline and part pictures for snare, quill_pen, rod_lure, snips, hook_rod, pen_red
+- `art/items/`: snips, hook_rod, pen_quill, pen_red, empty_can
+- `art/builds/`: snare, snare_sprung, alarm_post, alarm_shell, alarm_can, alarm_moss, and the outline and part pictures for snare, quill_pen, snips, hook_rod, pen_red
