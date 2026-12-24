@@ -42,10 +42,12 @@ func _world_state() -> Dictionary:
 			food_spots += 1
 			bare += int(w.stock_left(key) <= 0)
 	var loose := 0
+	var kinds := {}
 	for g in w.S.ground:
 		loose += int(g.item.type != "empty_can")
+		kinds[g.item.type] = kinds.get(g.item.type, 0) + 1
 	return {"food_points": snappedf(w.food_held(), 1.0), "food_limit": snappedf(w.food_limit(), 1.0), "food_spots_bare": bare, "food_spots": food_spots,
-		"water_spots_dry": water_dry, "materials_ready": mats, "materials_spots": total, "things_on_ground": loose, "wreck_left": w._wreck_left(), "share": share}
+		"water_spots_dry": water_dry, "materials_ready": mats, "materials_spots": total, "things_on_ground": loose, "ground_kinds": kinds, "wreck_left": w._wreck_left(), "share": share}
 
 
 ## How many other bots are within 200 of each, on average: are they crowding?
@@ -93,7 +95,17 @@ func _run() -> void:
 	var snap_sum := 0
 	var snap_max := 0
 	var mem_max := 0
+	var trace := _arg("--trace", "")
+	var lines := PackedStringArray()
 	for i in steps:
+		if trace != "" and i % 1800 == 0:   # every half game hour
+			for b in w.bots.list:
+				var p: Dictionary = b.body()
+				if p.is_empty():
+					lines.append("%.1fh %s dead" % [i / 3600.0, b.name])
+					continue
+				lines.append("%.1fh %s hp %d hunger %d thirst %d at %s goal %s (%s) doing %s slots %s" % [i / 3600.0, b.name, p.hp, p.hunger, p.thirst,
+					p.pos.round(), b.goal, b.why, b.doing, p.slots.map(func(it): return "-" if it == null else it.type)])
 		var a := Time.get_ticks_usec()
 		w._simulate(DT)
 		times[i] = Time.get_ticks_usec() - a
@@ -169,5 +181,9 @@ func _run() -> void:
 	var f := FileAccess.open(_arg("--out", "user://stage.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(out, "  "))
 	f.close()
+	if trace != "":
+		var tf := FileAccess.open(trace, FileAccess.WRITE)
+		tf.store_string("\n".join(lines))
+		tf.close()
 	print("[stage] done: bots %d seed %d avg %.3f ms" % [n, run_seed, out.speed.avg_ms])
 	quit()

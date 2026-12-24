@@ -248,11 +248,24 @@ func _use_slot(p: Dictionary, i: int) -> void:
 		w._on_cmd(peer, "slot", i)
 
 
+## The slot least worth holding: junk, else a second coconut or stone (one of each is enough), or -1.
+func _spare_slot(p: Dictionary) -> int:
+	var i := slot_with(p, "junk")
+	if i >= 0:
+		return i
+	for kind in ["coconut", "stone"]:
+		var first := slot_with(p, kind)
+		for j in range(first + 1, p.slots.size()):
+			if first >= 0 and p.slots[j] != null and p.slots[j].type == kind:
+				return j
+	return -1
+
+
 ## Makes a free slot, dropping what is least use. False if nothing can be spared.
 func _make_room(p: Dictionary, keep_stone: bool) -> bool:
 	if w._free_slot(p) >= 0:
 		return true
-	var i := slot_with(p, "junk")
+	var i := _spare_slot(p)
 	if i < 0 and not keep_stone:
 		i = slot_with(p, "stone")
 	if i < 0:
@@ -392,7 +405,7 @@ func _do_find_food(p: Dictionary) -> void:
 	var kind: String = target.kind
 	if not _make_room(p, true):
 		doing = "making room"
-		if w._free_slot(p) < 0 and slot_with(p, "junk") < 0:
+		if w._free_slot(p) < 0 and _spare_slot(p) < 0:
 			_give_up("find_food", "no room")
 		return
 	doing = "walking to " + {"item": "food on the ground", "coconut": "a palm", "berries": "berries", "wreck": "the wreck"}[kind]
@@ -444,7 +457,7 @@ func _do_crack(p: Dictionary) -> void:
 			if p.pos.distance_to(st.pos) < p.pos.distance_to(near.pos):
 				near = st
 		if w._free_slot(p) < 0:
-			var junk := slot_with(p, "junk")
+			var junk := _spare_slot(p)
 			if junk < 0:
 				junk = slot_with(p, "food")
 			if junk >= 0:

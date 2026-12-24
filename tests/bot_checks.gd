@@ -159,6 +159,11 @@ func _check_needs() -> void:
 	p.slots = [w._new_item("coconut"), null]
 	sim(60.0)
 	check(p.hunger > 35.0, "one with only a coconut finds a stone first (food %d)" % int(p.hunger))
+	p = _put(b, w.map.spawns[0])
+	p.hunger = 25.0
+	p.slots = [w._new_item("coconut"), w._new_item("coconut")]
+	sim(90.0)
+	check(p.hunger > 35.0, "one with both hands full of coconuts puts one down for a stone (food %d)" % int(p.hunger))
 
 
 func _check_senses() -> void:
