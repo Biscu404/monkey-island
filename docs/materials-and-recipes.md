@@ -143,7 +143,7 @@ Select an axe and swing at the trunk (left mouse). No bar: the tree shakes and t
 
 ## Animals (part 1: chickens, crabs, the snare)
 
-- **Chickens:** two flocks of 4 (South Meadows, Berry Meadow edge). Faster than you, so creep (hold guard) or use a snare. A hit kills one: 2 feathers, and raw meat if the food share allows. They roost out of reach from 20:00 to 06:00 and return after 1 game day.
+- **Chickens:** two flocks of 4 (South Meadows, Berry Meadow edge). Faster than you, so creep (hold guard) or use a snare. A hit kills one: 2 feathers, and raw meat if the food share allows. They roost out of reach during the night look of the sky clock and return after 1 game day.
 - **Crabs:** at the crab rocks (Southwest hook, South beach). Press E from behind to catch one alive; from the front it pinches.
 - **Bait:** berries for chickens; berries, fish or meat for crabs.
 - **Snare:** within reach of a flock and with nobody awake nearby, it catches a chicken in 2 game hours (1 with berries). Anyone walking over a set snare is held for 2 s, with a loud snap.

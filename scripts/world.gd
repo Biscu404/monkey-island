@@ -35,6 +35,7 @@ const Holes = preload("res://scripts/holes.gd")
 const Sounds = preload("res://scripts/noise.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 const Animals = preload("res://scripts/animals.gd")
+const Night = preload("res://scripts/night.gd")
 const Shots = preload("res://scripts/shots.gd")
 const Pose = preload("res://scripts/pose.gd")
 const Parts = preload("res://scripts/island_parts.gd")
@@ -187,6 +188,7 @@ var hud: Control
 var build_mode := ""     # client: the kind whose outline follows the mouse, "" = not building
 var glow_node: Node2D    # warm light round lit fires
 var glow_tex: GradientTexture2D
+var sky := Night.new()     # the dark layer and what goes with it (night.gd)
 var wheel_open := false      # client: B
 var wheel_group := 0         # client: the group showing on the wheel, kept between openings
 var table_id := 0            # client: the crafting table whose menu is open, 0 = none
@@ -260,6 +262,7 @@ func _ready() -> void:
 	fall_view.w = self
 	fall_view.z_index = 5
 	add_child(fall_view)
+	sky.make(self)   # over everything added so far, under the names
 	walk_test = T.TEST_BUILD and map.route.size() > 1 and OS.get_cmdline_user_args().has("--walk-test")
 	if T.TEST_BUILD:
 		for a in OS.get_cmdline_user_args():
@@ -945,6 +948,8 @@ func _load_or_new() -> void:
 ## What every island needs after it is made or loaded.
 func _fresh_island() -> void:
 	S["island"] = island_id
+	if not S.has("sky"):   # an island from before night starts in the morning
+		S["sky"] = T.SKY_START
 	deck = S.deck
 	map.deck = deck
 	if is_inside_tree() and multiplayer.get_peers().size() > 0:   # a reset island: everyone starts its deck again
@@ -1454,6 +1459,7 @@ func _refill_in() -> String:
 func _simulate(dt: float) -> void:
 	var gdt: float = 0.0 if S.get("paused", false) else dt * S.speed
 	S.time += gdt
+	Night.tick(S, 0.0 if S.get("paused", false) else dt)
 	sounds.tick(dt)
 	Holes.tick(self, dt)
 	Graves.tick(self)
@@ -4474,6 +4480,7 @@ func _process(dt: float) -> void:
 	fall_view.visible = overlay.visible
 	glow_node.visible = overlay.visible
 	glow_node.queue_redraw()
+	sky.update(dt, overlay.visible)
 	if overlay.visible:
 		map.decor.prefetch(_view_rect())
 		for nm in S.get("players", {}):
@@ -5075,12 +5082,11 @@ func _draw_plant_ghost(me: Dictionary) -> void:
 	_local(Vector2.ZERO)
 
 
-## Firelight. Faint by day, strong at night (there is no night darkness yet).
+## Firelight: a faint warm glow. In the dark the light itself comes from night.gd, so this turns down.
 func _draw_glow() -> void:
 	if S.is_empty():
 		return
-	var hour := fmod(S.time, T.DAY) / 3600.0
-	var night := clampf(0.5 + 0.8 * cos(hour / 24.0 * TAU), 0.0, 1.0)
+	var night := Night.darkness(S)
 	var near := _view_rect().grow(T.FIRE_LIGHT)
 	for b in S.builds:
 		var r := Fire.light_radius(b)
@@ -5103,7 +5109,7 @@ func _draw_glow() -> void:
 
 func _glow(at: Vector2, radius: float, night: float, seed_: int) -> void:
 	var r: float = radius * (1.0 + 0.04 * sin(clock * 9.0 + seed_) + 0.025 * sin(clock * 23.0))
-	glow_node.draw_texture_rect(glow_tex, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, lerpf(0.16, 0.5, night)))
+	glow_node.draw_texture_rect(glow_tex, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, lerpf(0.16, T.GLOW_NIGHT, night)))
 
 
 ## Zoomed out: the plain map, and only you on it.
@@ -5272,6 +5278,29 @@ func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 			var h: Vector2i = Pose.hand(pose)
 			spot = Vector2((h.x * 2.0 - 11.0) * p.face, h.y * 2.0 - 33.0)
 		Art.held(self, at + spot, held, p.face, 0.65 if p.act == "eat" else 1.0)
+	if not sky.on():
+		_draw_signs(self, p, at)
+
+
+## In the dark the fight signs are drawn again above it, on their own layer (night.gd). Anything else that
+## must warn in the dark (a boar's charge path) can be drawn here too.
+func _draw_signs_above(ci: CanvasItem) -> void:
+	if S.is_empty():
+		return
+	for nm in S.players:
+		var p: Dictionary = S.players[nm]
+		if p.asleep or p.down or _hidden_from_me(nm):
+			continue
+		var at: Vector2 = disp.get(nm, p.pos)
+		if nm == my_name and map.decor.grass.hides(nm, at, clock):
+			continue
+		ci.draw_set_transform(at)   # near the origin, as _local does
+		_draw_signs(ci, p, Vector2.ZERO)
+		ci.draw_set_transform(Vector2.ZERO)
+
+
+## The wind-up wedge, the shield, the step streak, the dizzy stars and the swing itself.
+func _draw_signs(ci: CanvasItem, p: Dictionary, at: Vector2) -> void:
 	var c := at + Vector2(0, -18)
 	var aim: Vector2 = p.aim
 	var a0 := aim.angle()
@@ -5288,34 +5317,34 @@ func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 			var pts := PackedVector2Array([c])
 			for i in 9:
 				pts.append(c + Vector2.from_angle(a0 - half + half * 2.0 * i / 8.0) * fill_r)
-			draw_colored_polygon(pts, Color(col.r, col.g, col.b, 0.25 + 0.2 * pulse))
-			draw_arc(c, w.reach, a0 - half, a0 + half, 12, Color(col.r, col.g, col.b, 0.5 + 0.4 * pulse), 3.0 if p.heavy else 2.0)
-			draw_line(c, c + Vector2.from_angle(a0 - half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
-			draw_line(c, c + Vector2.from_angle(a0 + half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
+			ci.draw_colored_polygon(pts, Color(col.r, col.g, col.b, 0.25 + 0.2 * pulse))
+			ci.draw_arc(c, w.reach, a0 - half, a0 + half, 12, Color(col.r, col.g, col.b, 0.5 + 0.4 * pulse), 3.0 if p.heavy else 2.0)
+			ci.draw_line(c, c + Vector2.from_angle(a0 - half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
+			ci.draw_line(c, c + Vector2.from_angle(a0 + half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
 			if not p.heavy and p.cs_t > 0.2 and p.get("want_strike", true):   # how close the heavy is
 				var charge := clampf(p.cs_t / T.HEAVY_HOLD, 0.0, 1.0)
-				draw_arc(at + Vector2(0, -18), 18.0, -PI / 2.0, -PI / 2.0 + TAU * charge, 24, Color(1.0, 0.55, 0.2, 0.9), 3.0)
+				ci.draw_arc(at + Vector2(0, -18), 18.0, -PI / 2.0, -PI / 2.0 + TAU * charge, 24, Color(1.0, 0.55, 0.2, 0.9), 3.0)
 			var hold_item := _fight_item(p)
 			if T.WEAPONS.has(hold_item):
-				Art.item(self, c + aim * (w.reach * 0.6) - Vector2(0, 2), hold_item, 1.1)
+				Art.item(ci, c + aim * (w.reach * 0.6) - Vector2(0, 2), hold_item, 1.1)
 			else:
-				draw_circle(c + aim * (w.reach * 0.6), 5.0, Color(1, 0.85, 0.7))
+				ci.draw_circle(c + aim * (w.reach * 0.6), 5.0, Color(1, 0.85, 0.7))
 			if p.heavy and p.cs_t - T.HEAVY_HOLD < 0.3:   # the "charged!" burst
 				var bk: float = (p.cs_t - T.HEAVY_HOLD) / 0.3
-				draw_arc(at + Vector2(0, -18), 14.0 + bk * 40.0, 0.0, TAU, 24, Color(1.0, 0.45, 0.2, 1.0 - bk), 4.0)
+				ci.draw_arc(at + Vector2(0, -18), 14.0 + bk * 40.0, 0.0, TAU, 24, Color(1.0, 0.45, 0.2, 1.0 - bk), 4.0)
 		"guard":
 			var half := deg_to_rad(guard_arc(p)) * 0.5
 			var ready: bool = p.guard_t <= T.PARRY_WINDOW   # bright while a hit would be a parry
-			draw_arc(c, 26.0, a0 - half, a0 + half, 14, Color(1, 0.95, 0.5, 0.95) if ready else Color(0.45, 0.75, 1.0, 0.85), 5.0)
+			ci.draw_arc(c, 26.0, a0 - half, a0 + half, 14, Color(1, 0.95, 0.5, 0.95) if ready else Color(0.45, 0.75, 1.0, 0.85), 5.0)
 		"step":
 			if not p.get("dash", false):
-				draw_line(c, c - p.step_dir * 36.0, Color(1, 1, 1, 0.5), 8.0)
+				ci.draw_line(c, c - p.step_dir * 36.0, Color(1, 1, 1, 0.5), 8.0)
 		"stagger":
 			for i in 3:
-				draw_circle(at + Vector2(0, -44) + Vector2(cos(clock * 9.0 + i * 2.1) * 12.0, sin(clock * 9.0 + i * 2.1) * 4.0), 2.5, Color("ffe45e"))
+				ci.draw_circle(at + Vector2(0, -44) + Vector2(cos(clock * 9.0 + i * 2.1) * 12.0, sin(clock * 9.0 + i * 2.1) * 4.0), 2.5, Color("ffe45e"))
 	if p.swing > 0.0:   # the hit itself
 		var half := deg_to_rad(w.arc) * 0.5
-		draw_arc(c, w.reach * 0.85, a0 - half, a0 + half, 12, Color(1, 1, 1, p.swing / 0.2 * 0.8), 5.0)
+		ci.draw_arc(c, w.reach * 0.85, a0 - half, a0 + half, 12, Color(1, 1, 1, p.swing / 0.2 * 0.8), 5.0)
 
 
 ## Sprint puffs behind the feet on sand and grass, a short trail after a dash, a panting puff when spent.
@@ -5921,7 +5950,8 @@ func _draw_panels() -> void:
 		extra.append("Friends join: " + (ips if ips != "" else "your IP"))
 	if clock < 20.0:   # for the first moments only: where the keys went
 		extra.append("Hold H to see the keys")
-	Hud.clock(panels, size, "Day %d" % (int(S.time / T.DAY) + 1), "%02d:%02d" % [int(hours), int(fmod(hours * 60.0, 60.0))], extra)
+	var hour_text := "%02d:%02d" % [int(hours), int(fmod(hours * 60.0, 60.0))] if admin_on() else ""   # the sky tells players the time
+	Hud.clock(panels, size, "Day %d" % (int(S.time / T.DAY) + 1), hour_text, extra, Night.sky_picture(S))
 
 
 ## The rows of the needs board under `mark`.
@@ -5972,7 +6002,7 @@ func _panels_key() -> Array:
 	if S.ap_on:
 		points = [shown_points(), Debug.on(me, "ap"), _refill_in()]
 	return [hud.size, zoom_now < ZOOM_SIMPLE, admin_on(), points, snappedf(me.hunger, PANEL_STEP), snappedf(me.thirst, PANEL_STEP),
-		snappedf(me.hp, PANEL_STEP), snappedf(me.stam, PANEL_STEP), snappedf(_stam_cap(me), PANEL_STEP), int(S.time / 60.0),
+		snappedf(me.hp, PANEL_STEP), snappedf(me.stam, PANEL_STEP), snappedf(_stam_cap(me), PANEL_STEP), int(S.time / 60.0), Night.sky_step(S),
 		S.get("paused", false), S.speed, show_ip, ips, clock < 20.0, hide_boxes, admin_on(), _numbered()]
 
 
