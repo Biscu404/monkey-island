@@ -38,6 +38,7 @@ Picked up with **E**, free of action points, one per slot.
 | Plane steel | the wreck (3 pieces) |
 | Coconut shell, husk | eating a coconut half |
 | Empty can | eating canned beans (drops at your feet) |
+| Empty bottle | drinking a water bottle |
 | White feather | a killed or snared chicken (2) |
 | Red claw | eating a cooked crab, or a guard crab that died |
 
@@ -53,7 +54,7 @@ Picked up with **E**, free of action points, one per slot.
 | Torch | branch + resin + dry grass + fibre | ground | 1 | burns 4 minutes once lit |
 | Fire bow | branch + fibre | ground | 0 | lights 5 fires |
 | Two coconut halves | coconut + stone (stone comes back) | ground | 0 | |
-| Tinder | husk, dry grass or branch + stone (stone comes back) | ground | 0 | |
+| Tinder | husk, dry grass or branch + stone or flint knife (the stone or knife comes back, the knife with its wear unchanged) | ground | 0 | |
 | Pen (dry) | branch + flint (flint comes back) | ground | 0 | |
 | Charcoal pen | pen + charcoal, or dip a pen in the pile on a cold campfire | ground or at the fire | 0 | draws 5000 pixels |
 | Quill pen | white feather + charcoal | ground | 0 | black, lasts twice as long |
@@ -167,8 +168,8 @@ Boar, parrot and monkey are not built.
 | Coconut (split it first) | 20 | 5 | 3 |
 | Coconut half | 10 | 2.5 | 3 |
 | Berries | 10 | 0 | 2 |
-| Canned beans | 35 | 0 | forever |
-| Water bottle | 0 | 35 | forever |
+| Canned beans | 58 | 0 | forever |
+| Water bottle | 0 | 58 | forever |
 | Raw / cooked fish | 17.5 / 25 | 0 | 1 |
 | Raw / cooked big fish | 35 / 50 | 0 | 1 |
 | Raw / cooked meat | 17.5 / 25 | 0 | 1 |
@@ -183,6 +184,7 @@ Boar, parrot and monkey are not built.
 
 - All food spots share one supply: the island grows **110%** of the food its survivors burn, counting everyone who played in the last 3 game days. Spots hold about a day and a half of it.
 - Water is outside that budget: an empty drinking spot fills in 6 game hours, and a sip gives 25.
+- Drinking a water bottle leaves an empty bottle item on the ground.
 - The wreck holds 8 cans, 8 bottles and 3 pieces of steel, once.
 - Egg and cooked egg take one slot each. Their pictures say "A small meal. Better cooked." and "A good small meal."
 

@@ -100,7 +100,7 @@ The painter overwrites the PNGs it lists, so stop running it for a file once it 
 
 | File | Size (px) | What it shows |
 |---|---|---|
-| `art/items/coconut.png`, `can`, `bottle`, `fish`, `big_fish` | 16x16 | used in hand, in a slot and on the ground |
+| `art/items/coconut.png`, `can`, `bottle`, `empty_bottle`, `fish`, `big_fish` | 16x16 | used in hand, in a slot and on the ground |
 | `art/icons/heart.png`, `water.png`, `food.png` | 16x16 | the small bar icons |
 | `art/spots/spring.png`, `spring_empty.png` | 56x36 | a spring with water, and dry |
 | `art/spots/fish.png` | 192x24 | four frames of 48x24: rings and bubbles |
