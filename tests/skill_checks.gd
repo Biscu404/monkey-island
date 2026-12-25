@@ -266,7 +266,7 @@ static func run(World, root: Node, check: Callable) -> void:
 	ann.hurt = 0.0
 	ann.slots[1] = null
 	ann.sneaking = true
-	var palm: Vector2 = w.map.palms[0]
+	var palm: Vector2 = w.map.decor.palms_near(w.map.spawns[0], 4000.0).filter(func(x): return x.look >= 2)[0].pos
 	ann.pos = palm
 	check.call(Sk.unseen(w, palm + Vector2(300, 0), ann) and not Sk.unseen(w, palm + Vector2(100, 0), ann), "under a palm you are only seen from close")
 

@@ -218,7 +218,7 @@ func _build_menu() -> void:
 	test_note.add_theme_color_override("font_color", Color("e2584d"))
 	box.add_child(test_note)
 	var sub := Label.new()
-	sub.text = "Your plane went down. Food and water are scarce."
+	sub.text = "Your plane went down. Find food, water and each other."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color", Color("7a5c3a"))
 	box.add_child(sub)

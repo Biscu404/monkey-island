@@ -86,7 +86,8 @@ func _starts() -> void:
 						return c
 		return at
 	var water: Array = m.usable.filter(func(th): return th.use == "water").map(func(th): return th.stand)
-	var food: Array = m.usable.filter(func(th): return th.has("key") and th.key.get_slice(":", 0) in ["coconut", "berries", "fish"]).map(func(th): return th.stand)
+	var food: Array = m.usable.filter(func(th): return th.has("key") and th.key.get_slice(":", 0) in ["berries", "fish"]).map(func(th): return th.stand)
+	food.append_array(m.decor.palms_near(m.spawns[0], 100000.0).map(func(x): return x.pos).filter(func(x): return m.inside(x)))
 	food.append_array(m.animal_homes.map(func(h): return h.pos))
 	food.append(m.wreck)
 	var walk := func(from: Vector2, spots: Array) -> float:
@@ -235,15 +236,15 @@ func _border() -> void:
 func _supply() -> void:
 	var m = w.map
 	var names: Array = m.usable.map(func(th): return th.name)
-	t.check(not names.has("Gulf shore") and names.has("Crash Beach") and names.has("Southwest hook"), "only spots inside the sector are stocked")
+	t.check(not names.has("Gulf shore") and names.has("Crash Beach rain pool") and names.has("Big Berry Meadow"), "only spots inside the sector are stocked")
 	var all_in: bool = m.usable.all(func(th): return m.inside(th.stand))
-	var keys: Array = m.stocks.keys().filter(func(k): return not (k.begins_with("coconut:Beach palm") or k.begins_with("berries:Beach berries") or k.begins_with("berries:Inland berries")))
+	var keys: Array = m.stocks.keys().filter(func(k): return not (k.begins_with("berries:Beach berries") or k.begins_with("berries:Inland berries")))
 	keys.sort()
-	t.check(all_in and keys == ["berries:Big Berry Meadow", "coconut:Crash Beach", "coconut:Southwest hook", "fish:Central Lake", "fish:Hook Bay", "fish:West river mouth",
+	t.check(all_in and keys == ["berries:Big Berry Meadow", "fish:Central Lake", "fish:Hook Bay", "fish:West river mouth",
 		"water:Central Lake", "water:Crash Beach rain pool", "water:Ford 1", "water:Grove spring", "water:South Beach rain pool"], "the sector's stocks: %s" % str(keys))
 	var start: Vector2 = m.spawns[0]
-	var near: Array = m.usable.filter(func(th): return th.has("key") and th.use in ["palm", "berries"] and th.stand.distance_to(start) < 2000.0)
-	t.check(near.size() >= 3, "a grove and two berry patches within 12 seconds of the start (%d)" % near.size())
+	var near: Array = m.usable.filter(func(th): return th.has("key") and th.use == "berries" and th.stand.distance_to(start) < 2000.0)
+	t.check(near.size() >= 2 and m.decor.palms_near(start, 2000.0).size() >= 4, "palms and two berry patches within 12 seconds of the start (%d)" % near.size())
 	var west: Dictionary = m.usable.filter(func(th): return th.name == "West river mouth spot 1")[0]
 	t.check(m.inside(west.pos) and not m.walkable_ground(west.pos) and m.open_ground(west.stand), "the West Bay fishing spot is in the water off a bank inside")
 	var outside := 0
@@ -261,8 +262,7 @@ func _no_build() -> void:
 	var p := _join("Bo", 300)
 	p.slots = [null, null]
 	var pool: Dictionary = m.usable.filter(func(th): return th.name == "Crash Beach rain pool")[0]
-	var palm: Dictionary = m.usable.filter(func(th): return th.name == "Crash Beach")[0]
-	for spot in [["on the start beach", m.spawns[0] + Vector2(300, 200)], ["by the rain pool", pool.pos + Vector2(150, 0)], ["by the coconut palm", palm.pos + Vector2(0, 190)]]:
+	for spot in [["on the start beach", m.spawns[0] + Vector2(300, 200)], ["by the rain pool", pool.pos + Vector2(150, 0)]]:
 		var at: Vector2 = m.near_walkable(spot[1])
 		p.pos = at + Vector2(0, 40)
 		t.check(w.place_error(p, "campfire", at).begins_with("You can't build here"), "no building " + spot[0])

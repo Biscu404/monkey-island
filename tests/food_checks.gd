@@ -93,7 +93,8 @@ func _empty_food() -> void:
 # --- checks ---------------------------------------------------------------------
 
 func _big_places() -> void:
-	check(_keys("coconut").size() == 13 and _keys("berries").size() == 21 and _keys("fish").size() == 5, "big island: the planned food places, and one grove and two berry patches by each of the 8 starts")
+	check(_keys("coconut").is_empty() and _keys("berries").size() == 21 and _keys("fish").size() == 5, "big island: the planned food places, two berry patches by each of the 8 starts, and no coconut stocks")
+	check(w.map.spawns.all(func(s): return not w.map.decor.palms_near(s, 2500.0).is_empty()), "there are palms near every start")
 	check(_keys("water").size() == 11, "big island: all 11 planned drinking spots work (%d)" % _keys("water").size())
 	var bushes := 0.0
 	for k in _keys("berries"):
@@ -131,14 +132,14 @@ func _supply() -> void:
 
 
 func _small_places() -> void:
-	for res in ["coconut", "berries", "fish", "water"]:
+	for res in ["berries", "fish", "water"]:
 		check(not _keys(res).is_empty(), "the small test island has a %s spot" % res)
 	for k in w.map.stocks:
 		check(w.S.stock.get(k, 0.0) >= 1.0, "a new island starts with something at %s" % k)
 
 
 func _picking() -> void:
-	for res in [["palm", "coconut", "coconut"], ["berries", "berries", "berries"]]:
+	for res in [["berries", "berries", "berries"]]:
 		var th := _thing(res[0])
 		w.S.stock[th.key] = 2.0
 		w.points["Ann"] = 7

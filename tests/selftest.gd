@@ -238,7 +238,8 @@ func _run() -> void:
 	var bob: Dictionary = w.S.players["Bob"]
 	bob.peer = 0   # a fake survivor: nobody to send toasts to
 
-	ann.pos = w.map.palms[0] + Vector2(0, 10)
+	var nut_palms: Array = w.map.decor.palms_near(w.map.spawns[0], 4000.0).filter(func(x): return w.coconuts(x.key) > 0)
+	ann.pos = nut_palms[0].pos + Vector2(0, 10)
 	w._on_cmd(1, "interact", 0)
 	check(ann.act == "palm", "pressing E at a palm starts climbing")
 	await wait(T.TIME_PICK + 0.3)
@@ -906,11 +907,11 @@ func _check_islands() -> void:
 	w2.save_path = "user://selftest_small.save"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(w2.save_path))
 	root.add_child(w2)
-	check(w2.S.island == "small" and w2.map.palms.size() == 3 and w2.S.ground.size() == 5, "hosting the small island: its palms, loose weapons and the one on the islet")
+	check(w2.S.island == "small" and w2.map.decor.palms_near(w2.map.wreck, 100000.0).size() == 3 and w2.S.ground.size() == 5, "hosting the small island: its palms, loose weapons and the one on the islet")
 	var uses := {}
 	for th in m.usable:
 		uses[w2.find_target(th.stand).get("kind", "")] = true
-	check(uses.has("palm") and uses.has("wreck") and uses.has("water") and uses.has("fish"), "palm, wreck, spring and fishing spot can all be used")
+	check(uses.has("wreck") and uses.has("water") and uses.has("fish"), "wreck, spring and fishing spot can all be used")
 	check(World.SAVE_PATHS.big != World.SAVE_PATHS.small, "each island keeps its own save")
 	w2.queue_free()
 	load("res://tests/scenery_checks.gd").grass(World, w2, check)
