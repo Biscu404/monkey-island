@@ -22,20 +22,20 @@ settings.on,On
 settings.off,Off
 settings.screen.fullscreen,Full screen
 settings.screen.monitor,Monitor
-settings.screen.vsync,V-Sync (stops tearing)
+settings.screen.vsync,V-Sync
 settings.screen.max_fps,Highest frame rate
 settings.screen.no_limit,No limit
 settings.screen.show_fps,Show frame rate
 settings.access.ui_scale,Text and menu size
-settings.access.too_small,Greyed sizes: needs a bigger window.
+settings.access.too_small,Bigger sizes need a bigger window.
 settings.access.shake,Screen shake
 settings.access.shake_full,Full
 settings.access.shake_half,Half
 settings.access.shake_off,Off
 settings.access.calm,Calm effects
 settings.access.colours,Stronger colours
-settings.access.guard,Guard
-settings.access.sprint,Sprint
+settings.access.guard_toggle,Guard
+settings.access.sprint_toggle,Sprint
 settings.access.hold,Hold
 settings.access.toggle,Press on/off
 settings.language.more,More languages are on the way.
@@ -51,15 +51,15 @@ keys.up,Walk up
 keys.left,Walk left
 keys.down,Walk down
 keys.right,Walk right
-keys.sprint,Sprint (uses stamina)
-keys.crouch,"Crouch (tap to switch, hold to stay down)"
-keys.step,Step aside; a dash out of a sprint
-keys.use,"Use: take, search, drink, fish, build"
+keys.sprint,Sprint
+keys.crouch,Crouch (tap or hold)
+keys.step,"Step aside, dash"
+keys.use,"Use, take, build"
 keys.store,Put in the stash
 keys.drop,Drop
-keys.give,Give to who is nearest
-keys.wheel,The wheel: what you can make
-keys.slot1,Slot 1 (again: eat or drink)
+keys.give,Give
+keys.wheel,The wheel
+keys.slot1,Slot 1
 keys.slot2,Slot 2
 keys.slot3,Slot 3
 keys.slot4,Slot 4
@@ -69,11 +69,11 @@ keys.slot7,Slot 7
 keys.slot8,Slot 8
 keys.slot9,Slot 9
 keys.slot10,Slot 10
-keys.strike,Strike and chop (hold: heavy)
-keys.guard,Guard (just in time: parry)
-keys.throw,Throw (hold to aim)
-keys.revive,Help up the fallen
-keys.finish,"Finish off, or break fire or wall"
+keys.strike,"Strike, chop"
+keys.guard,"Guard, parry"
+keys.throw,Throw
+keys.revive,Help up
+keys.finish,"Finish off, break"
 keys.skills,Skills
 keys.map,Your map
 keys.help,These keys
@@ -110,3 +110,41 @@ diary.fire2,"Warm hands, for once."
 diary.fire3,"The fire is low, and still no ship."
 diary.beach1,My footprints are the only new ones.
 diary.beach2,The tide took my letter.
+settings.title,Settings
+settings.changes,%d changes
+settings.change,1 change
+settings.screen.fullscreen.sub,Alt+Enter does the same
+settings.screen.monitor.sub,Which screen the game is on
+settings.screen.vsync.sub,Stops the picture from tearing
+settings.screen.max_fps.sub,Lower keeps a laptop cooler
+settings.screen.show_fps.sub,A small number in the corner
+settings.access.ui_scale.sub,For the menus and the panels
+settings.access.shake.sub,When you are hit
+settings.access.calm.sub,Less moving and flashing
+settings.access.colours.sub,Easier to tell things apart
+settings.access.guard_toggle.sub,How the guard button works
+settings.access.sprint_toggle.sub,How the sprint button works
+title.name,Your name
+title.wake,Wake up on the island
+title.solo,Practise alone
+title.settings,Settings
+title.leave,Leave
+title.friend,Play with a friend on this PC
+title.version,Early alpha 0.10
+title.experimental,Experimental: Play opens your own island on this PC.
+friend.mode,Mode
+friend.mode.ap,Action points
+friend.mode.real,Real time
+friend.refill,Points refill
+friend.refill.hours,Every %d hours
+friend.start,First start
+friend.start.spread,Spread out
+friend.start.together,All together
+friend.island,Island
+friend.island.small,Small test island
+friend.island.big,Big island
+friend.island.sector1,Sector 1
+friend.host,Host this island
+friend.address,Friend's address
+friend.join,Join
+friend.back,Back

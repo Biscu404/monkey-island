@@ -16,6 +16,11 @@ static func _wood(tex: Texture2D, margin: int, pad: float) -> StyleBoxTexture:
 	return sb
 
 
+## The small wooden button, plain or light, for things drawn by hand (the switch).
+static func tab_box(light: bool) -> StyleBoxTexture:
+	return _wood(Ui.TAB_ON if light else Ui.TAB, 8, 8)
+
+
 static func outline(col: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.draw_center = false

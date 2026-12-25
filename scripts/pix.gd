@@ -18,6 +18,26 @@ static func width(s: String) -> float:
 	return maxi(w - 1, 0) * PX
 
 
+## False when a letter is missing from the pixel font: draw that text with the normal font instead.
+static func has(s: String) -> bool:
+	for ch in s:
+		if ch != " " and not Data.GLYPHS.has(ch):
+			return false
+	return true
+
+
+## Lines no wider than `limit`, in pixel letters.
+static func lines(text: String, limit: float) -> Array:
+	var out := [""]
+	for word in text.split(" "):
+		var both: String = word if out[-1] == "" else out[-1] + " " + word
+		if width(both) <= limit or out[-1] == "":
+			out[-1] = both
+		else:
+			out.append(word)
+	return out
+
+
 ## `edge` draws the dark rim under the letters; leave it off for dark ink on a light thing.
 static func draw(ci: CanvasItem, at: Vector2, s: String, col := Color.WHITE, edge := true) -> void:
 	if edge:   # all the rims first, so a rim never covers the letter before it

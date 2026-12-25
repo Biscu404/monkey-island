@@ -2,6 +2,8 @@ extends RefCounted
 ## The settings file, the changeable keys, the Esc menu and "Text and menu size". Run by selftest.gd.
 
 const World = preload("res://scripts/world.gd")
+const TitleMenu = preload("res://scripts/title_menu.gd")
+const Main = preload("res://scripts/main.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Keys = preload("res://scripts/keys.gd")
 const UiScale = preload("res://scripts/ui_scale.gd")
@@ -37,6 +39,8 @@ func run(selftest) -> void:
 	_presses()
 	_escape()
 	_apply_button()
+	_ends()
+	_title()
 	_texts()
 	_sizes()
 	w.queue_free()
@@ -53,20 +57,82 @@ func _apply_button() -> void:
 	var win = w.pause.window
 	win.show_tab(2)
 	var was: bool = Settings.get_value("access.calm")
-	win.choices["access.calm"][not was].pressed.emit()
+	win.choices["access.calm"].pressed.emit()
 	check(Settings.get_value("access.calm") == was and not win.apply_btn.disabled, "settings: a choice waits for Apply")
 	win.back.pressed.emit()
 	w.pause.open_settings()
 	win = w.pause.window
 	win.show_tab(2)
 	check(Settings.get_value("access.calm") == was and win.pending.is_empty(), "settings: leaving drops what was not applied")
-	win.choices["access.calm"][not was].pressed.emit()
+	win.choices["access.calm"].pressed.emit()
 	win.show_tab(0)
 	check(not win.apply_btn.disabled, "settings: Apply stays for a choice on another tab")
 	win.apply_btn.pressed.emit()
 	check(Settings.get_value("access.calm") != was and win.apply_btn.disabled, "settings: Apply uses the choices")
 	Settings.set_value("access.calm", was)
 	w.close_menu()
+
+
+func _ends() -> void:
+	w.open_menu()
+	w.pause.open_settings()
+	var win = w.pause.window
+	win.show_tab(2)
+	var shake = win.choices["access.shake"]
+	shake.show_value(Settings.SHAKES[0])
+	shake.step(-1)
+	var low: bool = shake.value == Settings.SHAKES[0]
+	for i in 6:
+		shake.step(1)
+	check(low and shake.value == Settings.SHAKES[-1] and win.pending.get("access.shake") == Settings.SHAKES[-1],
+		"settings: a box stops at both ends")
+	w.close_menu()
+
+
+func _title() -> void:
+	var now := 100000.0
+	var last := {"sky": 1000.0, "at": now - 4200.0, "runs": true}
+	check(TitleMenu.picture_of(last, now) == "night", "title: the online island goes on while you are away")
+	last.runs = false
+	check(TitleMenu.picture_of(last, now) == "day", "title: your own island stands still")
+	check(TitleMenu.picture_of({}, now) == "day" and TitleMenu.picture_of({"sky": "x", "at": 1.0, "runs": true}, now) == "day"
+		and TitleMenu.picture_of({"sky": NAN, "at": 1.0, "runs": false}, now) == "day", "title: nothing or broken is the beach")
+
+	var m = Main.new()
+	m.menu = TitleMenu.new()
+	t.root.add_child(m.menu)
+	m.menu.set_choice(true, T.AP_REFILL_HOURS, false)
+	var first: Dictionary = m.menu.choice()
+	check(first == {"on": true, "hours": T.AP_REFILL_HOURS, "together": false} and m.menu.island_pick.value == "sector1",
+		"friend page: starts as before")
+	m.menu.mode_pick.step(1)
+	m.menu.start_pick.step(1)
+	m._island_choice()
+	var cf := ConfigFile.new()
+	cf.load(CFG)
+	check(cf.get_value("island", "ap_on") == false and cf.get_value("island", "together") == true
+		and cf.get_value("island", "ap_hours") == T.AP_REFILL_HOURS, "friend page: saves mode, refill and start")
+	m.menu.name_edit.text = "  "
+	m._start("solo", "")
+	check(m.menu.message == "Type a name first." and m.world == null, "title: an empty name says so")
+
+	Settings.set_value("access.calm", false)
+	cf.load(CFG)
+	cf.set_value("player", "name", "Ann")
+	cf.set_value("player", "key", "abc")
+	cf.save(CFG)
+	m.world = w
+	m._remember_sky()
+	m.world = null
+	cf.load(CFG)
+	check(cf.get_value("player", "name", "") == "Ann" and cf.get_value("player", "key", "") == "abc"
+		and cf.has_section_key("last_island", "sky"), "title: remembering the sky keeps name and key")
+
+	m.menu.cover(true)
+	m.menu.cover(false)
+	check(m.menu.planks[2].has_focus() and m.menu.stack.visible, "title: back from settings, Settings is picked")
+	m.menu.queue_free()
+	m.free()
 
 
 func _write(text: String) -> void:

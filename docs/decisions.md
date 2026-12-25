@@ -232,3 +232,10 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - F1 World tab: buttons to give a sleeping chicken, put a stocked pen, run the next morning, and make pen chickens sad, sick or healthy.
 - Network protocol is now 42.
 - All numbers are first guesses. Dials are in `scripts/tune.gd`. Rules: `scripts/chickens.gd`; drawing: `scripts/chicken_view.gd`.
+
+## New main menu and settings window (Biscu, 2026-12-25, to be playtested)
+- The title menu is a picture: the beach by day, the campfire at night, with hanging driftwood planks on both. It shows the light of your last island (your own island stands still while closed; an online one goes on). Never played: the beach. `--menu day|night` forces one.
+- "Play with a friend on this PC" is its own paper page with the old choices.
+- Settings: the same settings and rules (nothing changes until Apply), in a new window with planks, switches and < > boxes.
+- "Your plane went down. Food and water are scarce." is gone.
+- Looks only: no game rules, saves or network changes. Code: `scripts/title_menu.gd`, `scripts/settings_window.gd`, shared pieces in `scripts/menu_widgets.gd`.

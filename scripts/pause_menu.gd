@@ -14,10 +14,8 @@ const UiTheme = preload("res://scripts/ui_theme.gd")
 const UiScale = preload("res://scripts/ui_scale.gd")
 const Ui = preload("res://scripts/ui_art.gd")
 const Pix = preload("res://scripts/pix.gd")
+const Widgets = preload("res://scripts/menu_widgets.gd")
 const SettingsWindow = preload("res://scripts/settings_window.gd")
-const DRIFT := preload("res://art/ui/drift.png")
-const DRIFT_HOT := preload("res://art/ui/drift_hot.png")
-const ROPE := preload("res://art/ui/rope.png")
 const SPARK := preload("res://art/ui/spark.png")
 const FLAMES := preload("res://art/builds/fire_big.png")
 
@@ -86,7 +84,7 @@ func _ready() -> void:
 		b.set_meta("text", Lang.t(entry[0]))
 		b.tooltip_text = ""
 		for look in ["normal", "hover", "pressed", "hover_pressed"]:
-			b.add_theme_stylebox_override(look, _plank(DRIFT if look == "normal" else DRIFT_HOT))
+			b.add_theme_stylebox_override(look, Widgets.drift(look != "normal"))
 		b.add_theme_stylebox_override("focus", UiTheme.outline(Ui.GOLD))
 		b.pressed.connect(entry[1])
 		b.draw.connect(_draw_plank.bind(b))
@@ -108,15 +106,6 @@ func _layer(cb: Callable) -> Control:
 	c.draw.connect(cb)
 	root.add_child(c)
 	return c
-
-
-static func _plank(tex: Texture2D) -> StyleBoxTexture:
-	var sb := StyleBoxTexture.new()
-	sb.texture = tex
-	sb.texture_margin_left = 48
-	sb.texture_margin_right = 48
-	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
-	return sb
 
 
 func _draw_plank(b: Button) -> void:
@@ -175,18 +164,6 @@ func _draw_fire() -> void:
 		fire.draw_texture_rect(SPARK, Rect2((p / 2.0).round() * 2.0, SPARK.get_size()), false, Color(1, 1, 1, 1.0 - k))
 
 
-## Lines no wider than `width`, in pixel letters.
-static func _lines(text: String, width: float) -> Array:
-	var lines := [""]
-	for word in text.split(" "):
-		var with: String = word if lines[-1] == "" else lines[-1] + " " + word
-		if Pix.width(with) <= width or lines[-1] == "":
-			lines[-1] = with
-		else:
-			lines.append(word)
-	return lines
-
-
 func _draw_page() -> void:
 	if not page.visible:
 		return
@@ -194,7 +171,7 @@ func _draw_page() -> void:
 	Pix.draw(page, Vector2.ZERO, Lang.t("menu.title"), Ui.GOLD)
 	page.draw_set_transform(Vector2.ZERO)
 	var y := 86.0
-	for line in _lines(diary, 360):
+	for line in Pix.lines(diary, 360):
 		Pix.draw(page, Vector2(46, y), line, Ui.LIGHT)
 		y += 22.0
 	# the ropes come down out of the sky to the top plank, then from plank to plank
@@ -202,11 +179,10 @@ func _draw_page() -> void:
 		var b := planks[i]
 		var top := 140.0 if i == 0 else planks[i - 1].position.y + 26.0
 		for x in [32.0, b.size.x - 34.0]:
-			var r := Rect2(b.position.x + x - 4.0, top, 8.0, b.position.y + 24.0 - top)
-			page.draw_texture_rect(ROPE, r, true)
+			Widgets.rope(page, b.position.x + x - 4.0, top, b.position.y + 24.0)
 	if hosting:
 		var hy := planks[-1].position.y + 58.0
-		for line in _lines(Lang.t("menu.hosting"), 360):
+		for line in Pix.lines(Lang.t("menu.hosting"), 360):
 			Pix.draw(page, Vector2(46, hy), line, Color("ffd9a8"))
 			hy += 22.0
 	Pix.draw(page, Vector2(190, root.size.y - 34), Lang.t("menu.footer"), Ui.LIGHT)

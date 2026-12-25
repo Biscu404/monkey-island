@@ -327,3 +327,12 @@ Not a file. The crouched survivor has four sneaking leg frames and a low pose, `
 | art/things/gull_down.png | 16x8 | The same gull, wings down | The second wing position |
 | art/things/gull_shadow.png | 14x4 | Its shadow | Slides over the ground near the piece |
 | art/materials/cloth.png | 16x16 | A folded length of cloth | In a slot and on the ground |
+
+## Title menu (`art/title/`)
+| file | size | what | where |
+|---|---|---|---|
+| `beach_4_frames.png` | 640x360, four frames under each other | the beach by day, moving surf | title menu |
+| `night.png` | 640x360 | the campfire clearing | title menu at night |
+| `logo.png`, `logo_night.png` | 241x74 | the game name | title menu |
+| `palm_1,2,3,4,6.png` | 94x100 | palms in front, crowns move | title menu by day |
+| `layout.json` | - | positions in art pixels (1 art pixel = 2 screen units) | reference |
