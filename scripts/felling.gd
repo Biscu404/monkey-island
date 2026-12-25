@@ -85,27 +85,41 @@ static func strike(w, p: Dictionary, reached: bool) -> bool:
 		w._fx("bounce", tree.pos)
 		return true
 	var kind: String = T.TREE_SIZES[size].ap
-	if kind != "" and (chip.is_empty() or not p.name in chip.paid):
-		if not w._can_pay(p, kind):
-			return true
-		if not Debug.on(p, "ap") and not p.get("dummy", false):
-			w.points[p.name] = int(w.points.get(p.name, 0)) - w.ap_cost(kind)
+	# nothing is taken yet (_settle does that when it falls), but you need the points for every hit
+	if kind != "" and not p.name in chip.get("paid", []) and not w._can_pay(p, kind):
+		return true
 	if chip.is_empty():
 		var side := signf(p.pos.x - tree.pos.x)
 		if side == 0.0:
 			side = -signf(p.face)
 		chip = {"pos": tree.pos, "size": size, "side": side, "first": p.name, "by": {}, "axes": {}, "paid": [], "left": 0.0}
 		w.S.chips[key] = chip
-	if not p.name in chip.paid:
-		chip.paid.append(p.name)
+	var swings: Dictionary = chip.get_or_add("swings", {})
+	swings[p.name] = int(swings.get(p.name, 0)) + 1
 	chip.by[p.name] = mini(cap, mine + int(T.TOOLS[axe].cut))
 	chip.axes[p.name] = axe
 	chip.left = T.CUT_HEAL_SECS
 	w._fx("chop", tree.pos)
 	w.noise("chop", tree.pos, p)
 	if total(chip) >= full(size):
+		_settle(w, chip, p.name)
 		_start(w, key, chip)
 	return true
+
+
+## The tree falls: whoever swung at it twice or more, and whoever swung last, pays the full price (never below 0).
+## One accidental swing costs nothing. `paid` is who already paid at the first hit in an older save.
+static func _settle(w, chip: Dictionary, last: String) -> void:
+	var kind: String = T.TREE_SIZES[chip.size].ap
+	if kind == "":
+		return
+	for nm in chip.by:
+		if nm in chip.get("paid", []) or (nm != last and int(chip.get("swings", {}).get(nm, 0)) < 2):
+			continue
+		var p: Dictionary = w.S.players.get(nm, {})
+		if p.is_empty() or Debug.on(p, "ap") or p.get("dummy", false):
+			continue
+		w.points[nm] = maxi(0, int(w.points.get(nm, 0)) - w.ap_cost(kind))
 
 
 ## Nobody else has cut it and nobody else is standing by.

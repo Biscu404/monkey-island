@@ -120,4 +120,4 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Decided (Biscu): the three small looks (twin stem, young round, tall narrow) are mixed evenly. Sea almond is now a one-person medium tree, joined by the island pine and the trumpet tree. Kapok and strangler fig are the big ones. Palms can't be felled yet.
 - Claude's call, to check in play: medium trees hurt nobody; "alone" at a big tree means nobody else has cut it and nobody awake is within 300.
 - An island saved before this has all its trees stand again once; a tree stays away while a build, stash, plank, dropped item or sleeper is where it would stand (`S.treeless`, `T.TREE_LAYOUT`).
-
+- Trees take their action points when they fall, not at the first hit (25 December). Whoever swung at it at least twice, and whoever swung last, pays the full price; one accidental swing costs nothing. You need the points for every hit. Big rocks must later use the same way (Felling._settle).

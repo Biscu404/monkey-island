@@ -161,11 +161,44 @@ func _two_axes() -> void:
 	check(w.S.chips.is_empty(), "a cut left alone closes up")
 
 
+func _pay_at_the_fall() -> void:
+	# a medium tree (2 points): one survivor can finish what another began
+	for extra in [1, 2]:
+		_reset()
+		var tree := _one("medium")
+		w.points["Ann"] = 20
+		w.points["Bob"] = 20
+		for i in extra:
+			_swing_at(ann, tree)
+		_until_down(bob, tree)
+		check(w.points["Bob"] == 18 and w.points["Ann"] == (20 if extra == 1 else 18), "whoever swung %d time(s) before another felled it: %s" % [extra, "pays nothing" if extra == 1 else "pays too"])
+	_reset()
+	var t := _one("medium")
+	w.points["Ann"] = 20
+	for i in 2:
+		_swing_at(ann, t)
+	w.points["Ann"] = 1
+	var before := _cut_of(ann, t)
+	_swing_at(ann, t)
+	check(_cut_of(ann, t) == before and w.points["Ann"] == 1, "points spent elsewhere halfway: the next swing bounces")
+	_until_down(bob, t)
+	check(w.points["Ann"] == 0, "a helper with 1 point left on a price of 2 ends at 0")
+	_reset()
+	t = _one("medium")
+	w.points["Ann"] = 20
+	for i in 2:
+		_swing_at(ann, t)
+	w.S.chips[t.key].paid.append("Ann")
+	_until_down(bob, t)
+	check(w.points["Ann"] == 20, "an old save's half-cut, already paid tree takes no second payment")
+
+
 func _points_and_fights() -> void:
 	_reset()
 	var tree := _giant(1)
 	_swings(ann, tree, 5)
-	check(w.points["Ann"] == 17, "a giant costs 3 points, charged once")
+	check(w.points["Ann"] == 20 and not w.S.chips.is_empty(), "a hit takes no points: they are taken when the tree falls")
+	_pay_at_the_fall()
 	_reset()
 	w.points["Ann"] = 2
 	_swing(ann, tree)
