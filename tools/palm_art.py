@@ -194,12 +194,12 @@ def drawn_picture(i, painted):
     cut_to = (max(0, min(box[0] - 2, foot[0] - 14)), box[1], min(both.width, max(box[2] + 2, foot[0] + 16)), both.height)
     for s in SWING:
         frames.append(Image.alpha_composite(trunk, blown(crown, heart, s)).crop(cut_to))
-    mid = (sum(x for x, _ in painted) / len(painted), sum(y for _, y in painted) / len(painted))
     nuts = list(painted[:6])
-    for dx, dy in NEAR:
-        at = (round(mid[0] + dx), round(mid[1] + dy))
-        if len(nuts) < 6 and all(math.hypot(at[0] - x, at[1] - y) > 4.5 for x, y in nuts):
-            nuts.append(at)
+    for dx, dy in [(0, 5), (4, 4), (-4, 4), (0, -5), (5, 0)]:   # more than were painted: beside one of those, so none hangs in the air
+        for x0, y0 in painted:
+            at = (x0 + dx, y0 + dy)
+            if len(nuts) < 6 and all(math.hypot(at[0] - x, at[1] - y) > 4.5 for x, y in nuts):
+                nuts.append(at)
     falls = both.copy()
     falls.paste((0, 0, 0, 0), (0, 93, falls.width, falls.height))   # the sand stays where it was
     up = CUT_UP[i + 2]
