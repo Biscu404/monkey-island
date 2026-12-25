@@ -128,7 +128,7 @@ local chicken = { name = "chicken", w = 20, h = 16, tags = {
 local cr = {
 	shell = { "..RRRR..", ".RRRRQQ.", "QRRQQQQQ", "QQQQQQQQ", ".PPQQPP." },
 	-- eyes: looking out at the screen (a short moment at rest, and hiding)
-	eyes = { "B....B", "K....K", "Q....Q" },
+	eyes = { "BB..BB", "KB..BK", ".Q..Q.", ".Q..Q." },
 	-- leaning to the side it faces, so its front and its behind are plain
 	side = { "..BB.BB", "..BK.BK", ".Q..Q..", "Q..Q..." },
 	-- the same, drawn in closer so a raised claw has room
@@ -150,7 +150,7 @@ local function cf(dy, cl, cr_, legs, lx, ly, cy, eyes)
 	eyes = eyes or cr.side
 	if legs then f[#f+1] = at(legs, 4, 11 + dy) end
 	f[#f+1] = at(cr.shell, 5, 7 + dy)
-	f[#f+1] = at(eyes, eyes == cr.side and 7 or 6, (eyes == cr.eyes and 4 or 3) + dy)
+	f[#f+1] = at(eyes, eyes == cr.side and 7 or 6, 3 + dy)
 	f[#f+1] = at(cl, 1 + lx, left + dy)
 	f[#f+1] = at(cr_, 12 - lx, right + dy)
 	return f
@@ -172,7 +172,7 @@ local crab = { name = "crab", w = 20, h = 14, tags = {
 	{ name = "hide", loop = false, frames = {
 		{120, cf(1, cr.shutL, cr.shutR, cr.legs2, 2, 6, 6)},
 		{120, { at(cr.eyes, 6, 8), at({ ".RRRRRR.", "RRRRQQQQ", "PPQQQQPP" }, 5, 10), at({ "RR" }, 3, 12), at({ "RR" }, 13, 12) }},
-		{600, { at(cr.eyes, 6, 11), at({ "PPPPPP" }, 6, 13) }} } },
+		{600, { at(cr.eyes, 6, 10), at({ "PPPPPP" }, 6, 13) }} } },
 	{ name = "held", loop = true, frames = {
 		{250, cf(0, cr.clawL, cr.clawR, cr.legs2, 0, 4, 4)}, {250, cf(0, cr.shutL, cr.shutR, cr.legs1, 0, 5, 5)} } },
 }}
