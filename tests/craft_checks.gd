@@ -184,6 +184,8 @@ func _tools() -> void:
 func _tree() -> Dictionary:
 	var best := {}
 	for tree in w.map.decor.young_near(w.map.spawns[0], 1500.0):
+		if tree[1] != "small_tree":
+			continue
 		if best.is_empty() or tree[0].distance_to(w.map.spawns[0]) < best.pos.distance_to(w.map.spawns[0]):
 			best = {"pos": tree[0], "key": Vector2i(tree[0])}
 	return best
@@ -232,7 +234,7 @@ func _trees() -> void:
 	ann.slots = [_item("stone_axe"), null]
 	check(w.find_target(beside, "Ann").get("kind", "") != "tree", "a stump can't be cut")
 
-	var days: float = T.TREE_REGROW_DAYS * T.DAY
+	var days: float = T.TREE_SIZES.small.days * T.DAY
 	ann.pos = w.map.test_ground
 	w.S.time += days - 100.0
 	w._spoil()
@@ -366,12 +368,13 @@ func _saving() -> void:
 	check(w.S.cut.is_empty() and not w.map.walkable(tree.pos), "an old save loads, with every tree standing")
 	check(w.stash_slots(w.S.stashes[0]) == T.LEAF_STASH_SLOTS, "an old stash is still a leaf stash")
 	old.stashes[0].pos = tree.pos
+	old.erase("tree_layout")   # saved before the trees moved: that is when a base can be where one stands
 	f = FileAccess.open(SAVE, FileAccess.WRITE)
 	f.store_string(var_to_str(old))
 	f.close()
 	w._load_or_new()
 	ann = w.S.players["Ann"]
-	check(w.S.cut.has(tree.key) and w.map.walkable(tree.pos), "no tree comes up inside an old base")
+	check(w.S.treeless.has(tree.key) and w.map.walkable(tree.pos), "no tree comes up inside an old base")
 	w.S.stashes[0].pos = w.map.test_ground
 	w.S.cut.clear()
 	ann.pos = w.map.test_ground + Vector2(0, 100)

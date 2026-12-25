@@ -39,8 +39,6 @@ The bottom middle of the file is the foot of the trunk.
 
 | File | Size (px) | What it shows | How it is seen |
 |---|---|---|---|
-| `art/spots/small_tree.png` | 32x40 | a young tree, much smaller than a giant tree | in forests; an axe fells it |
-| `art/spots/small_tree_stump.png` | 16x14 | its stump | for 3 game days after |
 
 ## Cooked fish
 | File | Size (px) | What it shows | How it is seen |

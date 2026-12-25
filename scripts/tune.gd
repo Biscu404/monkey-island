@@ -284,30 +284,43 @@ const PEN_SAME_INK := {"pen_quill": "pen_charcoal"}   # pens that write in anoth
 const OLD_CHARCOAL := 2             # pieces in a campfire that burned out before logs made charcoal
 
 # --- Trees: cut by swinging an axe at them (scripts/felling.gd; where they grow: islands/rules.gd) --
-const SMALL_HITS := 24              # a small tree takes this much cutting
-const GIANT_HITS := 96              # a giant this much...
-const GIANT_ONE_MOST := 48          # ...and one survivor can do no more than this of it: it takes two
+# Four sizes. need: cutting it takes (a flint axe cuts 3 a swing, a stone axe 4). most: the most one survivor can
+# do of it. logs. days: game days until it is back. wear: uses off each axe that cut it. ap: its line in AP_COSTS
+# ("" = free). room: it waits while something built is this close. leafy: drops TREE_LEAVES leaves. resin: may give one.
+const TREE_SIZES := {
+	"fallen": {"need": 12, "most": 12, "logs": 1, "days": 5.0, "wear": 1, "ap": "", "room": 40.0, "leafy": false, "resin": false},
+	"small": {"need": 24, "most": 24, "logs": 2, "days": 3.0, "wear": 1, "ap": "chop", "room": 40.0, "leafy": true, "resin": true},
+	"medium": {"need": 40, "most": 40, "logs": 5, "days": 5.0, "wear": 2, "ap": "chop_medium", "room": 45.0, "leafy": true, "resin": true},
+	"big": {"need": 96, "most": 48, "logs": 24, "days": 10.0, "wear": 5, "ap": "chop_giant", "room": 70.0, "leafy": true, "resin": false},
+}
+# How close to each size the foot of a tree may stand (the rules in islands/rules.gd grow the biggest first).
+const TREE_APART := {
+	"big": {},
+	"medium": {"big": 110.0},
+	"small": {"big": 70.0, "medium": 70.0},
+	"fallen": {"big": 130.0, "medium": 110.0, "small": 100.0},   # a log is long: it never closes a way through
+}
+const TREE_LAYOUT := 1              # raise when trees move: an older island then has all its trees stand again
+const SPAWN_LOGS := 3               # fallen dry trees by every start point...
+const SPAWN_LOG_RING := [320.0, 1100.0]   # ...this far from it
+const FALLEN_UNSEEN := 1000.0       # a fallen tree comes back only with every awake survivor at least this far
+const BIG_ALONE := 300.0            # no other survivor this near: you are told a big tree takes two
 const CUT_HEAL_SECS := 600.0        # real seconds after which an unfinished cut closes up
-const FOUGHT_SECS := 5.0            # no cutting this soon after hitting someone or being hit
-const LEAN_AT := 0.75               # this far cut, a giant already leans a little
+const FOUGHT_SECS := 5.0            # no cutting for this long after a fight
+const LEAN_AT := 0.75               # this far cut, a big tree already leans a little
 const LEAN_SECS := 2.0              # the warning, once it is cut through
 const FALL_SECS := 0.9
-const SMALL_FALL_SECS := 0.5
-const TREE_HURT := 40.0             # health a falling giant takes from whoever stands there. 0 = it hurts nobody
-const FALL_LENGTH := 230.0          # where it lands: this long, on the side it falls to...
-const FALL_WIDTH := 90.0            # ...and this wide
+const SMALL_FALL_SECS := 0.5        # small and medium trees
+const TREE_HURT := 40.0             # health a falling big tree takes from whoever stands there. 0 = it hurts nobody
+const FALL_LENGTH := 340.0          # where a big one lands: this long, on the side it falls to...
+const FALL_WIDTH := 120.0           # ...and this wide
+const MEDIUM_FALL_LENGTH := 150.0
 const SMALL_FALL_LENGTH := 80.0
 const FALL_HEARD := 2500.0          # survivors this near read which way it was
-const GIANT_LOGS := 20
-const TREE_LEAVES := [2, 4]         # leaves from a felled tree, small or giant
-const GIANT_WEAR := 5               # uses off each axe that cut a giant (a small tree: 1)
-const GIANT_REGROW_DAYS := 10.0
-const GIANT_ROOM := 60.0            # a giant waits while something built is this close to its stump
-const ROOF_HOLE := 110.0            # radius of the hole a felled giant leaves in the leaf roof
-const TREE_LOGS := 2
+const TREE_LEAVES := [2, 4]         # leaves from a felled small, medium or big tree
+const ROOF_HOLE := 150.0            # radius of the hole a felled big tree leaves in the leaf roof
 const TREE_RESIN_CHANCE := 1.0 / 3.0
-const TREE_REGROW_DAYS := 3.0       # game days until the stump is a tree again
-const TREE_ROOM := 40.0             # it waits while a survivor or a build is this close to the stump
+const TREE_ROOM := 40.0             # a new base clears no nearer than this; dropped wood lands past it
 const CHOP_NOISE_EVERY := 1.5       # a chop everyone nearby hears
 const CHOP_NOISE_RANGE := 900.0
 const MAT_REGROW_DAYS := 0.5        # a picked spot grows back after this much game time
@@ -647,7 +660,7 @@ const AP_AFTER_DEATH := 10          # a new survivor keeps the player's points, 
 const AP_TEST_GRANT := 10           # the host/admin test key
 # What each action costs, by its name in world.gd. An action not listed here is free.
 # Building and crafting costs are in BUILDS. Fighting never costs.
-const AP_COSTS := {"fish": 1, "chop": 1, "chop_giant": 3, "ignite": 1, "plant": 1, "pull": 1}   # chop: once per tree for each who cuts
+const AP_COSTS := {"fish": 1, "chop": 1, "chop_medium": 2, "chop_giant": 3, "ignite": 1, "plant": 1, "pull": 1}   # chop: once per tree for each who cuts
 
 # --- Actions (real seconds) ------------------------------------------------
 const TIME_PICK := 3.0

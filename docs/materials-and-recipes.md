@@ -32,6 +32,9 @@ Picked up with **E**, free of action points, one per slot.
 | Log | felled trees |
 | Resin | sometimes from a felled small tree (1 in 3) |
 | Charcoal | from logs burning on a campfire; each log gives 2 pieces (see Fire) |
+| Log | felled and fallen trees |
+| Resin | sometimes from a felled small or medium tree (1 in 3) |
+| Charcoal | the black pile on a campfire that burned out (2 pieces) |
 | Plane steel | the wreck (3 pieces) |
 | Coconut shell, husk | eating a coconut half |
 | Empty can | eating canned beans (drops at your feet) |
@@ -43,7 +46,7 @@ Picked up with **E**, free of action points, one per slot.
 | Thing | Parts | Where | Points | Notes |
 |---|---|---|---|---|
 | Fibre | vine + leaf | ground | 0 | |
-| Flint axe | branch + flint + fibre | ground | 1 | 30 uses, 8 swings for a small tree |
+| Flint axe | branch + flint + fibre | ground | 1 | 30 uses, 8 swings for a small tree, 14 for a medium one |
 | Fishing rod | branch + fibre | ground | 1 | 30 casts |
 | Flint knife | flint + fibre | ground | 1 | weapon; 40 jobs or throws, see [combat.md](combat.md) |
 | Flint spear | 2 branches + flint + fibre | ground | 1 | weapon; 25 throws or casts |
@@ -60,7 +63,7 @@ Picked up with **E**, free of action points, one per slot.
 | Snips | red claw + fibre | ground | 0 | cut ties and take down traps fast and silently |
 | Plank (2) | log | table | 0 | |
 | Rope | 2 fibre | table | 0 | |
-| Stone axe | branch + 2 stones + rope | table | 1 | 60 uses, 6 swings for a small tree |
+| Stone axe | branch + 2 stones + rope | table | 1 | 60 uses, 6 swings for a small tree, 10 for a medium one |
 
 ## Recipes: builds
 
@@ -133,13 +136,15 @@ Select an axe and swing at the trunk (left mouse). No bar: the tree shakes and t
 
 | Tree | Swings (stone / flint) | Points | Gives | Back after |
 |---|---|---|---|---|
-| Small | 6 / 8 | 1 | 2 logs, 2 to 4 leaves, sometimes resin | 3 game days |
-| Giant (two survivors) | 12 / 16 each | 3 each | 20 logs, 2 to 4 leaves, a stump and a hole in the leaf roof | 10 game days |
+| Fallen dry tree | 3 / 4 | 0 | 1 log | 5 game days, out of everyone's sight |
+| Small | 6 / 8 | 1 | 2 logs, 2 to 4 leaves, resin 1 in 3 | 3 game days |
+| Medium | 10 / 14 | 2 | 5 logs, 2 to 4 leaves, resin 1 in 3 | 5 game days |
+| Big (two people) | 12 / 16 each | 3 each | 24 logs, 2 to 4 leaves | 10 game days |
 
 - A giant falls to the side of the first cut. It leans and drops leaves first, then takes 40 health from anyone under it. The trunk breaks above the roots, and the stump stays.
 - One survivor can do at most half of a giant.
 - No cutting for 5 s after a fight. A cut left for 10 minutes closes up.
-- A small tree wears the axe by 1, a giant by 5.
+- A fallen or small tree wears the axe by 1, a medium one by 2, a big one by 5 for each who cut.
 
 ## Animals (part 1: chickens, crabs, the snare)
 

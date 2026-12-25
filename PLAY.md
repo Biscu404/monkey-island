@@ -86,8 +86,16 @@ Press **B** for the wheel, pick a thing, and click the ground: its yellow bluepr
 ## Cutting trees
 Select an axe and **swing** at the trunk (left mouse button). There is no bar: each hit shakes the tree and throws chips.
 
-- **Small tree:** 6 swings with a stone axe, 8 with a flint axe, 1 point. It falls away from you: 2 logs, 2 to 4 leaves, sometimes resin. Back in 3 game days.
-- **Giant tree:** it takes two survivors, each doing half (12 swings each with stone, 16 with flint), 3 points each. It falls to the side of the first cut: 20 logs, 2 to 4 leaves, a stump and a hole in the leaf roof. Back in 10 game days.
+The stem tells you the size: thin, thicker, or very thick. Flint / stone axe swings:
+
+| Tree | People, points | Swings | Gives | Back after |
+|---|---|---|---|---|
+| Fallen dry tree (lies on the ground) | 1, free | 4 / 3 | 1 log | 5 game days, when nobody is looking |
+| Small | 1, 1 point | 8 / 6 | 2 logs, leaves, sometimes resin | 3 game days |
+| Medium (sea almond, island pine, trumpet tree) | 1, 2 points | 14 / 10 | 5 logs, leaves, sometimes resin | 5 game days |
+| Big (kapok, strangler fig) | 2, 3 points each | 16 / 12 each | 24 logs, leaves | 10 game days |
+
+Small and medium trees fall away from you and hurt nobody. A big one falls to the side of the first cut, hurts whoever stands under it and leaves a hole in the leaf roof.
 - When a giant leans and leaves drift down, don't stand on that side: it takes 40 health from whoever is under it.
 - No cutting for 5 seconds after a fight. A cut left for 10 minutes closes up.
 - **Testing alone (F1):** "Chop" under Test survivor does the second half, "One axe fells" (Player tab), "Regrow trees" and "Falling trees hurt" (World tab).

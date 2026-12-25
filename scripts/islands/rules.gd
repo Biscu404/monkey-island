@@ -5,15 +5,23 @@ extends RefCounted
 ## A list of [above, value] reads: the first line whose `above` the local noise beats. -INF = anywhere.
 
 const RULES := {
-	# Solid things: at most one per `grid` square, never closer than `gap` to another of the same rule.
-	"spread": [
-		{"kind": "giant_tree", "grid": 64.0, "gap": 96.0, "salt": 10, "noise": "mood",   # packed in forests, groves and lone trees in open land
-			"chance": {"forest": [[-INF, 0.92]], "grass": [[0.28, 0.6], [-0.12, 0.035]]}},
-		{"kind": "palm", "grid": 72.0, "gap": 68.0, "salt": 20, "noise": "group",        # groups on the beach, the odd one alone
-			"chance": {"sand": [[0.22, 0.75], [-INF, 0.012]]}, "avoid": {"giant_tree": 60.0}},
+	# Trees in four sizes, biggest first: a smaller one keeps away from the bigger (T.TREE_APART), across square
+	# edges too. `margin`: how far past a square this size is worked out, so the next sizes see it.
+	"trees": [
+		{"kind": "giant_tree", "grid": 100.0, "gap": 210.0, "salt": 10, "noise": "mood", "margin": 340.0,
+			"chance": {"forest": [[-INF, 0.55]], "grass": [[0.28, 0.14], [-0.12, 0.008]]}},
+		{"kind": "medium_tree", "grid": 90.0, "gap": 110.0, "salt": 16, "noise": "mood", "margin": 220.0,
+			"chance": {"forest": [[-INF, 0.55]], "grass": [[0.28, 0.36], [-0.12, 0.035], [-INF, 0.006]]}},
+		{"kind": "small_tree", "grid": 80.0, "gap": 100.0, "salt": 110, "noise": "mood", "margin": 130.0,
+			"chance": {"forest": [[-INF, 0.55]], "grass": [[0.28, 0.3], [-0.12, 0.04], [-INF, 0.012]]}},
+		{"kind": "fallen_tree", "grid": 260.0, "gap": 300.0, "salt": 120, "noise": "mood", "margin": 0.0,
+			"chance": {"forest": [[-INF, 0.4]], "grass": [[0.28, 0.45], [-0.12, 0.2], [-INF, 0.1]], "sand": [[-INF, 0.12]]}},
 	],
-	# Small trees, the ones an axe can fell. Worked out after everything else, so nothing else moves because of them.
-	"young": [{"kind": "small_tree", "grid": 150.0, "gap": 140.0, "salt": 110, "noise": "mood", "chance": {"forest": [[-INF, 0.85]]}}],
+	# Other solid things: at most one per `grid` square, never closer than `gap` to another of the same rule.
+	"spread": [
+		{"kind": "palm", "grid": 72.0, "gap": 68.0, "salt": 20, "noise": "group",        # groups on the beach, the odd one alone
+			"chance": {"sand": [[0.22, 0.75], [-INF, 0.012]]}, "avoid": {"big": 90.0, "medium": 60.0, "small": 50.0, "fallen": 110.0}},
+	],
 	# Extra leaves with no trunk, so a forest's roof is closed.
 	"roof": [{"kind": "leaf_roof", "grid": 150.0, "salt": 30, "ground": "forest"}],
 	# Small things that never block. One try per `grid` square; [kind, up to] shares of a 0..1 roll.
@@ -29,5 +37,5 @@ const RULES := {
 		"ridge": {"noise": "mood", "zoom": 1.7, "mix": [[-INF, [["rock", 0.3]]]]},
 	}},
 	# Something to look at beside the island's main route, about every `every` units.
-	"features": {"every": 1000.0, "rocky": "rock", "front": "bush", "back": "grass_tuft", "tree": "giant_tree", "beach_tree": "palm"},
+	"features": {"every": 1000.0, "rocky": "rock", "front": "bush", "back": "grass_tuft", "tree": "medium_tree", "beach_tree": "palm"},
 }

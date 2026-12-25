@@ -150,3 +150,10 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Decided: sector 1 has seven start points, four by the sea and three inland. First starts are spread out by default; the host can choose all together.
 - Decided: after a death you start somewhere else, at least 12,000 units from your body.
 - Decided: a new survivor knows no recipes. Picking up a part reveals what uses it, with the full list of parts.
+## Four sizes of trees (2026-12-24)
+- Decided (Biscu): fallen dry trees, small, medium and big. The width of the stem alone says the size: half widths 3, 6 to 8 and 16 to 17 art pixels, nothing in between.
+- Decided (Biscu): a lone survivor starts on fallen and small trees (fallen ones cost no points), saves points for medium ones and needs a second person for big ones. Numbers are in `T.TREE_SIZES`, all test dials.
+- Decided (Biscu): the three small looks (twin stem, young round, tall narrow) are mixed evenly. Sea almond is now a one-person medium tree, joined by the island pine and the trumpet tree. Kapok and strangler fig are the big ones. Palms can't be felled yet.
+- Claude's call, to check in play: medium trees hurt nobody; "alone" at a big tree means nobody else has cut it and nobody awake is within 300.
+- An island saved before this has all its trees stand again once; a tree stays away while a build, stash, plank, dropped item or sleeper is where it would stand (`S.treeless`, `T.TREE_LAYOUT`).
+- Trees take their action points when they fall, not at the first hit (25 December). Whoever swung at it at least twice, and whoever swung last, pays the full price; one accidental swing costs nothing. You need the points for every hit. Big rocks must later use the same way (Felling._settle).

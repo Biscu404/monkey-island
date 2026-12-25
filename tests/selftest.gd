@@ -925,8 +925,8 @@ func _check_decor(m) -> void:
 			var a: Dictionary = m.decor.cell(k + Vector2i(x, y))
 			var b: Dictionary = again.cell(k + Vector2i(x, y))
 			same = same and str(a) == str(b)
-			for t in a.solids:
-				if t[1] == "giant_tree":
+			for t in a.solids + a.young:
+				if t[1] in ["giant_tree", "medium_tree", "small_tree"]:
 					near.append(t[0])
 	trees = near.size()
 	for i in near.size():
@@ -934,7 +934,7 @@ func _check_decor(m) -> void:
 			gap = minf(gap, near[i].distance_to(near[j]))
 	check(same, "trees come out the same every time (map data and a fixed seed)")
 	check(trees > 150, "the Great Forest is dense: %d trunks in 9 squares" % trees)
-	check(gap >= again.rules.spread[0].gap - 0.5, "trunks keep their distance, so you can walk round each: closest %d" % int(gap))
+	check(gap >= T.TREE_APART.small.medium - 1.5, "trunks keep their distance, so you can walk round each: closest %d" % int(gap))
 	var blocked_at := Vector2.INF
 	for flat in m.D.TRAILS + [m.D.ROUTE, m.D.CRASH_PATH]:
 		for i in range(0, flat.size() - 2, 2):

@@ -4,7 +4,7 @@ extends RefCounted
 ## it in an island's object list (islands/*.gd). Every kind must also be on the small test island (self-test), except
 ## the ones marked sector_only.
 ##
-##   look       how it is drawn: tree, palm, roof, flat, young (a small tree you can cut) | grove_palm, spring, fishing,
+##   look       how it is drawn: tree, palm, roof, flat, young (a small or medium tree) | fallen (a dry log) | grove_palm, spring, fishing,
 ##              wreck, item, stash (things with a state) | material (a spot to pick up from) |
 ##              build (made by survivors) | marker (a planned spot) | bag | landmark | none
 ##   block      radius around its foot that stops you walking (0 = walk through)
@@ -18,14 +18,16 @@ const T = preload("res://scripts/tune.gd")
 
 const KINDS := {
 	# --- scenery ------------------------------------------------------------
-	"giant_tree": {"look": "tree", "block": 22.0, "clear": 120.0},   # which of the three (tree_art.gd) comes from where it stands
+	"giant_tree": {"look": "tree", "block": 32.0, "clear": 120.0},   # the big ones: which (tree_art.gd) comes from where it stands
 	# sizes: [share up to, [sprites in art/decor.png]] - small, middle, large
 	"palm": {"look": "palm", "sizes": [[0.2, [0, 1]], [0.62, [2, 3]], [1.0, [4, 5]]], "block": 12.0, "clear": 100.0},
 	"leaf_roof": {"look": "roof"},
 	"bush": {"look": "flat", "sprites": A.BUSHES},
 	"rock": {"look": "flat", "sprites": A.ROCKS},
 	"grass_tuft": {"look": "flat", "sprites": A.TUFTS},
-	"small_tree": {"look": "young", "block": 9.0, "clear": 40.0},   # an axe fells it, the stump grows back
+	"medium_tree": {"look": "young", "block": 14.0, "clear": 60.0},
+	"small_tree": {"look": "young", "block": 8.0, "clear": 40.0},   # an axe fells it, the stump grows back
+	"fallen_tree": {"look": "fallen", "block": 13.0, "clear": 150.0},   # a dry log on the ground: free to cut
 
 	# --- things you can use --------------------------------------------------
 	"coconut_palm": {"look": "grove_palm", "use": "palm", "res": "coconut", "clear": 140.0, "build_gap": T.STASH_GAP},
@@ -79,4 +81,4 @@ const KINDS := {
 	"area_mark": {"look": "none", "clear": 90.0},
 }
 
-const SCENERY := ["tree", "palm", "roof", "flat", "young"]   # looks that island_decor.gd grows and draws
+const SCENERY := ["tree", "palm", "roof", "flat", "young", "fallen"]   # looks that island_decor.gd grows and draws
