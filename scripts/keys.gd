@@ -32,11 +32,16 @@ static var custom := {}   # id -> binding, only where it is not the normal one
 static var version := 0    # goes up on every change, for anything that caches a prompt
 
 
+static var _rows := {}      # id -> its row
+static var _by_code := {}   # key or button -> id, rebuilt when `version` moves
+static var _built := -1
+
+
 static func row(id: String) -> Array:
-	for r in TABLE:
-		if r[0] == id:
-			return r
-	return []
+	if _rows.is_empty():
+		for r in TABLE:
+			_rows[r[0]] = r
+	return _rows.get(id, [])
 
 
 static func normal(id: String) -> int:
@@ -57,10 +62,12 @@ static func code_of(event: InputEvent) -> int:
 
 
 static func _primary(code: int) -> String:
-	for r in TABLE:
-		if binding(r[0]) == code:
-			return r[0]
-	return ""
+	if _built != version:
+		_built = version
+		_by_code.clear()
+		for r in TABLE:
+			_by_code[binding(r[0])] = r[0]
+	return _by_code.get(code, "")
 
 
 ## The second way for `id` (an arrow, F, V), or 0 if something else has taken it.
