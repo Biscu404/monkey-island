@@ -75,6 +75,7 @@ All are ground blueprints.
 | Log wall | 3 logs, rope | 2 | strong wall |
 | Chest | 4 planks, rope, resin | 3 | holds 12 items, one per survivor |
 | Sign | 2 planks | 1 | draw on it with a dipped pen |
+| Flag | 1 log, 2 palm leaves, 1 fibre | 1 | draw on it with a dipped pen, cut it with snips, seal it with resin; 3 per survivor |
 | Plank tile | 2 planks, rope | 1 | floor on land, bridge over water |
 | Bridge support | 4 logs, 4 stones, 2 rope | 2 | holds a bridge; up to 6 water tiles between supports |
 | Shell alarm | rope, 2 shells | 1 | rattles once (heard 600 units) |
@@ -85,7 +86,7 @@ The wheel's groups are Tools, Fire, Camp, Building and Animals.
 
 **Expensive prices (B),** switched for the whole island in the F1 menu: rope 3 fibre; flint axe 2 branches, 2 flint, fibre; stone axe 2 branches, 2 stones, 2 rope; crafting table 4 logs, 2 fibre; log wall 5 logs, 2 rope; chest 8 planks, 2 rope, 2 resin.
 
-**Breaking by hand (X):** half of what went in drops. Campfire, leaf wall, sign, table, alarms and snare 8 s; plank tile 20 s; log wall 32 s; bridge support 40 s. Stashes and chests cannot be broken this way. It is loud.
+**Breaking by hand (X):** half of what went in drops. Campfire, leaf wall, sign, flag, table, alarms and snare 8 s; plank tile 20 s; log wall 32 s; bridge support 40 s. Stashes and chests cannot be broken this way. It is loud.
 
 ## Fire
 

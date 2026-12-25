@@ -72,6 +72,7 @@ Five systems, added one at a time, none built: raidable camps that give points; 
 - **BUILT:** strike, guard and step, see [combat.md](combat.md). At 0 health in a fight you are down, not dead: others can rob (E), revive (C), finish you (X) or tie you up (E with rope).
 - **BUILT:** G gives your selected item to the nearest survivor. Text chat bubbles that only nearby people see.
 - **BUILT:** your own map (M) and signs, drawn by hand with a dipped pen.
+- **BUILT, awaiting playtest:** your own flag: a cloth you draw on, cut into a shape with snips and can seal with resin.
 - **BUILT:** rattle alarms, snares and bridges.
 - **BEING BUILT:** seeing sounds on screen (ripples and edge marks; PR 45), then friendly play in parts. [Plan](https://claude.ai/artifact/GviLXioh4sjiNZRmZwZvHo).
 

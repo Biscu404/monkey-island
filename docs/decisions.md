@@ -113,3 +113,9 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Decided: C while holding food or water saves them. They stand with 15 health and at least 15 in both bars. Eating their own does the same.
 - Decided: C while down calls for help (the "help" noise, 2,000, every 5 s at most), with no name and a raised hand.
 - Claude's call, to check in play: a collapsed survivor can't be tied up, since a rope would stand them up without food.
+
+## Your own flag (2026-12-25, flags and graves plan, build 1)
+- A flag is a Camp build (1 log, 2 leaves, 1 fibre, 1 AP), breakable like a sign, at most 3 standing per survivor (blueprints count).
+- The cloth is 64x44. Pens draw on it, snips cut its shape (what comes loose from the pole side falls), resin seals it for good.
+- Anyone may change an unsealed flag. Admins see who last changed it and can clear a drawing from F1.
+- Pictures are never in the 20 Hz updates. A flag carries a cloth id and a revision; a client asks once per revision. PROTOCOL 37 (35 and 36 are used on other branches). SAVE_VERSION unchanged.
