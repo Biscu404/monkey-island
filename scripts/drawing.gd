@@ -4,6 +4,7 @@ extends Node
 ## Numbers are in tune.gd. The screen itself is draw_screen.gd.
 
 const T = preload("res://scripts/tune.gd")
+const Graves = preload("res://scripts/graves.gd")
 const DrawScreen = preload("res://scripts/draw_screen.gd")
 
 
@@ -136,6 +137,8 @@ var screen: Control    # this computer's drawing screen (none on the server)
 static func size_of(key: String) -> Vector2i:
 	if key.begins_with("cloth:"):
 		return T.FLAG_PIXELS
+	if key.begins_with("grave:"):
+		return T.GRAVE_PIXELS
 	return T.MAP_PIXELS if key.begins_with("map:") else T.SIGN_PIXELS
 
 
@@ -241,7 +244,9 @@ func srv_cloth(cloth: int) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func cl_cloth(cloth: int, rev: int, packed: PackedByteArray) -> void:
-	w.flags.got(cloth, rev, Picture.new(T.FLAG_PIXELS, packed))
+	var key := pic_key(flag_of(cloth)) if not flag_of(cloth).is_empty() else ""
+	if key != "":
+		w.flags.got(cloth, rev, Picture.new(size_of(key), packed))
 
 
 # --- host -> a screen ----------------------------------------------------------------
@@ -293,17 +298,34 @@ func _sign_of(key: String) -> Dictionary:
 	return b if b.get("kind", "") == "sign" and b.done else {}
 
 
-## The standing flag that carries the cloth of this key or number, or {}.
+## The name of the picture a flag or a grave marker carries.
+static func pic_key(b: Dictionary) -> String:
+	return ("grave:%d" if b.kind == "grave_marker" else "cloth:%d") % b.cloth
+
+
+## A new board is closed to the pen outside its planks.
+static func _blank(key: String) -> Picture:
+	var pic := Picture.new(size_of(key))
+	if key.begins_with("grave:"):
+		pic.pix = Graves.mask().duplicate()
+	return pic
+
+
+## The standing flag or grave marker that carries the picture of this number, or {}.
 func flag_of(cloth: int) -> Dictionary:
 	for b in w.S.builds:
-		if b.kind == "flag" and b.get("cloth", 0) == cloth:
+		if b.kind in ["flag", "grave_marker"] and b.get("cloth", 0) == cloth:
 			return b if b.done else {}
 	return {}
 
 
 ## The build or rock a picture is on, or {}.
 func _on_what(key: String) -> Dictionary:
-	return flag_of(int(key.get_slice(":", 1))) if key.begins_with("cloth:") else _sign_of(key)
+	return flag_of(int(key.get_slice(":", 1))) if _has_cloth(key) else _sign_of(key)
+
+
+static func _has_cloth(key: String) -> bool:
+	return key.begins_with("cloth:") or key.begins_with("grave:")
 
 
 ## The slot with snips in this survivor's hand, or -1.
@@ -325,7 +347,7 @@ func _mark(peer: int) -> void:
 	var on := _on_what(view.key)
 	if not on.is_empty() and not view.key.begins_with("rock:"):
 		on["by"] = view.name
-	if view.key.begins_with("cloth:"):
+	if _has_cloth(view.key):
 		view["dirty"] = true
 
 
@@ -341,13 +363,13 @@ func _tell_rev(view: Dictionary) -> void:
 ## E with resin in hand: nobody draws on this flag or cuts it again.
 func seal(p: Dictionary, b: Dictionary) -> void:
 	var i: int = w._sel(p)
-	if b.kind != "flag" or not b.done or b.get("sealed", false) or i < 0 or p.slots[i] == null or p.slots[i].type != "resin":
+	if b.kind not in ["flag", "grave_marker"] or not b.done or b.get("sealed", false) or i < 0 or p.slots[i] == null or p.slots[i].type != "resin":
 		return
 	b["sealed"] = true
 	p.slots[i] = null
 	w._emptied(p, i)
-	w._tell(p, "Sealed. Nobody can draw on it or cut it now.")
-	for peer in _viewers("cloth:%d" % b.cloth):
+	w._tell(p, "Sealed. Nobody can draw on it now." if b.kind == "grave_marker" else "Sealed. Nobody can draw on it or cut it now.")
+	for peer in _viewers(pic_key(b)):
 		_tell_rev(views[peer])
 		_show(peer)
 
@@ -399,7 +421,7 @@ func _send_cloths(peer: int) -> void:
 		if b.is_empty() or p.pos.distance_to(b.pos) > T.FLAG_SEND_RANGE:
 			continue
 		allow[peer] -= 1.0
-		_to(peer, &"cl_cloth", [cloth, int(b.get("rev", 0)), _picture("cloth:%d" % cloth).packed()])
+		_to(peer, &"cl_cloth", [cloth, int(b.get("rev", 0)), _picture(pic_key(b)).packed()])
 
 
 ## Who is drawing on this picture, "" for nobody.
@@ -430,9 +452,9 @@ func _on_open(peer: int, what: String, id: int) -> void:
 			return
 	elif what == "flag":
 		var f: Dictionary = w._find_by_id(w.S.builds, id)
-		if f.get("kind", "") != "flag" or not f.done or p.pos.distance_to(f.pos) >= T.INTERACT_RANGE:
+		if f.get("kind", "") not in ["flag", "grave_marker"] or Graves.falling(w, f) or not f.done or p.pos.distance_to(f.pos) >= T.INTERACT_RANGE:
 			return
-		key = "cloth:%d" % f.cloth
+		key = pic_key(f)
 	elif what != "map":
 		return
 	close(peer)
@@ -449,7 +471,7 @@ func _show(peer: int) -> void:
 	var i := pen_slot(p)
 	var other := writer_of(view.key, peer)
 	var cloth: bool = view.key.begins_with("cloth:")
-	var sealed: bool = cloth and _on_what(view.key).get("sealed", false)
+	var sealed: bool = _has_cloth(view.key) and _on_what(view.key).get("sealed", false)
 	view.tool = "pen" if i >= 0 else ("snips" if cloth and snips_slot(p) >= 0 else "")
 	view.write = view.tool != "" and other == "" and not sealed
 	var note := ""
@@ -475,7 +497,7 @@ func _viewers(key: String) -> Array:
 
 func _picture(key: String) -> Picture:
 	if not pics.has(key):
-		pics[key] = Picture.new(size_of(key))
+		pics[key] = _blank(key)
 	return pics[key]
 
 
@@ -492,7 +514,7 @@ func _on_stroke(peer: int, a: Vector2i, b: Vector2i, size: int, erase: bool, col
 		return
 	var i := pen_slot(p)
 	var key: String = views[peer].key
-	if i < 0 or (key.begins_with("cloth:") and _on_what(key).get("sealed", false)):
+	if i < 0 or (_has_cloth(key) and _on_what(key).get("sealed", false)):
 		_show(peer)
 		return
 	var personal := key.begins_with("map:")
@@ -535,7 +557,7 @@ func _on_wipe(peer: int) -> void:
 	if p.is_empty() or p.name != views[peer].name or pen_slot(p) < 0:
 		return
 	var key: String = views[peer].key
-	if key.begins_with("cloth:") and _on_what(key).get("sealed", false):
+	if _has_cloth(key) and _on_what(key).get("sealed", false):
 		return
 	_picture(key).wipe()
 	_mark(peer)
@@ -581,7 +603,7 @@ func tick() -> void:
 		if not view.key.begins_with("map:"):
 			var b := _on_what(view.key)
 			if b.is_empty():
-				close(peer, "The flag is gone." if view.key.begins_with("cloth:") else "The sign is gone.")
+				close(peer, "The flag is gone." if view.key.begins_with("cloth:") else "The grave is gone." if view.key.begins_with("grave:") else "The sign is gone.")
 				continue
 			if p.pos.distance_to(b.pos) > T.INTERACT_RANGE * 1.5:
 				close(peer)
@@ -599,7 +621,7 @@ func tick() -> void:
 func to_save() -> Dictionary:
 	var out := {}
 	for key in pics.keys():
-		if (key.begins_with("sign:") and _sign_of(key).is_empty()) or (key.begins_with("cloth:") and not _has_pole(int(key.get_slice(":", 1)))):
+		if (key.begins_with("sign:") and _sign_of(key).is_empty()) or (_has_cloth(key) and not _has_pole(int(key.get_slice(":", 1)))):
 			pics.erase(key)
 		else:
 			out[key] = pics[key].packed()
@@ -607,7 +629,7 @@ func to_save() -> Dictionary:
 
 
 func _has_pole(cloth: int) -> bool:
-	return w.S.builds.any(func(b): return b.kind == "flag" and b.get("cloth", 0) == cloth)
+	return w.S.builds.any(func(b): return b.kind in ["flag", "grave_marker"] and b.get("cloth", 0) == cloth)
 
 
 func from_save(saved: Dictionary) -> void:

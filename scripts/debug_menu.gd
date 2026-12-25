@@ -219,6 +219,10 @@ func _items_tab(box: VBoxContainer) -> void:
 	_button(box, "Remove the build closest to me", world._send_debug.bind("remove_build", null))
 	_button(box, "Place finished flag (with snips, pens, resin)", world._send_debug.bind("flag_kit", null))
 	_button(box, "Clear nearest drawing", world._send_debug.bind("clear_drawing", null))
+	_button(box, "Place a body", world._send_debug.bind("grave_body", null))
+	_button(box, "Place a marked grave", world._send_debug.bind("grave_marked", null))
+	_button(box, "Make nearest grave 20 days older", world._send_debug.bind("grave_age", null))
+	_button(box, "Let nearest grave fall now", world._send_debug.bind("grave_fall", null))
 	search = LineEdit.new()
 	search.placeholder_text = "Search items..."
 	search.clear_button_enabled = true

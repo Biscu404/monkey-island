@@ -100,6 +100,8 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 			_clear_drawing(w, p)
 		"flag_kit":
 			_flag_kit(w, p)
+		"grave_body", "grave_marked", "grave_age", "grave_fall":
+			_grave(w, p, what)
 		"time":
 			if arg is float and arg in T.DEBUG_SPEEDS:
 				w.S.speed = arg
@@ -256,19 +258,56 @@ static func _clear_drawing(w, p: Dictionary) -> void:
 	var best := {}
 	var far: float = T.CLEAR_DRAWING_RANGE
 	for b in w.S.builds:
-		if b.done and b.kind in ["flag", "sign"] and p.pos.distance_to(b.pos) < far:
+		if b.done and b.kind in ["flag", "sign", "grave_marker"] and p.pos.distance_to(b.pos) < far:
 			far = p.pos.distance_to(b.pos)
 			best = b
 	if best.is_empty():
-		w._tell(p, "No flag or sign near you.")
+		w._tell(p, "No flag, sign or grave near you.")
 		return
-	var key := ("cloth:%d" % best.cloth) if best.kind == "flag" else ("sign:%d" % best.id)
+	var key: String = ("sign:%d" % best.id) if best.kind == "sign" else w.drawing.pic_key(best)
 	w.drawing._picture(key).wipe()
 	best.erase("by")
-	if best.kind == "flag":
+	if best.kind != "sign":
 		w.drawing.changed_cloth(best)
 	for peer in w.drawing._viewers(key):
 		w.drawing._show(peer)
+
+
+## Trying graves alone: a body, a finished grave, and making the nearest one older or fall.
+static func _grave(w, p: Dictionary, what: String) -> void:
+	var at: Vector2 = (p.pos + Vector2(46, 0)).round()
+	if what == "grave_body":
+		w.S.corpses.append({"id": w.S.next_id, "name": "Maya", "pos": at, "color": p.color, "died": w.S.time, "bot": false, "days": 9})
+		w.S.next_id += 1
+		return
+	if what == "grave_marked":
+		var why: String = w.Graves.ground_error(w, at)
+		if why != "":
+			w._tell(p, why)
+			return
+		var made: Dictionary = w.Graves.add(w, w.S.next_id, at, "Maya", 9)
+		var cost: Dictionary = w.cost_of("grave_marker")
+		w.S.builds.append({"id": w.S.next_id + 1, "kind": "grave_marker", "pos": at, "owner": p.name, "cost": cost.duplicate(), "need": {},
+			"parts": [], "paid": 0, "placed": w.S.time, "done": true, "fuel": 0.0, "out": false, "cloth": w.S.next_id + 2, "rev": 0, "grave": made.id})
+		w.S.next_id += 3
+		return
+	var best := {}
+	for g in w.S.graves:
+		if best.is_empty() or p.pos.distance_to(g.pos) < p.pos.distance_to(best.pos):
+			best = g
+	if best.is_empty() or best.has("fall"):
+		w._tell(p, "No grave near you.")
+	elif what == "grave_fall":
+		if w.Graves.marker_of(w, best).is_empty():
+			w._tell(p, "That grave has no marker.")
+		else:
+			best["fall"] = w.S.time
+	else:
+		var by: float = 20.0 * T.DAY
+		best.since -= by
+		if best.has("visit"):
+			best.visit -= by
+		w._tell(p, "That grave is 20 days older.")
 
 
 ## A finished flag beside you, with snips, both pens and resin, to try it alone.

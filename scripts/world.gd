@@ -27,6 +27,7 @@ const Drawing = preload("res://scripts/drawing.gd")
 const Flag = preload("res://scripts/flag.gd")
 const Bridge = preload("res://scripts/bridge.gd")
 const Traps = preload("res://scripts/traps.gd")
+const Graves = preload("res://scripts/graves.gd")
 const Holes = preload("res://scripts/holes.gd")
 const Sounds = preload("res://scripts/noise.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
@@ -46,6 +47,7 @@ const SAVE_PATHS := {"big": SAVE_PATH, "small": "user://test_island.save", "sect
 var island_id := "big"   # host: which island this is; a client learns it from the first snapshot
 
 var flags := Flag.new()      # how flags look on this screen
+var graves := Graves.new()   # how graves look on this screen
 var drawing := Drawing.new()   # maps and signs: its own file, with its own calls between host and screens
 var is_host := false
 var dedicated := false
@@ -206,6 +208,7 @@ func setup_server(path: String, speed: float) -> void:
 func _ready() -> void:
 	drawing.w = self
 	flags.w = self
+	graves.w = self
 	drawing.name = "Drawing"
 	add_child(drawing)
 	sounds = Sounds.new()
@@ -876,6 +879,7 @@ func _new_world() -> Dictionary:
 		"shots": [],          # things in the air (shots.gd)
 		"holes": [],          # dug holes (holes.gd), secret
 		"earth": [],          # fresh earth, {id, pos, until}
+		"graves": [],         # graves.gd
 		"homes": {},          # flocks and crab places, and the animals in them (animals.gd)
 		"picked": {},         # material spot (Vector2i) -> world time it was picked
 		"cut": {},            # tree (Vector2i of its foot) -> world time it was felled
@@ -983,7 +987,7 @@ func _load_save() -> void:
 		points = S.get("points", {})
 		S.erase("points")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "granted", "shots", "holes", "earth"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "granted", "shots", "holes", "earth", "graves"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		S["chips"] = {}   # unfinished cuts don't outlive a restart
@@ -1112,6 +1116,7 @@ func _join_player(peer: int, want: String, key := "") -> String:
 func _new_survivor(nm: String, at: Vector2, peer: int) -> Dictionary:
 	var p := {
 		"name": nm,
+		"born": S.time,
 		"pos": at,
 		"color": T.COLORS[S.players.size() % T.COLORS.size()],
 		"hunger": T.START_FOOD, "thirst": T.START_WATER, "hp": 100.0,
@@ -1350,6 +1355,7 @@ func _simulate(dt: float) -> void:
 	S.time += gdt
 	sounds.tick(dt)
 	Holes.tick(self, dt)
+	Graves.tick(self)
 	_look_ahead(dt)
 	_advance_points(gdt)   # refills follow the time speed, like everything else
 	if bots != null and gdt > 0.0:
@@ -1710,7 +1716,8 @@ func _die(p: Dictionary, cause: String) -> void:
 	if p.get("dummy", false):
 		S.players.erase(p.name)
 		return
-	S.corpses.append({"id": S.next_id, "name": p.name, "pos": p.pos, "color": p.color, "died": S.time, "bot": p.get("bot", false)})
+	S.corpses.append({"id": S.next_id, "name": p.name, "pos": p.pos, "color": p.color, "died": S.time, "bot": p.get("bot", false),
+		"days": int((S.time - p.born) / T.DAY) + 1 if p.has("born") else 0})
 	S.next_id += 1
 	var peer: int = p.peer
 	var msg := "You died: %s. Your skills are gone for good. Press Play to start a new survivor." % cause
@@ -1753,6 +1760,9 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		return {"kind": "hole", "id": hole.id, "pos": hole.pos}
 	var best := {}
 	var bd: float = T.INTERACT_RANGE
+	var dragger: Dictionary = S.players.get(me_name, {})
+	if not dragger.is_empty() and dragger.get("drag", 0) != 0:   # E lets go
+		return {"kind": "body", "id": dragger.drag, "pos": dragger.pos}
 	for q in S.players.values():   # a downed or tied survivor can be robbed
 		if q.name != me_name and (q.get("down", false) or Traps.tied(q)):
 			var d := pos.distance_to(q.pos)
@@ -1773,6 +1783,11 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		if d < bd:
 			bd = d
 			best = {"kind": "stash", "id": st.id}
+	for c in S.corpses:   # after what lies on the ground: dropped things are picked up first
+		var d := pos.distance_to(c.pos)
+		if d < bd and c.get("by", "") == "":
+			bd = d
+			best = {"kind": "body", "id": c.id, "pos": c.pos}
 	var me: Dictionary = S.players.get(me_name, {})
 	if not me.is_empty() and _is_axe(_held_type(me)):   # trees only get in the way of E when you hold an axe
 		for tree in map.decor.trees_near(pos, bd + 16.0):
@@ -1783,7 +1798,7 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 	var table := {}
 	for b in S.builds:   # an outline to fill, or a campfire (a finished wall has nothing to use)
 		var d := pos.distance_to(b.pos)
-		if d >= T.INTERACT_RANGE or (b.done and b.kind not in ["campfire", "sign", "flag"] and (me.is_empty() or build_use(me, b).is_empty())):
+		if d >= T.INTERACT_RANGE or (b.done and b.kind not in ["campfire", "sign", "flag", "grave_marker"] and (me.is_empty() or build_use(me, b).is_empty())):
 			continue
 		if not b.done and not me.is_empty() and build_use(me, b).is_empty():
 			d += T.IDLE_BLUEPRINT   # one you can't add to never gets in front of one you can
@@ -2082,12 +2097,13 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			if t.kind == "wreck" and _held_type(p) == "torch" and Fire.plane_smoulders(self):
 				_start(p, "torch_plane", T.TIME_ADD, "Lighting the torch", t)
 				return
-			if t.kind not in ["water", "build", "tree", "table", "alarm", "downed", "dig", "earth", "hole"] and _free_slot(p) < 0:   # logs fall on the ground
+			if t.kind not in ["water", "build", "tree", "table", "alarm", "downed", "dig", "earth", "hole", "body"] and _free_slot(p) < 0:   # logs fall on the ground
 				_tell(p, "Your hands are full! (%d slots) Eat something, drop (Q) or store (R)." % p.slots.size())
 				return
 			match t.kind:
 				"dig": _start(p, "dig", T.DIG_SECS, "Digging")
 				"earth": Holes.cover(self, p)
+				"body": Graves.grab(self, p, t.id)
 				"hole":
 					var h := Holes.by_id(self, t.id)
 					if h.items.is_empty():
@@ -2167,6 +2183,11 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			var t := find_target(p.pos, p.name)
 			if t.get("kind", "") == "hole":
 				_start(p, "hole_close", T.HOLE_CLOSE_SECS, "Filling it in", t)
+			else:
+				Graves.start_burying(self, p)
+		"unhold":
+			if p.act == "bury":
+				p.act = ""
 		"store":
 			var t := find_target(p.pos, p.name)
 			if t.get("kind", "") == "hole":
@@ -2307,6 +2328,8 @@ func cost_of(kind: String) -> Dictionary:
 
 ## Where an outline really goes: walls snap to squares so they line up.
 func snap_build(kind: String, at: Vector2) -> Vector2:
+	if kind == "grave_marker" and not Graves.free_mound(self, at).is_empty():
+		return Graves.free_mound(self, at).pos
 	if not _is_wall(kind) and not Craft.def(kind).has("deck"):
 		return at.round()
 	return (at / T.WALL_SIZE).floor() * T.WALL_SIZE + Vector2.ONE * T.WALL_SIZE * 0.5
@@ -2316,6 +2339,8 @@ func snap_build(kind: String, at: Vector2) -> Vector2:
 func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 	if p.pos.distance_to(at) > T.BUILD_REACH:
 		return "Too far away: place it closer to you."
+	if kind == "grave_marker":
+		return "" if not Graves.free_mound(self, at).is_empty() else "A marker goes on a grave mound that has none."
 	if kind == "snare" and Animals.snares_of(self, p.name) >= T.SNARE_MAX:
 		return "You already have %d snares. Take one down first." % T.SNARE_MAX
 	if kind == "flag" and S.builds.filter(func(b): return b.kind == "flag" and b.owner == p.name).size() >= T.FLAG_MAX:
@@ -2408,7 +2433,9 @@ func _on_build(peer: int, kind: String, at: Vector2, to := Vector2.INF) -> void:
 		b["a"] = from
 		b["b"] = to.round()
 	S.next_id += 1
-	if kind == "flag":   # its cloth has a number of its own, apart from the pole's
+	if kind == "grave_marker":
+		b["grave"] = Graves.free_mound(self, at).id
+	if kind in ["flag", "grave_marker"]:   # its picture has a number of its own
 		b["cloth"] = S.next_id
 		b["rev"] = 0
 		S.next_id += 1
@@ -2503,6 +2530,15 @@ func build_use(p: Dictionary, b: Dictionary) -> Dictionary:
 func _use_build(p: Dictionary, b: Dictionary) -> void:
 	if b.done and b.kind == "sign":
 		drawing._on_open(p.peer, "sign", b.id)
+		return
+	if b.done and b.kind == "grave_marker":
+		if Graves.falling(self, b):
+			return
+		if _held_type(p) == "resin" and not b.get("sealed", false):
+			drawing.seal(p, b)
+		else:
+			Graves.visit(self, b)
+			drawing._on_open(p.peer, "flag", b.id)
 		return
 	if b.done and b.kind == "flag":
 		if _held_type(p) == "resin" and not b.get("sealed", false):
@@ -2706,7 +2742,7 @@ func break_target(p: Dictionary) -> Dictionary:
 	var best := {}
 	var bd: float = T.INTERACT_RANGE
 	for b in S.builds:
-		var may: bool = T.BUILDS[b.kind].breakable if b.done else b.owner == p.name
+		var may: bool = T.BUILDS[b.kind].breakable and not Graves.falling(self, b) if b.done else b.owner == p.name
 		var d: float = p.pos.distance_to(b.pos)
 		if may and d < bd:
 			bd = d
@@ -2835,6 +2871,7 @@ func _finish(p: Dictionary) -> void:
 		"dig":
 			Holes.dig(self, p)
 			noise("dig", p.pos, p)
+		"bury": Graves.bury(self, p, t.id)
 		"hole_take": Holes.take(self, p, t.id)
 		"hole_store": Holes.store(self, p, t.id, t.slot)
 		"hole_close":
@@ -3125,7 +3162,7 @@ func _move_mult(p: Dictionary) -> float:
 		"wind", "throw": return T.MOVE_WIND
 		"recover": return T.MOVE_RECOVER
 		"stagger": return T.MOVE_STAGGER
-	return 1.0
+	return T.DRAG_SPEED if p.get("drag", 0) != 0 else 1.0
 
 
 ## A step by a survivor: stopped by the island, unless "walk through walls" is on.
@@ -3982,7 +4019,9 @@ func _press_e() -> void:
 		_table_e()
 		return
 	var me: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
-	if not me.is_empty() and me.act == "" and find_target(me.pos, my_name, pointed).get("kind", "") == "hole":
+	if not me.is_empty() and me.act == "" and find_target(me.pos, my_name, pointed).get("kind", "") in ["hole", "body"] \
+			or not me.is_empty() and me.act == "" and me.slots[me.sel] != null and me.slots[me.sel].type == "digging_stick" \
+			and not Graves.corpse_near(self, me.pos, my_name).is_empty():
 		e_down = clock   # a tap takes, holding fills it in: decided in _process
 	else:
 		_interact()
@@ -4305,11 +4344,12 @@ func _draw() -> void:
 	var littered := screen.grow(SMALL_REACH)
 	_draw_dug(littered)
 	for c in S.corpses:
-		if littered.has_point(c.pos):
-			_local(c.pos)
+		var lies := Graves.where(self, c)
+		if littered.has_point(lies):
+			_local(lies)
 			Art.survivor(self, Vector2.ZERO, c.color, 1.0, true, 0.0, 0.0, false, 0.0, clock, true)
 			_local(Vector2.ZERO)
-			Art.text(self, c.pos + Vector2(0, -30), c.name + " (died)", 11, Color(1, 1, 1, 0.8))
+			Art.text(self, lies + Vector2(0, -30), c.name + " (died)", 11, Color(1, 1, 1, 0.8))
 	for g in S.ground:
 		if littered.has_point(g.pos) and not _concealed(g.pos):
 			_local(g.pos)
@@ -4353,6 +4393,9 @@ func _draw() -> void:
 	for b in S.builds:
 		if (built.has_point(b.pos) or b.kind == "flag" and built.grow(T.FLAG_POLE).has_point(b.pos)) and not (not b.done and b.kind == "leaf_stash" and b.owner != my_name and _concealed(b.pos)):
 			things.append([b.pos.y, "build", b])
+	for g in S.get("graves", []):
+		if built.has_point(g.pos):
+			things.append([g.pos.y - 0.5, "grave", g])
 	for nm in S.players:
 		var at: Vector2 = disp.get(nm, S.players[nm].pos)
 		if near.has_point(at):
@@ -4421,6 +4464,10 @@ func _draw() -> void:
 				_local(Vector2.ZERO)
 			"build":
 				_draw_build(th[2])
+			"grave":
+				_local(th[2].pos)
+				graves.draw(th[2])
+				_local(Vector2.ZERO)
 			"animal":
 				_draw_animal(th[2])
 			"player":
@@ -4548,6 +4595,8 @@ func _build_art(b: Dictionary) -> String:
 
 ## A finished campfire or wall, or an outline that fills in as materials go into it.
 func _draw_build(b: Dictionary) -> void:
+	if b.done and b.kind == "grave_marker":
+		return   # drawn with its mound (graves.gd)
 	_local(b.pos)
 	if b.done and b.kind == "flag":
 		flags.draw(b, clock)
@@ -4958,7 +5007,7 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"build", "table": return _find_by_id(S.builds, t.id).get("pos", Vector2.ZERO) + Vector2(0, -40)
 		"alarm": return _find_by_id(S.alarms, t.id).get("pos", Vector2.ZERO) + Vector2(0, -24)
 		"spot": return t.pos + Vector2(0, -16)
-		"dig", "earth", "hole": return t.pos + Vector2(0, -16)
+		"dig", "earth", "hole", "body": return t.pos + Vector2(0, -16)
 		"crab": return t.pos + Vector2(0, -24)
 		"tree": return t.pos + Vector2(0, -84)
 		"rock": return map.rocks[t.id] + Vector2(0, -24)
@@ -5149,6 +5198,10 @@ func _target_hint(me: Dictionary) -> String:
 		"grass": return "E: set the grass alight"
 		"rock": return "E: the flat rock"
 		"dig": return "E: dig"
+		"body":
+			if me.get("drag", 0) != 0:
+				return "E: let go" + ("  ·  hold E: bury" if _held_type(me) == "digging_stick" else "")
+			return "E: drag" + ("  ·  hold E: bury" if _held_type(me) == "digging_stick" else "  ·  hold E: bury (needs a digging stick)")
 		"earth": return "E: cover the fresh earth"
 		"hole":
 			var h := Holes.by_id(self, t.id)
@@ -5202,6 +5255,13 @@ func _build_hint(me: Dictionary, b: Dictionary) -> String:
 		return "E: draw on the sign" if drawing.pen_slot(me) >= 0 else "E: look at the sign"
 	if b.done and b.kind == "flag":
 		return _flag_hint(me, b)
+	if b.done and b.kind == "grave_marker":
+		if Graves.falling(self, b):
+			return ""
+		if _held_type(me) == "resin" and not b.get("sealed", false):
+			return "E: seal it with resin"
+		var by := " · last changed by %s" % b.by if is_admin and b.get("by", "") != "" else ""
+		return ("E: draw on the board" if drawing.pen_slot(me) >= 0 else "E: look at the grave") + by
 	if break_target(me).get("id", -1) == b.id:
 		return "X: break %s" % Craft.def(b.kind).label.to_lower() if b.done else "X: remove blueprint"
 	return ""

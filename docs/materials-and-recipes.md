@@ -75,6 +75,8 @@ All are ground blueprints.
 | Log wall | 3 logs, rope | 2 | strong wall |
 | Chest | 4 planks, rope, resin | 3 | holds 12 items, one per survivor |
 | Sign | 2 planks | 1 | draw on it with a dipped pen |
+| Grave marker | 1 plank, 1 branch | 0 | goes on a grave mound; draw on it with a dipped pen, seal it with resin |
+| Digging stick | 1 branch, 1 stone, 1 fibre | see game | small holes, and burying the dead |
 | Flag | 1 log, 2 palm leaves, 1 fibre | 1 | draw on it with a dipped pen, cut it with snips, seal it with resin; 3 per survivor |
 | Plank tile | 2 planks, rope | 1 | floor on land, bridge over water |
 | Bridge support | 4 logs, 4 stones, 2 rope | 2 | holds a bridge; up to 6 water tiles between supports |

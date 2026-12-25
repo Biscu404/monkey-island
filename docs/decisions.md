@@ -119,3 +119,12 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - The cloth is 64x44. Pens draw on it, snips cut its shape (what comes loose from the pole side falls), resin seals it for good.
 - Anyone may change an unsealed flag. Admins see who last changed it and can clear a drawing from F1.
 - Pictures are never in the 20 Hz updates. A flag carries a cloth id and a revision; a client asks once per revision. PROTOCOL 37 (35 and 36 are used on other branches). SAVE_VERSION unchanged.
+
+## Digging stick and graves (2026-12-25, flags and graves plan, build 2)
+- The digging stick was taken from the hidden-things plan and nothing else from it.
+- E takes hold of a body and lets go. Dragging is half speed. Holding E for 3 s with a digging stick buries it on grass or sand, one dig of the stick, no AP. A hit stops it. Test dummies leave no graves; bots do.
+- The grave marker (Camp) only goes on a mound without one. Its board is 32x30, drawn like a flag; the screen shows the name and days under it.
+- A bare mound sinks after 5 game days. A marked grave stands 25 days after it was last opened, the last 5 leaning and mossy, then falls once when an awake survivor sees it (or quietly after 5 more days). At most 80 marked graves.
+- The dead-body grave stone is gone.
+- Graves are sent when they change, never in the 20 Hz update. PROTOCOL 38, SAVE_VERSION unchanged.
+- The Camp wheel has nine things, so a group over eight uses a slightly wider ring.

@@ -9,6 +9,7 @@ const Craft = preload("res://scripts/craft.gd")
 const Ui = preload("res://scripts/ui_art.gd")
 
 const RING := 140.0       # from the middle of the wheel to the middle of each thing
+const WIDE_RING := 154.0  # the same for a group of more than eight, so the plaques stay apart
 const SPOT := 80.0        # a thing's round plaque, across
 const DISC := 392.0       # the whole wooden disc, across
 const TAB := Vector2(112, 36)
@@ -22,7 +23,7 @@ static func layout(size: Vector2, group: int) -> Dictionary:
 	var items: Array = []
 	for i in ids.size():
 		var a := -PI / 2.0 + TAU * i / ids.size()
-		items.append({"id": ids[i], "at": (centre + Vector2(cos(a), sin(a)) * RING).round()})
+		items.append({"id": ids[i], "at": (centre + Vector2(cos(a), sin(a)) * (RING if ids.size() <= 8 else WIDE_RING)).round()})
 	var tabs: Array = []
 	var y := centre.y + DISC / 2.0 + 4.0
 	var left := centre.x - (T.WHEEL.size() * (TAB.x + 6.0) - 6.0) / 2.0

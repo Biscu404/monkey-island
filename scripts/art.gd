@@ -12,7 +12,6 @@ const PALM = preload("res://art/palm.png")
 const BAG := preload("res://art/things/bag.png")
 const BAG_OPEN := preload("res://art/things/bag_open.png")
 const CRATE := preload("res://art/things/crate.png")
-const GRAVE := preload("res://art/things/grave.png")
 const HOLE := preload("res://art/things/hole.png")
 const EARTH := preload("res://art/things/fresh_earth.png")
 const COCONUT_HANG := preload("res://art/things/coconut_hang.png")
@@ -85,6 +84,7 @@ const BUILD_ART := {
 	"leaf_stash": preload("res://art/builds/leaf_stash.png"), "leaf_wall": preload("res://art/builds/leaf_wall.png"),
 	"crafting_table": preload("res://art/builds/crafting_table.png"), "log_wall": preload("res://art/builds/log_wall.png"),
 	"chest": preload("res://art/builds/chest.png"), "sign": preload("res://art/builds/sign.png"), "flag": preload("res://art/builds/flag.png"),
+	"grave_marker": preload("res://art/builds/grave_marker.png"),
 	# item recipes: the blueprint ghost is the item itself
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
@@ -108,6 +108,7 @@ const BUILD_PARTS := {
 	"log_wall": [["log", 1], ["log", 2], ["log", 3], ["rope", 1]],
 	"chest": [["plank", 1], ["plank", 2], ["plank", 3], ["plank", 4], ["rope", 1], ["resin", 1]],
 	"sign": [["plank", 1], ["plank", 2]],
+	"grave_marker": [["plank", 1], ["branch", 1]],
 	"flag": [["log", 1], ["palm_leaf", 1], ["palm_leaf", 2], ["fibre", 1]],
 	"fibre": [["vine", 1], ["palm_leaf", 1]],
 	"rope": [["fibre", 1], ["fibre", 2], ["fibre", 3]],
@@ -142,7 +143,7 @@ const BUILD_PARTS := {
 }
 # how far below its spot the image ends
 const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
-	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0, "sign": 8.0, "flag": 6.0,
+	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0, "sign": 8.0, "flag": 6.0, "grave_marker": 9.0,
 	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0, "digging_stick": 16.0,
 	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,
 	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0,
@@ -633,8 +634,6 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 		else:
 			_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint, c)
 		if dead:
-			var g := p + Vector2(22, -4)
-			ci.draw_texture_rect(GRAVE, Rect2(g - Vector2(12, 22), Vector2(28, 24)), false)
 			return
 		if downed:   # knocked out in a fight: a red cross, not a sleeping "z"
 			var g := p + Vector2(0, -26)

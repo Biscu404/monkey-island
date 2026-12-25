@@ -432,6 +432,7 @@ const BUILDS := {
 	"log_wall": {"label": "Log wall", "use": "A strong wall.", "points": 2, "cost": {"log": 3, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": TIME_BREAK * 4.0},
 	"chest": {"label": "Chest", "use": "Keeps many things. One each.", "points": 3, "cost": {"plank": 4, "rope": 1, "resin": 1}, "gap": 70.0, "breakable": false, "stash": CHEST_SLOTS},
 	"sign": {"label": "Sign", "use": "Draw on it with a dipped pen.", "points": 1, "cost": {"plank": 2}, "gap": 40.0, "breakable": true},
+	"grave_marker": {"label": "Grave marker", "use": "Stands on a grave mound. Draw on it with a dipped pen.", "points": 0, "cost": {"plank": 1, "branch": 1}, "gap": 30.0, "breakable": true},
 	# a cloth you cut and draw on (scripts/flag.gd)
 	"flag": {"label": "Flag", "use": "Cut it and draw on it.", "points": 1, "cost": {"log": 1, "palm_leaf": 2, "fibre": 1}, "gap": 30.0, "breakable": true},
 	# deck = laid on a square (scripts/bridge.gd). line = strung between two points (scripts/traps.gd)
@@ -479,7 +480,7 @@ const KEEP_NOTEBOOK := false        # true: a new survivor of the same player ke
 const WHEEL := [
 	{"name": "Tools", "ids": ["fibre", "flint_axe", "fishing_rod", "digging_stick", "pen", "pen_charcoal"]},
 	{"name": "Fire", "ids": ["campfire", "fire_bow", "tinder_husk", "torch"]},
-	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "flag", "shell_alarm", "can_alarm"]},
+	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "flag", "grave_marker", "shell_alarm", "can_alarm"]},
 	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
 	{"name": "Animals", "ids": ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red", "band_white"]},
 	{"name": "Fight", "ids": ["flint_knife", "flint_spear"]},
@@ -795,6 +796,19 @@ const HOLE_MARK := 200.0       # the owner sees a mark on their hole within this
 const HOLE_CLOSE_SECS := 0.5   # filling one in
 const HOLE_NOISE := 220.0      # how far digging is heard
 const HOLD_TAP := 0.35         # E held longer than this is a hold, not a tap
+
+# --- Graves (scripts/graves.gd) -------------------------------------------------------
+const GRAVE_PIXELS := Vector2i(32, 30)  # the drawing on a board: one pixel is one world unit
+const DRAG_SPEED := 0.5          # walking while dragging a body
+const BURY_SECS := 3.0           # one burial
+const GRAVE_APART := 40.0        # no two graves closer than this
+const GRAVE_BARE_DAYS := 5.0     # a mound without a marker sinks after this
+const GRAVE_DAYS := 25.0         # a marked grave stands this long after it was last opened
+const GRAVE_OLD_DAYS := 20.0     # from here the board leans and grows moss
+const GRAVE_LATE_DAYS := 5.0     # nobody came to see it fall: it goes quietly this long after
+const GRAVE_MAX := 80            # marked graves on the island
+const GRAVE_SEE := Vector2(600, 340)    # how near an awake survivor counts as having it on screen
+const GRAVE_FALL_SECS := 4.0
 
 # --- Flags (scripts/flag.gd) ---------------------------------------------------------
 const FLAG_PIXELS := Vector2i(64, 44)   # the cloth: one pixel is one world unit
