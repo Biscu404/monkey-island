@@ -247,6 +247,7 @@ func _build_menu() -> void:
 	solo.flat = true
 	solo.add_theme_color_override("font_color", Color("9a8466"))
 	box.add_child(solo)
+	box.add_child(_button(Lang.t("menu.settings"), _open_options))
 
 	# Test on one PC with two copies of the game: copy 1 hosts, copy 2 joins 127.0.0.1 (use different names).
 	var test_lbl := Label.new()
@@ -285,7 +286,6 @@ func _build_menu() -> void:
 	box.add_child(ip_edit)
 	box.add_child(_button("Join a test island at that address", func(): _start("join", ip_edit.text.strip_edges())))
 
-	box.add_child(_button(Lang.t("menu.settings"), _open_options))
 	menu.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	get_viewport().size_changed.connect(_fit_menu)
 	Settings.bus.changed.connect(func(_key): _fit_menu())

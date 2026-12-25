@@ -121,7 +121,7 @@ static func _plank(tex: Texture2D) -> StyleBoxTexture:
 
 func _draw_plank(b: Button) -> void:
 	var lit := b.has_focus() or b.is_hovered()
-	Pix.centred(b, Vector2(b.size.x / 2.0, b.size.y / 2.0), b.get_meta("text"), Ui.INK if lit else Ui.LIGHT, not lit)
+	Pix.centred(b, Vector2(b.size.x / 2.0, b.size.y / 2.0), b.get_meta("text"), Ui.GOLD if lit else Ui.LIGHT, true)
 
 
 func _fit() -> void:
