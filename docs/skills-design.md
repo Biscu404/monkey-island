@@ -54,7 +54,7 @@ Press K to open the skill window. It shows each skill's XP bar and the effects a
 # Older notes (history)
 
 
-> Replaced 2026-12-24 by the [eight skills plan](https://claude.ai/artifact/P9AjGcHkstoM58PokgFwzX); kept as history. The eight skills below, their fading and their milestones are not used. Status: DESIGNED; only Fishing levels 1-4 are built (skill tree UI on K, PR 4; fishing PR 5). Full 20 levels per skill are in `scripts/skills.gd`. Rule from Biscu: no new skill until the current one is proven; never show unbuilt skills in the UI. Screenshots: `docs/art/skill-tree-fishing.png`, `docs/art/skill-tree-sneaking.png`.
+> Replaced 2026-12-24 by the [eight skills plan](https://claude.ai/artifact/P9AjGcHkstoM58PokgFwzX); kept as history. The eight skills below and their milestones are not used. Fading isn't built, but Biscu liked the idea, so it stays open. Status: DESIGNED; only Fishing levels 1-4 are built (skill tree UI on K, PR 4; fishing PR 5). Full 20 levels per skill are in `scripts/skills.gd`. Rule from Biscu: no new skill until the current one is proven; never show unbuilt skills in the UI. Screenshots: `docs/art/skill-tree-fishing.png`, `docs/art/skill-tree-sneaking.png`.
 
 Decisions after the first draft (2026-12-16):
 - Perks are D&D-style: many small perks, earlier ones upgraded at later levels plus new abilities. Skill "fade" (skills lose level when unused) was liked.
