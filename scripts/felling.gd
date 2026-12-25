@@ -219,7 +219,7 @@ static func land(w, f: Dictionary, live: bool) -> void:
 		var along := lerpf(T.TREE_ROOM * 0.9, length - 10.0, (i + randf()) / drops.size())
 		var want := foot + Vector2(f.side * along, randf_range(-wide, wide))
 		if not log.is_empty():   # it lies where the trunk lay
-			want = log[0][0].lerp(log[2][0], (i + randf()) / drops.size())
+			want = log[0][0].lerp(log[-1][0], (i + randf()) / drops.size())
 		w.S.ground.append({"id": w.S.next_id, "pos": _free_spot(w, foot, want), "item": w._new_item(drops[i])})
 		w.S.next_id += 1
 	if size.ends_with("_palm"):

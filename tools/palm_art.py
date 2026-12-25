@@ -4,6 +4,8 @@ import math
 from pathlib import Path
 from PIL import Image
 
+from soft_art import soften
+
 ROOT = Path(__file__).resolve().parent.parent
 # Pictures 0 and 1 are the young palms already in art/decor.png. Pictures 2 to 7 are the six drawn in art-lab
 # (tools/palm_src/, written by export.lua there): planned, wind bent, old giant, heavy, storm broken, twin.
@@ -12,6 +14,7 @@ DRAWN_FOOT = [33, 12, 42, 42, 38, 44]     # where palm.lua roots each one, x; al
 CUT_UP = [7, 7] + [11, 11, 11, 14, 11, 11]     # the cut, this many art pixels above the foot
 SWING = [-1, 0, 0, 1, 2]                  # how far the outer leaves reach in each wind frame
 BROWN = {(46, 36, 30), (64, 50, 38), (84, 66, 48), (102, 82, 60)}
+SAND = {(154, 141, 108), (174, 148, 104), (199, 174, 124), (206, 189, 146), (217, 196, 143)}
 WOOD, WOOD_MID, DARK = (206, 172, 116, 255), (166, 128, 82, 255), (46, 36, 30, 255)
 YOUNG_PLACES = [(-4, 0), (2, 1), (-1, 5), (5, 5), (-8, 5), (-4, 9)]
 NEAR = [(0, 0), (-7, 2), (7, 2), (-3, 6), (4, 6), (0, -5), (-10, 6), (10, 6), (0, 10)]
@@ -167,7 +170,7 @@ def left(cut, im, *args):
 
 def young_picture(atlas_in, i):
     (rx, ry, w, h), foot = OLD[i]
-    frames = [atlas_in.crop((rx + f * w, ry, rx + (f + 1) * w, ry + h)) for f in range(5)]
+    frames = [domed(atlas_in.crop((rx + f * w, ry, rx + (f + 1) * w, ry + h))) for f in range(5)]
     rest = frames[2]
     up = CUT_UP[i]
     def middle(f):
@@ -182,18 +185,79 @@ def young_picture(atlas_in, i):
         "sway": [round(middle(f) - middle(rest)) for f in frames]}
 
 
+def bare_foot(trunk):
+    """The painted sand heap and what outlines it come off: the ground the palm stands on shows instead."""
+    out = trunk.copy()
+    sandy = [(x, y) for y in range(85, out.height) for x in range(out.width) if out.getpixel((x, y))[:3] in SAND]
+    top = min((y for _, y in sandy), default=out.height)
+    for x, y in sandy:
+        out.putpixel((x, y), (0, 0, 0, 0))
+    wide = runs_of(out, top - 2)
+    for y in range(top - 1, out.height):   # below the heap's top only the trunk's own width stays
+        for x in range(out.width):
+            if not any(l - 1 <= x <= r + 1 for l, r in wide) or y > 97:
+                out.putpixel((x, y), (0, 0, 0, 0))
+    return out
+
+
+def upright(trunk, crown, painted):
+    """The planned palm grew curved to the right. Each row of the trunk slides back over its foot, the crown with the top."""
+    def at(t, a, b, c):
+        return (1 - t) ** 2 * a + 2 * (1 - t) * t * b + t * t * c
+    curve = [(at(n / 200, 97, 58, 31), at(n / 200, 33, 34, 48)) for n in range(201)]   # the curve in art-lab's palm.lua
+    top_row = 31
+    out = Image.new("RGBA", trunk.size)
+    for y in range(trunk.height):
+        x = min(curve, key=lambda c: abs(c[0] - max(top_row, min(97, y))))[1]
+        out.paste(trunk.crop((0, y, trunk.width, y + 1)), (round(33 - x), y))
+    over = 33 - 48
+    moved = Image.new("RGBA", crown.size)
+    moved.paste(crown, (over, 0))
+    return out, moved, [(x + over, y) for x, y in painted]
+
+
+def shaded(im, foot):
+    """A soft shadow on the ground round the foot, a little to the right, as the other trees have."""
+    out = Image.new("RGBA", im.size)
+    for y in range(foot[1] - 4, min(im.height, foot[1] + 4)):
+        for x in range(im.width):
+            d = ((x - foot[0] - 3) / 11.0) ** 2 + ((y - foot[1]) / 3.0) ** 2
+            if d <= 1.0:
+                out.putpixel((x, y), (30, 24, 20, 90 if d < 0.45 else 55))
+    out.alpha_composite(im)
+    return out
+
+
+def domed(frame):
+    """The young palm's crown ran out of its picture and was cut flat: round it off with a ragged edge."""
+    box = frame.getbbox()
+    xs = [x for x in range(frame.width) if frame.getpixel((x, 0))[3] == 255]
+    mid = (min(xs) + max(xs)) / 2.0
+    out = frame.copy()
+    for x in range(box[0], box[2]):
+        lost = round(((x - mid) / 8.0) ** 2) + (x * 7 % 3)
+        for y in range(min(lost, 12)):
+            out.putpixel((x, y), (0, 0, 0, 0))
+    return out
+
+
 def drawn_picture(i, painted):
     src = ROOT / "tools/palm_src"
     trunk = Image.open(src / ("palm%d_trunk.png" % (i + 1))).convert("RGBA")
     crown = Image.open(src / ("palm%d_crown.png" % (i + 1))).convert("RGBA")
     foot = (DRAWN_FOOT[i], 97)
+    trunk = bare_foot(trunk)
+    if i == 0:
+        trunk, crown, painted = upright(trunk, crown, painted)
+    if i in (0, 2):   # the planned and the old giant wear the softer outline; the heavy one keeps its own
+        trunk, crown = soften(trunk), soften(crown)
     heart = (sum(x for x, _ in painted) / len(painted), sum(y for _, y in painted) / len(painted) - 4)
     frames = []
     both = Image.alpha_composite(trunk, crown)
     box = both.getbbox()
     cut_to = (max(0, min(box[0] - 2, foot[0] - 14)), box[1], min(both.width, max(box[2] + 2, foot[0] + 16)), both.height)
     for s in SWING:
-        frames.append(Image.alpha_composite(trunk, blown(crown, heart, s)).crop(cut_to))
+        frames.append(shaded(Image.alpha_composite(trunk, blown(crown, heart, s)), foot).crop(cut_to))
     nuts = list(painted[:6])
     for dx, dy in [(0, 5), (4, 4), (-4, 4), (0, -5), (5, 0)]:   # more than were painted: beside one of those, so none hangs in the air
         for x0, y0 in painted:
@@ -201,12 +265,11 @@ def drawn_picture(i, painted):
             if len(nuts) < 6 and all(math.hypot(at[0] - x, at[1] - y) > 4.5 for x, y in nuts):
                 nuts.append(at)
     falls = both.copy()
-    falls.paste((0, 0, 0, 0), (0, 93, falls.width, falls.height))   # the sand stays where it was
     up = CUT_UP[i + 2]
     moved = (foot[0] - cut_to[0], foot[1] - cut_to[1])
     return {"frames": frames, "foot": moved, "cuts": [drawn_cut(trunk, foot, up, d).crop(cut_to) for d in range(3)],
         "cuts_left": [left(drawn_cut, trunk, foot, up, d).crop(cut_to) for d in range(3)],
-        "stump": drawn_stump(trunk, foot, up).crop(cut_to), "falls": falls.crop(cut_to), "small": False,
+        "stump": shaded(drawn_stump(trunk, foot, up), foot).crop(cut_to), "falls": falls.crop(cut_to), "small": False,
         "nuts": [(x - foot[0], y - foot[1]) for x, y in nuts], "sway": [round(s * 0.4) for s in SWING]}
 
 
@@ -260,7 +323,7 @@ def main():
            "const NUT := Rect2(0, 0, %d, %d)" % nut.size,
            "const LITTLE_NUT := Rect2(%d, 0, %d, %d)" % (nut.width + 1, little.width, little.height),
            "# which pictures a palm of each look (young 0 1, middle 2 3, big 4 5) may wear; its place picks one",
-           "const WEARS := [[0], [1], [2, 2, 3, 4, 6], [2, 2, 3, 4, 6], [5, 5, 7], [5, 5, 7]]", "const PALMS := ["]
+           "const WEARS := [[0], [0], [2, 4], [2, 4], [5], [5]]", "const PALMS := ["]
     for r in records:
         out.append('\t{"frame": %s, "foot": %s, "small": %s,' % (rect(r["frame"]), vec(r["foot"]), str(r["small"]).lower()))
         out.append('\t\t"cuts": [%s], "stump": %s,' % (", ".join(map(rect, r["cuts"])), rect(r["stump"])))

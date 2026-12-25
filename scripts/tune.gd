@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 43                # 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 44                # 44: 60% fewer palms, logs and rocks block their whole foot, some tall grass patches are large, 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -404,6 +404,7 @@ const PLANT_WET := 180.0            # this close to a river or lake is wet soil 
 const SHADE_REACH := 60.0           # a leaf shade shades this far round itself
 const PLANT_MOST := 7               # living plants one survivor can have
 const PLANT_GAP := 40.0             # no plant this close to another...
+const PALM_THINNED := 0.6            # this share of the palms the island would grow is left out
 const PALM_GAP := 100.0             # ...and this far from a palm
 const PLANT_ON := 30.0              # nothing is built or grows back this close to a plant
 const PLANT_ROCK := 40.0            # nor planted this close to a flat rock
@@ -421,8 +422,8 @@ const STRANGE_KINDS := ["sweet_potato", "taro", "rope_bush"]
 const STRANGE_SEEN := 600.0         # its owner is told what it is once this close to it
 
 # --- Boulders and rock groups: you can't walk through them ----------------------
-const ROCK_BLOCK_WIDTH := 0.42      # half the width that blocks, as a share of the picture's width
-const ROCK_BLOCK_HEIGHT := 0.3      # half the height that blocks, measured up from the rock's foot
+const ROCK_BLOCK_WIDTH := 0.46      # half the width that blocks, as a share of the picture's width
+const ROCK_BLOCK_HEIGHT := 0.42     # half the height that blocks, measured up from the rock's foot
 const ROCK_ROOM := 40.0             # a rock this close to a trunk (from its edge) stays walk-through
 const ROCK_REACH := 40.0            # no rock blocks further from its middle than this
 
@@ -1049,6 +1050,8 @@ const FLYERS_MOST := 40
 # --- tall grass (tall_grass.gd) ---
 const GRASS_GRID := 700.0              # at most one patch per square this big
 const GRASS_CHANCE := 0.85
+const GRASS_BIG_CHANCE := 0.35        # this share of patches is a big one to hide in (where it fits)
+const GRASS_BIG := 2.2                # ...this many times as wide and deep
 const GRASS_FROM_START := 700.0
 const GRASS_FROM_FOOD := 150.0         # none this close to food, water or the wreck
 const GRASS_HIDE_AFTER := 1.0          # seconds standing still before you are hidden

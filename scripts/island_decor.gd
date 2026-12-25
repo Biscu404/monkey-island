@@ -29,7 +29,7 @@ const BIG_UP := Vector2(0, -222)    # about the middle of a big tree's leaves, f
 const ROOF_UP := Vector2(0, -118)   # ...and of the extra leaves that have no trunk
 const CROWN_REACH := 160.0          # further than this from the middle of any crown, sideways or up, is not under it
 const LEAN_SHIFT := 8.0             # how far the leaves of a leaning tree hang over
-const BLOCK_REACH := 80.0           # no trunk or log reaches further than this from its foot
+const BLOCK_REACH := 100.0           # no trunk or log reaches further than this from its foot
 const PalmArt := preload("res://scripts/palm_art.gd")
 const TREE_SIZE := {"giant_tree": "big", "medium_tree": "medium", "small_tree": "small", "fallen_tree": "fallen"}
 
@@ -388,7 +388,7 @@ func _standing(k: Vector2i) -> Dictionary:
 				_add_tree(d, e[1], e[0])
 		for rule in rules.spread:
 			for p in _spread(rect, rule, memo):
-				if _trunk_ok(p) and not _is_bare(p) and not _near_tree(field, p, rule.get("avoid", {})):
+				if _trunk_ok(p) and not _is_bare(p) and not _near_tree(field, p, rule.get("avoid", {})) and _stays(rule.kind, p):
 					_add_solid(d, rule.kind, p)
 		for f in _features.get(k, []):
 			_add_feature(d, field, f)
@@ -672,6 +672,11 @@ func _add_solid(d: Dictionary, kind: String, p: Vector2, species := -1) -> void:
 	d.solids.append([p, kind, sprites[int(_rand(h.x, h.y, 43) * sprites.size())], _rand(h.x, h.y, 44) * TAU])
 
 
+## Most palms the rules would grow are left out (T.PALM_THINNED); which ones stay is fixed by the spot.
+func _stays(kind: String, p: Vector2) -> bool:
+	return O.KINDS[kind].look != "palm" or _rand(int(p.x), int(p.y), 45) >= T.PALM_THINNED
+
+
 ## Any tree, into the list its kind belongs to.
 func _add_tree(d: Dictionary, kind: String, p: Vector2, species := -1) -> void:
 	if kind == "giant_tree":
@@ -795,7 +800,8 @@ func _add_feature(d: Dictionary, field: Array, f: Array) -> void:
 	if f[0] >= 2 and _trunk_ok(p) and not _is_bare(p):    # and a tree to see from further off
 		if g == "sand" or f[0] == 3:
 			if not _near_tree(field, p, {"big": 96.0, "medium": 96.0, "small": 70.0}):
-				_add_solid(d, fr.beach_tree, p)
+				if _stays(fr.beach_tree, p):
+					_add_solid(d, fr.beach_tree, p)
 		elif not _near_tree(field, p, T.TREE_APART[TREE_SIZE[fr.tree]]):
 			_add_tree(d, fr.tree, p)
 
@@ -863,12 +869,17 @@ func _off(key: Vector2i) -> bool:
 	return cut.has(key) or gone.has(key)
 
 
-## The circles a tree record blocks with: [[middle, radius]]. A fallen log has three along its length.
+## The circles a tree record blocks with: [[middle, radius]]. A fallen log has a row of them, end to end.
 func circles(t: Array) -> Array:
 	if t[1] == "fallen_tree":
 		var rec: Dictionary = Trees.FALLEN[t[2]]
 		var r: float = rec.thick
-		return [[t[0] + rec.a.lerp(rec.b, 0.14) * U, r], [t[0] + rec.a.lerp(rec.b, 0.5) * U, r], [t[0] + rec.a.lerp(rec.b, 0.86) * U, r]]
+		var steps := ceili(rec.a.distance_to(rec.b) * U / (r * 0.7))
+		steps += steps % 2   # an odd count of circles, so the middle one is the middle of the log
+		var row: Array = []
+		for i in steps + 1:
+			row.append([t[0] + rec.a.lerp(rec.b, float(i) / steps) * U, r])
+		return row
 	return [[t[0], float(O.KINDS[t[1]].block)]]
 
 
@@ -1139,10 +1150,10 @@ func blocked(p: Vector2, from := Vector2.INF) -> bool:
 			for t in d.young:
 				if absf(p.x - t[0].x) > BLOCK_REACH or absf(p.y - t[0].y) > BLOCK_REACH or _off(Vector2i(t[0])):
 					continue
-				for c in circles(t):
-					var r: float = c[1]
-					if p.distance_squared_to(c[0]) < r * r and not from.distance_squared_to(c[0]) < r * r:
-						return true
+				var parts := circles(t)
+				var hit := func(q: Vector2) -> bool: return parts.any(func(c): return q.distance_squared_to(c[0]) < c[1] * c[1])
+				if hit.call(p) and not hit.call(from):   # already in it (an old save): walk out freely
+					return true
 			for rock in d.get("rocks", []):
 				if absf(p.x - rock[0].x) < rock[1] and _in_rock(p, rock) and not _in_rock(from, rock):
 					return true

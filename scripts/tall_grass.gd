@@ -43,23 +43,34 @@ func _grow(k: Vector2i) -> Dictionary:
 		return {}
 	var rx: float = 55.0 + 55.0 * decor._rand(k.x, k.y, 383)
 	var ry: float = 38.0 + 27.0 * decor._rand(k.x, k.y, 384)
-	for off in [Vector2.ZERO, Vector2(rx, 0), Vector2(-rx, 0), Vector2(0, ry), Vector2(0, -ry)]:
-		var q: Vector2 = p + off
-		if decor.ground_at(q) != "grass" or not map.wild_ground(q) or decor.near_crossing(q, 30.0):
-			return {}
 	for s in map.spawns:
 		if p.distance_to(s) < T.GRASS_FROM_START:
 			return {}
+	var grow := T.GRASS_BIG if decor._rand(k.x, k.y, 388) < T.GRASS_BIG_CHANCE else 1.0
+	if grow > 1.0 and not _fits(p, rx * grow, ry * grow):
+		grow = 1.0   # no room for a big one: a small one as before
+	if not _fits(p, rx * grow, ry * grow):
+		return {}
+	return {"key": k, "pos": p, "rx": rx * grow, "ry": ry * grow}
+
+
+## Is there room for a patch this size: all grass, clear of water, crossings and food?
+func _fits(p: Vector2, rx: float, ry: float) -> bool:
+	for off in [Vector2.ZERO, Vector2(rx, 0), Vector2(-rx, 0), Vector2(0, ry), Vector2(0, -ry),
+			Vector2(rx, ry) * 0.7, Vector2(-rx, ry) * 0.7, Vector2(rx, -ry) * 0.7, Vector2(-rx, -ry) * 0.7]:
+		var q: Vector2 = p + off
+		if decor.ground_at(q) != "grass" or not map.wild_ground(q) or decor.near_crossing(q, 30.0):
+			return false
 	for th in map.usable:
 		if p.distance_to(th.stand) < T.GRASS_FROM_FOOD + rx:
-			return {}
-	return {"key": k, "pos": p, "rx": rx, "ry": ry}
+			return false
+	return true
 
 
 ## The patches that reach into `rect`.
 func patches_in(rect: Rect2) -> Array:
 	var out: Array = []
-	var area := rect.grow(130.0)
+	var area := rect.grow(260.0)
 	var c0 := Vector2i((area.position / T.GRASS_GRID).floor())
 	var c1 := Vector2i((area.end / T.GRASS_GRID).floor())
 	for y in range(c0.y, c1.y + 1):

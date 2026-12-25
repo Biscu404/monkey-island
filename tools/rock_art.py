@@ -1,7 +1,9 @@
-"""Rocks and pickaxes: three looks for each rock box (look 0 is the old picture), rubble, stone chips,
+"""Rocks and pickaxes: three looks for each rock box (soft_art.py), rubble, stone chips,
 the two pickaxes with their blueprint pictures and the "pick" sound mark. Muted pixel art, light from the upper left.
 Run from the repo root: python tools/rock_art.py   (writes art/rocks.png and its own files only)"""
 from PIL import Image
+
+from soft_art import rubble, soft_rock
 
 decor = Image.open("art/decor.png").convert("RGBA")
 BOXES = [(434, 377, 18, 14), (454, 377, 26, 20), (482, 377, 36, 26), (520, 377, 14, 12)]
@@ -16,86 +18,10 @@ def opaque(img, x, y):
     return 0 <= x < img.width and 0 <= y < img.height and img.getpixel((x, y))[3] == 255
 
 
-def rim_of(img):
-    """The darkest colour of the old picture: its outline."""
-    return min((p for p in img.getdata() if p[3] == 255), key=luma)
-
-
-def rerim(img, rim):
-    out = img.copy()
-    for y in range(img.height):
-        for x in range(img.width):
-            if opaque(img, x, y) and any(not opaque(img, x + dx, y + dy) for dx, dy in ((0, -1), (-1, 0), (1, 0))):
-                out.putpixel((x, y), rim)
-    return out
-
-
-def shade(p, k):
-    return (min(255, int(p[0] * k)), min(255, int(p[1] * k)), min(255, int(p[2] * k)), p[3])
-
-
-def pointed(img):
-    """Shoulders cut away to one off-centre point, the right face darker."""
-    w, h = img.size
-    peak = int(w * 0.38)
-    out = img.copy()
-    top = min(y for y in range(h) for x in range(w) if opaque(img, x, y))
-    for x in range(w):
-        limit = top + (peak - x) * 0.75 if x < peak else top + (x - peak) * 0.55
-        for y in range(h):
-            if y < limit:
-                out.putpixel((x, y), (0, 0, 0, 0))
-    for y in range(h):
-        for x in range(w):
-            if opaque(out, x, y) and x > peak + (y - top) * 0.45:
-                out.putpixel((x, y), shade(out.getpixel((x, y)), 0.84))
-    return rerim(out, rim_of(img))
-
-
-def veined(img):
-    """A paler vein running down across it and a little moss on top."""
-    w, h = img.size
-    out = img.copy()
-    rim = rim_of(img)
-    for x in range(int(w * 0.18), int(w * 0.86)):
-        y = int(h * 0.30 + (x - w * 0.18) * 0.42 + (1 if (x // 3) % 2 else 0))
-        for dy, k in ((0, 1.28), (1, 1.12)):
-            if opaque(img, x, y + dy) and img.getpixel((x, y + dy)) != rim:
-                out.putpixel((x, y + dy), shade(img.getpixel((x, y + dy)), k))
-    moss = [(86, 128, 58, 255), (116, 148, 66, 255), (62, 96, 50, 255)]
-    for x in range(int(w * 0.16), int(w * 0.62)):
-        ys = [y for y in range(h) if opaque(img, x, y)]
-        if not ys:
-            continue
-        for i in range(1, 2 + (x * 7 + w) % 3):
-            y = ys[0] + i
-            if opaque(img, x, y) and img.getpixel((x, y)) != rim:
-                out.putpixel((x, y), moss[(x + i * 2) % 3])
-    return out
-
-
-def rubble(img):
-    """A few low pieces where it stood."""
-    w, h = img.size
-    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    ramp = sorted({p for p in img.getdata() if p[3] == 255}, key=luma)
-    rim, mid, lit = ramp[0], ramp[len(ramp) // 2], ramp[-1]
-    spots = [(0.10, 4, 3), (0.34, 5, 4), (0.62, 3, 2), (0.74, 4, 3), (0.22, 3, 2), (0.50, 3, 2)]
-    for i, (at, pw, ph) in enumerate(spots[: 3 + w // 12]):
-        x0, y0 = int(at * w), h - ph - (2 if i > 3 else 0)
-        for y in range(ph):
-            for x in range(pw):
-                if (y == 0 and x in (0, pw - 1)) or x0 + x >= w:
-                    continue
-                edge = x == pw - 1 or y == ph - 1 or x == 0
-                out.putpixel((x0 + x, y0 + y), rim if edge else (lit if y == 1 and x == 1 else mid))
-    return out
-
-
 atlas = Image.new("RGBA", (CW * 4, CH * 4 + 4), (0, 0, 0, 0))
 for i, (x, y, w, h) in enumerate(BOXES):
-    old = decor.crop((x, y, x + w, y + h))
-    for look, pic in enumerate((old, pointed(old), veined(old), rubble(old))):
+    size = [1, 2, 3, 0][i]                        # soft_art counts from the smallest, this sheet does not
+    for look, pic in enumerate((soft_rock(size, 0), soft_rock(size, 1), soft_rock(size, 2), rubble(size))):
         atlas.paste(pic, (look * CW, i * CH))
 ramp = sorted({p for p in decor.crop((482, 377, 518, 403)).getdata() if p[3] == 255}, key=luma)
 for i in range(3):                                 # stone chips, 4 x 4 each, on the last row

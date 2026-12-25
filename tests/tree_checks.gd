@@ -467,10 +467,10 @@ func _medium_and_small() -> void:
 func _fallen() -> void:
 	_reset()
 	var tree := _one("fallen", 0)
-	check(tree.circles.size() == 3 and tree.circles.all(func(c): return not w.map.walkable(c[0])), "a fallen tree blocks along its length")
+	check(tree.circles.size() > 3 and tree.circles.all(func(c): return not w.map.walkable(c[0])), "a fallen tree blocks along its length")
 	check(not w.map.decor.under_canopy(tree.pos), "and hides nobody")
 	ann.pos = tree.pos + Vector2(0, 60)
-	check(_until_down(ann, tree) == 3 and w.map.walkable(tree.circles[1][0]), "cut up with a stone axe in 3, it is gone")
+	check(_until_down(ann, tree) == 3 and w.map.walkable(tree.circles[tree.circles.size() / 2][0]), "cut up with a stone axe in 3, it is gone")
 	w.S.ground.clear()
 	w.S.time += T.TREE_SIZES.fallen.days * T.DAY + 10.0
 	ann.pos = tree.pos + Vector2(300, 0)
@@ -650,7 +650,7 @@ func _palms() -> void:
 		check([r.need, w.ap_cost(r.ap), r.logs, r.leaves[0], r.leaves[1], r.days, r.wear] == e and r.most == r.need and not r.resin, "%s: cutting, point, logs, leaves, days, wear" % size)
 	for size in ["small", "medium", "big"]:
 		check(T.TREE_SIZES[size].leaves == [2, 4], "%s trees still drop 2 to 4 leaves" % size)
-	check(T.COCONUT_SPILL == 0.5 and T.PROTOCOL == 43, "half the coconuts spill; the protocol went up")
+	check(T.COCONUT_SPILL == 0.5 and T.PROTOCOL == 44, "half the coconuts spill; the protocol went up")
 
 	# each picture: its size, one survivor, the point at the fall, the drops
 	for look in 6:
