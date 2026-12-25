@@ -95,7 +95,7 @@ func _prompt_and_messages() -> void:
 	check(w.place_error(ann, "leaf_wall", wall.pos) != "Too close to a stash.", "wall: goes up right beside a chest")
 	w.S.stashes.clear()
 
-	var small := w.slot_rect(0, 2, Vector2(1280, 720))
+	var small: Rect2 = w.slot_rect(0, 2, Vector2(1280, 720))
 	check(is_equal_approx(small.size.x, 68.0 * T.UI_SCALE) and w.slot_at(small.get_center(), 2, Vector2(1280, 720)) == 0, "slots: clicks land on the smaller slots")
 
 	w.queue_free()

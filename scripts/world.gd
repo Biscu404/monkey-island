@@ -2177,11 +2177,6 @@ func level(p: Dictionary, id: String) -> int:
 	return Sk.skill_level(p.get("xp", {}), id)
 
 
-## The full stamina bar of this survivor.
-func stam_max(p: Dictionary) -> float:
-	return Sk.stam_max(level(p, "survival"))
-
-
 ## The closest awake survivor you could hand something to.
 func give_target(p: Dictionary) -> Dictionary:
 	var best := {}
@@ -3467,8 +3462,9 @@ func sprint_cost(_p: Dictionary) -> float:
 	return T.SPRINT_COST
 
 
+## The full stamina bar of this survivor.
 func stam_max(p: Dictionary) -> float:
-	return float(p.get("stam_max", T.STAM_MAX))
+	return float(p["stam_max"]) if p.has("stam_max") else Sk.stam_max(level(p, "survival"))
 
 
 ## The speed of a sprint dash: a step's, but always clearly over the sprint.
