@@ -1,9 +1,9 @@
 @echo off
-title Monkey Island server - keep this window open
+title Beyond the Reef server - keep this window open
 rem Runs the island on this PC. Friends reach it through the playit tunnel (playit must be running too).
 rem The island only exists while this window is open. Close it to stop. It saves every 20 seconds.
 echo.
-echo  MONKEY ISLAND SERVER
+echo  BEYOND THE REEF SERVER
 echo  Keep this window open while people play. The island runs only while it is open.
 echo  Make sure playit is running too (it shows in the system tray).
 echo.

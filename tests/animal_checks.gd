@@ -20,6 +20,9 @@ func check(ok: bool, what: String) -> void:
 
 func run(selftest) -> void:
 	t = selftest
+	_world("sector1")
+	_numbers()
+	_close()
 	_world("big")
 	_supply()
 	_far_and_near()
@@ -30,6 +33,7 @@ func run(selftest) -> void:
 	_sleepers()
 	_snare()
 	_guard()
+	_parrots()
 	_made()
 	_idles()
 	_old_save()
@@ -82,34 +86,22 @@ func _item(kind: String) -> Dictionary:
 	return w._new_item(kind)
 
 
-# --- the food budget ------------------------------------------------------------
+# --- the food ---------------------------------------------------------------------
 
-## One game day of growth from empty spots, for `n` survivors: food points per survivor.
-func _grown(n: int) -> float:
-	w.S.players = {"Ann": ann}
-	ann.asleep = false
-	for i in range(1, n):
-		var p: Dictionary = ann.duplicate(true)
-		p.name = "P%d" % i
-		w.S.players[p.name] = p
-	for k in w.map.stocks:
-		if w.map.stocks[k].res != "water":
-			w.S.stock[k] = 0.0
-	w._grow(T.DAY * 0.1)
-	return w.food_held() / n
-
-
+## Animals are not food spots: they come back on their own (animals.gd).
 func _supply() -> void:
-	var want: float = T.SUPPLY_SHARE * T.HUNGER_PER_DAY * 0.1
-	for n in [1, 4, 8, 20]:
-		var got := _grown(n)
-		check(absf(got - want) < 0.2, "%d survivors with animals on the island: food still grows 110%% of what they burn (%.1f each)" % [n, got])
-	var animal: float = 0.0
-	for k in w.map.stocks:
-		if Animals.KINDS.has(w.map.stocks[k].res):
-			animal += w.S.stock[k]
-	check(animal > 0.0, "animals are a slice of that same food")
+	check(not w.map.stocks.keys().any(func(k): return Animals.KINDS.has(w.map.stocks[k].res)), "animals are outside the food supply")
 	w.S.players = {"Ann": ann}
+
+
+func _numbers() -> void:
+	var by := {}
+	for h in w.map.animal_homes:
+		by[h.kind] = int(by.get(h.kind, 0)) + h.max
+		check(w.map.inside(h.pos), "%s is inside sector 1" % h.key)
+	check(by.chicken == T.CHICKEN_HOMES.size() * T.FLOCK_SIZE and by.chicken >= 48, "sector 1 has many chickens (%d)" % by.chicken)
+	check(by.crab >= 30, "and many crabs (%d)" % by.crab)
+	check(by.parrot_red + by.parrot_blue == T.PARROT_HOMES.size() * T.PARROTS_AT_HOME, "and parrots (%d)" % (by.parrot_red + by.parrot_blue))
 
 
 func _far_and_near() -> void:
@@ -168,7 +160,7 @@ func _chickens() -> void:
 
 func _crabs() -> void:
 	var home := _visit("crab")
-	check(home.a.size() >= T.CRABS_LEAST, "a full place has at least two crabs")
+	check(home.a.size() == T.CRABS_AT_HOME, "a full place has all its crabs")
 	var a: Dictionary = home.a[0]
 	a.face = 1.0
 	ann.slots = [null, null]
@@ -182,9 +174,14 @@ func _crabs() -> void:
 	ann.pos = a.pos + Vector2(-30, 0)
 	Animals.press_crab(w, ann, a.id)
 	check(ann.act == "catch" and ann.act_len == T.TIME_CATCH, "from behind the catch starts")
+	var gone: Dictionary = a
 	check(Animals.finish_catch(w, ann, a.id) and ann.slots[0].type == "crab", "and ends with a live crab in hand")
 	ann.act = ""
-	var b: Dictionary = home.a[0]
+	check(not Animals.alive(w, gone), "the caught one is gone")
+	w.S.time += T.CRAB_BACK_DAYS * T.DAY + 1.0
+	Animals.tick(w, 0.05, 0.0)
+	check(Animals.alive(w, gone), "and another has taken its place later")
+	var b: Dictionary = home.a[1]
 	ann.pos = b.pos + Vector2(120, 0)
 	ann.input = Vector2(-1, 0)
 	_run(0.1)
@@ -275,8 +272,61 @@ func _guard() -> void:
 
 # --- what is made from the drops -------------------------------------------------
 
+func _parrots() -> void:
+	_noon()
+	var key: String = _home("parrot_red")
+	var home: Dictionary = w.S.homes[key]
+	var others: Dictionary = w.S.players.duplicate()
+	ann.pos = home.pos + Vector2(600, 0)
+	ann.asleep = false
+	Animals.tick(w, 0.05, 0.0)
+	ann.pos = home.pos + Vector2(200, 0)
+	ann.input = Vector2(-1, 0)
+	ann.cs = "guard"
+	_run(0.2)
+	check(home.a[0].st != "fly", "creeping does not disturb parrots")
+	ann.cs = ""
+	_run(0.2)
+	check(home.a[0].st == "fly", "walking in sends them up")
+	ann.input = Vector2.ZERO
+	_run(T.PARROT_UP_SECS + 0.2)
+	check(home.a[0].st == "rest" and home.rest > 50.0, "they settle, and stay put for a minute")
+	ann.pos = home.pos + Vector2(50, 0)
+	Animals.heard(w, ann, "meet Ann at the old camp tonight")
+	check(home.has("heard") and not home.heard.text.to_lower().contains("ann"), "a parrot keeps part of a line, without names")
+	var n: int = home.heard.text.split(" ").size()
+	check(n >= 2 and n <= 6, "two to six words of it")
+	_run(0.2)
+	check(home.has("heard"), "it does not repeat it to the one who said it")
+	var bob: Dictionary = ann.duplicate(true)
+	bob.name = "Bob"
+	bob.peer = 0
+	w.S.players["Bob"] = bob
+	ann.pos = home.pos + Vector2(600, 0)
+	_run(0.2)
+	check(not home.has("heard"), "the next visitor hears it, once")
+	w.S.players = others
+	Animals.heard(w, ann, "too far away to hear")
+	check(not home.has("heard"), "from far off they hear nothing")
+	w.S.ground.clear()
+	w.S.time += T.DAY * 3.0
+	Animals.tick(w, 0.05, 0.0)
+	ann.pos = home.pos + Vector2(600, 0)
+	Animals.tick(w, 0.05, 0.0)
+	var down: int = w.S.ground.filter(func(g): return g.item.type == "feather_red").size()
+	check(down == T.PARROT_FEATHERS_WAITING, "feathers fall under their tree, at most two waiting (%d)" % down)
+	ann.slots = [_item("head_band"), null]
+	ann.slots[0]["color"] = "red"
+	ann.sel = 0
+
+	ann.act = "wear"
+	ann.act_target = {"slot": 0, "item": ann.slots[0]}
+	w._finish(ann)
+	check(ann.get("band", "") == "red" and ann.slots[0] == null, "a head band is worn, in no slot")
+
+
 func _made() -> void:
-	for id in ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red"]:
+	for id in ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red", "band_white", "band_red", "band_blue"]:
 		check(Craft.parts(w, id).keys().all(func(k): return T.ITEMS.has(k)), "%s is made of real items" % id)
 	check(Craft.variants("fishing_rod") == ["fishing_rod"], "a rod lure is not another way to make a rod")
 	var rod := _item("fishing_rod")
@@ -293,11 +343,11 @@ func _idles() -> void:
 		var played := {}
 		for turn in 200:
 			played[Animals.idle_of(kind, 7, turn * T.IDLE_EVERY + 0.1)[0]] = true
-		check(T.IDLE_EXTRAS[kind].all(func(tag): return played.has(tag)) and played.has("idle"), "a calm %s plays each of its extra idles, and rests in between" % kind)
+		check(T.IDLE_EXTRAS[kind].all(func(tag): return played.has(tag)) and played.has("perch" if Animals.is_parrot(kind) else "idle"), "a calm %s plays each of its extra idles, and rests in between" % kind)
 
 
 func _old_save() -> void:
 	w.S.erase("homes")
 	w._save()
 	w._load_or_new()
-	check(w.S.homes.has("chicken:Test flock") and w.S.homes["chicken:Test flock"].a.size() == T.FLOCK_SIZE and w.S.stock.has("crab:Crab rocks"), "an island saved before animals loads with them")
+	check(w.S.homes.has("chicken:Test flock") and w.S.homes["chicken:Test flock"].a.size() == T.FLOCK_SIZE and w.S.homes.has("parrot_red:Test parrots"), "an island saved before animals loads with them")

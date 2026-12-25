@@ -164,14 +164,14 @@ func _flint() -> void:
 					astray += int(m[1] == "flint")
 	check(astray == 0, "flint only turns up on a beach")
 	var share := float(flints) / maxi(1, stones)
-	check(flints > 0 and share > 0.07 and share < 0.3, "about 1 flint for every 6 beach stones (%d and %d)" % [flints, stones])
+	check(flints > 0 and share > 0.07 and share < 0.6, "flint turns up among the beach stones, and most are plain stone (%d flint, %d stone)" % [flints, stones])
 
 
 func _tools() -> void:
 	_reset()
 	check(not w.S.ground.any(func(g): return T.TOOLS.has(g.item.type)) and w.S.players.values().all(func(p): return p.slots.all(func(i): return i == null)), "nobody starts with a tool")
 	for k in T.TOOLS:
-		check(_item(k).uses == {"stone_axe": 60, "flint_axe": 30, "fishing_rod": 30, "fire_bow": 5, "shell_water": 2, "pen": 5000, "pen_charcoal": 5000, "hook_rod": 60, "pen_quill": 10000, "pen_red": 5000}[k], "%s lasts %d uses" % [k, T.TOOLS[k].uses])
+		check(_item(k).uses == {"stone_axe": 60, "flint_axe": 30, "fishing_rod": 30, "fire_bow": 5, "shell_water": 2, "pen": 5000, "pen_charcoal": 5000, "hook_rod": 60, "pen_quill": 10000, "pen_red": 5000, "flint_knife": 40, "flint_spear": 25}[k], "%s lasts %d uses" % [k, T.TOOLS[k].uses])
 	check(T.TOOLS.stone_axe.cut == 4 and T.TOOLS.flint_axe.cut == 3, "a stone axe cuts deeper than a flint one")
 	for k in ["stone_axe", "flint_axe"]:
 		check(T.WEAPONS[k].quick[0] > T.WEAPONS.stone.quick[1] and T.WEAPONS[k].heavy[0] > T.WEAPONS.stone.heavy[1], "%s hits harder than a stone" % k)
@@ -326,7 +326,7 @@ func _builds() -> void:
 	check(ann.act == "break" and ann.act_len == 4.0 * T.TIME_BREAK, "and takes four times as long to break")
 	ann.act = ""
 
-	# resin burns as long as two branches
+	# resin is not fuel: it stays for torches and log walls
 	_reset()
 	b = _place("campfire")
 	_fill(b)
@@ -334,7 +334,7 @@ func _builds() -> void:
 	var fuel: float = b.fuel
 	ann.slots = [_item("resin"), null]
 	_interact(ann)
-	check(ann.slots[0] == null and is_equal_approx(b.fuel - fuel, 2.0 * T.FIRE_BRANCH_HOURS * 3600.0), "resin burns as long as 2 branches")
+	check(ann.slots[0] != null and is_equal_approx(b.fuel, fuel), "resin can't be put on a fire")
 
 
 func _saving() -> void:

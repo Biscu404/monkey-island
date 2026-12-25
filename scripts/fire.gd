@@ -4,6 +4,9 @@ extends RefCounted
 
 const T = preload("res://scripts/tune.gd")
 const Animals = preload("res://scripts/animals.gd")
+const Traps = preload("res://scripts/traps.gd")
+const Debug = preload("res://scripts/debug.gd")
+const TallGrass = preload("res://scripts/tall_grass.gd")
 
 ## What the bar over your head says.
 const LABELS := {"add": "Adding", "cook": "Cooking", "feed": "Feeding the fire", "tinder": "Laying tinder",
@@ -81,6 +84,10 @@ static func _use_of(w, p: Dictionary, e: Dictionary, i: int, selected: bool) -> 
 			return "douse"
 		return "torch" if k == "torch" else ""
 	if kind == "campfire":
+		if float(e.get("embers", 0.0)) > 0.0:
+			if selected and is_water(k):
+				return "douse"
+			return "feed" if T.FUEL.has(k) and w._fire_has_room(e, T.FUEL[k]) else ""
 		if e.out:
 			var has := func(want: String) -> bool: return p.slots.any(func(it): return it != null and it.type == want)
 			var laid: bool = e.get("tinder", false)
@@ -114,15 +121,15 @@ static func _use_of(w, p: Dictionary, e: Dictionary, i: int, selected: bool) -> 
 	return ""
 
 
-## Charcoal pieces left in a campfire that burned out. A doused fire still has its wood, so it has none.
+## Charcoal pieces that can be taken: none while there are flames or embers. A doused fire keeps its own.
 static func charcoal_in(e: Dictionary) -> int:
-	if e.get("kind", "") != "campfire" or not e.get("done", false) or not e.out or e.fuel > 0.0 or burning(e):
+	if e.get("kind", "") != "campfire" or not e.get("done", false) or not e.out or float(e.get("embers", 0.0)) > 0.0 or burning(e):
 		return 0
-	return int(e.get("char", T.CHARCOAL_PER_FIRE))
+	return int(e.get("char", 0))
 
 
 ## {act, slot} for what E would do, {} for nothing. The selected slot wins; lighting a fire comes before feeding it.
-## With an empty hand selected, a burnt-out campfire gives charcoal before anything in the other slot is used.
+## With an empty hand selected, a cold campfire gives charcoal before anything in the other slot is used.
 static func use(w, p: Dictionary, e: Dictionary) -> Dictionary:
 	var free: int = w._free_slot(p)
 	var take := {"act": "charcoal", "slot": free} if free >= 0 and charcoal_in(e) > 0 else {}
@@ -142,6 +149,8 @@ static func use(w, p: Dictionary, e: Dictionary) -> Dictionary:
 
 static func start(w, p: Dictionary, e: Dictionary, u: Dictionary) -> void:
 	var secs: float = {"cook": T.TIME_COOK, "ignite": T.TIME_IGNITE}.get(u.act, T.TIME_ADD)
+	if u.act == "douse" and e.get("kind", "") == "campfire":
+		secs = T.TIME_DOUSE
 	w._start(p, u.act, secs, LABELS[u.act], {"id": e.id})
 
 
@@ -158,13 +167,11 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 		w._tell(p, "That doesn't work now.")
 		return false
 	var i: int = u.slot
-	if act == "charcoal":
+	if act == "charcoal" or act == "dip":
 		e["char"] = charcoal_in(e) - 1
-		p.slots[i] = w._new_item("charcoal")
-		return true
-	if act == "dip":
-		e["char"] = charcoal_in(e) - 1
-		p.slots[i] = w._new_item("pen_charcoal")
+		if e.char == 0:
+			e.erase("doused")
+		p.slots[i] = w._new_item("charcoal" if act == "charcoal" else "pen_charcoal")
 		return true
 	var item: String = p.slots[i].type
 	match act:
@@ -175,13 +182,15 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 			w._tell(p, "Cooked!")
 		"feed":
 			_spend(w, p, i)
-			e.fuel += T.FIRE_BRANCH_HOURS * 3600.0 * T.FUEL[item]
+			feed(e, item)
 		"tinder":
 			_spend(w, p, i)
 			e["tinder"] = true
 		"ignite":
 			e.out = false
 			e["tinder"] = false
+			e["big"] = false
+			resize(e)
 			if item == "fire_bow":
 				var bow: Dictionary = p.slots[i]
 				bow["uses"] = int(bow.get("uses", T.TOOLS.fire_bow.uses)) - 1
@@ -192,10 +201,7 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 			light_torch(w, p, i)
 		"douse":
 			use_water(w, p, i)
-			e.erase("burn")
-			if e.get("kind", "") == "campfire":
-				e.out = true
-				e["tinder"] = false
+			douse(w, e)
 		"burn":
 			e["burn"] = float(T.BURN_SECS[e.get("kind", "leaf_stash")])
 			for q in w.S.players.values():
@@ -215,6 +221,159 @@ static func _spend(w, p: Dictionary, i: int) -> void:
 	w._emptied(p, i)
 
 
+# --- the campfire itself -------------------------------------------------------
+
+## A branch or log goes on. On embers it burns again at once.
+static func feed(e: Dictionary, item: String) -> void:
+	e.fuel += T.FUEL[item]
+	if item == "log":
+		var logs: Array = e.get("logs", [])
+		logs.append(T.CHAR_CLOCK)   # its own clock to charcoal, which runs only while there are flames
+		e["logs"] = logs
+	if float(e.get("embers", 0.0)) > 0.0:
+		e["embers"] = 0.0
+		e.out = false
+	resize(e)
+
+
+## Low or big. The gap between the two numbers stops it flickering.
+static func resize(e: Dictionary) -> void:
+	if e.fuel >= T.FIRE_BIG_AT - 0.001:
+		e["big"] = true
+	elif e.fuel < T.FIRE_SMALL_UNDER - 0.001 or not e.has("big"):
+		e["big"] = false
+
+
+## Water: flames or embers go out at once, unburnt wood and charcoal stay. A burning wall or stash is saved.
+static func douse(w, e: Dictionary) -> void:
+	e.erase("burn")
+	if e.get("kind", "") != "campfire":
+		return
+	e.out = true
+	e["tinder"] = false
+	e["embers"] = 0.0
+	e["big"] = false
+	e["doused"] = true
+	w._fx("steam", e.pos, e.id)
+
+
+## `secs` real seconds of one campfire.
+static func _campfire(w, b: Dictionary, secs: float) -> void:
+	if b.out:
+		if float(b.get("embers", 0.0)) > 0.0:
+			b["embers"] = maxf(0.0, b.embers - secs)
+		return
+	var flames := minf(secs, b.fuel)
+	b.fuel -= flames
+	var logs: Array = b.get("logs", [])
+	for i in range(logs.size() - 1, -1, -1):
+		logs[i] -= flames
+		if logs[i] <= 0.001:
+			logs.remove_at(i)
+			b["char"] = mini(T.CHAR_MOST, int(b.get("char", 0)) + T.CHAR_PER_LOG)
+			b.erase("doused")
+			w._fx("charred", b.pos, b.id)
+	if b.fuel <= 0.001:
+		b.fuel = 0.0
+		b.out = true
+		b["tinder"] = false
+		b["big"] = false
+		b["embers"] = T.EMBER_SECS
+	else:
+		resize(b)
+
+
+static func burn(w, secs: float) -> void:
+	if secs <= 0.0:
+		return
+	for b in w.S.builds:
+		if b.kind == "campfire" and b.done:
+			_campfire(w, b, secs)
+
+
+## The radius of the light a campfire (or a burning wall or stash) gives, 0 for none.
+static func light_radius(e: Dictionary) -> float:
+	if burning(e):
+		return T.BURN_LIGHT
+	if e.get("kind", "") != "campfire" or not e.get("done", false):
+		return 0.0
+	if not e.out:
+		return T.FIRE_BIG_LIGHT if e.get("big", false) else T.FIRE_LOW_LIGHT
+	return T.FIRE_EMBER_LIGHT if float(e.get("embers", 0.0)) > 0.0 else 0.0
+
+
+## Islands saved while fires burned on game time: the wood becomes real seconds (6 game hours = 1 branch = 60 s),
+## and a burnt-out fire keeps its charcoal. Done once.
+static func convert_old(S: Dictionary) -> void:
+	if S.get("fire_secs", false):
+		return
+	S["fire_secs"] = true
+	for b in S.get("builds", []):
+		if b.get("kind", "") != "campfire" or not b.get("done", false):
+			continue
+		if b.fuel <= 0.0 and b.out and not b.has("char"):
+			b["char"] = T.OLD_CHARCOAL
+		b.fuel = minf(T.FIRE_MAX_SECS, b.fuel / (6.0 * 3600.0) * T.FUEL.branch)
+		resize(b)
+
+
+# --- fire hurts -----------------------------------------------------------------
+
+## Flames under a survivor's feet at `at`: a burning campfire, or burning grass.
+static func in_flames(w, at: Vector2) -> bool:
+	for b in w.S.builds:
+		if b.kind == "campfire" and b.done and not b.out and at.distance_to(b.pos) <= T.FLAME_REACH:
+			return true
+	for k in w.S.get("burnt", {}):
+		if w.S.burnt[k].left > 0.0:
+			var g: Dictionary = w.map.decor.grass.patch(k)
+			if not g.is_empty() and TallGrass.inside(g, at):
+				return true
+	return false
+
+
+## A step from `from` to `to` that goes into (or deeper into) flames. Bots and animals don't take one.
+static func into_fire(w, from: Vector2, to: Vector2) -> bool:
+	for b in w.S.builds:
+		if b.kind == "campfire" and b.done and not b.out:
+			var d: float = to.distance_to(b.pos)
+			if d < T.FIRE_AVOID and d < from.distance_to(b.pos):
+				return true
+	for k in w.S.get("burnt", {}):
+		if w.S.burnt[k].left > 0.0:
+			var g: Dictionary = w.map.decor.grass.patch(k)
+			if not g.is_empty() and TallGrass.inside(g, to) and not TallGrass.inside(g, from):
+				return true
+	return false
+
+
+## `dir`, or the nearest way to the side of it that stays out of the flames.
+static func round_fires(w, from: Vector2, dir: Vector2) -> Vector2:
+	for turn in [0.0, 0.8, -0.8, 1.6, -1.6, 2.3, -2.3]:
+		var d := dir.rotated(turn)
+		if not into_fire(w, from, from + d * 14.0):
+			return d
+	return dir
+
+
+## The same 2 health in the same rhythm, however many fires. The rhythm runs on after stepping out, so hopping
+## in and out neither saves nor costs anything.
+static func _scorch(w, p: Dictionary, secs: float) -> void:
+	var was := float(p.get("burn_cd", 0.0))
+	var left := was - secs
+	if left > 0.0001:
+		p["burn_cd"] = left
+		return
+	p["burn_cd"] = 0.0
+	if p.asleep or p.down or Traps.tied(p) or Debug.on(p, "god") or not in_flames(w, p.pos):
+		return
+	p["burn_cd"] = T.FLAME_HURT_EVERY + (left if was > 0.0 else 0.0)
+	p.hp -= T.FLAME_HURT
+	w._fx("scorch", p.pos)
+	if p.hp <= 0.0:
+		w._down(p, {})
+
+
 static func light_torch(w, p: Dictionary, i: int) -> void:
 	p.slots[i] = w._new_item("torch_lit")
 
@@ -226,6 +385,7 @@ static func tick(w, secs: float) -> void:
 	if secs <= 0.0:
 		return
 	for p in w.S.players.values():
+		_scorch(w, p, secs)
 		for i in p.slots.size():
 			if p.slots[i] != null and p.slots[i].type == "torch_lit":
 				p.slots[i].left -= secs

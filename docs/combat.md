@@ -14,6 +14,25 @@ Status: BUILT (PR 10, tuned since). Updated 2026-12-24. All numbers are in `scri
 - 0 HP in a fight = downed. You bleed out in 90 s the first time, then 60 s, then 30 s, and 90 s again after 10 minutes without a fight. A revive gives no immunity (changed 2026-12-23). Starvation still kills outright.
 - Death is permanent (see decisions.md): a new survivor starts after a cooldown at a random spawn point and keeps about 25% of skill XP.
 
+## Flint knife and flint spear (2026-12-24, every number a first guess)
+| Weapon | Reach / arc | Wind-up / recover | Quick / heavy | Notes |
+|---|---|---|---|---|
+| Flint knife | 40 / 90 | 0.22 / 0.28 s | 4-6 / 9-13 | 8 stamina a strike, x2 from behind. Selected, it halves the time to pick vine, leaf and dry grass and to cut someone loose. 40 such jobs or throws |
+| Flint spear | 88 / 35 | 0.50 / 0.50 s | 7-10 / 13-18 | E at a fishing spot fishes without a rod (35%). 25 throws or casts |
+
+## Throwing (Z)
+- Hold Z for a thin line only you see, let go to throw the selected item at the mouse (260 units at most). Right click while holding calls it off.
+- 0.35 s visible wind-up, 0.5 s recover, 10 stamina, flies at 420 units a second (`scripts/shots.gd`).
+- Damage: spear 12-16, knife 8-11, stone 5-7, branch 4-6, any axe half its quick damage, anything else none.
+- It hits the first standing, awake survivor within 14 units of its path. Guard blocks or parries it (no stagger for the thrower), a back hit counts x1.5, the first part of a step dodges it, the push is a third.
+- Trees, rocks and walls stop it, water does not. What would sink washes up. A shell of water puts out the fire it lands on.
+
+## Fire (2026-12-25)
+- Standing in flames hurts: feet within 20 units of the middle of a burning campfire, or on burning grass. It costs 2 health at once and then 2 more every 1.0 s. Several fires still give 2. The rhythm stays 1 s after you step out. An orange flash and smoke come from your feet.
+- Guard and dodging do not help. Fire can knock you down with no attacker named. Pushing someone into a fire is allowed.
+- Fire never hurts sleeping, knocked-down or tied survivors, or admin god mode. Embers and cold fires do not hurt.
+- Bots and animals walk round burning fires.
+
 ## Sources used
 For Honor "Rock-Paper-Guard Breaks" (gamedeveloper.com); Ubisoft For Honor input-delay post (latency hides about 100 ms of a wind-up).
 
