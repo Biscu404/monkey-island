@@ -127,9 +127,12 @@ local chicken = { name = "chicken", w = 20, h = 16, tags = {
 -- ------------------------------------------------------------ CRAB (walks sideways; its eyes lean to the way it faces)
 local cr = {
 	shell = { "..RRRR..", ".RRRRQQ.", "QRRQQQQQ", "QQQQQQQQ", ".PPQQPP." },
-	-- big eyes on stalks that lean hard to the facing side, so its front and its behind are plain
-	eyes = { "...BBB.BBB", "...BKK.BKK", "...Q...Q..", "..Q...Q...", ".Q...Q....", },
-	peer = { "....BBB.BBB", "....BKK.BKK", "....Q...Q..", "..QQ..QQ...", ".Q...Q.....", },   -- stretched further
+	-- eyes: looking out at the screen (a short moment at rest, and hiding)
+	eyes = { "B....B", "K....K", "Q....Q" },
+	-- leaning to the side it faces, so its front and its behind are plain
+	side = { "..BB.BB", "..BK.BK", ".Q..Q..", "Q..Q..." },
+	-- the same, drawn in closer so a raised claw has room
+	up = { ".BB.BB", ".BK.BK", ".Q..Q.", ".Q..Q." },
 	clawL = { "R..R.", "RR.RR", "RRRRQ", ".QQQ." },
 	clawR = { ".R..R", "RR.RR", "QRRRR", ".QQQ." },
 	shutL = { ".RRR.", "RRRRR", ".RRRQ", "..QQ." },
@@ -139,23 +142,27 @@ local cr = {
 	legs3 = { "PPP....PPP", "P........P" },
 }
 local function cf(dy, cl, cr_, legs, lx, ly, cy, eyes)
-	eyes = eyes == nil and cr.eyes or eyes
 	local f = {}
+	local left, right = cy or 5, ly or cy or 5
+	if math.min(left, right) <= 4 then   -- a claw is up: hold both out, clear of the eyes
+		lx, eyes = -1, eyes or cr.up
+	end
+	eyes = eyes or cr.side
 	if legs then f[#f+1] = at(legs, 4, 11 + dy) end
 	f[#f+1] = at(cr.shell, 5, 7 + dy)
-	f[#f+1] = at(cl, 1 + lx, (cy or 6) + dy)
-	f[#f+1] = at(cr_, 12 - lx, (ly or cy or 6) + dy)
-	if eyes then f[#f+1] = at(eyes, 6, 2 + dy) end   -- last, so a raised claw never hides them
+	f[#f+1] = at(eyes, eyes == cr.side and 7 or 6, (eyes == cr.eyes and 4 or 3) + dy)
+	f[#f+1] = at(cl, 1 + lx, left + dy)
+	f[#f+1] = at(cr_, 12 - lx, right + dy)
 	return f
 end
 
-local crab = { name = "crab", w = 18, h = 14, tags = {
+local crab = { name = "crab", w = 20, h = 14, tags = {
 	{ name = "idle", loop = true, frames = {
-		{700, cf(0, cr.clawL, cr.clawR, cr.legs1, 0)}, {600, cf(0, cr.clawL, cr.clawR, cr.legs1, 0, nil, nil, cr.peer)},
-		{200, cf(0, cr.clawL, cr.shutR, cr.legs1, 0, 4, nil, cr.peer)} } },
+		{900, cf(0, cr.clawL, cr.clawR, cr.legs1, 0)}, {500, cf(0, cr.clawL, cr.clawR, cr.legs1, 0, nil, nil, cr.eyes)},
+		{900, cf(0, cr.clawL, cr.clawR, cr.legs1, 0)}, {200, cf(0, cr.clawL, cr.shutR, cr.legs1, 0, 4)} } },
 	{ name = "walk", loop = true, frames = {
-		{90, cf(0, cr.clawL, cr.clawR, cr.legs1, 0, nil, nil, cr.peer)}, {90, cf(-1, cr.clawL, cr.clawR, cr.legs2, 0, nil, nil, cr.peer)},
-		{90, cf(0, cr.clawL, cr.clawR, cr.legs3, 0, nil, nil, cr.peer)}, {90, cf(-1, cr.clawL, cr.clawR, cr.legs2, 0, nil, nil, cr.peer)} } },
+		{90, cf(0, cr.clawL, cr.clawR, cr.legs1, 0)}, {90, cf(-1, cr.clawL, cr.clawR, cr.legs2, 0)},
+		{90, cf(0, cr.clawL, cr.clawR, cr.legs3, 0)}, {90, cf(-1, cr.clawL, cr.clawR, cr.legs2, 0)} } },
 	{ name = "eat", loop = true, frames = {
 		{200, cf(0, cr.shutL, cr.clawR, cr.legs1, 3, 5, 7)}, {200, cf(0, cr.clawL, cr.shutR, cr.legs1, 0, 7, 5)} } },
 	{ name = "pinch", loop = false, frames = {
@@ -164,8 +171,8 @@ local crab = { name = "crab", w = 18, h = 14, tags = {
 		{250, cf(-1, cr.clawL, cr.clawR, cr.legs3, 0, 3, 3)} } },
 	{ name = "hide", loop = false, frames = {
 		{120, cf(1, cr.shutL, cr.shutR, cr.legs2, 2, 6, 6)},
-		{120, { at(cr.eyes, 6, 7), at({ ".RRRRRR.", "RRRRQQQQ", "PPQQQQPP" }, 5, 10), at({ "RR" }, 3, 12), at({ "RR" }, 13, 12) }},
-		{600, { at(cr.eyes, 6, 9), at({ "PPPPPP" }, 6, 13) }} } },
+		{120, { at(cr.eyes, 6, 8), at({ ".RRRRRR.", "RRRRQQQQ", "PPQQQQPP" }, 5, 10), at({ "RR" }, 3, 12), at({ "RR" }, 13, 12) }},
+		{600, { at(cr.eyes, 6, 11), at({ "PPPPPP" }, 6, 13) }} } },
 	{ name = "held", loop = true, frames = {
 		{250, cf(0, cr.clawL, cr.clawR, cr.legs2, 0, 4, 4)}, {250, cf(0, cr.shutL, cr.shutR, cr.legs1, 0, 5, 5)} } },
 }}
@@ -452,7 +459,7 @@ end
 local function hello(x, open) return cf(0, cr.clawL, open and cr.clawR or cr.shutR, cr.legs1, 0, x, 1) end
 local function helloAt(x, open)
 	local f = hello(0, open)
-	f[#f][2] = x; f[#f][3] = 1; f[#f-1][3] = 6
+	f[#f][2] = math.min(x + 1, 13); f[#f][3] = 1; f[#f-1][3] = 5
 	return f
 end
 add(crab, "wave", false, {
@@ -469,6 +476,15 @@ local function blow(...) return with(cf(0, cr.shutL, cr.shutR, cr.legs1, 2, 7, 7
 add(crab, "bubbles", true, {
 	{250, blow(at(dot, 8, 7))}, {250, blow(at(bubble, 8, 3), at(dot, 10, 7))},
 	{250, blow(at(bubble, 7, 1), at(bubble, 10, 4))}, {350, blow(at(dot, 6, 0), at(bubble, 11, 1), at(dot, 8, 6))} })
+
+-- a pixel of room at each side, for claws held out
+for _, t in ipairs(crab.tags) do
+	for _, fr in ipairs(t.frames) do
+		local f = moved(fr[2], 1, 0)
+		if fr[2].fx then f.fx = moved(fr[2].fx, 1, 0) end
+		fr[2] = f
+	end
+end
 
 -- the monkey turns to look at you
 mo.front = { "...12221...", "..1222221..", ".12ee2ee21.", "ee2eKeKe2ee", "ee2eeeee2ee", ".12ee1ee21.", ".12eeeee21.", "..12KKK21..", "...11111..." }
@@ -600,7 +616,7 @@ still("items", "dried_meat", 16, 16, {
 -- the crab's icon is the crab itself, so the two never differ
 for _, c in ipairs({ { "crab" }, { "cooked_crab", { R = "l", Q = "k", P = "j" } } }) do
 	local frame = {}
-	for _, p in ipairs(crab.tags[1].frames[1][2]) do frame[#frame+1] = at(p[1], p[2] - 1, p[3], c[2]) end
+	for _, p in ipairs(crab.tags[1].frames[1][2]) do frame[#frame+1] = at(p[1], p[2] - 2, p[3], c[2]) end
 	local img = render({ w = 16, h = 16 }, frame)
 	local spr = Sprite(16, 16, ColorMode.RGB)
 	spr:newCel(spr.layers[1], 1, img, Point(0, 0))
