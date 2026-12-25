@@ -19,6 +19,7 @@ func run(selftest) -> void:
 	_marker_and_drawing()
 	_save_and_sent()
 	_ages_and_fall()
+	_admin_buttons()
 	_close()
 
 
@@ -209,3 +210,23 @@ func _ages_and_fall() -> void:
 	w._save()
 	w._load_or_new()
 	t.check(w.S.graves is Array and w.S.graves.is_empty(), "a save from before graves loads")
+
+
+func _admin_buttons() -> void:
+	ann = w.S.players["Ann"]
+	_stand()
+	w.S.graves.clear()
+	w.S.builds.clear()
+	w.S.corpses.clear()
+	ann.asleep = false
+	w.peer_names[1] = "Ann"
+	w._send_debug("mode", true)
+	w._send_debug("grave_body", null)
+	t.check(w.S.corpses.size() == 1, "F1 places a body")
+	w._send_debug("grave_marked", null)
+	t.check(w.S.graves.size() == 1 and not Graves.marker_of(w, w.S.graves[0]).is_empty(), "F1 places a marked grave")
+	var since: float = w.S.graves[0].since
+	w._send_debug("grave_age", null)
+	t.check(is_equal_approx(since - w.S.graves[0].since, 20.0 * T.DAY), "F1 makes it older")
+	w._send_debug("grave_fall", null)
+	t.check(w.S.graves[0].has("fall"), "F1 lets it fall")
