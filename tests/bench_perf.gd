@@ -87,6 +87,10 @@ func _open(scene: String) -> void:
 ## Forest: the spot with the most trees around it. Every other scene: the first beach spawn.
 func _place_for(scene: String) -> Vector2:
 	var beach: Vector2 = w.map.spawns[0]
+	if scene == "grass":    # open grass of the Central Plain
+		return w.map.near_walkable(Vector2(8199, 9202) * w.map.scale)
+	if scene == "grove":
+		return w.map.near_walkable(Vector2(7253, 12878) * w.map.scale)
 	if scene != "forest" and scene != "walk" and scene != "trek":
 		return beach
 	var best := beach

@@ -64,6 +64,8 @@ var deck := {}          # square -> what is laid there (bridge.gd). Host: S.deck
 var line_from := Vector2.INF   # client: the first end of the alarm being strung
 var felled := {}        # client: trees down (the host's are S.cut and S.big). Never in a snapshot
 var felled_big := {}
+var treeless := {}      # client: trees kept away (the host's are S.treeless)
+var told_big := {}      # host: tree -> who was told it takes two
 var fall_view: Node2D   # trees shaking and falling, above the leaf roof
 var reveal_radius := REVEAL_RADIUS
 var peer_names := {}    # host only: peer id -> player name
@@ -134,10 +136,10 @@ const GROUND_REACH := 100.0   # island_map.draw adds its own margins to this
 const SPOT_REACH := 64.0
 const TREE_REACH_SIDE := 200.0
 const TREE_REACH_UP := 60.0
-const TREE_REACH_DOWN := 260.0
+const TREE_REACH_DOWN := 400.0   # the biggest crown's top is this far above its foot
 # the leaf roof sits above its trunk: how much of the view's margin it can do without, on each side
 const ROOF_SPARE_SIDE := 100.0
-const ROOF_SPARE_UP := 260.0
+const ROOF_SPARE_UP := 140.0
 const ROOF_SPARE_DOWN := 0.0
 const REVEAL_RADIUS := 100.0   # world units: the see-through circle in the leaves
 const REVEAL_EDGE := 28.0
@@ -408,6 +410,7 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 	cl_deck.rpc_id(id, deck_packed())
 	cl_grass.rpc_id(id, grass_now())
 	cl_felled.rpc_id(id, S.cut, S.big)
+	cl_treeless.rpc_id(id, S.treeless)
 	points_sent.erase(id)   # tell them their balance with the next snapshot
 	print("[mi] ", nm, " joined (peer ", id, ")")
 
@@ -444,6 +447,7 @@ func cl_state(packed: PackedByteArray) -> void:
 	S = state
 	map.decor.cut = felled
 	map.decor.big = felled_big
+	map.decor.gone = treeless
 	map.decor.grass.burnt = grass_view
 	map.deck = deck
 
@@ -460,6 +464,7 @@ func _use_island(which: String) -> void:
 	map.build_overview()
 	map.decor.cut = felled
 	map.decor.big = felled_big
+	map.decor.gone = treeless
 
 
 ## The whole deck, as x, y, kind triples: sent once, to someone who has just joined.
@@ -566,6 +571,13 @@ func cl_felled(cut: Dictionary, big: Dictionary) -> void:
 	felled.merge(cut)
 	felled_big.clear()
 	felled_big.merge(big)
+
+
+## Trees kept away because something of a survivor's is where they stand.
+@rpc("authority", "call_remote", "reliable")
+func cl_treeless(keys: Dictionary) -> void:
+	treeless.clear()
+	treeless.merge(keys)
 
 
 ## One tree down (time >= 0) or grown back (-1).
@@ -776,7 +788,9 @@ func _new_world() -> Dictionary:
 		"homes": {},          # flocks and crab places, and the animals in them (animals.gd)
 		"picked": {},         # material spot (Vector2i) -> world time it was picked
 		"cut": {},            # tree (Vector2i of its foot) -> world time it was felled
-		"big": {},            # the giant trees among them
+		"big": {},            # the big trees among them
+		"treeless": {},       # trees kept away while something is where they would stand (Vector2i of the foot)
+		"tree_layout": T.TREE_LAYOUT,
 		"chips": {},          # trees part cut, and trees on their way down (felling.gd)
 		"falls": [],
 		"prices": "A",        # which set of building costs (T.PRICES_B)
@@ -821,13 +835,57 @@ func _fresh_island() -> void:
 		set_ap(ap_choice.on, ap_choice.hours)
 	map.decor.cut = S.cut
 	map.decor.big = S.big
-	# an island saved before small trees existed may have a base where one now grows: that one starts as a stump
-	for e in S.builds + S.stashes:
-		for tree in map.decor.young_near(e.pos, T.TREE_ROOM):
-			S.cut[Vector2i(tree[0])] = S.time
+	map.decor.gone = S.treeless
+	_index_walls()
+	if int(S.get("tree_layout", 0)) < T.TREE_LAYOUT:
+		_relay_trees()
 	if is_inside_tree() and multiplayer.get_peers().size() > 0:
 		cl_felled.rpc(S.cut, S.big)
-	_index_walls()
+		cl_treeless.rpc(S.treeless)
+
+
+## The trees have moved since this island was saved: all of them stand again, and none where a survivor has
+## something. Logs, builds, stashes and survivors stay as they are.
+func _relay_trees() -> void:
+	S.cut.clear()
+	S.big.clear()
+	S.chips.clear()
+	S.falls.clear()
+	S.treeless.clear()
+	var places: Array = []
+	for e in S.builds + S.stashes + S.ground:
+		places.append(e.pos)
+	for p in S.players.values():
+		if p.asleep:
+			places.append(p.pos)
+	for c in deck:
+		places.append(Bridge.centre(c))
+	for at in places:
+		for tree in map.decor.trees_near(at, 160.0):
+			if _tree_taken(tree.circles, T.TREE_SIZES[tree.size].room):
+				S.treeless[tree.key] = true
+	S["tree_layout"] = T.TREE_LAYOUT
+
+
+## Is something where a tree with these circles stands? A build or stash within `room` of its foot, or anything
+## else (planks, a dropped item, a sleeping body) touching its trunk.
+func _tree_taken(circles: Array, room: float) -> bool:
+	var foot: Vector2 = circles[circles.size() / 2][0]
+	for e in S.builds + S.stashes:
+		if circles.any(func(c): return c[0].distance_to(e.pos) < maxf(room, c[1] + 8.0)):
+			return true
+	for c in circles:
+		var r: float = c[1] + 6.0
+		for g in S.ground:
+			if c[0].distance_to(g.pos) < r:
+				return true
+		for q in S.players.values():
+			if q.asleep and c[0].distance_to(q.pos) < r + 8.0:
+				return true
+		for off in [Vector2.ZERO, Vector2(c[1], 0), Vector2(-c[1], 0), Vector2(0, c[1]), Vector2(0, -c[1])]:
+			if deck.has(Bridge.cell(c[0] + off)):
+				return true
+	return deck.has(Bridge.cell(foot))
 
 
 ## A save this build can't read is moved out of the way: the new island would be written over it within a minute.
@@ -879,7 +937,7 @@ func _load_save() -> void:
 		points = S.get("points", {})
 		S.erase("points")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "treeless"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		S["chips"] = {}   # unfinished cuts don't outlive a restart
@@ -1454,22 +1512,32 @@ func _spoil() -> void:
 		if S.time - S.picked[k] >= T.MAT_REGROW_DAYS * T.DAY:
 			S.picked.erase(k)
 	for k in S.cut.keys():
-		var giant: bool = S.big.has(k)
-		var days: float = T.GIANT_REGROW_DAYS if giant else T.TREE_REGROW_DAYS
-		if S.time - S.cut[k] >= days * T.DAY and _room_to_grow(Vector2(k), T.GIANT_ROOM if giant else T.TREE_ROOM):
+		var t: Array = map.decor.tree_at(k)
+		if t.is_empty():
 			clear_cut(k)
+			continue
+		var size: String = map.decor.TREE_SIZE[t[1]]
+		var rule: Dictionary = T.TREE_SIZES[size]
+		if S.time - S.cut[k] >= rule.days * T.DAY and _room_to_grow(t, size):
+			clear_cut(k)
+	var back := false
+	for k in S.treeless.keys():
+		var t: Array = map.decor.tree_at(k)
+		if t.is_empty() or not _tree_taken(map.decor.circles(t), T.TREE_SIZES[map.decor.TREE_SIZE[t[1]]].room):
+			S.treeless.erase(k)
+			back = true
+	if back and is_inside_tree() and multiplayer.get_peers().size() > 0:
+		cl_treeless.rpc(S.treeless)
 
 
-## A tree never comes back on top of anything built: it waits until the stump is free. A survivor standing
-## there doesn't stop it: they can walk out (island_map.walkable).
-func _room_to_grow(at: Vector2, room: float) -> bool:
-	if deck.has(Bridge.cell(at)):
-		return false
-	for list in [S.builds, S.stashes]:
-		for e in list:
-			if at.distance_to(e.pos) < room:
+## A tree never comes back on top of anything of a survivor's: it waits until the place is free. A survivor awake
+## there doesn't stop it (they can walk out), but a fallen tree only comes back where nobody can see it appear.
+func _room_to_grow(t: Array, size: String) -> bool:
+	if size == "fallen":
+		for q in S.players.values():
+			if not q.asleep and q.pos.distance_to(t[0]) < T.FALLEN_UNSEEN:
 				return false
-	return true
+	return not _tree_taken(map.decor.circles(t), T.TREE_SIZES[size].room)
 
 
 func _new_item(kind: String) -> Dictionary:
@@ -1644,11 +1712,12 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 			best = {"kind": "stash", "id": st.id}
 	var me: Dictionary = S.players.get(me_name, {})
 	if not me.is_empty() and _is_axe(_held_type(me)):   # trees only get in the way of E when you hold an axe
-		for tree in map.decor.trees_near(pos, bd + 16.0):
-			var d: float = maxf(0.0, pos.distance_to(tree.pos) - tree.block + 9.0)
+		for tree in map.decor.trees_near(pos, bd + 110.0):
+			var near := Felling.nearest(tree, pos)
+			var d: float = maxf(0.0, near.d + 9.0)
 			if d < bd and map.inside(tree.pos):
 				bd = d
-				best = {"kind": "tree", "id": 0, "key": tree.key, "pos": tree.pos, "giant": tree.giant}
+				best = {"kind": "tree", "id": 0, "key": tree.key, "pos": near.at, "size": tree.size}
 	var table := {}
 	for b in S.builds:   # an outline to fill, or a campfire (a finished wall has nothing to use)
 		var d := pos.distance_to(b.pos)
@@ -2165,7 +2234,7 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 		return "Nothing can stand there."
 	var gap: float = def.gap
 	if not small:
-		if not map.decor.young_near(at, maxf(24.0, T.WALL_BLOCK + 10.0)).is_empty():
+		if map.decor.near_trunk(at, maxf(16.0, T.WALL_BLOCK + 2.0)):
 			return "Too close to a tree."
 		for th in map.things:
 			if at.distance_to(th.pos) < th.def.get("build_gap", 0.0):
@@ -3905,7 +3974,7 @@ func _redraw_roof() -> void:
 	var from := (view.position / ROOF_STEP).floor() * ROOF_STEP
 	var rect := Rect2(from, (view.end / ROOF_STEP).ceil() * ROOF_STEP - from)
 	rect = rect.grow_individual(-ROOF_SPARE_SIDE, -ROOF_SPARE_UP, -ROOF_SPARE_SIDE, -ROOF_SPARE_DOWN)
-	var key := [rect, map.decor.cut.hash(), map.decor.big.hash(), map.decor.now.hash()]
+	var key := [rect, map.decor.cut.hash(), map.decor.big.hash(), map.decor.gone.hash(), map.decor.now.hash()]
 	if key != roof_key:
 		roof_key = key
 		roof_rect = rect
@@ -4671,7 +4740,7 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"alarm": return _find_by_id(S.alarms, t.id).get("pos", Vector2.ZERO) + Vector2(0, -24)
 		"spot": return t.pos + Vector2(0, -16)
 		"crab": return t.pos + Vector2(0, -24)
-		"tree": return t.pos + Vector2(0, -84)
+		"tree": return t.pos + Vector2(0, -84 if t.size in ["big", "medium"] else -48)
 		"rock": return map.rocks[t.id] + Vector2(0, -24)
 		"grass": return map.decor.grass.patch(t.key).pos + Vector2(0, -40)
 		"palm": return map.palms[t.id] + Vector2(10, -88)
@@ -4820,7 +4889,9 @@ func _target_hint(me: Dictionary) -> String:
 		return "X: break %s" % Craft.def(b.kind).label.to_lower() if b.done else "X: remove blueprint"
 	match t.kind:
 		"spot": return "E: pick up %s" % T.ITEMS[t.item].label.to_lower()
-		"tree": return "Swing to chop%s" % _cost_note("chop_giant" if t.giant else "chop")
+		"tree":
+			var kind: String = T.TREE_SIZES[t.size].ap
+			return "Swing to chop%s" % (_cost_note(kind) if kind != "" else "")
 		"build": return _build_hint(me, _find_by_id(S.builds, t.id))
 		"table": return "E: use the crafting table"
 		"crab": return "E: catch the crab"
@@ -5290,9 +5361,12 @@ func _draw_debug_hud(me: Dictionary) -> void:
 			found[s.item] = int(found.get(s.item, 0)) + 1
 	for k in found:
 		lines.append("%s: %d" % [T.ITEMS[k].label, found[k]])
-	var trees: int = map.decor.young_near(me.pos, T.DEBUG_INFO_RANGE).size()
-	if trees > 0:
-		lines.append("Small trees: %d" % trees)
+	var sizes := {}
+	for tree in map.decor.trees_near(me.pos, T.DEBUG_INFO_RANGE):
+		sizes[tree.size] = int(sizes.get(tree.size, 0)) + 1
+	for size in ["fallen", "small", "medium", "big"]:
+		if sizes.has(size):
+			lines.append("%s trees: %d" % [size.capitalize(), sizes[size]])
 	Art.round_rect(hud, Rect2(14, y - 8, 250, 14 + lines.size() * 17), Color(0.1, 0.15, 0.2, 0.55), 8)
 	for i in lines.size():
 		hud.draw_string(ThemeDB.fallback_font, Vector2(24, y + 9 + i * 17), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)

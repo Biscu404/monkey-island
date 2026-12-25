@@ -9,8 +9,8 @@ const GROUPS := {
 	"bush": {"large": "bush_large_2", "mids": ["rock_group_2", "big_leaf_2"], "smalls": ["flowers_yellow", "grass_low_4", "grass_low_2", "ground_leaf_1", "flowers_yellow", "pebbles"]},
 	"round_bush": {"large": "bush_large_1", "mids": ["bush_large_2", "fern_1"], "smalls": ["flowers_white", "flowers_yellow", "flowers_violet", "grass_low_2", "ground_leaf_1", "flowers_white", "grass_low_1"]},
 	"dry": {"large": "rock_group_2", "mids": ["tall_grass_edge_1", "tall_grass_edge_1"], "smalls": ["grass_low_4", "pebbles", "grass_low_4", "grass_low_1", "pebbles", "grass_low_4"]},
-	"logs": {"large": "fallen_log_1", "mids": ["fern_1", "fern_2"], "smalls": ["leaf_litter_1", "ground_leaf_2", "leaf_litter_2", "grass_low_3", "ground_leaf_1", "leaf_litter_1"]},
-	"grove": {"large": "big_leaf_2", "mids": ["fallen_log_2", "fern_1"], "smalls": ["leaf_litter_2", "ground_leaf_2", "leaf_litter_1", "grass_low_3", "ground_leaf_2"]},
+	"logs": {"large": "big_leaf_1", "mids": ["fern_1", "fern_2"], "smalls": ["leaf_litter_1", "ground_leaf_2", "leaf_litter_2", "grass_low_3", "ground_leaf_1", "leaf_litter_1"]},
+	"grove": {"large": "big_leaf_2", "mids": ["fern_2", "fern_1"], "smalls": ["leaf_litter_2", "ground_leaf_2", "leaf_litter_1", "grass_low_3", "ground_leaf_2"]},
 	"shore": {"large": "driftwood_2", "mids": ["rock_group_2", "beach_shrub_1"], "smalls": ["pebbles", "shells", "seaweed_1", "pebbles", "beach_vine_1", "shells"]},
 	"beach_green": {"large": "beach_shrub_2", "mids": ["beach_shrub_1", "beach_vine_2"], "smalls": ["beach_vine_1", "shells", "pebbles", "beach_vine_2", "pebbles"]},
 }

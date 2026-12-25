@@ -395,27 +395,6 @@ def rod():
     return art(16, 16, lambda d: (rod_pole(d), rod_line(d)))
 
 
-def small_tree():
-    def f(d):
-        d.line((15, 22, 16, 38), fill=WOOD, width=3)
-        d.line((14, 24, 15, 38), fill=WOOD_D)
-        for box, col in (((3, 9, 20, 25), LEAF_D), ((12, 8, 29, 24), LEAF_D), ((7, 2, 25, 20), LEAF), ((10, 4, 19, 12), LEAF_L)):
-            d.ellipse(box, fill=col)
-        for x, y in ((8, 17), (22, 14), (14, 21), (20, 7)):
-            d.ellipse((x, y, x + 3, y + 2), fill=LEAF_D)
-    return art(32, 40, f)
-
-
-def stump():
-    def f(d):
-        d.rectangle((5, 6, 10, 11), fill=WOOD)
-        d.ellipse((5, 3, 10, 8), fill=CUT)
-        d.point((7, 5), fill=WOOD_D)
-        d.line((3, 12, 6, 10), fill=WOOD_D)
-        d.line((12, 12, 10, 10), fill=WOOD_D)
-    return art(16, 14, f)
-
-
 def table_leg(d):
     for x in (4, 19):
         d.line((x, 10, x, 21), fill=WOOD_D, width=2)
@@ -488,8 +467,7 @@ ITEM_PARTS = {
 ART.update({
     "materials/flint": flint, "materials/log": log, "materials/resin": resin, "materials/fibre": fibre,
     "materials/rope": rope, "materials/plank": plank, "items/stone_axe": lambda: axe(STONE, STONE_L),
-    "items/flint_axe": lambda: axe(FLINT, FLINT_L), "items/fishing_rod": rod, "spots/small_tree": small_tree,
-    "spots/small_tree_stump": stump, "builds/crafting_table": lambda: whole(TABLE_PARTS),
+    "items/flint_axe": lambda: axe(FLINT, FLINT_L), "items/fishing_rod": rod, "builds/crafting_table": lambda: whole(TABLE_PARTS),
     "builds/log_wall": lambda: whole(LOG_WALL_PARTS), "builds/chest": lambda: whole(CHEST_PARTS),
 })
 

@@ -43,7 +43,7 @@ static func place_error(w, kind: int, c: Vector2i) -> String:
 	if not in_water:
 		if not map.natural_ground(at) or map.decor.blocked(at):
 			return "Nothing can stand there."
-		if not map.decor.young_near(at, 24.0).is_empty():
+		if map.decor.near_trunk(at, 14.0):
 			return "Too close to a tree."
 	for th in map.things:
 		if at.distance_to(th.pos) < th.def.get("build_gap", 0.0):

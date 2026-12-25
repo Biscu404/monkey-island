@@ -36,7 +36,7 @@ The game is not a text RPG, not cute, and not won by spending money.
 
 ## 4. The island
 
-- **BUILT, big island:** Biscu's Reef Gulf design (`maps/map-reef-gulf.png`). Walking speed 130; the test route across takes 12 minutes. Forests of three kinds of giant tree with a closed leaf roof, palms, rivers, lake, mountains and volcano (they block), fords and natural bridges, 8 beach spawns, the cockpit wreck, planned food, water and fishing spots. Ridges, volcano, rocks and some landmarks are placeholder art.
+- **BUILT, big island:** Biscu's Reef Gulf design (`maps/map-reef-gulf.png`). Walking speed 130; the test route across takes 12 minutes. Forests of fallen, small, medium and big trees under a closed leaf roof, palms, rivers, lake, mountains and volcano (they block), fords and natural bridges, 8 beach spawns, the cockpit wreck, planned food, water and fishing spots. Ridges, volcano, rocks and some landmarks are placeholder art.
 - **BUILT, small test island:** about 30 seconds across, one of every kind of object near the spawn.
 - **BUILT, Sector 1:** the southwest of the big island, closed along Biscu's red line. One start on Crash Beach, no building near it, drinking along the lake shore, bags from the wreck, three places to find, campfire smoke at the screen's edge, time at x10.
 - There are no drawn paths; players find their way by landmarks.
@@ -53,7 +53,7 @@ The game is not a text RPG, not cute, and not won by spending money.
 
 - **BUILT:** whoever hosts picks **Action points** or **Real time**, and a refill every 6, 12 or 24 hours.
 - **BUILT:** a new player starts with **70** points and gets 5 at each refill, also while asleep or while the island is closed. No cap.
-- **BUILT costs:** a finished fishing cast 1, cutting a small tree 1, a giant 3 for each cutter, lighting a fire 1, and building or making as listed in [materials-and-recipes.md](materials-and-recipes.md). Walking, talking, eating, picking up, defending and everything between players are free.
+- **BUILT costs:** a finished fishing cast 1, cutting a small tree 1, a medium one 2, a big one 3 for each cutter, a fallen dry tree nothing, lighting a fire 1, and building or making as listed in [materials-and-recipes.md](materials-and-recipes.md). Walking, talking, eating, picking up, defending and everything between players are free.
 - **Known gap:** points belong to the player name, so a new name gets a fresh 70.
 
 ## 7. Keeping the leaders from running away (PLANNED)

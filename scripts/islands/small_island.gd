@@ -60,18 +60,23 @@ static func data() -> Dictionary:
 		{"kind": "loose_branch", "pos": SPAWN + Vector2(120, -50)},
 		{"kind": "loose_stone", "pos": SPAWN + Vector2(170, -20)},
 		# one of each piece of scenery, in a row just north of the spawn
-		# one giant of each kind on open ground, with room to fall both ways (0 kapok, 1 strangler fig, 2 sea almond)
-		{"kind": "giant_tree", "pos": Vector2(1960, 2000), "species": 0},
-		{"kind": "giant_tree", "pos": Vector2(2470, 2030), "species": 1},
-		{"kind": "giant_tree", "pos": Vector2(2930, 1970), "species": 2},
+		# one of each tree on open ground, with room to fall both ways
+		{"kind": "giant_tree", "pos": Vector2(1960, 2000), "species": 0},   # kapok
+		{"kind": "giant_tree", "pos": Vector2(2470, 2030), "species": 1},   # strangler fig
+		{"kind": "medium_tree", "pos": Vector2(2930, 1970), "species": 0},  # sea almond
+		{"kind": "medium_tree", "pos": Vector2(3120, 2090), "species": 1},  # island pine
+		{"kind": "medium_tree", "pos": Vector2(1720, 2110), "species": 2},  # trumpet tree
 		{"kind": "palm", "pos": Vector2(2760, 2130)},
 		{"kind": "leaf_roof", "pos": Vector2(1780, 2420)},
 		{"kind": "bush", "pos": Vector2(2180, 2220)},
 		{"kind": "rock", "pos": Vector2(2250, 2220)},
 		{"kind": "grass_tuft", "pos": Vector2(2420, 2220)},
-		# two small trees to try an axe on, right by the spawn
-		{"kind": "small_tree", "pos": Vector2(2560, 2330)},
-		{"kind": "small_tree", "pos": Vector2(2640, 2420)},
+		# the three small trees and two fallen ones to try an axe on, right by the spawn
+		{"kind": "small_tree", "pos": Vector2(2560, 2330), "species": 0},
+		{"kind": "small_tree", "pos": Vector2(2660, 2420), "species": 1},
+		{"kind": "small_tree", "pos": Vector2(2740, 2300), "species": 2},
+		{"kind": "fallen_tree", "pos": Vector2(2420, 2470), "species": 0},
+		{"kind": "fallen_tree", "pos": Vector2(2850, 2460), "species": 2},
 	]
 	# every planned-spot mark, in two rows south of the spawn
 	var marks := [["crab_rocks", "Crab rocks"],

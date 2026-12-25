@@ -55,6 +55,8 @@ static func data() -> Dictionary:
 	d["lake_water"] = T.SECTOR_LAKE
 	d["no_build_names"] = T.SECTOR_OPEN_SPOTS
 	_scenery(d)
+	d.objects.append({"kind": "fallen_tree", "pos": d.old_camp_log, "species": 0})   # someone's fallen tree at the old camp
+	d.erase("old_camp_log")
 	return d
 
 
@@ -65,6 +67,7 @@ static func _scenery(d: Dictionary) -> void:
 		[11835, 8700, 1400, "lake_shore"], [3400, 9900, 1600, "west_bay"], [3000, 14400, 1500, "southwest_hook"],
 		[12193, 11723, 1900, "south_meadows"], [11088, 12600, 1900, "wreck_trail"]]
 	d["hide_marks"] = true
+	d["old_camp_log"] = T.SECTOR_LANDMARKS.old_camp * d.scale + Vector2(-120, -30)
 	d["flat_rocks"] = []   # to draw on, or to crack and grind against
 	for p in [Vector2(10760, 15040), Vector2(8520, 11430), Vector2(7320, 12760), Vector2(11880, 8930), Vector2(4420, 10960), Vector2(12150, 11660)]:
 		d.flat_rocks.append(p * d.scale)
@@ -79,7 +82,7 @@ static func _scenery(d: Dictionary) -> void:
 			[at["Cockpit (Crash Beach)"], [["burn_mark", -190, 40], ["burn_mark", 150, 90], ["seats", -230, -30],
 				["seats", 210, 140], ["suitcase_open", -150, 110], ["suitcase_shut", 240, 10], ["suitcase_shut", -80, 170],
 				["wing_sheet", 180, -110], ["scraps", -260, 80], ["scraps", 90, 190], ["scraps", 300, 80]]],
-			[at["old_camp"], [["leaf_litter_1", -90, 20], ["leaf_litter_2", 80, 40], ["fallen_log_2", -120, -30],
+			[at["old_camp"], [["leaf_litter_1", -90, 20], ["leaf_litter_2", 80, 40],
 				["pebbles", 40, 70], ["scraps", 110, -20], ["leaf_litter_1", 30, 90]]],
 			[T.SECTOR_LANDMARKS.whale_bones * s, [["shells", 170, 40], ["scraps", -20, 120], ["pebbles", 260, -30],
 				["shells", 330, 20], ["pebbles", 430, -60], ["shells", -190, 60], ["driftwood_2", -240, -20], ["pebbles", 120, 90]]],

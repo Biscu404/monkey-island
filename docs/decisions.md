@@ -113,3 +113,11 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Decided: C while holding food or water saves them. They stand with 15 health and at least 15 in both bars. Eating their own does the same.
 - Decided: C while down calls for help (the "help" noise, 2,000, every 5 s at most), with no name and a raised hand.
 - Claude's call, to check in play: a collapsed survivor can't be tied up, since a rope would stand them up without food.
+
+## Four sizes of trees (2026-12-24)
+- Decided (Biscu): fallen dry trees, small, medium and big. The width of the stem alone says the size: half widths 3, 6 to 8 and 16 to 17 art pixels, nothing in between.
+- Decided (Biscu): a lone survivor starts on fallen and small trees (fallen ones cost no points), saves points for medium ones and needs a second person for big ones. Numbers are in `T.TREE_SIZES`, all test dials.
+- Decided (Biscu): the three small looks (twin stem, young round, tall narrow) are mixed evenly. Sea almond is now a one-person medium tree, joined by the island pine and the trumpet tree. Kapok and strangler fig are the big ones. Palms can't be felled yet.
+- Claude's call, to check in play: medium trees hurt nobody; "alone" at a big tree means nobody else has cut it and nobody awake is within 300.
+- An island saved before this has all its trees stand again once; a tree stays away while a build, stash, plank, dropped item or sleeper is where it would stand (`S.treeless`, `T.TREE_LAYOUT`).
+
