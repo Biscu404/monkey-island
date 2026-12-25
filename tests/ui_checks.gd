@@ -89,7 +89,17 @@ func _prompt_and_messages() -> void:
 	for d in [Vector2(-near, 0), Vector2(near, 0), Vector2(0, -near), Vector2(0, near)]:
 		var said: String = w.place_error(ann, "chest", wall.pos + d)
 		check(not said.begins_with("Too close to something already") and not said.begins_with("Too far"), "chest: touches a wall at %s: %s" % [d, said])
+	# a trunk would answer first: move the wall and Ann to where none is near
+	var home: Vector2 = ann.pos
+	for i in 400:
+		var shift := Vector2(i % 20 - 10, i / 20 - 10) * 24.0
+		var spot: Vector2 = wall.pos + shift
+		if w.map.walkable(spot + Vector2(near - 2.0, 0)) and not w.map.decor.near_trunk(spot + Vector2(near - 2.0, 0), 20.0):
+			wall.pos = spot
+			ann.pos = home + shift
+			break
 	check(w.place_error(ann, "chest", wall.pos + Vector2(near - 2.0, 0)) == "Too close to something already there.", "chest: not inside a wall")
+	ann.pos = home
 	w.S.builds.clear()
 	w.S.stashes.append({"id": 9005, "kind": "chest", "pos": wall.pos + Vector2(-near, 0), "owner": "Ann", "items": []})
 	check(w.place_error(ann, "leaf_wall", wall.pos) != "Too close to a stash.", "wall: goes up right beside a chest")
