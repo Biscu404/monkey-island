@@ -204,7 +204,12 @@ var my_crouch_until := -1.0
 var zoom_now := ZOOM_PLAY
 const ZOOM_PLAY := T.ZOOM_NORMAL   # the view you start with
 const ZOOM_SIMPLE := 0.7     # further out than this, the island is drawn as a plain map
-const ZOOM_STEP := 1.35      # one notch of the wheel
+const ZOOM_STEP := 1.35      # one step of the view
+const ZOOM_NOTCHES := 3       # wheel notches for one step, so a brushed wheel does nothing
+const ZOOM_PAUSE := 600       # ms: notches further apart than this don't add up
+const ZOOM_GLIDE := 9.0       # how fast the camera glides to the new view
+var _notches := 0.0           # notches so far, in (+) or out (-)
+var _notched := 0             # ms of the last one
 var hud: Control
 var build_mode := ""     # client: the kind whose outline follows the mouse, "" = not building
 var glow_node: Node2D    # warm light round lit fires
@@ -2854,7 +2859,9 @@ func need_text(b: Dictionary) -> String:
 	var out: Array = []
 	for k in b.need:
 		var n: int = b.need[k]
-		if n > 0:
+		if n > 0 and k == "stone" and Craft.takes_knife(b.kind):
+			out.append("a stone or flint knife")
+		elif n > 0:
 			var word: String = T.ITEMS[k].label.to_lower()
 			if n > 1:
 				word = {"branch": "branches", "palm_leaf": "palm leaves", "shell": "coconut shells", "empty_can": "empty cans"}.get(k, word if k in ["moss", "dry_grass", "fibre", "flint", "resin"] else word + "s")
@@ -4302,7 +4309,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.pressed and not skill_ui.visible and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			zoom_step(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+			zoom_wheel(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, event.factor, Time.get_ticks_msec())
 			get_viewport().set_input_as_handled()
 			return
 		if zoom_now < ZOOM_SIMPLE and can_zoom() and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -5538,7 +5545,20 @@ func can_zoom() -> bool:
 	return admin_on()
 
 
-## One notch of the wheel, or - and =: the next of the three views. Admins go on outwards from OUT.
+## The mouse wheel over the island. A touchpad sends parts of a notch in `factor`.
+func zoom_wheel(dir: int, factor: float, now: int) -> void:
+	if now - _notched > ZOOM_PAUSE or _notches * dir < 0.0:
+		_notches = 0.0
+	_notched = now
+	_notches += dir * (factor if factor > 0.0 else 1.0)
+	# an admin looking over the whole island keeps one step a notch
+	var need := 1.0 if zoom_target < T.ZOOM_OUT - 0.001 else float(ZOOM_NOTCHES)
+	if absf(_notches) >= need - 0.001:
+		_notches = 0.0
+		zoom_step(dir)
+
+
+## One step of the view (- and =, or enough of the wheel): the next of the three views. Admins go on outwards from OUT.
 func zoom_step(dir: int) -> void:
 	var z := zoom_target
 	if dir > 0:
@@ -5575,7 +5595,7 @@ func _zoom_tick(dt: float, me: Vector2) -> void:
 			zoom_target = ZOOM_PLAY
 			zoom_now = ZOOM_PLAY   # no gliding over the island on the way down
 	zoom_admin = admin
-	zoom_now = exp(lerpf(log(zoom_now), log(zoom_target), 1.0 - exp(-22.0 * dt)))
+	zoom_now = exp(lerpf(log(zoom_now), log(zoom_target), 1.0 - exp(-ZOOM_GLIDE * dt)))
 	if absf(zoom_now - zoom_target) < zoom_target * 0.002:
 		zoom_now = zoom_target
 	cam.zoom = Vector2(zoom_now, zoom_now)
