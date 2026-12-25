@@ -106,8 +106,9 @@ const ITEMS := {
 	"coconut": {"label": "Coconut", "food": 20.0, "water": 5.0, "spoil_days": 3.0, "crack": true},   # crack it with a stone first
 	"half_coconut": {"label": "Coconut half", "food": 10.0, "water": 2.5, "spoil_days": 3.0},   # two make one coconut
 	"berries": {"label": "Berries", "food": 10.0, "water": 0.0, "spoil_days": 2.0},
-	"can": {"label": "Canned beans", "food": 35.0, "water": 0.0, "spoil_days": 0.0},
-	"bottle": {"label": "Water bottle", "food": 0.0, "water": 35.0, "spoil_days": 0.0},
+	"can": {"label": "Canned beans", "food": 58.0, "water": 0.0, "spoil_days": 0.0},
+	"bottle": {"label": "Water bottle", "food": 0.0, "water": 58.0, "spoil_days": 0.0},
+	"empty_bottle": {"label": "Empty bottle", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"fish": {"label": "Raw fish", "food": 17.5, "water": 0.0, "spoil_days": 1.0},
 	"big_fish": {"label": "Big fish", "food": 35.0, "water": 0.0, "spoil_days": 1.0},
 	# cooked on a campfire. A raw fish feeds 70% of a cooked one.
@@ -183,7 +184,7 @@ const ITEMS := {
 }
 # What the card says an item is for, when you point at it.
 const ITEM_USE := {
-	"empty_can": "Two on a rope make an alarm.", "cutlass": "Still sharp.",
+	"empty_can": "Two on a rope make an alarm.", "empty_bottle": "Nothing left in it.", "cutlass": "Still sharp.",
 	"coconut": "Crack it on the ground: {wheel}, Camp, coconut halves.", "berries": "A small snack.", "can": "A good meal that never rots.",
 	"bottle": "Water you can carry.", "half_coconut": "A bite and a sip. Leaves a shell and husk.",
 	"shell": "Fill it at a drinking spot.", "shell_water": "Two drinks, then it cracks. Puts out fires.",
@@ -604,9 +605,9 @@ const RECIPES := [
 	{"id": "torch", "makes": "torch", "at": "ground", "parts": {"branch": 1, "resin": 1, "dry_grass": 1, "fibre": 1}, "points": 1},
 	{"id": "fire_bow", "makes": "fire_bow", "at": "ground", "parts": {"branch": 1, "fibre": 1}},
 	{"id": "half_coconut", "makes": "half_coconut", "at": "ground", "parts": {"coconut": 1, "stone": 1}, "keep": "stone", "count": 2},
-	{"id": "tinder_husk", "makes": "tinder", "at": "ground", "parts": {"husk": 1, "stone": 1}, "keep": "stone"},
-	{"id": "tinder_grass", "makes": "tinder", "at": "ground", "parts": {"dry_grass": 1, "stone": 1}, "keep": "stone"},
-	{"id": "tinder_branch", "makes": "tinder", "at": "ground", "parts": {"branch": 1, "stone": 1}, "keep": "stone"},
+	{"id": "tinder_husk", "makes": "tinder", "at": "ground", "parts": {"husk": 1, "stone": 1}, "keep": "stone", "knife": true},
+	{"id": "tinder_grass", "makes": "tinder", "at": "ground", "parts": {"dry_grass": 1, "stone": 1}, "keep": "stone", "knife": true},
+	{"id": "tinder_branch", "makes": "tinder", "at": "ground", "parts": {"branch": 1, "stone": 1}, "keep": "stone", "knife": true},
 	{"id": "pen", "makes": "pen", "at": "ground", "parts": {"branch": 1, "flint": 1}, "keep": "flint"},   # flint sharpens it
 	{"id": "pen_charcoal", "makes": "pen_charcoal", "at": "ground", "parts": {"pen": 1, "charcoal": 1}},
 	{"id": "quill_pen", "makes": "pen_quill", "at": "ground", "parts": {"feather_white": 1, "charcoal": 1}},

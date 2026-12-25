@@ -35,6 +35,7 @@ Picked up with **E**, free of action points, one per slot.
 | Plane steel | the wreck (3 pieces) |
 | Coconut shell, husk | eating a coconut half, or a split coconut from a fallen palm |
 | Empty can | eating canned beans (drops at your feet) |
+| Empty bottle | drinking a water bottle |
 | White feather | a killed or snared chicken (2) |
 | Red claw | eating a cooked crab, or a guard crab that died |
 
@@ -50,7 +51,7 @@ Picked up with **E**, free of action points, one per slot.
 | Torch | branch + resin + dry grass + fibre | ground | 1 | burns 4 minutes once lit |
 | Fire bow | branch + fibre | ground | 0 | lights 5 fires |
 | Two coconut halves | coconut + stone (stone comes back) | ground | 0 | |
-| Tinder | husk, dry grass or branch + stone (stone comes back) | ground | 0 | |
+| Tinder | husk, dry grass or branch + stone or flint knife (the stone or knife comes back, the knife with its wear unchanged) | ground | 0 | |
 | Pen (dry) | branch + flint (flint comes back) | ground | 0 | |
 | Charcoal pen | pen + charcoal, or dip a pen in the pile on a cold campfire | ground or at the fire | 0 | draws 5000 pixels |
 | Quill pen | white feather + charcoal | ground | 0 | black, lasts twice as long |
@@ -165,8 +166,8 @@ Boar and monkey are not built. Carrying chickens home, a pen and eggs are being 
 | Coconut (split it first) | 20 | 5 | 3 |
 | Coconut half | 10 | 2.5 | 3 |
 | Berries | 10 | 0 | 2 |
-| Canned beans | 35 | 0 | forever |
-| Water bottle | 0 | 35 | forever |
+| Canned beans | 58 | 0 | forever |
+| Water bottle | 0 | 58 | forever |
 | Raw / cooked fish | 17.5 / 25 | 0 | 1 |
 | Raw / cooked big fish | 35 / 50 | 0 | 1 |
 | Raw / cooked meat | 17.5 / 25 | 0 | 1 |
@@ -183,6 +184,7 @@ Boar and monkey are not built. Carrying chickens home, a pen and eggs are being 
 - Coconuts grow on the wild palms themselves; there are no coconut groves or coconut food spots. Young palms: 6 in 10 have 1 coconut. Medium: 9 in 10 have 2-3. Big: all have 4-6. A picked coconut comes back after 6 game hours. More berry bushes are planned.
 - Palms can be cut with an axe. A thin palm takes 24 chops (1 action point, 2 logs, 3-4 palm leaves, 1 axe wear, back in 3 days). A thick palm takes 40 chops (2 action points, 4 logs, 4-6 palm leaves, 2 axe wear, back in 5 days). Palms give no resin, and a falling palm hurts nobody. Its coconuts fall and split: half give a half coconut (food and water), the other half give shell and husk. Planted palms cannot be cut.
 - An empty drinking spot fills in 6 game hours, and a sip gives 25.
+- Drinking a water bottle leaves an empty bottle item on the ground.
 - The wreck holds 8 cans, 8 bottles and 3 pieces of steel, once.
 - Egg and cooked egg take one slot each. Their pictures say "A small meal. Better cooked." and "A good small meal."
 

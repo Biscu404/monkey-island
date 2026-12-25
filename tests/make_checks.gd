@@ -232,6 +232,19 @@ func _blueprints() -> void:
 		_add("stone")
 		check(_add(k) == "add" and _held() == ["stone", "tinder"] and b.kind.begins_with("tinder"), "tinder from %s" % k)
 
+	# a flint knife does for the stone, in either order, and comes back as worn as it was
+	for order in [["flint_knife", "dry_grass"], ["husk", "flint_knife"], ["flint_knife", "branch"]]:
+		_reset()
+		var b := _place("tinder_husk")
+		for k in order:
+			ann.slots = [_item(k), null]
+			if k == "flint_knife":
+				ann.slots[0]["uses"] = 7
+			ann.sel = 0
+			check(_e() == "add", "%s goes into tinder" % k)
+		var got: Array = ann.slots.filter(func(it): return it != null and it.type == "flint_knife")
+		check(_held().has("tinder") and got.size() == 1 and int(got[0].uses) == 7, "tinder with a knife: %s" % str(order))
+
 	_reset("can")
 	var b := _place("fibre")
 	check(_e() == "" and _kind(0) == "can" and b.need == b.cost, "the wrong thing is not taken")

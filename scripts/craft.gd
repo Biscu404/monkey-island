@@ -156,18 +156,49 @@ static func fits(w, b: Dictionary, item: String) -> String:
 		return b.kind
 	if b.done or T.BUILDS.has(b.kind):
 		return ""
+	var as_item := item
+	var have: Dictionary = b.cost
+	var left: Dictionary = b.need
+	if takes_knife(b.kind):   # think of the knife as the stone it stands for
+		have = _renamed(b.cost, KNIFE, "stone")
+		left = _renamed(b.need, KNIFE, "stone")
+		if item == KNIFE:
+			as_item = "stone"
+		if left.get(as_item, 0) > 0:
+			return b.kind
 	for id in variants(b.kind):
 		var cost := parts(w, id)
-		if cost.get(item, 0) > b.cost.get(item, 0) - b.need.get(item, 0) and b.cost.keys().all(func(k): return cost.get(k, 0) >= b.cost[k] - b.need.get(k, 0)):
+		if cost.get(as_item, 0) > have.get(as_item, 0) - left.get(as_item, 0) and have.keys().all(func(k): return cost.get(k, 0) >= have[k] - left.get(k, 0)):
 			return id
 	return ""
+
+
+const KNIFE := "flint_knife"
+
+
+## Tinder: a knife does for the stone, and comes back the same.
+static func takes_knife(id: String) -> bool:
+	return not T.BUILDS.has(id) and recipe(id).get("knife", false)
+
+
+static func _renamed(d: Dictionary, from: String, to: String) -> Dictionary:
+	if not d.has(from):
+		return d
+	var out := d.duplicate()
+	out[to] = out[from]
+	out.erase(from)
+	return out
 
 
 ## Makes `b` ready to take `item`, switching to the sibling recipe if that is what `item` belongs to.
 static func adapt(w, b: Dictionary, item: String) -> void:
 	var id := fits(w, b, item)
-	if id == "" or id == b.kind:
+	if id == "":
 		return
+	var knife: bool = takes_knife(b.kind) and (item == KNIFE or b.cost.has(KNIFE))
+	if knife:
+		b.cost = _renamed(b.cost, KNIFE, "stone")
+		b.need = _renamed(b.need, KNIFE, "stone")
 	var cost: Dictionary = parts(w, id).duplicate()
 	var need: Dictionary = cost.duplicate()
 	for k in b.cost:
@@ -175,8 +206,8 @@ static func adapt(w, b: Dictionary, item: String) -> void:
 		if put_in > 0:
 			need[k] -= put_in
 	b.kind = id
-	b.cost = cost
-	b.need = need
+	b.cost = _renamed(cost, "stone", KNIFE) if knife else cost
+	b.need = _renamed(need, "stone", KNIFE) if knife else need
 
 
 ## The last part went in: the thing is made. It goes into `p`'s hands, and so does the tool that was only used.
@@ -198,10 +229,10 @@ static func finish(w, p: Dictionary, b: Dictionary) -> void:
 		if T.ITEMS[r.makes].spoil_days > 0.0:
 			it.born = born   # cracking a coconut doesn't make it keep longer
 		out.append(it)
-	for it in b.get("parts", []):
-		if it.type == r.get("keep", ""):
-			out.insert(1, it)   # your stone or flint comes back, ahead of a second half
-	var spare: Dictionary = Sk.crafted(w, b.get("owner", p.name), r, out, b.get("parts", []))
+	var tools: Array = b.get("parts", []).filter(func(it): return it.type == r.get("keep", "") or it.type == KNIFE and r.get("knife", false))
+	var spare: Dictionary = Sk.crafted(w, b.get("owner", p.name), r, out, b.get("parts", []).filter(func(it): return not tools.has(it)))
+	for it in tools:
+		out.insert(1, it)   # your stone, knife or flint comes back, ahead of a second half
 	if not spare.is_empty():
 		out.append(spare)
 	for it in out:

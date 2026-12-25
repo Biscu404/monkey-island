@@ -105,6 +105,9 @@ static func _draw_paper(w, hud: CanvasItem, me: Dictionary, r: Rect2, id: String
 	var name_s := Craft.label(id)
 	if int(recipe.get("count", 1)) > 1:
 		name_s += " x%d" % int(recipe.count)
+	var variants := Craft.variants(id)
+	if Craft.takes_knife(id):
+		name_s += "  ·  one of these + a stone or knife you keep"
 	var cost := Craft.points(w, id)
 	if cost > 0:
 		name_s += "  ·  %d point%s" % [cost, "" if cost == 1 else "s"]
@@ -114,7 +117,6 @@ static func _draw_paper(w, hud: CanvasItem, me: Dictionary, r: Rect2, id: String
 	var cells: Array = []   # [kind, text after it]
 	var any: Array = []
 	var parts := Craft.parts(w, id)
-	var variants := Craft.variants(id)
 	for k in parts:
 		if variants.size() > 1 and k != keep:
 			for v in variants:
@@ -123,9 +125,15 @@ static func _draw_paper(w, hud: CanvasItem, me: Dictionary, r: Rect2, id: String
 						any.append(alt)
 		else:
 			cells.append([k, "back after" if k == keep else "x%d" % parts[k]])
-	for n in any.size():
-		cells.insert(n, [any[n], "or" if n < any.size() - 1 else "x1"])
-	var widths: Array = cells.map(func(c): return 36.0 + Art.text_width(c[1], 12) + 14.0)
+	if Craft.takes_knife(id):   # with names: the pictures alone did not say what they were
+		cells = []
+		for n in any.size():
+			cells.append([any[n], T.ITEMS[any[n]].label + (" or" if n < any.size() - 1 else "  +")])
+		cells.append_array([["stone", "Stone or"], [Craft.KNIFE, "Knife"]])
+	else:
+		for n in any.size():
+			cells.insert(n, [any[n], "or" if n < any.size() - 1 else "x1"])
+	var widths: Array = cells.map(func(c): return 36.0 + Art.text_width(c[1], 12) + 6.0)
 	var x: float = mid.x - widths.reduce(func(a, b): return a + b, 0.0) / 2.0
 	for n in cells.size():
 		Ui.item(hud, Vector2(x + 18.0, r.position.y + 50), cells[n][0], 2)

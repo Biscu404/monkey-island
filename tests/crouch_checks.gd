@@ -161,3 +161,11 @@ func _zoom() -> void:
 	for i in 6:
 		w.zoom_step(-1)
 	check(w.zoom_target == T.ZOOM_OUT, "zooming out stops at OUT")
+	w.zoom_wheel(1, 1.0, 10000)
+	w.zoom_wheel(1, 1.0, 10100)
+	check(w.zoom_target == T.ZOOM_OUT, "two notches of the wheel do nothing")
+	w.zoom_wheel(1, 1.0, 10200)
+	check(w.zoom_target == T.ZOOM_NORMAL, "the third steps the view")
+	for t in [20000, 21000, 22000]:
+		w.zoom_wheel(1, 1.0, t)
+	check(w.zoom_target == T.ZOOM_NORMAL, "notches far apart don't add up")

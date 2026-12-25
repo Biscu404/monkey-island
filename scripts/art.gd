@@ -55,7 +55,7 @@ const ITEM_ART := {
 	"coconut": preload("res://art/items/coconut.png"), "can": preload("res://art/items/can.png"),
 	"bottle": preload("res://art/items/bottle.png"), "fish": preload("res://art/items/fish.png"),
 	"big_fish": preload("res://art/items/big_fish.png"),
-	"empty_can": preload("res://art/items/empty_can.png"), "cutlass": preload("res://art/items/fire_axe.png"),
+	"empty_can": preload("res://art/items/empty_can.png"), "empty_bottle": preload("res://art/items/empty_bottle.png"), "cutlass": preload("res://art/items/fire_axe.png"),
 	"flint_knife": preload("res://art/items/flint_knife.png"), "flint_spear": preload("res://art/items/flint_spear.png"),
 	"meat": preload("res://art/items/meat.png"), "cooked_meat": preload("res://art/items/cooked_meat.png"), "crab": preload("res://art/items/crab.png"), "cooked_crab": preload("res://art/items/cooked_crab.png"), "feather_white": preload("res://art/materials/feather_white.png"), "feather_red": preload("res://art/materials/feather_red.png"), "feather_blue": preload("res://art/materials/feather_blue.png"), "cloth": preload("res://art/materials/cloth.png"), "head_band": preload("res://art/items/head_band.png"), "red_claw": preload("res://art/materials/red_claw.png"), "snips": preload("res://art/items/snips.png"), "hook_rod": preload("res://art/items/hook_rod.png"), "pen_quill": preload("res://art/items/pen_quill.png"), "pen_red": preload("res://art/items/pen_red.png"),
 }

@@ -57,6 +57,8 @@ static func consume(w, p: Dictionary, i: int, eater := {}) -> void:
 	p.slots[i] = null
 	if it.type == "can":
 		w._drop_at(p.pos, w._new_item("empty_can"))   # at your feet, so it never fills a slot by itself
+	if it.type == "bottle":
+		w._drop_at(p.pos, w._new_item("empty_bottle"))
 	if it.type == "cooked_crab":
 		p.slots[i] = w._new_item("red_claw")   # what is left of it
 	if it.type in ["pumpkin", "cooked_pumpkin"]:

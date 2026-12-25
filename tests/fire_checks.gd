@@ -108,6 +108,12 @@ func _coconuts() -> void:
 	w._on_cmd(1, "slot", 0)
 	w._finish(ann)
 	check(ann.thirst == 60.0 and _kind(0) == "", "second drink, then the shell cracks")
+	var left: int = w.S.ground.filter(func(g): return g.item.type == "empty_bottle").size()
+	ann.slots = [w._new_item("bottle"), null]
+	ann.sel = 0
+	ann.thirst = 10.0
+	Fire.consume(w, ann, 0)
+	check(ann.thirst == 68.0 and ann.slots[0] == null and w.S.ground.filter(func(g): return g.item.type == "empty_bottle").size() == left + 1, "a bottle gives 58 water and leaves itself empty")
 
 
 func _lighting() -> void:
