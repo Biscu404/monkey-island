@@ -501,6 +501,23 @@ static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
 		return
 
 
+## The same picture in somebody's hand: the knife is small and held by its grip, the spear is a
+## longer drawing of its own, and both point the way you face. Only looks, not how far they hit.
+const SPEAR_HELD := preload("res://art/items/flint_spear_held.png")
+
+
+static func held(ci: CanvasItem, hand: Vector2, kind: String, face: int, s := 1.0, grip := true) -> void:
+	var tex: Texture2D = SPEAR_HELD if kind == "flint_spear" else (ITEM_ART.get(kind) if kind == "flint_knife" else null)
+	if tex == null:
+		item(ci, hand, kind, s)
+		return
+	var size := tex.get_size() * 1.15 * s * (0.7 if kind == "flint_knife" else 1.0)
+	var at := hand
+	if grip:   # the hand sits toward the butt, so the blade reaches out from it
+		at += Vector2(face, -1) * size.x * (0.25 if kind == "flint_knife" else 0.15)
+	ci.draw_texture_rect(tex, Rect2(at - size / 2.0, Vector2(size.x * face, size.y)), false)
+
+
 # --- Survivors -------------------------------------------------------------------
 
 # Knocked out: body and shirt apart, so the shirt still takes the player's colour.

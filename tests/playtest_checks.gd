@@ -76,7 +76,7 @@ func _reset() -> void:
 	w.set_ap(true, 6)
 	w.S.speed = 1.0
 	ann.pos = w.map.test_ground
-	bob.pos = w.map.test_ground + Vector2(30, 0)
+	bob.pos = w.map.test_ground + Vector2(26, 0)
 	ann.aim = Vector2(1, 0)
 	bob.aim = Vector2(-1, 0)
 
@@ -285,12 +285,12 @@ func _debug() -> void:
 	for mode in ["quick", "heavy"]:
 		_tick(d, 2.0)
 		ann.hp = 100.0
-		ann.pos = d.pos + Vector2(-30, 0)   # knocked back by the last one
+		ann.pos = d.pos + Vector2(-26, 0)   # knocked back by the last one
 		d.dummy_t = 0.0
 		d.stam = T.STAM_MAX
 		w._on_debug(1, "dummy_mode", mode)
 		var heavy := false
-		for i in 100:
+		for i in 220:
 			w._tick_player(d, 0.02, 0.0)
 			heavy = heavy or (d.cs == "wind" and d.heavy)
 			if ann.hp < 100.0:

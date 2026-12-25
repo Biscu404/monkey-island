@@ -86,15 +86,12 @@ var sounds: Node         # who hears what, and the marks on screen (noise.gd)
 var near_fx: Array = []  # client: markers sent only to me, waiting to be shown
 var toasts := []        # [{text, until}]
 var warned := {}        # client: how far each low bar has warned (Hud.warning)
-var sign_at := {}       # client: {key, side, me} of the prompt sign, so it stays put
 var blink: Control      # the slow blink over a bar that is nearly empty
 var low_bars: Array = []   # the rows of the needs board under T.WARN_BAD
 var map                 # the island: where you can walk, what places are called, how they are drawn (scripts/island_map.gd)
 var clock := 0.0
 var pointed := {}       # client: the item under the mouse (see _pointed), {} = none
 var looked_id := 0      # client: the stash opened under the mouse, 0 = none
-var held_seen := ""     # client: the selected slot and what is in it, to notice a change
-var held_until := 0.0   # the prompt says what you can do with it until then
 var drag_slot := -1     # client: the slot whose item is being dragged, -1 = none
 var drag_from := Vector2.ZERO
 var fight_until := 0.0  # client: in a fight until then, so item hints stay out of the way
@@ -2273,16 +2270,29 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 			if at.distance_to(th.pos) < th.def.get("build_gap", 0.0):
 				return "Too close to something. Find an open spot."
 	for st in S.stashes:
-		if at.distance_to(st.pos) < (gap if small else maxf(gap, T.BUILDS.leaf_stash.gap)):
+		if def.has("wall"):
+			if _wall_crowds(at, st.pos):
+				return "Too close to a stash."
+		elif at.distance_to(st.pos) < (gap if small else maxf(gap, T.BUILDS.leaf_stash.gap)):
 			return "Too close to a stash."
 	for b in S.builds:
 		if not b.done and b.owner != p.name:
 			continue   # somebody else's blueprint is never in the way
 		var other := Craft.def(b.kind)
+		if def.has("wall") and other.has("stash") or def.has("stash") and other.has("wall"):
+			if _wall_crowds(at if def.has("wall") else b.pos, b.pos if def.has("wall") else at):
+				return "Too close to something already there."
+			continue
 		var apart: float = T.ITEM_BLUEPRINT_GAP if small or other.has("item") else maxf(gap, other.gap)
 		if at.distance_to(b.pos) < apart:
 			return "Too close to something already there."
 	return ""
+
+
+## Would a stash or chest at `at` stand in the wall at `wall`? Anything outside that may touch it.
+func _wall_crowds(wall: Vector2, at: Vector2) -> bool:
+	var d := (at - wall).abs()
+	return maxf(d.x, d.y) < T.WALL_SIZE * 0.5 + T.STASH_HALF
 
 
 func _send_build(kind: String, at: Vector2, to := Vector2.INF) -> void:
@@ -3020,10 +3030,11 @@ func bleed_time(p: Dictionary) -> float:
 	return float(p.get("bleed", T.BLEED_OUT[0]))
 
 
-## Where the player points. A raised shield follows it at its own speed (_tick_combat); anything else at once.
+## Where the player points. A raised shield and a weapon mid-swing follow it at their own speed (_tick_combat);
+## anything else at once. The server turns them, so a quick mouse or a good ping buys nothing.
 func _set_aim(p: Dictionary, aim: Vector2) -> void:
 	p["want_aim"] = aim
-	if p.get("cs", "") != "guard":
+	if not p.get("cs", "") in ["guard", "wind", "recover"]:
 		p.aim = aim
 
 
@@ -3045,8 +3056,15 @@ func _enter(p: Dictionary, state: String, secs: float) -> void:
 	p.cs = state
 	p.cs_t = 0.0
 	p.cs_len = secs
-	if state != "guard":
+	if not state in ["guard", "recover"]:
 		_face_wanted(p)
+
+
+## Turns the aim toward where the player points, no faster than `speed` degrees a second.
+func _turn(p: Dictionary, speed: float, dt: float) -> void:
+	if p.get("want_aim", Vector2.ZERO) != Vector2.ZERO:
+		var most := deg_to_rad(speed) * dt
+		p.aim = p.aim.rotated(clampf(p.aim.angle_to(p.want_aim), -most, most))
 
 
 ## Out of a guard you face where you point again.
@@ -3090,6 +3108,7 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 	match p.cs:
 		"wind":
 			p.cs_t += dt
+			_turn(p, T.STRIKE_TURN, dt)
 			var w := _weapon(p)
 			if not p.heavy:
 				if p.want_strike and p.cs_t >= T.HEAVY_HOLD and p.stam >= T.HEAVY_EXTRA:
@@ -3110,8 +3129,11 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 				Shots.release(self, p)
 		"recover", "stagger":
 			p.cs_t += dt
+			if p.cs == "recover":
+				_turn(p, T.STRIKE_TURN, dt)
 			if p.cs_t >= p.cs_len:
 				p.cs = ""
+				_face_wanted(p)
 		"step":
 			p.cs_t += dt
 			_move(p, p.step_dir * (T.STEP_DIST / T.STEP_TIME) * dt)
@@ -3120,9 +3142,8 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 		"guard":
 			if not p.want_guard:
 				_lower_guard(p)
-			elif p.want_aim != Vector2.ZERO:
-				var most := deg_to_rad(guard_turn(p)) * dt
-				p.aim = p.aim.rotated(clampf(p.aim.angle_to(p.want_aim), -most, most))
+			else:
+				_turn(p, guard_turn(p), dt)
 	if p.cs == "":
 		if p.buf == "strike":
 			p.buf = ""
@@ -3191,6 +3212,7 @@ func _resolve_strike(p: Dictionary) -> void:
 	var reach: float = w.reach
 	var range_: Array = w.heavy if heavy else w.quick
 	_enter(p, "recover", w.recover * (T.HEAVY_RECOVER_MULT if heavy else 1.0))
+	p.guard_cd = maxf(p.guard_cd, p.cs_len + T.STRIKE_GUARD_DELAY)   # no parry the instant you have swung
 	p.swing = 0.2
 	var aim: Vector2 = p.aim
 	var any := false
@@ -3233,7 +3255,7 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool, flight := Vect
 	noise("fight", spot, a, [t.name])   # the two in it need no telling
 	var facing: float = t.aim.dot(dir)
 	if t.cs == "guard" and absf(t.aim.angle_to(dir)) <= deg_to_rad(guard_arc(t)) * 0.5:
-		if not heavy and t.guard_t <= T.PARRY_WINDOW:
+		if t.guard_t <= T.PARRY_WINDOW:   # a guard raised just in time stops a heavy too
 			if not thrown:
 				_enter(a, "stagger", T.PARRY_STAGGER)   # parry: the attacker is staggered
 				a.want_strike = false
@@ -3702,7 +3724,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	var slot := 9 if k == KEY_0 else (k - KEY_1 if k >= KEY_1 and k <= KEY_9 else -1)
 	if slot >= 0 and slot < (S.players[my_name].slots.size() if S.get("players", {}).has(my_name) else T.HAND_SLOTS):
 		_send_cmd("slot", slot)
-		held_until = clock + T.PROMPT_HELD_SECS
 		get_viewport().set_input_as_handled()
 		return
 	match k:
@@ -4483,17 +4504,49 @@ func _draw_coating(e: Dictionary, kind: String) -> void:
 		Art.coating(self, kind, "resin")
 
 
-## How far from my feet the blueprint in hand can be put down: the same circle the server checks.
+## How far from my feet the blueprint in hand can be put down: the server's circle, drawn in square pixels.
 func _draw_reach() -> void:
 	var me: Dictionary = S.players.get(my_name, {})
 	if me.is_empty():
 		return
-	_local(disp.get(my_name, me.pos))
-	draw_circle(Vector2.ZERO, T.BUILD_REACH, Color(1.0, 0.95, 0.7, 0.05))
-	var step := TAU / 40.0
-	for i in 40:   # short dashes, like a line pegged out on the ground
-		draw_arc(Vector2.ZERO, T.BUILD_REACH, i * step, (i + 0.55) * step, 4, Color(1.0, 0.95, 0.7, 0.4), 1.5)
-	_local(Vector2.ZERO)
+	var mid: Vector2 = disp.get(my_name, me.pos).snapped(Vector2.ONE * REACH_PIXEL)
+	var strips := reach_strips(T.BUILD_REACH)
+	for s in strips:   # s = (y of the row, half its width)
+		draw_rect(Rect2(mid + Vector2(-s.y, s.x), Vector2(s.y * 2.0, REACH_PIXEL)), Color(1.0, 0.95, 0.7, 0.05))
+	for c in reach_edge(T.BUILD_REACH):
+		if posmod(int(floorf((c.angle() + PI) / TAU * 72.0)), 3) != 2:   # gaps, like a line pegged out on the ground
+			draw_rect(Rect2(mid + c - Vector2.ONE * REACH_PIXEL * 0.5, Vector2.ONE * REACH_PIXEL), Color(1.0, 0.95, 0.7, 0.45))
+
+
+const REACH_PIXEL := 4.0
+
+
+## The circle of radius `r` as rows of pixels. -> [(top of the row, half width)]
+static func reach_strips(r: float) -> Array:
+	var out := []
+	var y := -ceilf(r / REACH_PIXEL) * REACH_PIXEL
+	while y < r:
+		var mid := y + REACH_PIXEL * 0.5
+		if absf(mid) < r:
+			out.append(Vector2(y, snappedf(sqrt(r * r - mid * mid), REACH_PIXEL)))
+		y += REACH_PIXEL
+	return out
+
+
+## The pixels of its rim, from both directions so there are no holes. -> their middles
+static func reach_edge(r: float) -> Array:
+	var out := {}
+	var half := Vector2.ONE * REACH_PIXEL * 0.5
+	var k := -ceilf(r / REACH_PIXEL)
+	while k * REACH_PIXEL < r:
+		var u := k * REACH_PIXEL + half.x
+		if absf(u) < r:
+			var v := floorf(sqrt(r * r - u * u) / REACH_PIXEL) * REACH_PIXEL + half.x
+			for side in [-1.0, 1.0]:
+				out[Vector2(u, v * side)] = true
+				out[Vector2(v * side, u)] = true
+		k += 1.0
+	return out.keys()
 
 
 ## The outline under the mouse while building: green where it can go, red where it can't.
@@ -4697,7 +4750,7 @@ func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 	if p.asleep or p.down:
 		return
 	if p.get("band", "") != "":   # across the forehead, with its feather at the back
-		var head: Vector2i = pose.get("head", Vector2i.ZERO) if not pose.is_empty() else Vector2i.ZERO
+		var head: Vector2i = pose.upper + pose.head if not pose.is_empty() else Vector2i.ZERO   # crouching and bending move both
 		var on := at + Vector2(head.x * 2.0 * p.face, head.y * 2.0 - 30.0)
 		var tone: Color = T.BAND_COLORS[p.band]
 		draw_rect(Rect2(on + Vector2(-6, 0), Vector2(12, 3)), tone)
@@ -4705,13 +4758,13 @@ func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 	var held := _fight_item(p)   # everyone sees what you have in your hand
 	if p.cs == "throw":   # drawn back over the shoulder, further as it gets ready
 		var drawn := clampf(p.cs_t / maxf(p.cs_len, 0.01), 0.0, 1.0)
-		Art.item(self, at + Vector2(0, -34) - p.aim * (6.0 + 12.0 * drawn), held, 1.1)
+		Art.held(self, at + Vector2(0, -34) - p.aim * (6.0 + 12.0 * drawn), held, p.face, 1.1, false)
 	elif held != "":
 		var spot := Vector2(14.0 * p.face, -12)
 		if not pose.is_empty():   # in the hand, wherever the pose has it
 			var h: Vector2i = Pose.hand(pose)
 			spot = Vector2((h.x * 2.0 - 11.0) * p.face, h.y * 2.0 - 33.0)
-		Art.item(self, at + spot, held, 0.65 if p.act == "eat" else 1.0)
+		Art.held(self, at + spot, held, p.face, 0.65 if p.act == "eat" else 1.0)
 	var c := at + Vector2(0, -18)
 	var aim: Vector2 = p.aim
 	var a0 := aim.angle()
@@ -4770,12 +4823,6 @@ func _draw_overlay() -> void:
 		if not under.is_empty():
 			ci.draw_arc(under.pos, 30.0, 0.0, TAU, 32, Color(1.0, 0.85, 0.4, 0.9), 2.0)
 	var me: Dictionary = S.players.get(my_name, {})
-	if pointed.get("kind", "") in ["ground", "spot"] and not me.is_empty():   # a ring round the item under the mouse
-		var under := _pointed(me.pos, pointed)
-		if not under.is_empty():
-			ci.draw_set_transform(_target_pos(under))
-			ci.draw_arc(Vector2.ZERO, 15.0, 0.0, TAU, 24, Color(1, 1, 1, 0.9), 2.0)
-			ci.draw_set_transform(Vector2.ZERO)
 	for e in S.builds + S.stashes:   # fire and smoke, over the leaf roof so everyone near sees them
 		if Fire.burning(e):
 			ci.draw_set_transform(e.pos)
@@ -4789,6 +4836,9 @@ func _draw_overlay() -> void:
 		ci.draw_set_transform(outline.pos + Vector2(0, -62 if disp.get(my_name, me.pos).y >= outline.pos.y else 34))
 		_pill(ci, Vector2.ZERO, missing_text(outline), 10, Color("fff3c4"))
 		ci.draw_set_transform(Vector2.ZERO)
+	var mark := marker(me) if not me.is_empty() else {}
+	if not mark.is_empty():
+		_draw_marker(ci, mark.at)
 	# labels on top of everything
 	for nm in S.players:
 		if _hidden_from_me(nm):
@@ -4859,49 +4909,35 @@ func _target_pos(t: Dictionary) -> Vector2:
 	return Vector2.ZERO
 
 
-## What to say beside the thing you can use and beside your hand:
-## {sign: {title, note, items, spaces, acts, thing} or {}, held: {name, acts} or {}}, both {} for none.
-## Each action is [key, label]; "LMB" and "RMB" are drawn as a mouse.
-func prompt(me: Dictionary) -> Dictionary:
-	var out := {"sign": {}, "held": {}}
-	if me.act != "" or me.down or Traps.tied(me):
-		return out
-	var held := _held_type(me)
-	var h := _target_hint(me)
-	var t := _my_target(me)
-	if t.is_empty():   # a wall or blueprint of your own that X is about
-		var b := break_target(me)
-		if not b.is_empty():
-			t = {"kind": "broken", "id": b.id, "pos": b.pos}
-	if h != "":
-		var sign := {"title": "", "note": "", "items": [], "spaces": 0, "acts": [], "thing": t}
-		if t.get("kind", "") == "stash" and h.begins_with("E: take"):
-			var st := _find_by_id(S.stashes, t.id)
-			sign.title = "%s %d of %d" % ["Your stash" if st.owner == my_name else "%s's stash" % st.owner, st.items.size(), stash_slots(st)]
-			sign.items = st.items.map(func(it): return it.type)
-			sign.spaces = maxi(stash_slots(st), st.items.size())
-			sign.acts = [["E", "Take"], ["R", "Store"]]
-		else:
-			for piece in h.split(" · ", false):
-				var at := piece.find(": ")
-				if at > 0 and at <= 5:
-					sign.acts.append([piece.left(at), _sentence(piece.substr(at + 2))])
-				elif piece.begins_with("Swing to "):
-					sign.acts.append(["LMB", _sentence(piece.substr(9))])
-				else:
-					sign.note = piece
-		out.sign = sign
-	var give := give_target(me)
-	if held == "" or clock >= held_until and (give.is_empty() or h != ""):
-		return out
-	var acts: Array = []
-	if _use_hint(me) != "":
-		acts.append([str(_sel(me) + 1), "Drink" if _is_drink(me.slots[_sel(me)]) else "Eat"])
-	if h == "" and not give.is_empty():
-		acts.append(["G", "Give to %s" % give.name])
-	acts.append(["Q", "Drop"])
-	out.held = {"name": T.ITEMS[held].label + (" (going off)" if _going_off(me.slots[_sel(me)]) else ""), "acts": acts}
-	return out
+## The one mark on screen: over the thing E would act on now. -> {at} in the world, or {}
+func marker(me: Dictionary) -> Dictionary:
+	if me.act != "" or me.down or Traps.tied(me) or build_mode != "" or wheel_open or table_id != 0 or drawing.is_open():
+		return {}
+	var t := _seen_target(me, pointed)
+	if t.is_empty() or fight_until > clock and t.kind != "downed":   # in a fight only a downed survivor is marked
+		return {}
+	_hud_target = t
+	var does_e := _target_hint(me).contains("E: ")
+	_hud_target = null
+	if not does_e:
+		return {}
+	var at := _target_pos(t)
+	if t.kind == "ground":
+		at.y -= 16.0
+	elif t.kind == "water" and t.id < 0:   # the shore point slides as you walk: hold it to a square
+		at = at.snapped(Vector2.ONE * T.WALL_SIZE)
+	return {"at": at.round()}
+
+
+## A small arrow of square pixels, pointing down at `at`. It never moves by itself.
+func _draw_marker(ci: CanvasItem, at: Vector2) -> void:
+	var rows := [5, 3, 1]
+	for pass_i in 2:   # the dark edge first, then the light arrow on it
+		var grow := 2.0 if pass_i == 0 else 0.0
+		var col := Color("38261a") if pass_i == 0 else Color("fff3c4")
+		for i in rows.size():
+			var wide: float = rows[i] * 2.0
+			ci.draw_rect(Rect2(at + Vector2(-wide / 2.0, i * 2.0 - 6.0), Vector2(wide, 2.0)).grow(grow), col)
 
 
 func _sentence(s: String) -> String:
@@ -4913,61 +4949,6 @@ func _headline(size: Vector2, s: String, col: Color) -> void:
 	hud.draw_set_transform(Vector2(size.x / 2.0, size.y * 0.3 - 16.0), 0.0, Vector2.ONE * 2.0)
 	Pix.centred(hud, Vector2.ZERO, s, col)
 	hud.draw_set_transform(Vector2.ZERO)
-
-
-## Your hand's name and actions, right of the slot tray, or above it where there is no room. -> its top
-func _draw_held(held: Dictionary, base: Vector2, last: Rect2, size: Vector2) -> float:
-	var k := T.UI_SCALE
-	var acts := Hud.acts_size(held.acts)
-	var block := Vector2(maxf(Pix.width(held.name), acts.x), 26.0 + acts.y) * k
-	var at := Vector2(last.end.x + 26.0 * k, size.y - block.y - 38.0 * k)
-	var above := at.x + block.x > size.x - 8.0
-	if above:
-		at = Vector2(size.x / 2.0 - block.x / 2.0, base.y - block.y - 34.0 * k)
-	at = at.round()
-	Hud.begin(hud, at)
-	Pix.draw(hud, Vector2.ZERO, held.name, Ui.GOLD)
-	Hud.draw_acts(hud, Vector2(0, 28), held.acts)
-	Hud.end(hud)
-	return at.y - 6.0 if above else size.y
-
-
-## How far under its arrow point (_target_pos) each thing's middle is.
-const THING_DROP := {"downed": 42.0, "stash": 32.0, "build": 28.0, "table": 28.0, "alarm": 20.0, "spot": 16.0, "ground": 0.0,
-	"crab": 22.0, "tree": 62.0, "rock": 22.0, "grass": 34.0, "palm": 62.0, "water": 26.0, "berries": 24.0, "bag": 26.0,
-	"wreck": 24.0, "fish": 22.0}
-
-
-## Where a thing is on screen, roughly: the box the sign must not cover.
-func _thing_box(t: Dictionary) -> Rect2:
-	var world_at: Vector2 = t.pos if t.kind == "broken" else _target_pos(t) + Vector2(0, THING_DROP.get(t.kind, 20.0))
-	var to_screen := get_viewport().get_canvas_transform()
-	return Rect2(to_screen * (world_at - Vector2(16, 18)), Vector2(32, 34) * cam.zoom.x)
-
-
-## The sign beside the thing. -> the item of a stash under the mouse, "" for none
-func _draw_prompt_sign(me: Dictionary, sign: Dictionary, looked: Dictionary, size: Vector2, mouse: Vector2) -> String:
-	var t: Dictionary = sign.thing
-	if t.is_empty():
-		return ""
-	if not looked.is_empty():   # the big view shows the contents already
-		sign.spaces = 0
-	var k := T.UI_SCALE
-	var to_screen := get_viewport().get_canvas_transform()
-	var mine: Vector2 = disp.get(my_name, me.pos)
-	var body := Rect2(to_screen * (mine + Vector2(-16, -52)), Vector2(32, 60) * cam.zoom.x)
-	var taken := _hud_boxes(size)
-	if not looked.is_empty():
-		taken.append(stash_view(looked, size).rect)
-	var key := "%s %s" % [t.get("kind", ""), t.get("id", t.get("name", ""))]
-	var keep: String = sign_at.side if sign_at.get("key", "") == key and sign_at.me.distance_to(mine) < 8.0 else ""
-	var spot := Hud.place_sign(Hud.sign_size(sign) * k, _thing_box(t), body, size, taken, keep)
-	sign_at = {"key": key, "side": spot.side, "me": mine if keep == "" else sign_at.me}
-	Hud.draw_sign(hud, spot.at, sign, spot.side)
-	for i in mini(sign.items.size(), sign.spaces):
-		if mouse.distance_to(spot.at + Hud.sign_item_at(sign, i) * k) < 15.0 * k:
-			return sign.items[i]
-	return ""
 
 
 ## The one prompt on screen: the nearest thing you can use, in one short line. "" = nothing to say.
@@ -5102,6 +5083,26 @@ const SLOT_ANIM := 0.12                    # seconds to grow or shrink
 var slot_glow: Array[float] = []           # per slot, 0 = plain, 1 = selected
 
 
+func _going_off(it: Dictionary) -> bool:
+	var life := _shelf_life(it)
+	return life > 0 and S.time - it.born > life * 0.66
+
+
+## How worn a tool is: a small bar along the bottom of its slot.
+func _wear_bar(it: Dictionary, r: Rect2) -> void:
+	var left := 0.0
+	if it.type == "torch_lit":
+		left = clampf(float(it.get("left", T.TORCH_SECS)) / T.TORCH_SECS, 0.0, 1.0)
+	elif T.TOOLS.has(it.type):
+		left = clampf(float(it.get("uses", T.TOOLS[it.type].uses)) / T.TOOLS[it.type].uses, 0.0, 1.0)
+	else:
+		return
+	var bar := Rect2(r.position + Vector2(9, r.size.y - 12), Vector2(r.size.x - 18, 5))
+	hud.draw_rect(bar, Color(0, 0, 0, 0.35))
+	hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * left, bar.size.y)), Color("ff5d73") if left < 0.25 else Color("7ab648"))
+
+
+
 func _animate_slots(dt: float) -> void:
 	var me: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
 	if me.is_empty():
@@ -5116,35 +5117,6 @@ func _animate_slots(dt: float) -> void:
 
 func _slot_glow(i: int) -> float:
 	return smoothstep(0.0, 1.0, slot_glow[i]) if i < slot_glow.size() else 0.0
-
-
-## "1 again: eat", only when pressing the selected slot's number would do something.
-func _use_hint(me: Dictionary) -> String:
-	if _sel(me) < 0:
-		return ""
-	var it = me.slots[_sel(me)]
-	if it != null and it.type == "head_band" and me.act == "" and me.cs == "" and not me.down:
-		return "%d again: wear it" % (_sel(me) + 1)
-	if not _usable(it) or me.act != "" or me.cs != "" or me.down or Traps.tied(me):
-		return ""
-	return "%d again: %s" % [_sel(me) + 1, "drink" if _is_drink(it) else "eat"]
-
-func _going_off(it: Dictionary) -> bool:
-	var life := _shelf_life(it)
-	return life > 0 and S.time - it.born > life * 0.66
-
-## How worn a tool is: a small bar along the bottom of its slot.
-func _wear_bar(it: Dictionary, r: Rect2) -> void:
-	var left := 0.0
-	if it.type == "torch_lit":
-		left = clampf(float(it.get("left", T.TORCH_SECS)) / T.TORCH_SECS, 0.0, 1.0)
-	elif T.TOOLS.has(it.type):
-		left = clampf(float(it.get("uses", T.TOOLS[it.type].uses)) / T.TOOLS[it.type].uses, 0.0, 1.0)
-	else:
-		return
-	var bar := Rect2(r.position + Vector2(9, r.size.y - 12), Vector2(r.size.x - 18, 5))
-	hud.draw_rect(bar, Color(0, 0, 0, 0.35))
-	hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * left, bar.size.y)), Color("ff5d73") if left < 0.25 else Color("7ab648"))
 
 
 func _draw_hud() -> void:
@@ -5212,10 +5184,6 @@ func _draw_hud_now() -> void:
 	var count: int = me.slots.size()
 	var base := slot_rect(0, count, size).position
 	var mid := base.x + (80 * count - 12) / 2.0
-	var now_held := "%d %s" % [_sel(me), _held_type(me)]
-	if now_held != held_seen:
-		held_seen = now_held
-		held_until = clock + T.PROMPT_HELD_SECS
 	if table_id == 0:   # the table menu shows them itself
 		Ui.tray(hud, range(count).map(func(i): return slot_rect(i, count, size)))
 	for i in (0 if table_id != 0 else count):
@@ -5239,25 +5207,6 @@ func _draw_hud_now() -> void:
 	var last := slot_rect(count - 1, count, size)
 	var top := base.y - 30.0 * T.UI_SCALE   # messages stand on this, clear of the number tabs
 	var looked := _find_by_id(S.stashes, looked_id)
-	if drawing.is_open() or wheel_open or table_id != 0:
-		sign_at = {}
-	elif build_mode != "":
-		var cost := Craft.points(self, build_mode)
-		var rows := [["LMB", "Place it" + ("" if cost == 0 else " (%d point%s)" % [cost, "" if cost == 1 else "s"])], ["RMB", "Cancel"]]
-		top = minf(top, _draw_held({"name": "%s blueprint" % Craft.label(build_mode), "acts": rows}, base, last, size))
-	else:
-		var what := prompt(me)
-		if not what.held.is_empty() and fight_until <= clock:
-			top = minf(top, _draw_held(what.held, base, last, size))
-		var sign: Dictionary = what.sign
-		# in a fight only a downed survivor gets a sign
-		if not sign.is_empty() and (fight_until <= clock or sign.thing.get("kind", "") == "downed"):
-			var under := _draw_prompt_sign(me, sign, looked, size, mouse)
-			if under != "":
-				card = item_card(under)
-		else:
-			sign_at = {}
-
 	if not looked.is_empty():
 		_draw_stash_view(looked, size)
 		if pointed.get("kind", "") == "stash" and pointed.i < looked.items.size():

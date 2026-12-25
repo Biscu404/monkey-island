@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 34                # 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 35                # 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -45,7 +45,7 @@ const BOT_GIVE_UP := 20.0           # seconds a goal that failed is left alone
 const BOT_GOAL_BONUS := 0.08        # the goal being done now gets this much more
 const BOT_NEAR_BEST := 0.05         # choose at random among goals within this share of the best
 const BOT_SPEECH_GAP := 20.0        # seconds between a bot's lines, at least
-# fading, in world hours to fall by half (the world runs x60 on a new island: 1 hour = 1 real minute)
+# fading, in world hours to fall by half (a new island runs x10: 1 hour = 6 real minutes)
 const BOT_TRUST_HALF := 48.0
 const BOT_FEAR_HALF := 6.0
 const BOT_GRUDGE_HALF := 24.0       # scaled up by how much the bot holds grudges
@@ -61,7 +61,7 @@ const BOT_REVIVE_TRUST := 40.0
 # --- World time --------------------------------------------------------
 const DAY := 86400.0                # world seconds in one day
 const START_HOUR := 8.0
-const DEFAULT_SPEED := 60.0         # new islands start in test mode
+const DEFAULT_SPEED := 10.0         # new islands start at this time speed
 const SPEEDS := [1.0, 10.0, 60.0, 600.0]
 
 # --- Debug menu (F1, the host and admins only) -------------------------------
@@ -498,9 +498,8 @@ const OLD_COSTS := {"rope": {"fibre": 3}}   # blueprints saved before the two pr
 const BLUEPRINT_DAYS := 1.0         # a blueprint nothing was ever put into vanishes after this many game days
 const IDLE_BLUEPRINT := 24.0        # E treats a blueprint you have nothing for as this much farther off
 const FUEL := {"branch": 1.0, "resin": 2.0}   # how many branches' worth of fire each one is
-const BUILD_REACH := 135.0          # how far from your feet an outline can be placed
+const BUILD_REACH := 236.0          # how far from your feet an outline can be placed (was 135)
 const BUILD_COUNT_RANGE := 110.0    # this close to an outline shows what it still needs
-const PROMPT_HELD_SECS := 7.0       # what you can do with the thing in your hand stays this long
 const MESSAGE_SECS := Vector2(5.0, 9.0)   # a short and a long message stay this long
 const MESSAGES_MAX := 3             # this many on screen at once
 const UI_SCALE := 0.87              # the size of the wooden HUD, slots, signs and messages (1.0 = as first drawn)
@@ -510,6 +509,7 @@ const WARN_AGAIN := 35.0            # back above this, the two messages may come
 const DRAG_MOVE := 10.0             # the mouse moving this far from a slot makes it a drag, not a click
 const FIGHT_LINE_SECS := 4.0        # item hints stay hidden this long after the last strike, block or hit
 const WALL_SIZE := 32.0             # walls snap to squares this big, so a line has no gaps
+const STASH_HALF := 10.0             # half a stash or chest: this near a wall's face it may stand
 const WALL_BLOCK := 18.0            # half the side of what a wall blocks
 const TIME_ADD := 0.8               # putting one material into an outline, or a branch on a fire
 const TIME_BREAK := 8.0             # breaking a campfire or a wall by hand
@@ -580,24 +580,24 @@ const STASH_GAP := 70.0             # min distance from other props
 # your feet, arc = degrees of the swing (centred on where you aim), wind = visible wind-up before
 # the hit lands, recover = time after the hit before you can act again.
 # quick / heavy = the smallest and biggest damage of that hit: every hit rolls a whole number in between (health is 100).
-const FIST := {"label": "Fists", "reach": 32.0, "arc": 100.0, "wind": 0.30, "recover": 0.35, "quick": [2, 5], "heavy": [6, 10]}
+const FIST := {"label": "Fists", "reach": 28.0, "arc": 100.0, "wind": 0.30, "recover": 0.35, "quick": [2, 5], "heavy": [6, 10]}
 const WEAPONS := {
-	"branch": {"label": "Branch", "reach": 66.0, "arc": 70.0, "wind": 0.40, "recover": 0.40, "quick": [4, 6], "heavy": [8, 12]},
-	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.65, "recover": 0.60, "quick": [5, 7], "heavy": [10, 14]},
-	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [8, 9], "heavy": [15, 19]},
-	"stone_axe": {"label": "Stone axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [10, 14], "heavy": [20, 28]},
-	"flint_knife": {"label": "Flint knife", "reach": 40.0, "arc": 90.0, "wind": 0.22, "recover": 0.28, "quick": [4, 6], "heavy": [9, 13], "back": 2.0, "cost": 8.0},
-	"flint_spear": {"label": "Flint spear", "reach": 88.0, "arc": 35.0, "wind": 0.50, "recover": 0.50, "quick": [7, 10], "heavy": [13, 18]},
+	"branch": {"label": "Branch", "reach": 50.0, "arc": 70.0, "wind": 0.40, "recover": 0.40, "quick": [4, 6], "heavy": [8, 12]},
+	"stone": {"label": "Stone", "reach": 34.0, "arc": 90.0, "wind": 0.65, "recover": 0.60, "quick": [5, 7], "heavy": [10, 14]},
+	"flint_axe": {"label": "Flint axe", "reach": 54.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [8, 9], "heavy": [15, 19]},
+	"stone_axe": {"label": "Stone axe", "reach": 54.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [10, 14], "heavy": [20, 28]},
+	"flint_knife": {"label": "Flint knife", "reach": 34.0, "arc": 90.0, "wind": 0.22, "recover": 0.28, "quick": [4, 6], "heavy": [9, 13], "back": 2.0, "cost": 8.0},
+	"flint_spear": {"label": "Flint spear", "reach": 74.0, "arc": 35.0, "wind": 0.50, "recover": 0.50, "quick": [7, 10], "heavy": [13, 18]},
 	# one on the whole island, lying on the islet. The game never speaks of it.
-	"cutlass": {"label": "Old fire axe", "reach": 76.0, "arc": 100.0, "wind": 0.38, "recover": 0.40, "quick": [14, 18], "heavy": [27, 35]},
+	"cutlass": {"label": "Old fire axe", "reach": 60.0, "arc": 100.0, "wind": 0.38, "recover": 0.40, "quick": [14, 18], "heavy": [27, 35]},
 }
 # Optional on a weapon: "back" = its own back hit multiplier (else BACK_MULT), "cost" = its own stamina a strike.
 # Strike button: tap = light (lands after the weapon's wind-up, or when you let go if you held a bit longer).
 # Hold it HEAVY_HOLD seconds and the strike charges into a heavy (red, "HEAVY!" pop). Let go and it swings at once
 # (HEAVY_RELEASE_WIND is only the flick of the swing), or it swings by itself after HEAVY_MAX_HOLD.
-const HEAVY_HOLD := 0.75
-const HEAVY_RELEASE_WIND := 0.10
-const HEAVY_MAX_HOLD := 2.35
+const HEAVY_HOLD := 1.8
+const HEAVY_RELEASE_WIND := 0.35
+const HEAVY_MAX_HOLD := 3.4
 const HEAVY_RECOVER_MULT := 1.5
 const BACK_MULT := 1.5              # hit from behind (more than ~110 degrees off their aim)
 const BACK_DOT := -0.35
@@ -605,15 +605,17 @@ const KNOCKBACK := 36.0
 const HEAVY_KNOCK_MULT := 1.8
 const HURT_FLASH := 0.5            # seconds a hit survivor stays red
 const BLOCK_PUSH := 10.0
-const HIT_STUN := 0.30              # a hit interrupts a wind-up and staggers this long
-const HEAVY_HIT_STUN := 0.5
+const HIT_STUN := 0.60              # a hit interrupts a wind-up and staggers this long
+const HEAVY_HIT_STUN := 1.2
 # The shield. Both are the base numbers a later Defence skill can improve (world.guard_arc / world.guard_turn).
 const GUARD_ARC := 90.0             # guard covers this many degrees in front; hits from the sides/back ignore it
 const GUARD_TURN := 150.0           # degrees a second you can turn while guarding (without it you turn at once)
-const PARRY_WINDOW := 0.45          # guard raised less than this long ago when a light hit lands = parry (the shield is yellow, then blue)
+const PARRY_WINDOW := 0.45          # guard raised less than this long ago when a light hit lands = parry, heavy or light (the shield is yellow, then blue)
 const GUARD_RELOWER := 0.4          # after lowering the guard you can't raise it again for this long (no parry spam)
-const PARRY_STAGGER := 1.0          # the parried attacker can't act this long
-const GUARD_BREAK_STAGGER := 1.1    # a guard broken by a heavy hit
+const PARRY_STAGGER := 1.6          # the parried attacker can't act this long
+const GUARD_BREAK_STAGGER := 1.8    # a guard broken by a heavy hit
+const STRIKE_TURN := 120.0          # degrees a second your aim can turn while you wind up and swing
+const STRIKE_GUARD_DELAY := 0.35    # after a swing is over you can't raise the guard for this much longer
 const MOVE_GUARD := 0.4             # walking speed multipliers
 const MOVE_WIND := 0.6
 const MOVE_RECOVER := 0.7

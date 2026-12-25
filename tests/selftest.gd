@@ -53,7 +53,7 @@ func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 
 	# fighting: branch selected, branch carried but not selected, something that is no weapon, empty slot
 	fresh(ann, bob)
-	ann.pos = bob.pos + Vector2(-55, 0)
+	ann.pos = bob.pos + Vector2(-46, 0)
 	bob.aim = Vector2(-1, 0)
 	bob.slots = [{"type": "coconut", "born": w.S.time}, {"type": "branch", "born": 0.0}]
 	check(w._weapon(bob).label == "Fists", "a branch in the other slot doesn't count")
@@ -80,7 +80,7 @@ func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 	sim(1.0)
 	check(w._fight_item(bob) == "" and w._weapon(bob).label == "Fists", "afterwards you are bare handed")
 	ann.hp = 100.0
-	ann.pos = bob.pos + Vector2(-55, 0)
+	ann.pos = bob.pos + Vector2(-46, 0)
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
 	sim(0.1)
@@ -111,22 +111,24 @@ func _timing_checks(ann: Dictionary, bob: Dictionary) -> void:
 	sim(0.08)
 	check(ann.hp < 100.0, "a quick punch has landed by 0.34 s")
 
-	fresh(ann, bob)   # a heavy is charged at 0.75 s and swings as soon as you let go
+	fresh(ann, bob)   # a heavy takes HEAVY_HOLD to charge, then swings shortly after you let go
 	w._on_cmd(99, "strike_down", 0)
-	sim(0.70)
-	check(not bob.heavy, "not charged yet at 0.70 s")
+	sim(T.HEAVY_HOLD - 0.05)
+	check(not bob.heavy, "not charged just before HEAVY_HOLD")
 	sim(0.1)
-	check(bob.heavy and ann.hp == 100.0, "charged by 0.80 s, and waiting for you")
+	check(bob.heavy and ann.hp == 100.0, "charged at HEAVY_HOLD, and waiting for you")
 	w._on_cmd(99, "strike_up", 0)
-	sim(0.16)
-	check(ann.hp < 100.0, "a heavy has landed 0.16 s after letting go")
+	sim(T.HEAVY_RELEASE_WIND - 0.05)
+	check(ann.hp == 100.0, "a released heavy can be seen coming")
+	sim(0.1)
+	check(ann.hp < 100.0, "a heavy lands HEAVY_RELEASE_WIND after letting go")
 
-	fresh(ann, bob)   # a heavy you keep holding swings by itself at 2.45 s
+	fresh(ann, bob)   # a heavy you keep holding swings by itself at HEAVY_MAX_HOLD
 	w._on_cmd(99, "strike_down", 0)
-	sim(2.38)
-	check(ann.hp == 100.0, "a held heavy has not swung at 2.38 s")
+	sim(T.HEAVY_MAX_HOLD + T.HEAVY_RELEASE_WIND - 0.07)
+	check(ann.hp == 100.0, "a held heavy has not swung before HEAVY_MAX_HOLD")
 	sim(0.12)
-	check(ann.hp < 100.0, "a held heavy has swung by 2.50 s")
+	check(ann.hp < 100.0, "a held heavy swings by itself")
 	w._on_cmd(99, "strike_up", 0)
 
 	fresh(ann, bob)   # the shield stays yellow (parry) for 0.45 s
@@ -157,7 +159,7 @@ func _timing_checks(ann: Dictionary, bob: Dictionary) -> void:
 	sim(1.0)
 
 
-## Both fighters ready: side by side 30 units apart (a faces b), full health and stamina, empty hands, nothing pending.
+## Both fighters ready: side by side 26 units apart (a faces b), full health and stamina, empty hands, nothing pending.
 func fresh(a: Dictionary, b: Dictionary, keep_pos := false) -> void:
 	for p in [a, b]:
 		p.hp = 100.0
@@ -185,7 +187,7 @@ func fresh(a: Dictionary, b: Dictionary, keep_pos := false) -> void:
 	w.S.fx.clear()
 	if not keep_pos:
 		a.pos = w.map.test_ground
-		b.pos = w.map.test_ground + Vector2(30, 0)
+		b.pos = w.map.test_ground + Vector2(26, 0)
 	a.aim = (b.pos - a.pos).normalized()
 	b.aim = (a.pos - b.pos).normalized()
 
@@ -346,6 +348,29 @@ func _run() -> void:
 	sim(T.HEAVY_RELEASE_WIND + 0.05)
 	check(ann.cs == "stagger" and ann.hp == 100.0 and ann.stam < T.STAM_MAX - T.GUARD_BREAK_STAM + 1.0, "heavy breaks the guard")
 
+	fresh(ann, bob)   # a guard raised just in time parries a heavy too; a swing leaves no instant guard
+	w._on_cmd(99, "strike_down", 0)
+	sim(T.HEAVY_HOLD + 0.05)
+	w._on_cmd(99, "strike_up", 0)
+	sim(0.1)
+	w._on_cmd(1, "guard_down", 0)
+	sim(T.HEAVY_RELEASE_WIND)
+	check(ann.hp == 100.0 and bob.cs == "stagger" and w.S.fx.back().kind == "parry", "a timed guard parries a heavy")
+
+	fresh(ann, bob)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(T.FIST.wind * 0.5)
+	w._set_aim(bob, Vector2(0, 1))
+	sim(0.05)
+	check(absf(bob.aim.angle_to(Vector2(-1, 0))) < deg_to_rad(T.STRIKE_TURN * 0.1), "mid-swing the aim turns slowly: %s" % bob.aim)
+	sim(T.FIST.wind * 0.5 + T.FIST.recover)
+	w._on_cmd(99, "guard_down", 0)
+	check(bob.cs != "guard", "no guard straight after your own swing")
+	sim(T.STRIKE_GUARD_DELAY + 0.05)
+	check(bob.cs == "guard", "the guard comes up after the short pause")
+	w._on_cmd(99, "guard_up", 0)
+
 	fresh(ann, bob)   # a hold shorter than the heavy time is a light strike, fired on release
 	w._on_cmd(99, "strike_down", 0)
 	sim(T.FIST.wind + 0.05)
@@ -380,7 +405,7 @@ func _run() -> void:
 	check(ann.hp < 100.0, "guarding doesn't stop a hit from behind")
 
 	fresh(ann, bob)   # weapons: reach differs, fists are the fallback
-	ann.pos = bob.pos + Vector2(-55, 0)
+	ann.pos = bob.pos + Vector2(-46, 0)
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
 	sim(T.FIST.wind + 0.05)
@@ -423,7 +448,7 @@ func _run() -> void:
 	sim(T.FIST.wind + 0.05)
 	check(w.S.players.has("Ann") and ann.down and ann.hp == 0.0, "0 HP in a fight = downed, not dead")
 	sim(1.0)
-	ann.pos = bob.pos + Vector2(-30, 0)   # (the hit pushed them back: step close again)
+	ann.pos = bob.pos + Vector2(-26, 0)   # (the hit pushed them back: step close again)
 	check(w.find_target(bob.pos, "Bob").get("kind", "") == "downed", "a downed survivor can be interacted with")
 	w._on_cmd(99, "interact", 0)
 	check(bob.act == "rob", "E on a downed survivor starts robbing")
@@ -434,7 +459,7 @@ func _run() -> void:
 	sim(T.REVIVE_TIME + 0.1)
 	check(not ann.down and near(ann.hp, T.REVIVE_HP), "revived: back up with some health")
 	bob.stam = 100.0
-	ann.pos = bob.pos + Vector2(-30, 0)
+	ann.pos = bob.pos + Vector2(-26, 0)
 	bob.aim = Vector2(-1, 0)
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
@@ -449,7 +474,7 @@ func _run() -> void:
 	w._on_cmd(99, "strike_up", 0)
 	sim(T.FIST.wind + 0.05)
 	check(ann.down and w.S.players.has("Ann"), "downed again")
-	ann.pos = bob.pos + Vector2(-30, 0)
+	ann.pos = bob.pos + Vector2(-26, 0)
 	sim(1.0)
 	w._on_cmd(99, "finish", 0)
 	check(bob.act == "finish", "X starts finishing them off")
@@ -537,7 +562,7 @@ func _run() -> void:
 	bob.act = ""
 	ann.act = ""
 	ann.slots = [{"type": "coconut", "born": w.S.time}, null]
-	bob.pos = ann.pos + Vector2(30, 0)
+	bob.pos = ann.pos + Vector2(26, 0)
 	w._on_cmd(1, "give", 0)
 	check(ann.act == "give" and ann.act_label == "Giving to Bob", "G starts a visible give to Bob")
 	await wait(T.TIME_GIVE + 0.3)
@@ -546,7 +571,7 @@ func _run() -> void:
 	ann.slots[0] = {"type": "can", "born": 0.0}
 	w._on_cmd(1, "give", 0)
 	check(ann.act == "", "can't give to someone far away")
-	bob.pos = ann.pos + Vector2(30, 0)
+	bob.pos = ann.pos + Vector2(26, 0)
 	bob.slots = [{"type": "can", "born": 0.0}, {"type": "can", "born": 0.0}]
 	w._on_cmd(1, "give", 0)
 	check(ann.act == "", "can't give to someone with full hands")

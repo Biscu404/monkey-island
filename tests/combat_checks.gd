@@ -125,9 +125,9 @@ func _count(kind: String) -> int:
 
 func _numbers() -> void:
 	var k: Dictionary = T.WEAPONS.flint_knife
-	check(k.reach == 40.0 and k.arc == 90.0 and k.wind == 0.22 and k.recover == 0.28 and k.quick == [4, 6] and k.heavy == [9, 13], "knife: the dials")
+	check(k.reach == 34.0 and k.arc == 90.0 and k.wind == 0.22 and k.recover == 0.28 and k.quick == [4, 6] and k.heavy == [9, 13], "knife: the dials")
 	var s: Dictionary = T.WEAPONS.flint_spear
-	check(s.reach == 88.0 and s.arc == 35.0 and s.wind == 0.50 and s.recover == 0.50 and s.quick == [7, 10] and s.heavy == [13, 18], "spear: the dials")
+	check(s.reach == 74.0 and s.arc == 35.0 and s.wind == 0.50 and s.recover == 0.50 and s.quick == [7, 10] and s.heavy == [13, 18], "spear: the dials")
 	check(T.TOOLS.flint_knife.uses == 40 and T.TOOLS.flint_spear.uses == 25, "knife 40 uses, spear 25")
 	check(Craft.parts(w, "flint_knife") == {"flint": 1, "fibre": 1} and Craft.parts(w, "flint_spear") == {"branch": 2, "flint": 1, "fibre": 1}, "what they are made of")
 	check(Craft.points(w, "flint_knife") == 1 and Craft.points(w, "flint_spear") == 1, "making a weapon costs a point")
@@ -196,17 +196,17 @@ func _knife_jobs() -> void:
 
 
 func _spear() -> void:
-	_reset(80.0)
+	_reset(68.0)
 	_give(ann, "flint_spear")
 	_tap(ann)
 	_sim(0.6)
-	check(t.hurt_by(bob, [7, 10]), "a spear hits what stands ahead at 80")
-	_reset(80.0)
+	check(t.hurt_by(bob, [7, 10]), "a spear hits what stands ahead at 68")
+	_reset(68.0)
 	_give(ann, "flint_spear")
-	bob.pos = ann.pos + Vector2.from_angle(deg_to_rad(45)) * 80.0
+	bob.pos = ann.pos + Vector2.from_angle(deg_to_rad(45)) * 68.0
 	_tap(ann)
 	_sim(0.6)
-	check(bob.hp == 100.0, "and misses someone 45 degrees to the side at 80")
+	check(bob.hp == 100.0, "and misses someone 45 degrees to the side at 68")
 
 
 func _spear_fishing() -> void:
