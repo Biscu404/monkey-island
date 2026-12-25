@@ -198,6 +198,11 @@ func _build_menu() -> void:
 	title.add_theme_font_size_override("font_size", 40)
 	title.add_theme_color_override("font_color", Color("e2584d"))
 	box.add_child(title)
+	var test_note := Label.new()
+	test_note.text = "EXPERIMENTAL 0.10: to play, use \"Host a test island on this PC\".\nThe online server is older and will not let this version in."
+	test_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	test_note.add_theme_color_override("font_color", Color("e2584d"))
+	box.add_child(test_note)
 	var sub := Label.new()
 	sub.text = "Your plane went down. Food and water are scarce."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

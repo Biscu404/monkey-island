@@ -59,6 +59,7 @@ func run(selftest) -> void:
 
 func _reset() -> void:
 	w.S.builds.clear()
+	w.S.corpses.clear()   # a body from an earlier death would take E first
 	w.S.stashes.clear()
 	w.S.ground.clear()
 	w.S.picked.clear()

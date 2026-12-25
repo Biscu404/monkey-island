@@ -72,6 +72,8 @@ func _reset(axe := "stone_axe") -> void:
 	w.map.walls.clear()
 	w.set_ap(true, 6)
 	for p in [ann, bob, cat]:
+		p["sxp"] = 0   # no Survival bonus carried over from an earlier check
+		p.xp = {}
 		p.act = ""
 		p.cs = ""
 		p.slots = [w._new_item(axe), null]

@@ -287,7 +287,10 @@ func _world_tab(box: VBoxContainer) -> void:
 	for key in T.PRICE_SETS:
 		price_buttons[key] = _button(prices, T.PRICE_SETS[key], world._send_debug.bind("prices", key))
 		price_buttons[key].toggle_mode = true
-	var wash := _row(box, "Wash ashore")
+	var wash_row := _row(box, "Wash ashore")
+	var wash := HFlowContainer.new()   # four buttons don't fit on one line: they wrap
+	wash.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wash_row.add_child(wash)
 	for b in [["Random", "random"], ["Near me", "near"], ["Go there", "goto"], ["Take it away", "away"]]:
 		_button(wash, b[0], world._send_debug.bind("wash", b[1]))
 	var spots := _row(box, "All spots")

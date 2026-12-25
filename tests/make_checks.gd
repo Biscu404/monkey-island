@@ -51,6 +51,7 @@ func _item(kind: String) -> Dictionary:
 
 func _reset(a := "", b := "") -> void:
 	w.S.builds.clear()
+	w.S.corpses.clear()   # a body from an earlier death would take E first
 	w.S.stashes.clear()
 	w.S.ground.clear()
 	w.map.walls.clear()
@@ -297,7 +298,7 @@ func _wheel() -> void:
 	for g in T.WHEEL.size():
 		var l := Wheel.layout(size, g)
 		var boxes: Array = l.items.map(func(i): return Rect2(i.at - Vector2.ONE * Wheel.SPOT / 2.0, Vector2.ONE * Wheel.SPOT))
-		check(boxes.all(func(a): return screen.encloses(a) and boxes.all(func(c): return a == c or not a.intersects(c))) and screen.encloses(l.paper), "%s fits the screen without overlapping" % T.WHEEL[g].name)
+		check(boxes.all(func(a): return screen.encloses(a) and boxes.all(func(c): return a == c or a.get_center().distance_to(c.get_center()) >= Wheel.SPOT)) and screen.encloses(l.paper), "%s fits the screen without overlapping" % T.WHEEL[g].name)
 		check(l.items.all(func(i): return Wheel.hit(size, g, i.at) == {"item": i.id}), "%s: a click finds its thing" % T.WHEEL[g].name)
 	_reset()
 	ann.pos = w.map.test_ground

@@ -432,7 +432,7 @@ func _run() -> void:
 	fresh(ann, bob)   # stamina: a hungry fighter has less of it, and an empty one can't strike
 	ann.hunger = 0.0
 	w._tick_player(ann, 0.02, 0.0)
-	check(ann.stam <= T.STAM_MAX * T.STAM_HUNGRY_FLOOR + 0.01, "hungry: smaller stamina pool")
+	check(ann.stam <= w.stam_max(ann) * T.STAM_HUNGRY_FLOOR + 0.01, "hungry: smaller stamina pool")
 	ann.hunger = 70.0
 	bob.stam = 3.0
 	w._on_cmd(99, "strike_down", 0)
@@ -542,6 +542,7 @@ func _run() -> void:
 	ann.xp["fishing"] = Sk.xp_for_level(5)
 	ann.slots = [{"type": "fishing_rod", "born": w.S.time, "uses": 999}, null]
 	ann.act = ""
+	ann["sxp"] = 0   # the Survival level speeds hands up too: leave only Fishing
 	w._on_cmd(1, "interact", 0)
 	check(is_equal_approx(ann.act_len, T.FISH_TIME * 0.9), "Fishing 5 casts 10% faster")
 	casts = 0
