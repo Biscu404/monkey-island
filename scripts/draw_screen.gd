@@ -5,6 +5,7 @@ extends Control
 const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
 const Flag = preload("res://scripts/flag.gd")
+const Graves = preload("res://scripts/graves.gd")
 
 const FRAME := preload("res://art/ui/draw_frame.png")
 const PAPER := preload("res://art/ui/map_paper.png")
@@ -56,6 +57,23 @@ func is_map() -> bool:
 
 func is_cloth() -> bool:
 	return key.begins_with("cloth:")
+
+
+func is_grave() -> bool:
+	return key.begins_with("grave:")
+
+
+## Under a grave's board: who lies there and how long they lived. Nobody can change it.
+func _epitaph() -> String:
+	for b in world.S.get("builds", []):
+		if b.kind == "grave_marker" and key == "grave:%d" % b.cloth:
+			var g: Dictionary = Graves.grave_of(world, b)
+			if g.is_empty():
+				return ""
+			if g.days <= 0:
+				return g.name
+			return "%s, %d day%s" % [g.name, g.days, "" if g.days == 1 else "s"]
+	return ""
 
 
 ## Snips in hand at a flag you may change.
@@ -110,6 +128,9 @@ func _put(i: int) -> void:
 		_ink.set_pixel(i % picture.wide, i / picture.wide, Flag.colour(picture, i))
 		return
 	var v: int = picture.pix[i]
+	if v == T.CLOTH_CUT:
+		_ink.set_pixel(i % picture.wide, i / picture.wide, Color.TRANSPARENT)
+		return
 	var col: Color = Color.TRANSPARENT if v == 0 else T.DYES[mini(v, T.DYES.size()) - 1].color
 	if is_map() and v > 0 and v <= T.MAP_COLOURS.size():
 		col = T.MAP_COLOURS[v - 1][1]
@@ -440,7 +461,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.25))   # the island stays visible round the board
 	var c := _canvas()
 	var board := c.grow(16.0 if is_map() else 22.0)
-	if not is_map():   # the post under a sign
+	if not is_map() and not is_grave():   # the post under a sign
 		var post := Rect2(Vector2(c.get_center().x - 26, board.end.y), Vector2(52, 24))
 		draw_rect(post.grow(4.0), DARK)
 		draw_texture_rect(FRAME, post, true)
@@ -452,13 +473,16 @@ func _draw() -> void:
 	else:
 		if is_cloth():   # what is cut away shows the dark behind it
 			draw_rect(c, DARK)
+		elif is_grave():
+			draw_rect(c, DARK)
+			draw_texture_rect_region(Graves.BOARD, c, Rect2(0, 0, 16, 15))
 		else:
 			draw_texture_rect(PLANK, c, false)
-		draw_texture_rect(_ink_tex, c, false)
+		draw_texture_rect(_ink_tex, c, false, Color(1, 1, 1, Graves.INK if is_grave() else 1.0))
 		if not cut_line.is_empty():
 			_draw_cut(c)
 		var top := board.position.y - 14.0
-		_text(Vector2(board.position.x + 70, top), "FLAG" if is_cloth() else "SIGN", 20)
+		_text(Vector2(board.position.x + 70, top), "FLAG" if is_cloth() else "GRAVE" if is_grave() else "SIGN", 20)
 		if can_write and not cutting():
 			_text(Vector2(board.end.x - 90, top), "Pen: %d / %d" % [maxi(left, 0), _full()], 16, Color("ffe7a3"))
 	for b in _buttons():
@@ -480,6 +504,9 @@ func _draw() -> void:
 	if is_map():
 		return
 	var under := _buttons_y() + (56.0 if can_write and not cutting() else 20.0)
+	if is_grave():
+		_text(Vector2(size.x / 2.0, under), _epitaph(), 16)
+		under += 22.0
 	if note != "":
 		_text(Vector2(size.x / 2.0, under), note, 16)
 		under += 22.0

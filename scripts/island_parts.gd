@@ -5,7 +5,7 @@ extends RefCounted
 
 const T = preload("res://scripts/tune.gd")
 
-const LISTS := ["ground", "builds", "stashes", "corpses", "alarms"]   # entries with an id
+const LISTS := ["ground", "builds", "stashes", "corpses", "alarms", "graves"]   # entries with an id
 const TABLES := ["picked", "stock", "wreck", "bags", "legacy", "notebooks"]
 const BOOK := ["known", "made", "xp"]   # of each survivor, sent as the table "books"
 

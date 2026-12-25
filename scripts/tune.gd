@@ -143,6 +143,7 @@ const ITEMS := {
 	"pen": {"label": "Dry pen", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"pen_charcoal": {"label": "Charcoal pen", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	# tools (see TOOLS)
+	"digging_stick": {"label": "Digging stick", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"stone_axe": {"label": "Stone axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"flint_axe": {"label": "Flint axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"fishing_rod": {"label": "Fishing rod", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
@@ -183,7 +184,7 @@ const ITEM_USE := {
 	"resin": "Chests, torches. Lets a log wall burn.", "fibre": "Tools, the crafting table. Rope, on the table.",
 	"rope": "Stone axe, walls, alarms, bridges. Ties up the knocked down.", "plank": "Chests and plank tiles.",
 	"stone_axe": "The higher axe, made at the crafting table: fells small trees fast.", "flint_axe": "A simple axe: fells small trees.",
-	"fishing_rod": "Fishing.",
+	"fishing_rod": "Fishing.", "digging_stick": "E on soft ground digs. Buries the dead.",
 	"meat": "Food. Better cooked.", "cooked_meat": "A good meal.",
 	"crab": "Food, or a guard for your stash. Cook it on a campfire.", "cooked_crab": "A small meal. Leaves a claw.",
 	"feather_white": "A quill pen, a rod lure or a head band.", "feather_red": "A red head band.", "feather_blue": "A blue head band.", "head_band": "Press its number again to wear it.", "red_claw": "Snips, a hook rod or red ink.",
@@ -225,6 +226,7 @@ const TOOLS := {
 	"flint_axe": {"uses": 30, "cut": 3},         # the simple first axe
 	# an axe with "fells_alone": true lets one survivor bring down a giant. None has it yet: a very good axe will
 	"fishing_rod": {"uses": 30},
+	"digging_stick": {"uses": 25},        # uses = digs
 	"hook_rod": {"uses": 60},
 	"pen_quill": {"uses": PEN_PIXELS * 2},   # the same black ink, half as much of it per line
 	"pen_red": {"uses": PEN_PIXELS},
@@ -432,6 +434,7 @@ const BUILDS := {
 	"log_wall": {"label": "Log wall", "use": "A strong wall.", "points": 2, "cost": {"log": 3, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": TIME_BREAK * 4.0},
 	"chest": {"label": "Chest", "use": "Keeps many things. One each.", "points": 3, "cost": {"plank": 4, "rope": 1, "resin": 1}, "gap": 70.0, "breakable": false, "stash": CHEST_SLOTS},
 	"sign": {"label": "Sign", "use": "Draw on it with a dipped pen.", "points": 1, "cost": {"plank": 2}, "gap": 40.0, "breakable": true},
+	"grave_marker": {"label": "Grave marker", "use": "Stands on a grave mound. Draw on it with a dipped pen.", "points": 0, "cost": {"plank": 1, "branch": 1}, "gap": 30.0, "breakable": true},
 	# a cloth you cut and draw on (scripts/flag.gd)
 	"flag": {"label": "Flag", "use": "Cut it and draw on it.", "points": 1, "cost": {"log": 1, "palm_leaf": 2, "fibre": 1}, "gap": 30.0, "breakable": true},
 	# deck = laid on a square (scripts/bridge.gd). line = strung between two points (scripts/traps.gd)
@@ -449,6 +452,7 @@ const BUILDS := {
 const RECIPES := [
 	{"id": "fibre", "makes": "fibre", "at": "ground", "parts": {"vine": 1, "palm_leaf": 1}},
 	{"id": "flint_axe", "makes": "flint_axe", "at": "ground", "parts": {"branch": 1, "flint": 1, "fibre": 1}, "points": 1},
+	{"id": "digging_stick", "makes": "digging_stick", "at": "ground", "parts": {"branch": 1, "stone": 1, "fibre": 1}, "points": 1},
 	{"id": "fishing_rod", "makes": "fishing_rod", "at": "ground", "parts": {"branch": 1, "fibre": 1}, "points": 1},
 	{"id": "flint_knife", "makes": "flint_knife", "at": "ground", "parts": {"flint": 1, "fibre": 1}, "points": 1},
 	{"id": "flint_spear", "makes": "flint_spear", "at": "ground", "parts": {"branch": 2, "flint": 1, "fibre": 1}, "points": 1},
@@ -476,9 +480,9 @@ const RECIPES := [
 const KEEP_NOTEBOOK := false        # true: a new survivor of the same player keeps the old one's discoveries
 # The wheel (B): its groups, clockwise from the top. Tinder is one entry: the blueprint takes husk, grass or a branch.
 const WHEEL := [
-	{"name": "Tools", "ids": ["fibre", "flint_axe", "fishing_rod", "pen", "pen_charcoal"]},
+	{"name": "Tools", "ids": ["fibre", "flint_axe", "fishing_rod", "digging_stick", "pen", "pen_charcoal"]},
 	{"name": "Fire", "ids": ["campfire", "fire_bow", "tinder_husk", "torch"]},
-	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "flag", "shell_alarm", "can_alarm"]},
+	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "flag", "grave_marker", "shell_alarm", "can_alarm"]},
 	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
 	{"name": "Animals", "ids": ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red", "band_white"]},
 	{"name": "Fight", "ids": ["flint_knife", "flint_spear"]},
@@ -685,6 +689,7 @@ const FIST := {"label": "Fists", "reach": 28.0, "arc": 100.0, "wind": 0.30, "rec
 const WEAPONS := {
 	"branch": {"label": "Branch", "reach": 50.0, "arc": 70.0, "wind": 0.40, "recover": 0.40, "quick": [4, 6], "heavy": [8, 12]},
 	"stone": {"label": "Stone", "reach": 34.0, "arc": 90.0, "wind": 0.65, "recover": 0.60, "quick": [5, 7], "heavy": [10, 14]},
+	"digging_stick": {"label": "Digging stick", "reach": 50.0, "arc": 70.0, "wind": 0.40, "recover": 0.40, "quick": [4, 6], "heavy": [8, 12]},   # as weak as a branch
 	"flint_axe": {"label": "Flint axe", "reach": 54.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [8, 9], "heavy": [15, 19]},
 	"stone_axe": {"label": "Stone axe", "reach": 54.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [10, 14], "heavy": [20, 28]},
 	"flint_knife": {"label": "Flint knife", "reach": 34.0, "arc": 90.0, "wind": 0.22, "recover": 0.28, "quick": [4, 6], "heavy": [9, 13], "back": 2.0, "cost": 8.0},
@@ -873,6 +878,7 @@ const NOISE := {
 	"screech": {"range": SCREECH_RANGE, "prio": 5, "again": 1.0, "per": "place", "loud": true, "shape": "talk", "color": Color("8fd07a")},
 	"talk": {"range": 600.0, "from": CHAT_RANGE, "prio": 4, "again": 0.5, "per": "maker", "loud": false, "shape": "talk", "color": Color("e9e0c6")},
 	"chop": {"range": CHOP_NOISE_RANGE, "prio": 3, "again": 0.3, "per": "place", "loud": true, "shape": "axe", "color": Color("a9bcc4")},
+	"dig": {"range": HOLE_NOISE, "prio": 2, "again": 1.0, "per": "place", "loud": true, "shape": "step", "color": Color("a08060")},
 	"step": {"range": 250.0, "prio": 1, "again": 1.0, "per": "maker", "loud": false, "shape": "step", "color": Color("c6ab8c")},
 }
 const NOISE_FOOTSTEPS := true       # hidden survivors' steps; false switches them off
@@ -884,6 +890,33 @@ const NOISE_RIPPLE_SECS := 0.6
 const NOISE_FADE_SECS := 2.5        # an edge mark fades out over this
 const NOISE_EDGE := 34.0            # screen pixels in from the edge
 const LOCAL_FX := ["chop", "bounce", "crack", "rattle", "clank"]   # only sent to those who have the spot on screen
+
+# --- Digging stick (scripts/holes.gd) and graves (guesses to playtest) -------------
+const DIG_SECS := 3.0          # one dig
+const HOLE_PLACES := 3         # items one hole holds
+const HOLE_MAX := 3            # holes per survivor
+const HOLE_OPEN_SECS := 60.0   # an open hole fills itself in
+const HOLE_EARTH_DAYS := 1.0   # fresh earth shows this long
+const HOLE_FIND := 30.0        # digging this close to a closed hole opens it
+const HOLE_CLEAR := 24.0       # no digging this close to a build or stash
+const HOLE_SEE := 700.0        # fresh earth is sent to those this close
+const HOLE_MARK := 200.0       # the owner sees a mark on their hole within this
+const HOLE_CLOSE_SECS := 0.5   # filling one in
+const HOLE_NOISE := 220.0      # how far digging is heard
+const HOLD_TAP := 0.35         # E held longer than this is a hold, not a tap
+
+# --- Graves (scripts/graves.gd) -------------------------------------------------------
+const GRAVE_PIXELS := Vector2i(32, 30)  # the drawing on a board: one pixel is one world unit
+const DRAG_SPEED := 0.5          # walking while dragging a body
+const BURY_SECS := 3.0           # one burial
+const GRAVE_APART := 40.0        # no two graves closer than this
+const GRAVE_BARE_DAYS := 5.0     # a mound without a marker sinks after this
+const GRAVE_DAYS := 25.0         # a marked grave stands this long after it was last opened
+const GRAVE_OLD_DAYS := 20.0     # from here the board leans and grows moss
+const GRAVE_LATE_DAYS := 5.0     # nobody came to see it fall: it goes quietly this long after
+const GRAVE_MAX := 80            # marked graves on the island
+const GRAVE_SEE := Vector2(600, 340)    # how near an awake survivor counts as having it on screen
+const GRAVE_FALL_SECS := 4.0
 
 # --- Flags (scripts/flag.gd) ---------------------------------------------------------
 const FLAG_PIXELS := Vector2i(64, 44)   # the cloth: one pixel is one world unit

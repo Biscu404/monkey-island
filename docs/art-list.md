@@ -283,3 +283,10 @@ One PNG per piece in `art/plants`, `art/wood`, `art/rocks`, `art/debris`, `art/s
 
 ## Sprint dust (stand-in)
 `tools/gen_dust_art.py` wrote `art/fx/dust.png` and overwrites it: three 6x6 puffs, used behind a sprinter on sand and grass, after a sprint dash and for the panting puff. The sprint and dash poses are cells in `scripts/pose.gd` (`RUN_LEGS`).
+## Digging stick (stand-ins)
+
+`art/items/digging_stick.png` (16x16) with its blueprint pieces (`art/builds/digging_stick_*`), an open hole `art/things/hole.png` and fresh earth `art/things/fresh_earth.png`. `python tools/dig_art.py` draws them and overwrites them.
+
+## Graves
+
+`art/builds/grave_marker*.png` (the board, its outline and blueprint pieces) and `art/things/grave_mound.png`, `grave_heap.png`, `grave_moss.png` and `grave_puffs.png`. `python tools/grave_art.py` draws them and overwrites them.
