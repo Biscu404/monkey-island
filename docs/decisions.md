@@ -140,7 +140,7 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 ## Four sizes of trees (2026-12-24)
 - Decided (Biscu): fallen dry trees, small, medium and big. The width of the stem alone says the size: half widths 3, 6 to 8 and 16 to 17 art pixels, nothing in between.
 - Decided (Biscu): a lone survivor starts on fallen and small trees (fallen ones cost no points), saves points for medium ones and needs a second person for big ones. Numbers are in `T.TREE_SIZES`, all test dials.
-- Decided (Biscu): the three small looks (twin stem, young round, tall narrow) are mixed evenly. Sea almond is now a one-person medium tree, joined by the island pine and the trumpet tree. Kapok and strangler fig are the big ones. Palms can't be felled yet (approved 25 December, not built).
+- Decided (Biscu): the three small looks (twin stem, young round, tall narrow) are mixed evenly. Sea almond is now a one-person medium tree, joined by the island pine and the trumpet tree. Kapok and strangler fig are the big ones. Palms can be felled with an axe (built 25 December, awaiting playtest).
 - Claude's call, to check in play: medium trees hurt nobody; "alone" at a big tree means nobody else has cut it and nobody awake is within 300.
 - An island saved before this has all its trees stand again once; a tree stays away while a build, stash, plank, dropped item or sleeper is where it would stand (`S.treeless`, `T.TREE_LAYOUT`).
 - Trees take their action points when they fall, not at the first hit (25 December). Whoever swung at it at least twice, and whoever swung last, pays the full price; one accidental swing costs nothing. You need the points for every hit. Rocks work the same way.
@@ -212,7 +212,7 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 | Esc menu, settings, changeable keys | experimental |
 | Crab eyes that show where it looks | draft PR 85, to be toned down |
 | Carrying chickens, pen, eggs | experimental (PR 87) |
-| Palms you can cut, most with coconuts | approved, next |
+| Palms you can cut, most with coconuts | built, awaiting playtest |
 | Berry bushes everywhere; crabs that stay alive; bigger map paper | planned, waiting for Biscu |
 | Forest patches and vines, biome edges, lake; landmarks; sea; cosy bases; houses with floors; machines and ranks; more items | planned, waiting for Biscu |
 | Armour, shields, bow, bolas | approved, one at a time |

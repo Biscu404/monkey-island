@@ -19,7 +19,7 @@ Picked up with **E**, free of action points, one per slot.
 | Branch | under trees, forest floor | 2 | 0.5 |
 | Stone | beaches, by the mountains and volcano | 3 | 0.5 |
 | Flint | one third of the beach stone spots; 3 spots by every spawn that never stay empty | 3 | 0.5 |
-| Leaf | beside palms, and from felled trees | 3 | 0.25 |
+| Leaf | beside palms, from felled trees, and from cut palms (thin 3-4, thick 4-6 palm leaves) | 3 | 0.25 |
 | Vine | foot of forest trees | 4 | 0.25 |
 | Moss | forest trees, near water, on rocks | 2.5 | 0.5 |
 | Dry grass | top of beaches, near the volcano | 2 | 0.5 |
@@ -33,7 +33,7 @@ Picked up with **E**, free of action points, one per slot.
 | Resin | sometimes from a felled small or medium tree (1 in 3) |
 | Charcoal | from logs burning on a campfire; each log gives 2 pieces (see Fire) |
 | Plane steel | the wreck (3 pieces) |
-| Coconut shell, husk | eating a coconut half |
+| Coconut shell, husk | eating a coconut half, or a split coconut from a fallen palm |
 | Empty can | eating canned beans (drops at your feet) |
 | White feather | a killed or snared chicken (2) |
 | Red claw | eating a cooked crab, or a guard crab that died |
@@ -101,7 +101,7 @@ The wheel's groups are Tools, Fire, Camp, Building, Animals and Fight.
 | Plant | Planted from | Light | Loves | Hates | First harvest, then every (days) | Gives | Harvests |
 |---|---|---|---|---|---|---|---|
 | Berry bush | berries | any | earth | nothing | 3, 2 | 2 berries | 5 |
-| Coconut palm | whole coconut | sun | sand | wet | 8, 2 | 1 coconut | always |
+| Coconut palm | whole coconut | sun | sand | wet | 8, 2 | 1 coconut | always; cannot be cut |
 | Sweet potato | sweet potato | sun | earth | wet | 3 | 3 sweet potatoes | 1 |
 | Carrot | carrot | shade | earth | sand | 3 | 3 carrots | 1 |
 | Pumpkin | pumpkin seed | sun | wet | sand | 5, 4 | 1 pumpkin | 3 |
@@ -180,7 +180,8 @@ Boar and monkey are not built. Carrying chickens home, a pen and eggs are being 
 | Cooked egg | 20 | 0 | 2 |
 
 - **Food is plentiful (Biscu, 24 December 2026).** Every coconut, berry and fishing place holds three times its planned amount (`FOOD_PLENTY`) and an empty one is full again after 6 game hours. There is no shared supply: nothing counts what the island eats.
-- In Sector 1 only four palms and five berry places give food today. Coconuts on most palms are approved, and more berry bushes are planned.
+- Coconuts grow on the wild palms themselves; there are no coconut groves or coconut food spots. Young palms: 6 in 10 have 1 coconut. Medium: 9 in 10 have 2-3. Big: all have 4-6. A picked coconut comes back after 6 game hours. More berry bushes are planned.
+- Palms can be cut with an axe. A thin palm takes 24 chops (1 action point, 2 logs, 3-4 palm leaves, 1 axe wear, back in 3 days). A thick palm takes 40 chops (2 action points, 4 logs, 4-6 palm leaves, 2 axe wear, back in 5 days). Palms give no resin, and a falling palm hurts nobody. Its coconuts fall and split: half give a half coconut (food and water), the other half give shell and husk. Planted palms cannot be cut.
 - An empty drinking spot fills in 6 game hours, and a sip gives 25.
 - The wreck holds 8 cans, 8 bottles and 3 pieces of steel, once.
 - Egg and cooked egg take one slot each. Their pictures say "A small meal. Better cooked." and "A good small meal."

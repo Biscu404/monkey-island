@@ -39,6 +39,9 @@ In the hand, in the item slot and on the ground. The wear bar is drawn by the ga
 ## Giant trees
 Three kinds of one forest: kapok, strangler fig and sea almond. All of their pictures (leaves, trunks, cut depths, stumps, the lean and fall poses, leaf bursts, shadows, chips and the patch of sunlight) are drawn by `tools/big_trees.lua` into `art/trees/trees.png`, with the sources in `art/source/tree_*.aseprite`. To change them, change the script and run `aseprite -b --script tools/big_trees.lua`: it overwrites all of those files.
 
+## Palms
+The six coconut palms drawn in art-lab (planned, wind bent, old giant, heavy, storm broken, twin) are used for the middle and big palms. Young palms keep the old small pictures. Made by `tools/palm_src/export.lua` and then `tools/palm_art.py` into `art/palm_cut.png` and `scripts/palm_art.gd`: three cut depths, stump, fall and wind frames.
+
 ## Small trees
 The bottom middle of the file is the foot of the trunk.
 

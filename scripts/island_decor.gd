@@ -713,7 +713,15 @@ func _near_tree(field: Array, p: Vector2, apart: Dictionary) -> bool:
 ## Both ends of a log of this look on dry, open ground.
 func _log_room(p: Vector2, look: int) -> bool:
 	var rec: Dictionary = Trees.FALLEN[look]
-	return map.natural_ground(p + rec.a * U) and map.natural_ground(p + rec.b * U)
+	if not (map.natural_ground(p + rec.a * U) and map.natural_ground(p + rec.b * U)):
+		return false
+	var mine := _shape("log", p + rec.a * U, p + rec.b * U, rec.thick)
+	for y in range(-1, 2):   # nor across a palm or tree the island puts by hand
+		for x in range(-1, 2):
+			for th in _placed.get(_cell_of(p) + Vector2i(x, y), []):
+				if th.def.look in ["tree", "palm"] and conflict(mine, trunk_shape([th.pos, th.kind, maxi(th.get("species", 0), 0)])):
+					return false
+	return true
 
 
 ## Three fallen dry trees near every start point, so a new survivor always has wood that costs nothing.

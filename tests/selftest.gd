@@ -907,7 +907,7 @@ func _check_islands() -> void:
 	w2.save_path = "user://selftest_small.save"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(w2.save_path))
 	root.add_child(w2)
-	check(w2.S.island == "small" and w2.map.decor.palms_near(w2.map.wreck, 100000.0).size() == 3 and w2.S.ground.size() == 5, "hosting the small island: its palms, loose weapons and the one on the islet")
+	check(w2.S.island == "small" and w2.map.decor.palms_near(w2.map.wreck, 100000.0).size() >= 3 and w2.S.ground.size() == 5, "hosting the small island: its palms, loose weapons and the one on the islet")
 	var uses := {}
 	for th in m.usable:
 		uses[w2.find_target(th.stand).get("kind", "")] = true

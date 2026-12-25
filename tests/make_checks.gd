@@ -454,10 +454,10 @@ func _sector_sources(s) -> Dictionary:
 			for spot in s.spots_near(p, 500.0):
 				if m.inside(spot.pos):
 					out[spot.item] = true
+	if m.decor.palms_near(m.spawns[0], 100000.0).any(func(x): return m.inside(x.pos)):
+		out["coconut"] = true   # the wild palms carry them
 	for th in m.usable:
-		if th.use == "palm":
-			out["coconut"] = true
-		elif th.use == "berries":
+		if th.use == "berries":
 			out["berries"] = true
 		elif th.use == "fish":
 			out["_fish"] = true
