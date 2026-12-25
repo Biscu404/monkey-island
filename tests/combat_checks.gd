@@ -217,7 +217,7 @@ func _spear_fishing() -> void:
 	ann.pos = spot.stand
 	bob.pos = spot.stand + Vector2(0, 200)
 	_give(ann, "flint_spear")
-	w.S.stock[spot.key] = 50.0
+	w.S.stock[spot.key] = w.stock_cap(spot.key)   # a full spot: more than that is clamped down
 	var caught := 0
 	var before: float = w.S.stock[spot.key]
 	var casts := 0
