@@ -245,7 +245,7 @@ static func dummy_tick(w, d: Dictionary, dt: float) -> void:
 	w._set_aim(d, (tree.pos - d.pos).normalized())
 	d["dummy_t"] = maxf(0.0, d.get("dummy_t", 0.0) - dt)
 	if d.cs == "" and d.dummy_t <= 0.0:
-		d.stam = T.STAM_MAX
+		d.stam = w.stam_max(d)
 		d.dummy_t = 0.9
 		w._press_strike(d)
 		d.want_strike = false

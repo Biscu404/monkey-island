@@ -121,3 +121,9 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Decided: C while holding food or water saves them. They stand with 15 health and at least 15 in both bars. Eating their own does the same.
 - Decided: C while down calls for help (the "help" noise, 2,000, every 5 s at most), with no name and a raised hand.
 - Claude's call, to check in play: a collapsed survivor can't be tied up, since a rope would stand them up without food.
+
+## Sprint and dash (2026-12-25)
+- Built from Biscu's prompt: hold Shift to sprint, Space while sprinting is a sprint dash. Every number is a first guess in `scripts/tune.gd` (`SPRINT_*`, `NOTICE_SPRINT`, `NOISE_SPRINT_STEP`).
+- Stamina is shared with fighting. `stam_max(p)` is the size of the bar (the survival skill will raise it to 150 later) and `sprint_cost(p)` is the cost.
+- Sprinting is louder (hidden steps carry 500, not 250) and animals notice it from 330. A chicken is 1.15 x faster than a sprint.
+- Claude's call, to check in play: the crafting wheel and table release Shift like other menus do; the F1 debug menu does not, so admins can test sprinting.

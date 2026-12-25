@@ -47,6 +47,8 @@ func tick(dt: float) -> void:
 
 static func range_of(kind: String, maker: Dictionary) -> float:
 	var far: float = T.NOISE[kind].range
+	if kind == "step" and maker.get("run", false):
+		far = T.NOISE_SPRINT_STEP
 	if maker.get("quiet_work", false) and kind in T.NOISE_QUIET_WORK:   # hook for the Quiet work skill
 		far *= 0.5
 	return far

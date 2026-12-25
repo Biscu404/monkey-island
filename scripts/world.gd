@@ -8,6 +8,7 @@ extends Node2D
 signal leave(reason: String)
 
 const T = preload("res://scripts/tune.gd")
+const DUST := preload("res://art/fx/dust.png")   # three 6x6 frames, tools/gen_dust_art.py
 const Art = preload("res://scripts/art.gd")
 const PlaneLayout = preload("res://scripts/plane_layout.gd")
 const IslandMap = preload("res://scripts/island_map.gd")
@@ -106,6 +107,7 @@ var ips := ""
 
 var send_timer := 0.0
 var last_dir := Vector2.ZERO
+var last_shift := false
 var last_aim := Vector2.ZERO
 var my_aim := Vector2(1, 0)
 var fx_seen := {}       # snapshot marker id -> true (so each hit/miss shows once on this screen)
@@ -380,6 +382,8 @@ func _on_peer_disconnected(id: int) -> void:
 	p.asleep = true
 	p.peer = 0
 	p.input = Vector2.ZERO
+	p.shift = false
+	p.run = false
 	p.act = ""
 	p.want_strike = false
 	p.want_guard = false
@@ -421,12 +425,13 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func srv_input(dir: Vector2, aim: Vector2) -> void:
+func srv_input(dir: Vector2, aim: Vector2, shift := false) -> void:
 	if not is_host:
 		return
 	var p := _player_of(multiplayer.get_remote_sender_id())
 	if not p.is_empty():
 		p.input = dir.limit_length(1.0)
+		p.shift = shift
 		if aim.length() > 0.1:
 			_set_aim(p, aim.normalized())
 
@@ -1419,13 +1424,16 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 	if p.down or p.cs == "step" or Traps.tied(p) or snared > 0.0:
 		dir = Vector2.ZERO
 	var walking := dir.length() > 0.1
+	# the part of this tick left for walking: less than all of it on the tick a sprint dash ends
+	var mdt: float = dt if p.carry < 0.0 else p.carry
+	var pace := _pace(p, walking and snared <= 0.0, mdt)
 	if walking:
 		if p.act != "fish":
 			p.act = ""   # moving cancels whatever you were doing, except fishing: see below
 		if p.peer < 0:   # bots walk round burning fires
 			dir = Fire.round_fires(self, p.pos, dir.normalized())
-		_move(p, dir.normalized() * T.MOVE_SPEED * _move_mult(p) * Debug.walk_mult(p) * dt)
-		if absf(dir.x) > 0.1 and p.cs == "":
+		_move(p, dir.normalized() * T.MOVE_SPEED * pace * Debug.walk_mult(p) * mdt)
+		if absf(dir.x) > 0.1 and (p.cs == "" or p.cs == "recover" and p.dash):
 			p.face = signf(dir.x)
 	if p.act == "fish" and p.pos.distance_to(map.thing("fish", p.act_target.id).stand) > T.FISH_AREA:
 		p.act = ""
@@ -2974,7 +2982,8 @@ func _combat_defaults() -> Dictionary:
 	return {
 		"cs": "", "cs_t": 0.0, "cs_len": 0.0, "heavy": false,
 		"want_strike": false, "want_guard": false, "guard_t": 0.0, "guard_cd": 0.0,
-		"stam": T.STAM_MAX, "stam_wait": 0.0, "aim": Vector2(1, 0), "step_dir": Vector2.ZERO,
+		"shift": false, "run": false, "winded": false, "dash": false, "ease": 0.0, "carry": -1.0,
+		"stam": stam_max({}), "stam_wait": 0.0, "aim": Vector2(1, 0), "step_dir": Vector2.ZERO,
 		"buf": "", "buf_t": 0.0,
 		"sel": 0, "swing_item": "",
 		"down": false, "down_t": 0.0, "down_by": "", "downs": 0, "bleed": T.BLEED_OUT[0], "calm_t": 0.0,
@@ -3002,7 +3011,7 @@ func _need_factor(p: Dictionary) -> float:
 
 
 func _stam_cap(p: Dictionary) -> float:
-	return T.STAM_MAX * lerpf(T.STAM_HUNGRY_FLOOR, 1.0, _need_factor(p))
+	return stam_max(p) * lerpf(T.STAM_HUNGRY_FLOOR, 1.0, _need_factor(p))
 
 
 ## How much of the front the shield covers, in degrees.
@@ -3036,6 +3045,50 @@ func _move_mult(p: Dictionary) -> float:
 	return 1.0
 
 
+## Stamina a second a sprint costs, and the size of the full bar (hunger and thirst shrink it, _stam_cap).
+func sprint_cost(_p: Dictionary) -> float:
+	return T.SPRINT_COST
+
+
+func stam_max(p: Dictionary) -> float:
+	return float(p.get("stam_max", T.STAM_MAX))
+
+
+## The speed of a sprint dash: a step's, but always clearly over the sprint.
+func dash_speed(p: Dictionary) -> float:
+	return maxf(T.STEP_DIST / T.STEP_TIME, T.MOVE_SPEED * T.SPRINT_MULT * T.SPRINT_DASH_MULT) * Debug.walk_mult(p)
+
+
+## How fast this survivor walks this tick, as a multiple of walking speed. Decides p.run (sprinting, which
+## noise, animals and the picture read) and pays for the `dt` seconds of it.
+func _pace(p: Dictionary, walking: bool, dt: float) -> float:
+	if p.stam <= 0.0:
+		p.winded = true
+	elif p.stam >= T.SPRINT_RESTART:
+		p.winded = false
+	var out: bool = p.dash and p.cs == "recover"   # coming out of a sprint dash: nothing slows you down
+	p.run = p.dash and p.cs == "step"
+	p.ease = maxf(0.0, p.ease - dt)
+	var mult := 1.0 if out else _move_mult(p)
+	var held: bool = p.shift and walking and (p.cs == "" or out) and not p.down and not Traps.tied(p) \
+		and p.act != "fish" and not p.get("sneaking", false)
+	if not held:
+		return mult
+	if p.stam > 0.0 and not p.winded:
+		p.run = true
+		p.stam -= sprint_cost(p) * dt
+		p.stam_wait = T.STAM_REGEN_DELAY
+		if p.stam <= 0.001:
+			p.stam = 0.0
+			p.winded = true
+			if out:
+				p.ease = T.SPRINT_EASE
+		return T.SPRINT_MULT
+	if p.ease > 0.0:
+		return lerpf(1.0, T.SPRINT_MULT, p.ease / T.SPRINT_EASE)
+	return mult
+
+
 ## A step by a survivor: stopped by the island, unless "walk through walls" is on.
 func _move(p: Dictionary, delta: Vector2) -> void:
 	p.pos = (p.pos + delta).clamp(map.bounds.position, map.bounds.end) if Debug.on(p, "noclip") else map.move(p.pos, delta)
@@ -3045,6 +3098,8 @@ func _enter(p: Dictionary, state: String, secs: float) -> void:
 	p.cs = state
 	p.cs_t = 0.0
 	p.cs_len = secs
+	if state != "recover":
+		p.dash = false
 	if state != "guard":
 		_face_wanted(p)
 
@@ -3075,6 +3130,7 @@ func noise(kind: String, pos: Vector2, maker := {}, skip: Array = []) -> void:
 
 
 func _tick_combat(p: Dictionary, dt: float) -> void:
+	p.carry = -1.0
 	p.guard_t += dt
 	p.guard_cd = maxf(0.0, p.guard_cd - dt)
 	p.buf_t -= dt
@@ -3112,11 +3168,15 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 			p.cs_t += dt
 			if p.cs_t >= p.cs_len:
 				p.cs = ""
+				p.dash = false
 		"step":
-			p.cs_t += dt
-			_move(p, p.step_dir * (T.STEP_DIST / T.STEP_TIME) * dt)
-			if p.cs_t >= p.cs_len:
-				_enter(p, "recover", T.STEP_RECOVER)
+			if p.dash:
+				_tick_dash(p, dt)
+			else:
+				p.cs_t += dt
+				_move(p, p.step_dir * (T.STEP_DIST / T.STEP_TIME) * dt)
+				if p.cs_t >= p.cs_len:
+					_enter(p, "recover", T.STEP_RECOVER)
 		"guard":
 			if not p.want_guard:
 				_lower_guard(p)
@@ -3130,8 +3190,22 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 		elif p.buf == "step":
 			p.buf = ""
 			_begin_step(p)
+			if p.dash:   # out of one dash into the next: not a tick stands still
+				_tick_dash(p, dt)
 		elif p.want_guard and p.guard_cd <= 0.0:
 			_raise_guard(p)
+
+
+## A step out of a sprint. The tick it ends is split: dash first, the rest walked (p.carry).
+func _tick_dash(p: Dictionary, dt: float) -> void:
+	var left := clampf(p.cs_len - p.cs_t, 0.0, dt)
+	p.cs_t += dt
+	_move(p, p.step_dir * dash_speed(p) * left)
+	if p.cs_t >= p.cs_len - 0.0001:
+		_enter(p, "recover", T.STEP_RECOVER)
+		p.carry = dt - left
+		if p.stam <= 0.0:
+			p.ease = T.SPRINT_EASE
 
 
 func _raise_guard(p: Dictionary) -> void:
@@ -3182,7 +3256,9 @@ func _begin_step(p: Dictionary) -> void:
 	_spend(p, T.STEP_COST)
 	p.act = ""
 	p.step_dir = p.input.normalized() if p.input.length() > 0.1 else -p.aim
+	var sprinting: bool = p.run
 	_enter(p, "step", T.STEP_TIME)
+	p.dash = sprinting
 
 
 func _resolve_strike(p: Dictionary) -> void:
@@ -3341,7 +3417,7 @@ func _stand(p: Dictionary) -> void:
 	p.hp = T.STARVE_SAVE_HP
 	p.hunger = maxf(p.hunger, T.STARVE_SAVE_NEED)
 	p.thirst = maxf(p.thirst, T.STARVE_SAVE_NEED)
-	p.stam = T.STAM_MAX * T.REVIVE_STAM_FRAC
+	p.stam = stam_max(p) * T.REVIVE_STAM_FRAC
 
 
 ## C while down: a sound others can hear and follow, and a hand in the air. No name goes with it.
@@ -3402,7 +3478,7 @@ func _finish_downed(p: Dictionary, kind: String, t: Dictionary, slot: int) -> vo
 			q.down_cause = ""
 			q.hand = 0.0
 			q.hp = T.REVIVE_HP
-			q.stam = T.STAM_MAX * T.REVIVE_STAM_FRAC
+			q.stam = stam_max(q) * T.REVIVE_STAM_FRAC
 			q.cs = ""
 			q.calm_t = 0.0
 			_tell(q, "%s revived you." % p.name)
@@ -3453,7 +3529,9 @@ func _physics_process(dt: float) -> void:
 	if dedicated:
 		return
 	var dir := Vector2.ZERO
+	var shift := false
 	if not _typing() and not skill_ui.visible and not drawing.is_open():
+		shift = Input.is_physical_key_pressed(KEY_SHIFT) and not wheel_open and table_id == 0 and get_window().has_focus()
 		dir.x = float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
 		dir.y = float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
 	if walk_test and is_host:
@@ -3468,12 +3546,14 @@ func _physics_process(dt: float) -> void:
 		var me := _player_of(1)
 		if not me.is_empty():
 			me.input = dir
+			me.shift = shift
 			_set_aim(me, my_aim)
 	elif my_name != "":
 		send_timer -= dt
-		if dir != last_dir or send_timer <= 0 or (my_aim.distance_to(last_aim) > 0.08 and send_timer <= 0.1):
-			srv_input.rpc_id(1, dir, my_aim)
+		if dir != last_dir or shift != last_shift or send_timer <= 0 or (my_aim.distance_to(last_aim) > 0.08 and send_timer <= 0.1):
+			srv_input.rpc_id(1, dir, my_aim, shift)
 			last_dir = dir
+			last_shift = shift
 			last_aim = my_aim
 			send_timer = 0.15
 
@@ -4707,10 +4787,13 @@ func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 		return
 	if p.get("band", "") != "":   # across the forehead, with its feather at the back
 		var head: Vector2i = pose.get("head", Vector2i.ZERO) if not pose.is_empty() else Vector2i.ZERO
+		if pose.has("run"):
+			head += pose.upper
 		var on := at + Vector2(head.x * 2.0 * p.face, head.y * 2.0 - 30.0)
 		var tone: Color = T.BAND_COLORS[p.band]
 		draw_rect(Rect2(on + Vector2(-6, 0), Vector2(12, 3)), tone)
 		draw_rect(Rect2(on + Vector2(-8 if p.face > 0 else 6, -6), Vector2(2, 7)), tone)
+	_draw_dust(p, at)
 	var held := _fight_item(p)   # everyone sees what you have in your hand
 	if p.cs == "throw":   # drawn back over the shoulder, further as it gets ready
 		var drawn := clampf(p.cs_t / maxf(p.cs_len, 0.01), 0.0, 1.0)
@@ -4757,13 +4840,33 @@ func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 			var ready: bool = p.guard_t <= T.PARRY_WINDOW   # bright while a hit would be a parry
 			draw_arc(c, 26.0, a0 - half, a0 + half, 14, Color(1, 0.95, 0.5, 0.95) if ready else Color(0.45, 0.75, 1.0, 0.85), 5.0)
 		"step":
-			draw_line(c, c - p.step_dir * 36.0, Color(1, 1, 1, 0.5), 8.0)
+			if not p.get("dash", false):
+				draw_line(c, c - p.step_dir * 36.0, Color(1, 1, 1, 0.5), 8.0)
 		"stagger":
 			for i in 3:
 				draw_circle(at + Vector2(0, -44) + Vector2(cos(clock * 9.0 + i * 2.1) * 12.0, sin(clock * 9.0 + i * 2.1) * 4.0), 2.5, Color("ffe45e"))
 	if p.swing > 0.0:   # the hit itself
 		var half := deg_to_rad(w.arc) * 0.5
 		draw_arc(c, w.reach * 0.85, a0 - half, a0 + half, 12, Color(1, 1, 1, p.swing / 0.2 * 0.8), 5.0)
+
+
+## Sprint puffs behind the feet on sand and grass, a short trail after a dash, a panting puff when spent.
+func _draw_dust(p: Dictionary, at: Vector2) -> void:
+	var moving: bool = p.input.length() > 0.1
+	var dash: bool = p.get("dash", false) and p.cs == "step"
+	if (dash or p.get("run", false) and moving) and map.natural_ground(p.pos) and not map.in_crossing(p.pos):
+		var back: Vector2 = -(p.step_dir if dash else p.input.normalized())
+		for i in (4 if dash else 2):
+			var age := float(i) / 4.0 if dash else fposmod(clock * 3.0 + i * 0.5, 1.0)
+			var spot := at + back * (10.0 + age * (44.0 if dash else 18.0)) + Vector2(-6, -8.0 - age * 4.0)
+			draw_texture_rect_region(DUST, Rect2(spot.snapped(Vector2(2, 2)), Vector2(12, 12)),
+				Rect2(mini(int(age * 3.0), 2) * 6, 0, 6, 6))
+	if p.stam <= 0.0 and p.cs == "":
+		var breath := fposmod(clock * 1.4, 1.0)
+		if breath < 0.6:
+			var spot := at + Vector2(p.face * (10.0 + breath * 14.0) - 6.0, -30.0)
+			draw_texture_rect_region(DUST, Rect2(spot.snapped(Vector2(2, 2)), Vector2(12, 12)),
+				Rect2(int(breath * 5.0) * 6, 0, 6, 6), Color(1.3, 1.35, 1.4, 0.8))
 
 
 ## Drawn above everything: the interact arrow, names, action bars, chat bubbles.
@@ -5321,7 +5424,8 @@ func _draw_hud_now() -> void:
 			"E at a crafting table opens its menu: planks and rope",
 			"Left mouse  strike (tap = light, hold = heavy: breaks guard)",
 			"Right mouse / V  guard (slow; raise it as a hit lands = parry)",
-			"Space  step (quick dodge, costs stamina)",
+			"Shift  sprint (uses stamina)",
+			"Space  step (quick dodge, costs stamina); while sprinting: a dash",
 			"Aim with the mouse. Hits from behind hurt more.",
 			"Downed survivor: E rob, C revive, X finish off",
 		"X beside a campfire or wall: break it",
@@ -5380,7 +5484,7 @@ func _draw_panels() -> void:
 	if zoom_now < ZOOM_SIMPLE or hide_boxes:
 		return
 
-	Hud.needs(panels, {"food": me.hunger, "water": me.thirst, "heart": me.hp}, me.stam, _stam_cap(me), T.STAM_MAX,
+	Hud.needs(panels, {"food": me.hunger, "water": me.thirst, "heart": me.hp}, me.stam, _stam_cap(me), stam_max(me),
 			_low_rows(me, T.WARN_LOW), _numbered())
 	var hours: float = fmod(S.time, T.DAY) / 3600.0
 	var extra: Array = []

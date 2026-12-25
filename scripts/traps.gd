@@ -32,7 +32,7 @@ static func tie(w, p: Dictionary, q: Dictionary, slot: int) -> void:
 	q["hand"] = 0.0
 	q["tied"] = T.TIE_SECS
 	q.hp = T.REVIVE_HP
-	q.stam = T.STAM_MAX * T.REVIVE_STAM_FRAC
+	q.stam = w.stam_max(q) * T.REVIVE_STAM_FRAC
 	_still(q)
 	w._tell(q, "%s tied you up. The knots give in %d s, or someone can cut you loose. You can still talk." % [p.name, int(T.TIE_SECS)])
 	w._tell(p, "You tied %s up." % q.name)

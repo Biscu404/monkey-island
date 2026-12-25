@@ -90,6 +90,8 @@ static func _nearest_awake(w, at: Vector2) -> float:
 static func notice_range(p: Dictionary) -> float:
 	if p.get("cs", "") == "guard":
 		return T.NOTICE_CREEP
+	if p.get("run", false):
+		return T.NOTICE_SPRINT
 	return T.NOTICE_WALK if p.input.length() > 0.1 else T.NOTICE_STILL
 
 
@@ -207,7 +209,7 @@ static func _crab(w, home: Dictionary, a: Dictionary, people: Array, food: Array
 		var d: float = a.pos.distance_to(p.pos)
 		if p.act == "catch" and p.act_target.get("id", -1) == a.id:
 			caught = true   # somebody's hand is over it: it holds still
-		if notice_range(p) == T.NOTICE_WALK and d < T.NOTICE_WALK:
+		if notice_range(p) >= T.NOTICE_WALK and d < notice_range(p):
 			scared = true
 		elif d < T.NOTICE_CREEP and not behind(a, p.pos):
 			wary = true   # creeping or standing in front of it: it stops and raises its claws, and can pinch
@@ -315,7 +317,7 @@ static func _parrots(w, home: Dictionary, people: Array, dt: float) -> void:
 	home["talking"] = maxf(0.0, float(home.get("talking", 0.0)) - dt)
 	if home.rest <= 0.0:
 		for p in people:
-			if notice_range(p) == T.NOTICE_WALK and home.pos.distance_to(p.pos) < T.PARROT_FLUSH:
+			if notice_range(p) >= T.NOTICE_WALK and home.pos.distance_to(p.pos) < (T.NOTICE_SPRINT if p.get("run", false) else T.PARROT_FLUSH):
 				flush(w, home)
 				break
 	var n := 0

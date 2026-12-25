@@ -24,6 +24,15 @@ const TORSO := [
 ]
 const LEGS_LOW := ["...OPPpPPO..", "..OPPOOOPpO.", "..OFFO.OFFO."]   # crouched or kneeling
 
+# sprint strides (legs 4-7): longer than the walk's, one foot far back. 8 = the dash's flat leap.
+const RUN_LEGS := [
+	["...OPPpPPO..", "..OPPOOPPpO.", ".OPPO..OPpPO", ".OFFO...OFFO", ".OO.......OO"],
+	["...OPPpPPO..", "...OPPPpPO..", "..OFFOPpO...", "...OOOPpO...", "......OFFO.."],
+	["...OPPpPPO..", "..OPPOOPPpO.", ".OpPO..OPPPO", ".OFFO...OFFO", ".OO.......OO"],
+	["...OPPpPPO..", "...OPpPPPO..", "...OPpOFFO..", "...OPpOOO...", "..OFFO......"],
+	["..OPPPPpPO..", "OPPPOOOPPpO.", "OFFO....OPpO", "OOO......OFO", "..........O."],
+]
+
 # arms: "back" is the one behind (left, facing right), "front" the one on the side you face
 const BACK := [Vector2i(2, 8), Vector2i(2, 9), Vector2i(2, 10)]
 const FRONT := [Vector2i(10, 8), Vector2i(10, 9), Vector2i(10, 10)]
@@ -63,7 +72,18 @@ static func of(p: Dictionary, moving: bool, frame: int, t: float, holding: bool,
 			o.upper = Vector2i(-2, 3)
 			o.head = Vector2i(-1, 1)
 		return o
-	if moving:
+	var dashing: bool = p.get("dash", false)
+	var run: bool = p.get("run", false) and moving
+	if run:   # leaning well forward, long strides, arms pumping
+		o["run"] = true
+		o.legs = 4 + frame
+		o.upper = Vector2i(2, 1 - (frame % 2))
+		o.head = Vector2i(1, 0)
+		var swing: Array = [[[2, 8, 1, 8, 0, 8, 0, 7], [10, 8, 11, 9, 12, 9, 13, 8]], [[2, 8, 2, 9, 3, 10], [10, 8, 10, 9, 11, 10]],
+			[[2, 8, 3, 9, 4, 9, 5, 8], [10, 8, 9, 9, 8, 9, 8, 8]], [[2, 8, 2, 9, 1, 10], [10, 8, 11, 9, 11, 10]]][frame]
+		o.back = _v(swing[0])
+		o.front = _v(swing[1])
+	elif moving:
 		o.legs = frame
 		if frame % 2 == 1:
 			o.upper = Vector2i(0, -1)
@@ -102,6 +122,25 @@ static func of(p: Dictionary, moving: bool, frame: int, t: float, holding: bool,
 			o.back = _v([2, 8, 3, 9, 4, 9, 4, 8])
 			o.front = _v([10, 8, 10, 9, 9, 9, 8, 8, 8, 7])
 			return o
+		"step" when dashing:   # push off low, one long flat leap with the arms swept back, down into the next stride
+			var k := float(p.cs_t) / maxf(float(p.cs_len), 0.01)
+			var side := 1 if Vector2(p.get("step_dir", Vector2.RIGHT)).x * float(p.face) >= 0.0 else -1
+			o["run"] = true
+			o.back = _v([2, 8, 1, 8, 0, 8, -1, 7])
+			o.front = CARRY if holding else _v([10, 8, 9, 9, 8, 9, 7, 9])
+			if k < 0.25:
+				o.upper = Vector2i(side, 3)
+				o.head = Vector2i(1, 0)
+				o.legs = 5
+			elif k < 0.8:
+				o.upper = Vector2i(3 * side, 2)
+				o.head = Vector2i(1, 1)
+				o.legs = 8
+			else:
+				o.upper = Vector2i(2 * side, 1)
+				o.head = Vector2i(1, 0)
+				o.legs = 4
+			return o
 		"step":
 			var side := 1 if Vector2(p.get("step_dir", Vector2.RIGHT)).x * float(p.face) >= 0.0 else -1
 			o.upper = Vector2i(2 * side, 1)
@@ -117,6 +156,8 @@ static func of(p: Dictionary, moving: bool, frame: int, t: float, holding: bool,
 			o.front = _v([10, 8, 11, 8, 12, 7])
 			o.legs = 1
 			return o
+		"recover" when dashing:
+			return o   # straight into the sprint (or the walk): no standing-up frame
 		"recover":
 			var k := float(p.cs_t) / maxf(float(p.cs_len), 0.01)
 			if p.get("swing", 0.0) > 0.0 or k < 0.35:
@@ -185,7 +226,7 @@ static func _through(o: Dictionary) -> void:
 static func cells(o: Dictionary, legs: Array) -> Dictionary:
 	var out := {}
 	var up: Vector2i = o.upper
-	var rows: Array = LEGS_LOW if o.low else legs[o.legs]
+	var rows: Array = LEGS_LOW if o.low else (RUN_LEGS[o.legs - 4] if o.legs >= 4 else legs[o.legs])
 	_stamp(out, rows, Vector2i(0, 14 if o.low else 12 + mini(up.y, 0)))   # a step's bob lifts the legs too
 	_stamp(out, TORSO, Vector2i(0, 7) + up)
 	_stamp(out, HEAD, up + o.head)

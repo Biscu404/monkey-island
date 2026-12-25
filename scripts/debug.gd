@@ -325,7 +325,7 @@ static func dummy_tick(w, d: Dictionary, dt: float) -> void:
 		if d.cs == "" and d.guard_cd <= 0.0:
 			w._raise_guard(d)
 	elif d.cs == "" and d.dummy_t <= 0.0 and best <= w._weapon(d).reach:
-		d.stam = T.STAM_MAX
+		d.stam = w.stam_max(d)
 		d.dummy_t = T.DUMMY_STRIKE_EVERY
 		w._press_strike(d)
 		if mode == "quick":

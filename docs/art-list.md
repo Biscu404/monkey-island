@@ -280,3 +280,6 @@ One PNG per piece in `art/plants`, `art/wood`, `art/rocks`, `art/debris`, `art/s
 `tools/gen_band_art.py` wrote these and overwrites them: `art/items/head_band.png` and `art/builds/band_{white,red,blue}*.png`. The band on a survivor's head is drawn in code (`world.gd`, `_draw_combat`).
 ## Weapons (stand-ins)
 `art/items/flint_knife.png` and `art/items/flint_spear.png`, 16x16: a chipped flint blade with fibre wound round the end, and a crooked branch with a lashed flint point. Meant to look rough and makeshift. `python tools/weapon_art.py` draws them and their blueprint pieces (`art/builds/flint_knife_*`, `flint_spear_*`) and overwrites them. In hand, on the ground, in flight and in a slot it is the same picture.
+
+## Sprint dust (stand-in)
+`tools/gen_dust_art.py` wrote `art/fx/dust.png` and overwrites it: three 6x6 puffs, used behind a sprinter on sand and grass, after a sprint dash and for the panting puff. The sprint and dash poses are cells in `scripts/pose.gd` (`RUN_LEGS`).
