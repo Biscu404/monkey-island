@@ -39,6 +39,8 @@ const KINDS := {
 	"wreck": {"look": "wreck", "use": "wreck", "reach": 40.0, "clear": 280.0, "build_gap": T.STASH_GAP + 50.0},
 	"loose_branch": {"look": "item", "item": "branch"},
 	"loose_stone": {"look": "item", "item": "stone"},
+	"loose_knife": {"look": "item", "item": "flint_knife"},
+	"loose_spear": {"look": "item", "item": "flint_spear"},
 	"bag": {"look": "bag", "sector_only": true, "use": "bag", "clear": 90.0, "build_gap": T.STASH_GAP},   # one thing inside, once
 	# places to find (sector 1)
 	"whale_bones": {"look": "landmark", "sector_only": true, "clear": 260.0, "build_gap": 160.0},

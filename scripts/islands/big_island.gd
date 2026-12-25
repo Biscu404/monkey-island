@@ -49,5 +49,11 @@ static func data() -> Dictionary:
 		elif e[0] == "Fishing":
 			o["group"] = e[1].get_slice(" spot", 0)   # one stock of fish per place, shared by its spots
 		objects.append(o)
+	# food beside every start. Kept at the end: things before them keep their numbers in old saves.
+	for i in range(0, M.SPAWNS.size(), 2):
+		var at := Vector2(M.SPAWNS[i], M.SPAWNS[i + 1]) * s
+		var inland := (M.BOUNDS.get_center() * s - at).normalized()
+		for e in T.NEAR_START:
+			objects.append({"kind": e[0], "pos": at + inland.rotated(e[1]) * e[2], "name": "%s S%d" % [e[3], i / 2 + 1], "cap": e[4]})
 	d["objects"] = objects
 	return d

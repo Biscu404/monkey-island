@@ -439,6 +439,12 @@ func _my_blueprint() -> Dictionary:
 	return {}
 
 
+## Is my coconut already in its blueprint on the ground?
+func coconut_down() -> bool:
+	var bp := _my_blueprint()
+	return not bp.is_empty() and bp.need.get("coconut", 0) == 0
+
+
 func _do_crack(p: Dictionary) -> void:
 	var bp := _my_blueprint()
 	var coconut := slot_with(p, "coconut")

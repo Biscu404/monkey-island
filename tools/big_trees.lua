@@ -351,30 +351,52 @@ local function draw_trunk(im, k, fx, fy, len, fade)
 	end
 end
 
--- a soft contact shadow and a few blades of grass, so no trunk ends in a flat line
-local function grounding(im, k, fx, fy)
-	local rx = k.half >= 14 and 40 or (k.half >= 6 and 17 or 10)
-	local ry = math.max(4, rx * 0.26)
-	local under = new(im.width, im.height)
-	for y = 0, im.height - 1 do
-		for x = 0, im.width - 1 do
-			local d = ((x + 0.5 - fx - 2) / rx) ^ 2 + ((y + 0.5 - fy) / ry) ^ 2
-			if d < 1 then put(under, x, y, pc.rgba(8, 16, 10, d < 0.55 and 92 or 56)) end
+
+-- Sets a standing trunk into the ground: the flat foot is broken into uneven root tips, a soft shadow lies round
+-- it, and soil and grass lap over it, so it grows out of the island instead of standing on it.
+local GRASS_BLADES = ramp{"35532f", "56803a", "6c8c3a", "82a54a"}
+local function bed(im, k, fx, fy)
+	local low, left, right = {}, im.width, 0
+	for x = 0, im.width - 1 do
+		for y = fy + 3, fy - 12, -1 do
+			if pc.rgbaA(get(im, x, y)) == 255 then
+				low[x] = y
+				left, right = math.min(left, x), math.max(right, x)
+				break
+			end
 		end
 	end
-	for y = 0, im.height - 1 do
-		for x = 0, im.width - 1 do
-			if pc.rgbaA(get(im, x, y)) == 0 then put(im, x, y, get(under, x, y)) end
+	if right < left then return end
+	for x = left, right do
+		if low[x] then
+			-- the edge: some columns give up a pixel or two, others run one further down
+			local r = hash(x, 3, k.seed)
+			if r < 0.3 then
+				put(im, x, low[x], 0); low[x] = low[x] - 1
+				if r < 0.1 then put(im, x, low[x], 0); low[x] = low[x] - 1 end
+			elseif r > 0.78 then
+				put(im, x, low[x] + 1, k.bark[2]); low[x] = low[x] + 1
+			end
 		end
 	end
-	local r = rng(k.seed + 5)
-	local reach = k.half >= 14 and 30 or (k.half >= 6 and 14 or 7)
-	for i = 1, (k.half >= 14 and 14 or (k.half >= 6 and 8 or 5)) do
-		local x = math.floor(fx + (r() * 2 - 1) * reach)
-		local y = math.floor(fy + r() * 3 - 1)
-		local c = r() > 0.5 and hex("6c7e4a") or hex("526a3e")
-		put(im, x, y, c) put(im, x, y - 1, c) put(im, x + 1, y, c)
-		if r() > 0.5 then put(im, x + 1, y - 2, c) put(im, x + 1, y - 1, c) end
+	-- shadow where the wood meets the earth
+	local mid, half = (left + right) / 2, (right - left) / 2 + 3
+	for y = fy - 3, fy + 3 do
+		for x = left - 3, right + 3 do
+			local d = ((x - mid) / half) ^ 2 + ((y - fy) / 3.6) ^ 2
+			if d <= 1 and pc.rgbaA(get(im, x, y)) == 0 then put(im, x, y, pc.rgba(16, 24, 14, d < 0.6 and 105 or 60)) end
+		end
+	end
+	-- grass grown up against it
+	for x = left - 2, right + 2, 2 do
+		local base = low[x] or low[x + 1] or low[x - 1]
+		if base and hash(x, 7, k.seed) < 0.6 then
+			local tall = 1 + math.floor(hash(x, 8, k.seed) * 4)
+			local shade = 1 + math.floor(hash(x, 9, k.seed) * 3)
+			for i = 0, tall - 1 do put(im, x, base + 1 - i, GRASS_BLADES[math.min(4, shade + (i == tall - 1 and 1 or 0))]) end
+			put(im, x + 1, base + 1, GRASS_BLADES[shade])
+			if tall > 2 then put(im, x + 1, base, GRASS_BLADES[shade]) end
+		end
 	end
 end
 
@@ -403,7 +425,7 @@ end
 local function trunk_frame(k, g)
 	local im = new(g.trunk_w, g.trunk_h)
 	draw_trunk(im, k, g.foot_x, g.foot_y, k.up + 4, true)
-	grounding(im, k, g.foot_x, g.foot_y)
+	bed(im, k, g.foot_x, g.foot_y)
 	return im
 end
 
@@ -453,7 +475,7 @@ local function stump_frame(k, g, size)
 			end
 		end
 	end
-	grounding(im, k, g.foot_x, g.foot_y)
+	bed(im, k, g.foot_x, g.foot_y)
 	return im
 end
 

@@ -369,6 +369,7 @@ static func _reset(w) -> void:
 	w.S.ap_on = old.ap_on
 	w.S.ap_hours = old.ap_hours
 	w.S.prices = old.get("prices", "A")
+	w.S.granted = old.get("granted", [])
 	w.peer_names.clear()
 	w.points.clear()
 	w.points_sent.clear()

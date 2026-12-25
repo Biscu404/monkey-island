@@ -2,7 +2,7 @@ extends RefCounted
 ## Trees, palms, bushes, rocks and grass on an island. Nothing is stored: each CELL square is worked out from the
 ## island's area rules (islands/rules.gd) and one fixed seed when it is first needed, plus the pieces the island
 ## places by hand, so the server and every player get the same island, and a new T.MAP_SCALE still works.
-## Trunks, fallen logs and palm trunks block walking (`blocked`); everything else is only looks. Trunks keep their
+## Trunks, fallen logs, palm trunks, boulders and rock groups block walking (`blocked`); everything else is only looks. Trunks keep their
 ## distance from each other (T.TREE_APART), across square edges too, so you can always walk round them.
 ##
 ## Trees come in four sizes (T.TREE_SIZES). Big ones are in `solids` with their crowns in the leaf roof; medium and
@@ -45,6 +45,7 @@ var scenery                         # scenery.gd: ground patches, carpet, groups
 var grass                           # tall_grass.gd: patches to hide in
 var _tasks := {}                    # Vector2i -> task id: squares being worked out in the background
 var _done := {}                     # their results, until the game takes them
+var waited := 0                     # squares the game had to stand still for: each one is a visible hitch
 var _lock := Mutex.new()
 var _flint_lock := Mutex.new()
 var _trail_segs := {}               # Vector2i -> [[a, b]]
@@ -288,20 +289,32 @@ func _spread(rect: Rect2, rule: Dictionary, memo: Dictionary) -> Array:
 func cell(k: Vector2i) -> Dictionary:
 	if cells.has(k):
 		return cells[k]
-	if _tasks.has(k):
-		_take(k)
-	else:
+	if not _tasks.has(k):
+		waited += 1
 		cells[k] = _build(k)
+	else:
+		waited += int(not WorkerThreadPool.is_task_completed(_tasks[k]))
+		_take(k)
 	return cells[k]
 
 
 ## Work out the squares just beyond the screen on other threads, so walking never waits for them.
 func prefetch(view: Rect2) -> void:
+	collect()
+	ask(view.grow(CELL))
+
+
+## Take in the squares the other threads have finished.
+func collect() -> void:
 	for k in _tasks.keys():
 		if WorkerThreadPool.is_task_completed(_tasks[k]):
 			_take(k)
-	var c0 := _cell_of(view.position - Vector2(CELL, CELL))
-	var c1 := _cell_of(view.end + Vector2(CELL, CELL))
+
+
+## Have the squares `area` touches worked out on other threads, if they aren't yet.
+func ask(area: Rect2) -> void:
+	var c0 := _cell_of(area.position)
+	var c1 := _cell_of(area.end)
 	for y in range(c0.y, c1.y + 1):
 		for x in range(c0.x, c1.x + 1):
 			var k := Vector2i(x, y)
@@ -361,7 +374,50 @@ func _build(k: Vector2i) -> Dictionary:
 	_spawn_flint_in(d, rect)
 	d.bits.sort_custom(func(a, b): return a[0].y < b[0].y)
 	scenery.fill(d, rect)
+	d["rocks"] = _solid_rocks(d)
 	return d
+
+
+## What of the boulders and rock groups in a square blocks walking: [middle, half width, half height], the lower
+## part of each picture. One beside a trunk, a spawn or a place you use stays walk-through, so nothing is shut in.
+func _solid_rocks(d: Dictionary) -> Array:
+	var all: Array = []   # [foot, picture size in art pixels]
+	for b in d.bits:
+		if b[2] == "rock":
+			all.append([b[0], b[1].size])
+	for e in d.get("big_rocks", []):
+		all.append([e[1], Scenery.regions[e[0]].size])
+	var out: Array = []
+	for e in all:
+		var foot: Vector2 = e[0]
+		var rx: float = e[1].x * U * T.ROCK_BLOCK_WIDTH
+		var ry: float = e[1].y * U * T.ROCK_BLOCK_HEIGHT
+		var room := rx + T.ROCK_ROOM
+		if _keep_clear.any(func(k): return foot.distance_squared_to(k[0]) < pow(rx + T.ROCK_ROOM * 2.0, 2)):
+			continue
+		if d.solids.any(func(t): return foot.distance_squared_to(t[0]) < room * room):
+			continue
+		if trail_distance(foot - Vector2(0, ry)) < rx + 70.0 or near_crossing(foot - Vector2(0, ry), rx):
+			continue   # a path, bridge or ford stays open
+		out.append([foot - Vector2(0, ry), rx, ry])
+	return out
+
+
+func _in_rock(p: Vector2, rock: Array) -> bool:
+	var off: Vector2 = p - rock[0]
+	return off.x * off.x / (rock[1] * rock[1]) + off.y * off.y / (rock[2] * rock[2]) < 1.0
+
+
+## Is `p` inside a boulder? (A survivor saved there before boulders blocked is moved out.)
+func in_rock(p: Vector2) -> bool:
+	var reach := Vector2(T.ROCK_REACH, T.ROCK_REACH)
+	var c0 := _cell_of(p - reach)
+	var c1 := _cell_of(p + reach)
+	for y in range(c0.y, c1.y + 1):
+		for x in range(c0.x, c1.x + 1):
+			if cell(Vector2i(x, y)).get("rocks", []).any(func(r): return _in_rock(p, r)):
+				return true
+	return false
 
 
 func _is_bare(p: Vector2) -> bool:
@@ -825,6 +881,9 @@ func blocked(p: Vector2, from := Vector2.INF) -> bool:
 					var r: float = c[1]
 					if p.distance_squared_to(c[0]) < r * r and not from.distance_squared_to(c[0]) < r * r:
 						return true
+			for rock in d.get("rocks", []):
+				if absf(p.x - rock[0].x) < rock[1] and _in_rock(p, rock) and not _in_rock(from, rock):
+					return true
 	return false
 
 
