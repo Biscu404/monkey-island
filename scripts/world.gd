@@ -5213,6 +5213,8 @@ func _draw_animal(e: Dictionary, ci: CanvasItem = null) -> void:
 		var idle := Animals.idle_of(e.kind, e.id, t)
 		tag = idle[0]
 		t = idle[1]
+	if e.kind == "crab" and (tag == "idle" or tag == "hide") and hash(e.id) % 2 == 1:
+		tag += "_d"   # its look at you, for life: half the crabs have the tall eyes
 	Animals.draw_frame(ci, e.kind, tag, t, at + up, e.face)
 
 

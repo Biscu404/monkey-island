@@ -10,6 +10,8 @@
     "held": {"row": 5, "loop": true, "ms": [250, 250]},
     "wave": {"row": 6, "loop": false, "ms": [150, 160, 160, 160, 160, 300]},
     "dance": {"row": 7, "loop": true, "ms": [160, 160, 160, 160]},
-    "bubbles": {"row": 8, "loop": true, "ms": [250, 250, 250, 350]}
+    "bubbles": {"row": 8, "loop": true, "ms": [250, 250, 250, 350]},
+    "idle_d": {"row": 9, "loop": true, "ms": [900, 500, 900, 200]},
+    "hide_d": {"row": 10, "loop": false, "ms": [120, 120, 600]}
   }
 }
