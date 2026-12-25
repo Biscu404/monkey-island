@@ -152,7 +152,7 @@ func _lights() -> void:
 	for i in 30:
 		w.S.builds.append({"id": 8000 + i, "kind": "campfire", "pos": ann.pos + Vector2(10 * (30 - i), 0), "owner": "Ann", "done": true, "out": false, "fuel": 100.0})
 	var found := Night.lights(w, view, ann.pos)
-	check(found.size() == T.NIGHT_MAX_LIGHTS and found[0].x == ann.pos.x + 10.0 and found[0].z == 210.0, "night: at most 24 lights, nearest first, campfires 210")
+	check(found.size() == T.NIGHT_MAX_LIGHTS and found[0].x == ann.pos.x + 10.0 and found[0].z == T.FIRE_LOW_LIGHT, "night: at most 24 lights, nearest first, a low fire's radius")
 	w.S.builds.clear()
 	w.S.ground.append({"id": 1, "pos": ann.pos + Vector2(50, 0), "item": {"type": "torch_lit", "left": 100.0, "born": w.S.time}})
 	ann.slots = [{"type": "torch_lit", "left": 100.0, "born": w.S.time}, null]
@@ -162,6 +162,13 @@ func _lights() -> void:
 	ann.slots = [null, null]
 	w.S.builds.append({"id": 8100, "kind": "campfire", "pos": ann.pos + Vector2(40, 0), "owner": "Ann", "done": true, "out": true, "fuel": 100.0})
 	check(Night.lights(w, view, ann.pos).is_empty(), "night: an unlit campfire gives no light")
+	var fire: Dictionary = w.S.builds[0]
+	fire["embers"] = 10.0
+	found = Night.lights(w, view, ann.pos)
+	check(found.size() == 1 and found[0].z == T.FIRE_EMBER_LIGHT, "night: embers glow a little")
+	fire.out = false
+	fire["big"] = true
+	check(Night.lights(w, view, ann.pos)[0].z == T.FIRE_BIG_LIGHT, "night: a big fire lights further")
 	w.S.builds.clear()
 
 

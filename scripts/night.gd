@@ -137,12 +137,10 @@ static func lights(world, view: Rect2, centre: Vector2) -> PackedVector4Array:
 		if view.grow(radius).has_point(pos):
 			found.append([centre.distance_squared_to(pos), Vector4(pos.x, pos.y, radius, 1.0)])
 	var S: Dictionary = world.S
-	for b in S.builds:
-		if world.fire_lit(b) or Fire.burning(b):
-			add.call(b.pos, T.FIRE_LIGHT)
-	for st in S.stashes:
-		if Fire.burning(st):
-			add.call(st.pos, T.FIRE_LIGHT)
+	for b in S.builds + S.stashes:
+		var r := Fire.light_radius(b)   # flames, embers or a burning thing; 0 when it gives none
+		if r > 0.0:
+			add.call(b.pos, r)
 	for g in S.ground:
 		if g.item.type == "torch_lit":
 			add.call(g.pos, T.TORCH_NIGHT_LIGHT)
