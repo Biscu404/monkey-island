@@ -3,6 +3,7 @@ extends RefCounted
 ## for their hints. Numbers are in tune.gd.
 
 const T = preload("res://scripts/tune.gd")
+const Sk = preload("res://scripts/skills.gd")
 const Animals = preload("res://scripts/animals.gd")
 const Traps = preload("res://scripts/traps.gd")
 const Debug = preload("res://scripts/debug.gd")
@@ -180,13 +181,15 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 			if item == "crab":
 				p.slots[i].born = w.S.time   # but a crab was alive until now
 			w._tell(p, "Cooked!")
+			Sk.earn(w, p, "survival", T.XP_COOK)
 		"feed":
 			_spend(w, p, i)
-			feed(e, item)
+			feed(e, item, Sk.fuel_mult(w.level(p, "survival")))
 		"tinder":
 			_spend(w, p, i)
 			e["tinder"] = true
 		"ignite":
+			Sk.earn(w, p, "survival", T.XP_LIGHT)
 			e.out = false
 			e["tinder"] = false
 			e["big"] = false
@@ -224,8 +227,8 @@ static func _spend(w, p: Dictionary, i: int) -> void:
 # --- the campfire itself -------------------------------------------------------
 
 ## A branch or log goes on. On embers it burns again at once.
-static func feed(e: Dictionary, item: String) -> void:
-	e.fuel += T.FUEL[item]
+static func feed(e: Dictionary, item: String, mult := 1.0) -> void:
+	e.fuel += T.FUEL[item] * mult
 	if item == "log":
 		var logs: Array = e.get("logs", [])
 		logs.append(T.CHAR_CLOCK)   # its own clock to charcoal, which runs only while there are flames
@@ -375,7 +378,11 @@ static func _scorch(w, p: Dictionary, secs: float) -> void:
 
 
 static func light_torch(w, p: Dictionary, i: int) -> void:
+	var long := float(p.slots[i].get("long", 1.0))
 	p.slots[i] = w._new_item("torch_lit")
+	if long != 1.0:
+		p.slots[i]["long"] = long
+		p.slots[i].left *= long
 
 
 # --- time passing ---------------------------------------------------------------

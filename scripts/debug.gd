@@ -5,6 +5,7 @@ extends RefCounted
 ## Nothing here outlives a restart or a disconnect.
 
 const T = preload("res://scripts/tune.gd")
+const Sk = preload("res://scripts/skills.gd")
 
 const DUMMY := "Test survivor"
 const DUMMY_COLOR := Color("9aa0a6")
@@ -67,6 +68,13 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 				_dummy(w, p)
 			if w.S.players.get(DUMMY, {}).get("dummy", false):
 				_starve(w, w.S.players[DUMMY])
+		"skill":   # [bar, level]: set one skill bar, or the Survival level (no action points for it)
+			if arg is Array and arg.size() == 2 and arg[1] is int and str(arg[0]) == "survival":
+				p["sxp"] = Sk.survivor_xp_for(clampi(arg[1], 0, T.SURVIVOR_MAX))
+			if arg is Array and arg.size() == 2 and arg[1] is int and (Sk.SKILLS.has(str(arg[0])) and not Sk.BARS.has(str(arg[0])) or str(arg[0]) in Sk.BARS.fighting):
+				if not p.has("xp"):
+					p["xp"] = {}
+				p.xp[str(arg[0])] = Sk.xp_for_level(clampi(arg[1], 0, Sk.bar_max(str(arg[0]))))
 		"noise":
 			if arg is Array and arg.size() == 2 and arg[1] is int:
 				_noise(w, p, str(arg[0]), arg[1])
@@ -372,6 +380,9 @@ static func _reset(w) -> void:
 	w.S.granted = old.get("granted", [])
 	w.peer_names.clear()
 	w.points.clear()
+	w.paid.clear()
+	w.variety.clear()
+	w.given.clear()
 	w.points_sent.clear()
 	w.respawn_at.clear()
 	w.map.walls.clear()

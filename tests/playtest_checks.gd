@@ -423,6 +423,7 @@ func _fighting() -> void:
 			var hi := 0.0
 			for i in 250:
 				_reset()
+				ann.xp = {}   # hits give XP, and a level would move the roll up
 				if k != "":
 					ann.slots[0] = _item(k)
 				ann.heavy = heavy

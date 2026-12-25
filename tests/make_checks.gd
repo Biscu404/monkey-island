@@ -65,6 +65,7 @@ func _reset(a := "", b := "") -> void:
 	ann.made = {}
 	ann.pos = w.map.test_ground
 	w.points["Ann"] = 40
+	w.paid["Ann"] = T.SURVIVOR_MAX   # crafting XP must not add level points here
 	w.set_ap(true, 6)
 	w._close_crafting()
 

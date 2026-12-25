@@ -3,6 +3,7 @@ extends RefCounted
 ## other screens get each flight once (start, direction, speed, kind) and draw it themselves. Numbers: tune.gd.
 
 const T = preload("res://scripts/tune.gd")
+const Sk = preload("res://scripts/skills.gd")
 const Art = preload("res://scripts/art.gd")
 const Traps = preload("res://scripts/traps.gd")
 const Fire = preload("res://scripts/fire.gd")
@@ -21,10 +22,11 @@ static func press(w, p: Dictionary, target: Vector2) -> void:
 	var i: int = w._sel(p)
 	if i < 0 or p.slots[i] == null:
 		return
-	if p.stam < T.THROW_COST:
+	var cost := Sk.strike_cost(T.THROW_COST, w.level(p, "fighting"))
+	if p.stam < cost:
 		w._tell(p, "Out of breath! Wait a moment.")
 		return
-	w._spend(p, T.THROW_COST)
+	w._spend(p, cost)
 	p.act = ""
 	p.want_strike = false
 	p.heavy = false
@@ -34,7 +36,7 @@ static func press(w, p: Dictionary, target: Vector2) -> void:
 	p["throw_at"] = target
 	if target.distance_to(p.pos) > 1.0:
 		p["want_aim"] = (target - p.pos).normalized()
-	w._enter(p, "throw", T.THROW_WIND)
+	w._enter(p, "throw", Sk.windup_time(T.THROW_WIND, w.level(p, "ranged")))
 
 
 ## The wind-up is over: the item leaves the hand, if it is still there.
@@ -130,7 +132,7 @@ static func _strike(w, s: Dictionary, q: Dictionary) -> bool:
 	q["fought"] = T.FOUGHT_SECS
 	a["calm_t"] = 0.0
 	q.calm_t = 0.0
-	w._land(a, q, float(randi_range(range_[0], range_[1])), false, s.dir)
+	w._land(a, q, Sk.roll_up(float(randi_range(range_[0], range_[1])), float(range_[1]), w.level(a, "ranged")), false, s.dir)
 	return true
 
 

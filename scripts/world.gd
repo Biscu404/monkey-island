@@ -74,6 +74,9 @@ var peer_names := {}    # host only: peer id -> player name
 var respawn_at := {}    # host only: player name -> real ms when they may start a new survivor
 var keys := {}          # host only: player name -> secret key (kept out of the snapshots)
 var points := {}        # host only: player name -> action points (private: never in the snapshots)
+var paid := {}          # host only: player name -> highest Survival level already paid out in points
+var variety := {}       # host only: player name -> today's XP per skill and the bonus (skills.gd vary)
+var given := {}         # host only: today's XP from each other survivor (skills.gd allow)
 var points_sent := {}   # host only: peer id -> the balance that peer was last told
 var my_points := -1     # client: my own balance, -1 until the server says
 var ap_choice := {}     # host only: {on, hours} picked in the menu, empty = keep what the save says
@@ -105,6 +108,7 @@ var ips := ""
 var send_timer := 0.0
 var last_dir := Vector2.ZERO
 var last_shift := false
+var last_sneak := false
 var last_aim := Vector2.ZERO
 var my_aim := Vector2(1, 0)
 var fx_seen := {}       # snapshot marker id -> true (so each hit/miss shows once on this screen)
@@ -381,6 +385,7 @@ func _on_peer_disconnected(id: int) -> void:
 	p.input = Vector2.ZERO
 	p.shift = false
 	p.run = false
+	p["want_sneak"] = false
 	p.act = ""
 	p.want_strike = false
 	p.want_guard = false
@@ -422,13 +427,14 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func srv_input(dir: Vector2, aim: Vector2, shift := false) -> void:
+func srv_input(dir: Vector2, aim: Vector2, shift := false, sneak := false) -> void:
 	if not is_host:
 		return
 	var p := _player_of(multiplayer.get_remote_sender_id())
 	if not p.is_empty():
 		p.input = dir.limit_length(1.0)
 		p.shift = shift
+		p["want_sneak"] = sneak
 		if aim.length() > 0.1:
 			_set_aim(p, aim.normalized())
 
@@ -831,6 +837,7 @@ func _on_debug(peer: int, what: String, arg: Variant) -> void:
 func _new_world() -> Dictionary:
 	return {
 		"version": T.SAVE_VERSION,
+		"skills": 1,          # the eight skills: a save without this is converted once
 		"time": T.START_HOUR * 3600.0,
 		"speed": map.D.get("speed", T.DEFAULT_SPEED) if map else T.DEFAULT_SPEED,
 		"players": {},
@@ -933,6 +940,7 @@ func _load_save() -> void:
 			p.asleep = true
 			p.peer = 0
 			p.input = Vector2.ZERO
+			p["want_sneak"] = false
 			p.act = ""
 			_combat_init(p)
 			p.cs = ""
@@ -955,6 +963,12 @@ func _load_save() -> void:
 		S.erase("pics")
 		points = S.get("points", {})
 		S.erase("points")
+		paid = S.get("paid", {})
+		S.erase("paid")
+		variety = S.get("variety", {})
+		S.erase("variety")
+		given = S.get("given", {})
+		S.erase("given")
 		var blank := _new_world()   # saves from before action points
 		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "granted", "shots"]:
 			if not S.has(k):
@@ -993,6 +1007,7 @@ func _load_save() -> void:
 				b["placed"] = S.time
 		for nm in S.players:
 			_points_init(nm)
+		Sk.upgrade(self)
 		if S.ap_real > 0.0:   # the time the island was closed (a clock set backwards counts as nothing)
 			_advance_points(maxf(0.0, Time.get_unix_time_from_system() - S.ap_real))
 		print("[mi] loaded island, day ", int(S.time / T.DAY) + 1)
@@ -1020,6 +1035,9 @@ func _save() -> void:
 	var out := S.duplicate()
 	out["keys"] = keys
 	out["points"] = points
+	out["paid"] = paid
+	out["variety"] = variety
+	out["given"] = given
 	out["pics"] = drawing.to_save()
 	if bots != null:
 		bots.leave_out_of(out)
@@ -1071,7 +1089,7 @@ func _join_player(peer: int, want: String, key := "") -> String:
 			np.known = book.known
 			np.made = book.made
 		if S.legacy.has(nm):   # a respawn: random beach, a quarter of the old skills
-			np.xp = S.legacy[nm]
+			Sk.inherit(np, S.legacy[nm])
 			S.legacy.erase(nm)
 			_tell_all("%s washed up on a beach." % nm)
 		else:
@@ -1261,6 +1279,12 @@ func _move_points(nm: String, key: String) -> void:
 			if points.has(other):
 				points[nm] = int(points.get(nm, 0)) + int(points[other])
 				points.erase(other)
+			if paid.has(other):
+				paid[nm] = maxi(int(paid.get(nm, 0)), int(paid[other]))
+				paid.erase(other)
+			if variety.has(other):
+				variety[nm] = variety.get(nm, variety[other])
+				variety.erase(other)
 
 
 ## Counts `secs` towards the next refill and pays everyone, awake or not, for each one passed.
@@ -1270,8 +1294,9 @@ func _advance_points(secs: float) -> void:
 	if n <= 0:
 		return
 	S.ap_clock -= n * _refill_secs()
+	Sk.refill_played(self)
 	for nm in points:
-		points[nm] += n * T.AP_REFILL
+		points[nm] += n * Sk.refill_for(self, nm)
 
 
 func ap_cost(kind: String) -> int:
@@ -1404,11 +1429,15 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 	var snared := float(p.get("snared", 0.0))
 	if snared > 0.0:
 		p["snared"] = snared - dt
+	Sk.sneak_tick(p)
+	var needs: float = Sk.need_mult(level(p, "survival"))
 	if p.asleep:   # offline: hungry and thirsty at a third of the speed, never below the floor, never fatal
-		var k := T.OFFLINE_RATE / T.DAY * gdt
+		var k: float = T.OFFLINE_RATE / T.DAY * gdt * needs
 		p.hunger = maxf(minf(p.hunger, T.OFFLINE_FLOOR), p.hunger - T.HUNGER_PER_DAY * k)
 		p.thirst = maxf(minf(p.thirst, T.OFFLINE_FLOOR), p.thirst - T.THIRST_PER_DAY * k)
 		return
+	p["played"] = true
+	Sk.variety_tick(self, p, dt)
 	p.hurt = maxf(0.0, p.hurt - dt)
 	p.swing = maxf(0.0, p.swing - dt)
 	if p.get("dummy", false):
@@ -1429,7 +1458,8 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 			p.act = ""   # moving cancels whatever you were doing, except fishing: see below
 		if p.peer < 0:   # bots walk round burning fires
 			dir = Fire.round_fires(self, p.pos, dir.normalized())
-		_move(p, dir.normalized() * T.MOVE_SPEED * pace * Debug.walk_mult(p) * mdt)
+		var skill := 1.0 if p.run else Sk.pace(p)   # a sprint starts from the plain walk, not the Survival-raised one
+		_move(p, dir.normalized() * T.MOVE_SPEED * pace * skill * Debug.walk_mult(p) * mdt)
 		if absf(dir.x) > 0.1 and (p.cs == "" or p.cs == "recover" and p.dash):
 			p.face = signf(dir.x)
 	if p.act == "fish" and p.pos.distance_to(map.thing("fish", p.act_target.id).stand) > T.FISH_AREA:
@@ -1450,9 +1480,9 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 	var fed := Debug.on(p, "nohunger")
 	var watered := Debug.on(p, "nothirst")
 	if not fed:
-		p.hunger = maxf(0.0, p.hunger - T.HUNGER_PER_DAY / T.DAY * gdt)
+		p.hunger = maxf(0.0, p.hunger - T.HUNGER_PER_DAY / T.DAY * gdt * needs)
 	if not watered:
-		p.thirst = maxf(0.0, p.thirst - T.THIRST_PER_DAY / T.DAY * gdt)
+		p.thirst = maxf(0.0, p.thirst - T.THIRST_PER_DAY / T.DAY * gdt * needs)
 	if p.down:
 		return
 	var empty := int(p.hunger <= 0.0 and not fed) + int(p.thirst <= 0.0 and not watered)
@@ -1460,7 +1490,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		if not Debug.on(p, "god"):
 			p.hp -= T.STARVE_HP_PER_DAY / T.DAY * gdt * empty
 	elif p.hunger > T.REGEN_ABOVE and p.thirst > T.REGEN_ABOVE:
-		p.hp = minf(100.0, p.hp + T.REGEN_HP_PER_DAY / T.DAY * gdt)
+		p.hp = minf(100.0, p.hp + T.REGEN_HP_PER_DAY / T.DAY * gdt * Sk.regen_mult(level(p, "survival")))
 	if p.hp <= 0:
 		_collapse(p)
 
@@ -1688,7 +1718,7 @@ func _die(p: Dictionary, cause: String) -> void:
 	S.corpses.append({"id": S.next_id, "name": p.name, "pos": p.pos, "color": p.color, "died": S.time, "bot": p.get("bot", false)})
 	S.next_id += 1
 	var peer: int = p.peer
-	var msg := "You died: %s. Your skills are gone for good. Press Play to start a new survivor." % cause
+	var msg := "You died: %s. A new survivor keeps a quarter of your XP. Press Play to start one." % cause
 	if peer != 0:
 		drawing.close(peer)
 		peer_names.erase(peer)
@@ -1697,12 +1727,7 @@ func _die(p: Dictionary, cause: String) -> void:
 		elif peer > 0:
 			cl_died.rpc_id(peer, msg)
 	# the next survivor with this name keeps a small part of the skills (the pain, not the wipe)
-	var kept := {}
-	for id in p.get("xp", {}):
-		var v := int(float(p.xp[id]) * T.KEEP_XP)
-		if v > 0:
-			kept[id] = v
-	S.legacy[p.name] = kept
+	S.legacy[p.name] = Sk.legacy(p)
 	if T.KEEP_NOTEBOOK:
 		if not S.has("notebooks"):
 			S["notebooks"] = {}
@@ -1899,9 +1924,16 @@ func hover_stash(pos: Vector2, mouse: Vector2) -> Dictionary:
 	return {}
 
 
-## Your level in a skill (0 if you never trained it).
+## Your level in a skill, or in "melee" / "ranged" (0 if you never trained it).
 func level(p: Dictionary, id: String) -> int:
-	return Sk.level_of(int(p.get("xp", {}).get(id, 0)))
+	if id == "survival":
+		return Sk.survivor_level(int(p.get("sxp", 0)))
+	return Sk.skill_level(p.get("xp", {}), id)
+
+
+## The full stamina bar of this survivor.
+func stam_max(p: Dictionary) -> float:
+	return Sk.stam_max(level(p, "survival"))
 
 
 ## The closest awake survivor you could hand something to.
@@ -1909,7 +1941,7 @@ func give_target(p: Dictionary) -> Dictionary:
 	var best := {}
 	var bd: float = T.GIVE_RANGE
 	for q in S.players.values():
-		if q.name == p.name or q.asleep:
+		if q.name == p.name or q.asleep or Sk.unseen(self, p.pos, q):
 			continue
 		var d: float = p.pos.distance_to(q.pos)
 		if d < bd:
@@ -1930,7 +1962,7 @@ func _start(p: Dictionary, kind: String, secs: float, label: String, target := {
 		return
 	p.act = kind
 	p.act_t = 0.0
-	p.act_len = secs
+	p.act_len = secs * (Sk.hands_mult(level(p, "survival")) if kind in Sk.HAND_ACTS else 1.0)
 	p.act_label = label
 	p.act_target = target
 
@@ -1990,7 +2022,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					if b.has("cell") and Bridge.break_error(self, b.cell) != "":
 						_tell(p, Bridge.break_error(self, b.cell))
 						return
-					var secs := float(Craft.def(b.kind).get("break", T.TIME_BREAK))
+					var secs := Sk.break_secs(self, p, b, float(Craft.def(b.kind).get("break", T.TIME_BREAK)))
 					if _snipped(p, b):
 						secs = T.TIME_SNIP
 					_start(p, "break", secs if b.done else T.TIME_ADD, "Breaking" if b.done else "Removing", {"id": b.id} if not b.has("cell") else {"id": -1, "cell": b.cell})
@@ -2072,7 +2104,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					if _held_type(p) == "flint_knife" and t.item in T.KNIFE_PICKS:
 						secs *= T.KNIFE_WORK
 						t["knife"] = _sel(p)
-					_start(p, "gather", secs, "Picking up %s" % T.ITEMS[t.item].label.to_lower(), t)
+					_start(p, "gather", Sk.pick_time(secs, level(p, "foraging")), "Picking up %s" % T.ITEMS[t.item].label.to_lower(), t)
 				"build": _use_build(p, _find_by_id(S.builds, t.id))
 				"crab": Animals.press_crab(self, p, t.id)
 				"alarm":
@@ -2083,12 +2115,12 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					if stock_left(map.thing("palm", t.id).key) <= 0:
 						_tell(p, "No coconuts on this palm right now.")
 					else:
-						_start(p, "palm", T.TIME_PICK, "Climbing palm", t)
+						_start(p, "palm", Sk.pick_time(T.TIME_PICK, level(p, "foraging")), "Climbing palm", t)
 				"berries":
 					if stock_left(map.thing("berries", t.id).key) <= 0:
 						_tell(p, "These bushes are picked bare. Berries grow back over time.")
 					else:
-						_start(p, "berries", T.TIME_PICK, "Picking berries", t)
+						_start(p, "berries", Sk.pick_time(T.TIME_PICK, level(p, "foraging")), "Picking berries", t)
 				"wreck":
 					if _wreck_left() <= 0:
 						_tell(p, "The wreck has been picked clean.")
@@ -2111,7 +2143,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					elif stock_left(map.thing("fish", t.id).key) <= 0:
 						_tell(p, "This water is fished out. The fish come back over time.")
 					else:
-						_start(p, "fish", Sk.fish_time(T.FISH_TIME, level(p, "fishing")), "Fishing", t)
+						_start(p, "fish", Sk.cast_time(T.FISH_TIME, level(p, "fishing")), "Fishing", t)
 				"stash":
 					var st := _find_by_id(S.stashes, t.id)
 					if st.items.is_empty():
@@ -2119,7 +2151,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					else:
 						if t.has("i"):   # the one pointed at, not just the next
 							t["item"] = st.items[t.i]
-						_start(p, "take", T.TIME_TAKE, "Rummaging", t)
+						_start(p, "take", Sk.steal_time(T.TIME_TAKE, level(p, "sneaking")), "Rummaging", t)
 		"store":
 			var t := find_target(p.pos, p.name)
 			if t.get("kind", "") != "stash":
@@ -2586,11 +2618,14 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 	p.slots[i] = null
 	_emptied(p, i)
 	b.need[item] -= 1
+	if b.owner != p.name:
+		Sk.earn(self, p, "building", T.XP_PART)
 	if left == 1:
 		if Craft.def(b.kind).has("item"):
 			Craft.finish(self, p, b)
 		else:
 			_complete(b)
+			Sk.built(self, b)
 
 
 func _someone_in(at: Vector2) -> bool:
@@ -2625,7 +2660,7 @@ func _complete(b: Dictionary) -> void:
 		return
 	_tell_all("%s's %s is finished." % [b.owner, def.label.to_lower()])
 	if b.kind == "campfire":
-		b.fuel = b.cost.branch * T.FUEL.branch
+		b.fuel = b.cost.branch * T.FUEL.branch * Sk.fuel_mult(level(S.players.get(b.owner, {}), "survival"))
 		b.out = true   # the wood is laid; lighting it is a job of its own
 	elif def.has("stash"):   # from here on it is a stash like any other
 		S.builds.erase(b)
@@ -2668,7 +2703,10 @@ func _break(p: Dictionary, b: Dictionary) -> void:
 		Bridge.take_up(self, p, b.cell)
 		return
 	if not _find_by_id(S.alarms, b.id).is_empty():
-		Traps.take_down(self, p, _find_by_id(S.alarms, b.id))
+		var alarm := _find_by_id(S.alarms, b.id)
+		if alarm.owner != p.name:
+			Sk.earn(self, p, "building", T.XP_BREAK)
+		Traps.take_down(self, p, alarm)
 		return
 	if break_target(p).get("id", -1) != b.id:
 		return
@@ -2687,6 +2725,8 @@ func _break(p: Dictionary, b: Dictionary) -> void:
 	for it in b.get("on", []) + b.get("ready", []):   # what was lying on a table
 		_drop_at(b.pos, it)
 	_index_walls()
+	if b.owner != p.name:
+		Sk.earn(self, p, "building", T.XP_BREAK)
 	if not _snipped(p, b):
 		_tell_near(p, "%s broke a %s." % [p.name, T.BUILDS[b.kind].label.to_lower()])
 
@@ -2767,6 +2807,8 @@ func _finish(p: Dictionary) -> void:
 			_knife_job(p, t)
 			p.slots[slot] = _new_item(t.item)
 			S.picked[t.key] = S.time
+			Sk.luck_drop(self, p, t.item)
+			Sk.earn(self, p, "foraging", T.XP_MATERIAL)
 		"add", "put", "takeback", "pickup":
 			_finish_build(p, kind, _find_by_id(S.builds, t.id))
 		"break":
@@ -2827,7 +2869,8 @@ func _finish(p: Dictionary) -> void:
 				_tell(p, "Someone got there first.")
 				return
 			_take_stock(key)
-			p.slots[slot] = _new_item("coconut" if kind == "palm" else "berries")
+			p.slots[slot] = Sk.picked(p, _new_item("coconut" if kind == "palm" else "berries"))
+			Sk.earn(self, p, "foraging", T.XP_FRUIT)
 			_tell(p, "Got a coconut!" if kind == "palm" else "Got a handful of berries!")
 		"wreck":
 			var kinds := []
@@ -2841,6 +2884,7 @@ func _finish(p: Dictionary) -> void:
 			S.wreck[k] -= 1
 			p.slots[slot] = _new_item(k)
 			_tell(p, "Found: %s! (%d things left in the wreck)" % [T.ITEMS[k].label, _wreck_left()])
+			Sk.earn(self, p, "foraging", T.XP_WRECK)
 		"fish":
 			if not _fishes(_tool(p)):
 				_tell(p, "Keep the rod or spear selected while you fish.")
@@ -2882,6 +2926,7 @@ func _finish(p: Dictionary) -> void:
 			S.bags[bag] = true
 			p.slots[slot] = _new_item(T.SECTOR_BAGS[bag])
 			_tell(p, "Found: %s!" % T.ITEMS[T.SECTOR_BAGS[bag]].label)
+			Sk.earn(self, p, "foraging", T.XP_WRECK)
 		"water":
 			var key := water_key(t.id)
 			if stock_left(key) <= 0:
@@ -2912,6 +2957,7 @@ func _finish(p: Dictionary) -> void:
 					break
 			Animals.unstored(self, taken)
 			p.slots[slot] = taken
+			Sk.stole(self, p, st.owner)
 		"store":
 			var st := _find_by_id(S.stashes, t.id)
 			var i: int = t.slot
@@ -2963,24 +3009,18 @@ func _land_fish(p: Dictionary, slot: int, key: String) -> void:
 		if rod.lure <= 0:
 			rod.erase("lure")
 			_tell(p, "The feather came off your rod.")
-	if randf() >= Sk.fish_chance(chance, lv):
+	if randf() >= Sk.catch_chance(chance, lv):
 		_tell(p, "Nothing bit. Press E to cast again.")
+		Sk.earn(self, p, "fishing", T.XP_EMPTY_CAST)
 		return
-	var fish_kind := "big_fish" if randf() < Sk.big_fish_chance(lv) else "fish"
-	var it := _new_item(fish_kind)
-	_take_stock(key, 2 if fish_kind == "big_fish" else 1)   # a big fish is two meals
+	var it := _new_item("fish")
+	_take_stock(key)
 	if Sk.fish_keep(lv) != 1.0:
 		it["keep"] = Sk.fish_keep(lv)
 	p.slots[slot] = it
-	if not p.has("xp"):
-		p["xp"] = {}
-	var lv_change := Sk.add_xp(p.xp, "fishing", T.FISH_XP)
-	_tell(p, "%s! +%d Fishing XP" % ["A big fish" if fish_kind == "big_fish" else "Caught a fish", T.FISH_XP])
-	if lv_change[1] > lv_change[0]:
-		var d: Array = Sk.SKILLS.fishing.levels[lv_change[1] - 1]
-		_tell(p, "Fishing level %d!  %s: %s" % [lv_change[1], d[1], d[2]])
-		_tell_near(p, "%s reached Fishing %d." % [p.name, lv_change[1]])
-	print("[mi] fish %s %s (Fishing %d)" % [p.name, fish_kind, lv_change[1]])
+	_tell(p, "Caught a fish!")
+	Sk.earn(self, p, "fishing", T.XP_CATCH)
+	print("[mi] fish %s (Fishing %d)" % [p.name, lv])
 
 
 # =====================================================================
@@ -3025,13 +3065,18 @@ func _stam_cap(p: Dictionary) -> float:
 
 
 ## How much of the front the shield covers, in degrees.
-func guard_arc(_p: Dictionary) -> float:
-	return T.GUARD_ARC
+func guard_arc(p: Dictionary) -> float:
+	return Sk.guard_arc(T.GUARD_ARC, level(p, "defence"))
 
 
 ## How fast you can turn while guarding, in degrees a second.
-func guard_turn(_p: Dictionary) -> float:
-	return T.GUARD_TURN
+func guard_turn(p: Dictionary) -> float:
+	return Sk.guard_turn(T.GUARD_TURN, level(p, "defence"))
+
+
+## Stamina a strike or the charge into a heavy takes from this survivor.
+func _swing_cost(p: Dictionary, base: float) -> float:
+	return Sk.strike_cost(base, level(p, "fighting"))
 
 
 ## Seconds this survivor has to be saved, now that they are down.
@@ -3167,8 +3212,8 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 			_turn(p, T.STRIKE_TURN, dt)
 			var w := _weapon(p)
 			if not p.heavy:
-				if p.want_strike and p.cs_t >= T.HEAVY_HOLD and p.stam >= T.HEAVY_EXTRA:
-					_spend(p, T.HEAVY_EXTRA)   # held long enough: it charges into a heavy
+				if p.want_strike and p.cs_t >= T.HEAVY_HOLD and p.stam >= _swing_cost(p, T.HEAVY_EXTRA):
+					_spend(p, _swing_cost(p, T.HEAVY_EXTRA))   # held long enough: it charges into a heavy
 					p.heavy = true
 					p.cs_len = T.HEAVY_MAX_HOLD + T.HEAVY_RELEASE_WIND
 					_fx("charge", p.pos)
@@ -3237,7 +3282,7 @@ func _raise_guard(p: Dictionary) -> void:
 
 func _lower_guard(p: Dictionary) -> void:
 	p.cs = ""
-	p.guard_cd = T.GUARD_RELOWER
+	p.guard_cd = Sk.guard_relower(T.GUARD_RELOWER, level(p, "defence"))
 	_face_wanted(p)
 
 
@@ -3251,7 +3296,7 @@ func _press_strike(p: Dictionary) -> void:
 
 
 func _begin_strike(p: Dictionary) -> void:
-	var cost: float = T.WEAPONS.get(_held_type(p), T.FIST).get("cost", T.STRIKE_COST)
+	var cost := _swing_cost(p, T.WEAPONS.get(_held_type(p), T.FIST).get("cost", T.STRIKE_COST))
 	if p.stam < cost:
 		_tell(p, "Out of breath! Wait a moment.")
 		return
@@ -3287,7 +3332,8 @@ func _resolve_strike(p: Dictionary) -> void:
 	var heavy: bool = p.heavy
 	var reach: float = w.reach
 	var range_: Array = w.heavy if heavy else w.quick
-	_enter(p, "recover", w.recover * (T.HEAVY_RECOVER_MULT if heavy else 1.0))
+	var melee := level(p, "melee")
+	_enter(p, "recover", Sk.recover_time(w.recover * (T.HEAVY_RECOVER_MULT if heavy else 1.0), melee))
 	p.guard_cd = maxf(p.guard_cd, p.cs_len + T.STRIKE_GUARD_DELAY)   # no parry the instant you have swung
 	p.swing = 0.2
 	var aim: Vector2 = p.aim
@@ -3306,7 +3352,7 @@ func _resolve_strike(p: Dictionary) -> void:
 		q["fought"] = T.FOUGHT_SECS
 		p.calm_t = 0.0
 		q.calm_t = 0.0
-		_land(p, q, float(randi_range(range_[0], range_[1])), heavy)
+		_land(p, q, Sk.roll_up(float(randi_range(range_[0], range_[1])), float(range_[1]), melee), heavy)
 	if Animals.strike(self, p, reach, w.arc):
 		any = true
 	var chopped: bool = _is_axe(p.swing_item) and Felling.strike(self, p, any)
@@ -3328,6 +3374,7 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool, flight := Vect
 	if t.cs == "step" and t.cs_t < T.STEP_IFRAMES:
 		_fx("dodge", spot)
 		return
+	Sk.break_sneak(t)
 	noise("fight", spot, a, [t.name])   # the two in it need no telling
 	var facing: float = t.aim.dot(dir)
 	if t.cs == "guard" and absf(t.aim.angle_to(dir)) <= deg_to_rad(guard_arc(t)) * 0.5:
@@ -3340,11 +3387,14 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool, flight := Vect
 			_fx("parry", spot)
 			_tell(t, "Parry!" if thrown else "Parry! %s is staggered." % a.name)
 			_tell(a, "%s parried you." % t.name)
+			Sk.earn(self, t, "defence", T.XP_PARRY, a.name)
 			return
-		if not heavy and t.stam > T.BLOCK_COST:
-			_spend(t, T.BLOCK_COST)
+		var cost: float = Sk.block_cost(T.BLOCK_COST, level(t, "defence"))
+		if not heavy and t.stam > cost:
+			_spend(t, cost)
 			t.pos = map.move(t.pos, -dir * T.BLOCK_PUSH * push)
 			_fx("block", spot)
+			Sk.earn(self, t, "defence", T.XP_BLOCK, a.name)
 			return
 		# a heavy strike, or a guard with no stamina left, breaks the guard
 		_spend(t, T.GUARD_BREAK_STAM)
@@ -3371,6 +3421,7 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool, flight := Vect
 	_fx("back" if behind else ("heavy" if heavy else "hit"), spot, int(round(amount)))
 	if bots != null:
 		bots.event("hit", a.name, t.name)
+	Sk.hit(self, a, t, "ranged" if thrown else "melee", heavy)
 	if t.hp <= 0.0:
 		_down(t, a)
 
@@ -3490,6 +3541,7 @@ func _finish_downed(p: Dictionary, kind: String, t: Dictionary, slot: int) -> vo
 					return
 				Fire.consume(self, p, i, q)
 				_stand(q)
+				Sk.earn(self, p, "survival", T.XP_REVIVE, q.name)
 				_tell(q, "%s saved you." % p.name)
 				_tell(p, "You saved %s." % q.name)
 				if bots != null:
@@ -3503,6 +3555,7 @@ func _finish_downed(p: Dictionary, kind: String, t: Dictionary, slot: int) -> vo
 			q.stam = stam_max(q) * T.REVIVE_STAM_FRAC
 			q.cs = ""
 			q.calm_t = 0.0
+			Sk.earn(self, p, "survival", T.XP_REVIVE, q.name)
 			_tell(q, "%s revived you." % p.name)
 			_tell(p, "You revived %s." % q.name)
 			if bots != null:
@@ -3545,6 +3598,11 @@ func _bubble(who: String, msg: String) -> void:
 	bubbles[who] = {"text": msg, "until": clock + 6.0}
 
 
+## Are the movement keys the game's right now (no menu or typing in the way)?
+func dir_keys_free() -> bool:
+	return not _typing() and not skill_ui.visible and not drawing.is_open()
+
+
 func _physics_process(dt: float) -> void:
 	if is_host and not S.is_empty():
 		_simulate(dt)
@@ -3552,10 +3610,11 @@ func _physics_process(dt: float) -> void:
 		return
 	var dir := Vector2.ZERO
 	var shift := false
-	if not _typing() and not skill_ui.visible and not drawing.is_open():
+	if dir_keys_free():
 		shift = Input.is_physical_key_pressed(KEY_SHIFT) and not wheel_open and table_id == 0 and get_window().has_focus()
 		dir.x = float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
 		dir.y = float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
+	var sneak := false   # the crouch series (PR 73 onwards) brings the key; Sk.sneak_tick is ready for it
 	if walk_test and is_host:
 		dir = _walk_test_dir(dt)
 	elif bot:
@@ -3569,11 +3628,13 @@ func _physics_process(dt: float) -> void:
 		if not me.is_empty():
 			me.input = dir
 			me.shift = shift
+			me["want_sneak"] = sneak
 			_set_aim(me, my_aim)
 	elif my_name != "":
 		send_timer -= dt
-		if dir != last_dir or shift != last_shift or send_timer <= 0 or (my_aim.distance_to(last_aim) > 0.08 and send_timer <= 0.1):
-			srv_input.rpc_id(1, dir, my_aim, shift)
+		if dir != last_dir or shift != last_shift or sneak != last_sneak or send_timer <= 0 or (my_aim.distance_to(last_aim) > 0.08 and send_timer <= 0.1):
+			srv_input.rpc_id(1, dir, my_aim, shift, sneak)
+			last_sneak = sneak
 			last_dir = dir
 			last_shift = shift
 			last_aim = my_aim
@@ -4430,7 +4491,12 @@ func _draw() -> void:
 					continue   # drawn faded over the grass by hidden_node
 				var pose := _pose(th[2], p, moving, tied)
 				var lying: bool = p.asleep or tied or p.down and pose.is_empty()
-				Art.survivor(self, Vector2.ZERO, p.color, p.face, lying, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied, pose)
+				var body: Color = p.color
+				if th[2] == my_name and p.get("sneaking", false):   # only your own screen: crouched and darker
+					draw_set_transform(at, 0.0, Vector2(1.0, T.SNEAK_SQUASH))
+					body = body.darkened(T.SNEAK_DARK)
+				Art.survivor(self, Vector2.ZERO, body, p.face, lying, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied, pose)
+				_local(at)
 				_draw_combat(p, Vector2.ZERO, pose)
 				if p.down and p.get("hand", 0.0) > 0.0:
 					Art.raised_hand(self, Vector2.ZERO, p.color, clock)
@@ -4782,6 +4848,8 @@ func _hidden_from_me(nm: String) -> bool:
 	if not _view_rect().grow(T.FIRE_LIGHT).has_point(pos):
 		return true
 	var mine: Vector2 = disp.get(my_name, Vector2.INF)
+	if Sk.unseen(self, mine, S.players[nm], pos):
+		return true
 	if map.decor.grass.hides(nm, pos, clock) and mine.distance_to(pos) > T.GRASS_SEE:
 		return true
 	if not map.decor.under_canopy(pos + Vector2(0, -16)):
@@ -4963,6 +5031,8 @@ func _draw_overlay() -> void:
 		ci.draw_set_transform(disp.get(nm, p.pos) + Vector2(0, -40))
 		var head := Vector2.ZERO
 		var label: String = nm + (" (asleep)" if p.asleep else "") + (" (DOWN)" if p.down else "") + (" (tied up)" if Traps.tied(p) else "")
+		if nm != my_name and p.get("sneaking", false):
+			label = ""   # no name on a sneaking survivor
 		Art.text(ci, head, label, 10, Color("ff8a80") if p.down else Color.WHITE)
 		if p.get("bot", false):
 			BotPanel.mark(ci, head, label)
@@ -5207,9 +5277,9 @@ func _going_off(it: Dictionary) -> bool:
 func _wear_bar(it: Dictionary, r: Rect2) -> void:
 	var left := 0.0
 	if it.type == "torch_lit":
-		left = clampf(float(it.get("left", T.TORCH_SECS)) / T.TORCH_SECS, 0.0, 1.0)
+		left = clampf(float(it.get("left", T.TORCH_SECS)) / (T.TORCH_SECS * float(it.get("long", 1.0))), 0.0, 1.0)
 	elif T.TOOLS.has(it.type):
-		left = clampf(float(it.get("uses", T.TOOLS[it.type].uses)) / T.TOOLS[it.type].uses, 0.0, 1.0)
+		left = clampf(float(it.get("uses", T.TOOLS[it.type].uses)) / float(it.get("max", T.TOOLS[it.type].uses)), 0.0, 1.0)
 	else:
 		return
 	var bar := Rect2(r.position + Vector2(9, r.size.y - 12), Vector2(r.size.x - 18, 5))
@@ -5435,6 +5505,9 @@ func _draw_panels() -> void:
 			_low_rows(me, T.WARN_LOW), _numbered())
 	var hours: float = fmod(S.time, T.DAY) / 3600.0
 	var extra: Array = []
+	var bonus: Dictionary = me.get("var", {})
+	if bonus.get("bonus", "") != "":
+		extra.append("%s +%d%% XP  %d min" % [Sk.SKILLS[bonus.bonus].name, roundi(T.XP_BONUS * 100), ceili(bonus.left / 60.0)])
 	if S.get("paused", false):
 		extra.append("Time paused")
 	elif admin_on():
@@ -5552,7 +5625,7 @@ func item_card(kind: String, it = null) -> Array:
 		var w: Dictionary = T.WEAPONS[kind]
 		out.append("Damage %d-%d, heavy %d-%d" % [w.quick[0], w.quick[1], w.heavy[0], w.heavy[1]])
 	if T.TOOLS.has(kind):
-		var most: int = T.TOOLS[kind].uses
+		var most: int = T.TOOLS[kind].uses if it == null else int(it.get("max", T.TOOLS[kind].uses))
 		out.append("Uses left: %d of %d" % [mini(int(it.get("uses", most)), most), most] if it != null else "Uses: %d" % most)
 	if it != null and _going_off(it):
 		out.append("Going off")

@@ -83,6 +83,8 @@ func _reset(gap := 80.0) -> void:
 		p.input = Vector2.ZERO
 		p.slots = [null, null]
 		p.asleep = false
+		p.xp = {}   # skill and Survival levels change times and stamina: start from none
+		p["sxp"] = 0
 	ann.pos = at
 	bob.pos = at + Vector2(gap, 0)
 	_face(ann, Vector2.RIGHT)

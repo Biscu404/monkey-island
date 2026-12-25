@@ -4,6 +4,7 @@ extends PanelContainer
 ## player / admin mode switch; in player mode that is all there is.
 
 const T = preload("res://scripts/tune.gd")
+const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
 const BotMenu = preload("res://scripts/bots/menu.gd")
 
@@ -16,6 +17,7 @@ var mode_buttons := {}   # admin mode on? -> Button
 var foot: HBoxContainer
 var tabs: TabContainer
 var toggles := {}        # p.dbg key -> switch
+var skill_sliders := {}   # skill bar -> [slider, label]
 var walk_slider: HSlider
 var walk_label: Label
 var slots_slider: HSlider
@@ -84,6 +86,7 @@ func _ready() -> void:
 	_world_tab(_tab("World"))
 	places_box = _tab("Places")
 	_sounds_tab(_tab("Sounds"))
+	_skills_tab(_tab("Skills"))
 	foot = HBoxContainer.new()
 	box.add_child(foot)
 	_button(foot, "Turn all cheats off", func():
@@ -212,6 +215,13 @@ func _player_tab(box: VBoxContainer) -> void:
 		_button(pts, "Set to 0 (O)", world._send_cmd.bind("ap_zero", 0)),
 	]
 	_button(box, "Give held item to the nearest (G)", world._send_cmd.bind("give", 0))
+
+
+func _skills_tab(box: VBoxContainer) -> void:
+	for id in Sk.ORDER:
+		for bar in Sk.BARS.get(id, [id]):
+			skill_sliders[bar] = _slider(box, Sk.title(bar), 0, Sk.bar_max(bar), 1, func(v): world._send_debug("skill", [bar, int(v)]))
+	skill_sliders["survival"] = _slider(box, Sk.title("survival"), 0, T.SURVIVOR_MAX, 1, func(v): world._send_debug("skill", ["survival", int(v)]))
 
 
 func _items_tab(box: VBoxContainer) -> void:
@@ -381,6 +391,10 @@ func _process(_dt: float) -> void:
 	_show(pause_button, world.S.get("paused", false))
 	for key in price_buttons:
 		price_buttons[key].set_pressed_no_signal(world.S.get("prices", "A") == key)
+	for bar in skill_sliders:
+		var lv: int = world.level(me, bar)
+		skill_sliders[bar][0].set_value_no_signal(lv)
+		skill_sliders[bar][1].text = str(lv)
 	_show(info_button, world.dbg_info)
 	_show(boxes_button, world.hide_boxes)
 	admins_box.visible = world.is_host or world.is_owner
