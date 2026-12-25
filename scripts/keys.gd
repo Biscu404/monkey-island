@@ -28,7 +28,7 @@ const RESERVED := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F1, KEY_T, KEY_J, KE
 	KEY_MINUS, KEY_EQUAL, KEY_KP_SUBTRACT, KEY_KP_ADD,
 	-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN, -MOUSE_BUTTON_WHEEL_LEFT, -MOUSE_BUTTON_WHEEL_RIGHT]
 
-static var changed := {}   # id -> binding, only where it is not the normal one
+static var custom := {}   # id -> binding, only where it is not the normal one
 static var version := 0    # goes up on every change, for anything that caches a prompt
 
 
@@ -45,7 +45,7 @@ static func normal(id: String) -> int:
 
 
 static func binding(id: String) -> int:
-	return int(changed.get(id, normal(id)))
+	return int(custom.get(id, normal(id)))
 
 
 static func code_of(event: InputEvent) -> int:
@@ -117,19 +117,19 @@ static func bind(id: String, code: int) -> String:
 
 static func _put(id: String, code: int) -> void:
 	if code == normal(id):
-		changed.erase(id)
+		custom.erase(id)
 	else:
-		changed[id] = code
+		custom[id] = code
 
 
 static func reset() -> void:
-	changed.clear()
+	custom.clear()
 	version += 1
 
 
 ## Take bindings read from the settings file, dropping anything that makes no sense.
 static func restore(saved: Dictionary) -> void:
-	changed.clear()
+	custom.clear()
 	var taken := {}
 	for id in saved:
 		var code: Variant = saved[id]
@@ -142,7 +142,7 @@ static func restore(saved: Dictionary) -> void:
 	for r in TABLE:
 		var code := binding(r[0])
 		if seen.has(code):
-			changed.clear()
+			custom.clear()
 			break
 		seen[code] = true
 	version += 1

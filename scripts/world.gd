@@ -4355,8 +4355,8 @@ func open_menu(help := false) -> void:
 func close_menu() -> void:
 	if pause == null:
 		return
+	pause.hide()
 	pause.queue_free()
-	remove_child(pause)
 	pause = null
 	ui_layer().show()
 

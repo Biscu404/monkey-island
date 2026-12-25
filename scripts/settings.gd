@@ -84,8 +84,8 @@ static func save_keys() -> void:
 	cf.load(path)
 	if cf.has_section("keys"):
 		cf.erase_section("keys")
-	for id in Keys.changed:
-		cf.set_value("keys", id, Keys.changed[id])
+	for id in Keys.custom:
+		cf.set_value("keys", id, Keys.custom[id])
 	cf.save(path)
 	bus.changed.emit("keys")
 
