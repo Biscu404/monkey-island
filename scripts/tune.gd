@@ -6,11 +6,15 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 32                # 32: the eight skills and sneaking, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 37                # 37: seven skills, the Survival level and sneaking, 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
 const SAVE_EVERY := 20.0            # real seconds
+const PART_FUEL_STEP := 600.0       # players hear about a fire's wood again when this much world time has burned off
+const PART_BURN_STEP := 5.0         # ...and about something burning up, or a torch on the ground, every this many seconds
+const LAND_AHEAD := 700.0           # land this far around everyone is worked out in the background (5 s of walking)
+const LAND_CHECK := 0.5             # seconds between looks at who needs new land
 
 # --- Bots (scripts/bots/) -------------------------------------------------------
 # Computer-controlled survivors run by the server. Off by default: the F1 menu (host of the small test island)
@@ -41,7 +45,7 @@ const BOT_GIVE_UP := 20.0           # seconds a goal that failed is left alone
 const BOT_GOAL_BONUS := 0.08        # the goal being done now gets this much more
 const BOT_NEAR_BEST := 0.05         # choose at random among goals within this share of the best
 const BOT_SPEECH_GAP := 20.0        # seconds between a bot's lines, at least
-# fading, in world hours to fall by half (the world runs x60 on a new island: 1 hour = 1 real minute)
+# fading, in world hours to fall by half (a new island runs x10: 1 hour = 6 real minutes)
 const BOT_TRUST_HALF := 48.0
 const BOT_FEAR_HALF := 6.0
 const BOT_GRUDGE_HALF := 24.0       # scaled up by how much the bot holds grudges
@@ -57,7 +61,7 @@ const BOT_REVIVE_TRUST := 40.0
 # --- World time --------------------------------------------------------
 const DAY := 86400.0                # world seconds in one day
 const START_HOUR := 8.0
-const DEFAULT_SPEED := 60.0         # new islands start in test mode
+const DEFAULT_SPEED := 10.0         # new islands start at this time speed
 const SPEEDS := [1.0, 10.0, 60.0, 600.0]
 
 # --- Debug menu (F1, the host and admins only) -------------------------------
@@ -83,13 +87,14 @@ const START_FOOD := 70.0
 const START_WATER := 70.0
 const CORPSE_DAYS := 2.0            # a body stays this many world days (its items stay until picked up or rotten)
 
-# --- Food supply: all food spots (coconuts, berries, fish) share one budget --
-const SUPPLY_SHARE := 1.1           # THE number: the island grows this much of the food its survivors burn (1.1 = 110%)
-const SUPPLY_HOLD_DAYS := 1.5       # the spots together hold at most this many days of that growth
-const SUPPLY_PLAY_SHARE := 0.04     # guess of a survivor's time spent playing, only used to size what the spots hold
-const SUPPLY_FORGET_DAYS := 3.0     # game days: survivors who haven't played this long stop counting
-const PORTIONS := {"coconut": 2, "berries": 3, "fish": 1, "water": 1, "chicken": 1, "crab": 1}   # per planned palm, bush, fish, sip and animal
-# --- Water spots: outside the food supply ------------------------------------
+# --- Food: plenty of it (Biscu, 2026-12-24: no more scarcity) --------------
+const FOOD_PLENTY := 3.0            # THE number: every coconut grove, berry patch and fishing place holds this times its planned amount
+const FOOD_REFILL_HOURS := 6.0      # game hours for an empty food spot to fill again
+const PORTIONS := {"coconut": 2, "berries": 3, "fish": 1, "water": 1}   # per planned palm, bush, fish and sip
+# Extra food beside every beach start: [kind, turned this far from "straight inland" (radians), distance, name, planned size]
+const NEAR_START := [["coconut_palm", -0.6, 600.0, "Beach palm", "3"], ["berry_bush", 0.6, 900.0, "Beach berries", "3"],
+	["berry_bush", -0.1, 1700.0, "Inland berries", "4"]]
+# --- Water spots --------------------------------------------------------------
 const WATER_REFILL_HOURS := 6.0     # game hours for an empty spot to fill again
 const SPRING_SIP := 25.0            # thirst points per sip
 # --- While offline (asleep) --------------------------------------------------
@@ -148,10 +153,16 @@ const ITEMS := {
 	"cooked_crab": {"label": "Cooked crab", "food": 15.0, "water": 0.0, "spoil_days": 1.0},
 	"feather_white": {"label": "White feather", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"red_claw": {"label": "Red claw", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"feather_red": {"label": "Red feather", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"feather_blue": {"label": "Blue feather", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"head_band": {"label": "Head band", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"snips": {"label": "Snips", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"hook_rod": {"label": "Hook rod", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"pen_quill": {"label": "Quill pen", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"pen_red": {"label": "Red pen", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	# weapons (see WEAPONS)
+	"flint_knife": {"label": "Flint knife", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"flint_spear": {"label": "Flint spear", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
 # What the card says an item is for, when you point at it.
 const ITEM_USE := {
@@ -175,9 +186,10 @@ const ITEM_USE := {
 	"fishing_rod": "Fishing.",
 	"meat": "Food. Better cooked.", "cooked_meat": "A good meal.",
 	"crab": "Food, or a guard for your stash. Cook it on a campfire.", "cooked_crab": "A small meal. Leaves a claw.",
-	"feather_white": "A quill pen, or a lure for your rod.", "red_claw": "Snips, a hook rod or red ink.",
+	"feather_white": "A quill pen, a rod lure or a head band.", "feather_red": "A red head band.", "feather_blue": "A blue head band.", "head_band": "Press its number again to wear it.", "red_claw": "Snips, a hook rod or red ink.",
 	"snips": "Cuts ties fast, takes traps down silently.", "hook_rod": "Fishing, and it lasts.",
 	"pen_quill": "Draws on your map and signs, on half the ink.", "pen_red": "Draws in red on your map and signs.",
+	"flint_knife": "A quick blade. Cuts plants and ties in half the time.", "flint_spear": "A long reach. Throws well and spears fish.",
 }
 const POINT_RANGE := 16.0           # the mouse this close to an item on the ground points at it
 const RENAMED_ITEMS := {"stick": "branch", "rock": "stone"}   # old saves are converted when they load
@@ -198,6 +210,10 @@ const BRANCH_GROUND_SIZE := 26.0    # world units across, for every branch lying
 const MAT_EXTRA_RULES := [
 	{"item": "palm_leaf", "salt": 73, "at": "palm", "chance": 0.36, "ring": [30.0, 42.0]},
 	{"item": "vine", "salt": 74, "at": "tree", "ground": ["forest"], "chance": 0.36, "ring": [30.0, 40.0]},
+	# stones and vines all over, not only by the mountains and in the big forest
+	{"item": "stone", "salt": 75, "grid": 230.0, "ground": ["grass", "forest", "sand"], "chance": 0.22},
+	{"item": "vine", "salt": 76, "at": "tree", "ground": ["grass", "sand"], "chance": 0.75, "ring": [30.0, 40.0]},
+	{"item": "vine", "salt": 77, "at": "tree", "ground": ["forest"], "chance": 0.2, "ring": [30.0, 40.0]},
 	# clay at the banks of rivers and lakes
 	{"item": "clay", "salt": 90, "grid": 100.0, "ground": ["sand", "grass", "forest"], "near": "water", "within": 90.0, "chance": 0.6},
 ]
@@ -216,6 +232,8 @@ const TOOLS := {
 	"pen_charcoal": {"uses": PEN_PIXELS},
 	"fire_bow": {"uses": 5},             # uses = fires lit
 	"shell_water": {"uses": 2},          # uses = drinks, then the shell cracks
+	"flint_knife": {"uses": 40},         # uses = jobs it halved, and throws
+	"flint_spear": {"uses": 25},         # uses = throws and fishing tries
 }
 
 # --- Drawing: your own map (M) and signs ----------------------------------------
@@ -294,6 +312,12 @@ const MAT_RULES := [
 	{"item": "dry_grass", "salt": 70, "grid": 180.0, "ground": ["grass", "sand"], "near": "volcano", "within": 500.0, "chance": 0.4},
 ]
 
+# --- Boulders and rock groups: you can't walk through them ----------------------
+const ROCK_BLOCK_WIDTH := 0.42      # half the width that blocks, as a share of the picture's width
+const ROCK_BLOCK_HEIGHT := 0.3      # half the height that blocks, measured up from the rock's foot
+const ROCK_ROOM := 40.0             # a rock this close to a trunk (from its edge) stays walk-through
+const ROCK_REACH := 40.0            # no rock blocks further from its middle than this
+
 # --- Tying up (rope on a knocked-down survivor) ---------------------------------
 const TIE_SECS := 90.0              # real seconds until the knots give by themselves
 const TIE_AGAIN := 120.0            # once free, nobody can tie you again for this long
@@ -317,12 +341,34 @@ const TIME_BREAK_SUPPORT := 40.0
 const BRIDGE_NOISE_RANGE := 1200.0
 
 # --- Animals (scripts/animals.gd). Every number here is a first guess ------------
-# Where flocks live, in the plan's units (times MAP_SCALE). Crabs live at the crab rocks listed below.
-const CHICKEN_HOMES := [["South Meadows", 10700, 12500], ["Berry Meadow edge", 9500, 11900]]
-const FLOCK_SIZE := 4
+# Where flocks live, in the plan's units (times MAP_SCALE). Crabs live at the crab rocks listed below and at
+# more beaches (CRAB_BEACHES). Animals are outside the food supply.
+const CHICKEN_HOMES := [["South Meadows", 10700, 12500], ["Berry Meadow edge", 9500, 11900], ["Big Berry Meadow", 8400, 11000],
+	["Grove edge", 8700, 13200], ["Crash Beach inland", 10300, 14100], ["East meadow", 12000, 11200], ["Lake side", 10900, 10200],
+	["Central Plain", 7600, 9700], ["West fields", 5400, 11200], ["Hook inland", 4700, 13500]]
+const FLOCK_SIZE := 6
 const CRAB_HOMES := ["Southwest hook", "South beach"]   # names of the "Crab rocks" places
-const CRABS_AT_HOME := 3
-const CRABS_LEAST := 2              # a place that is full never holds fewer than this
+const CRAB_BEACHES := [Vector2(8450, 14500), Vector2(9350, 14800), Vector2(11300, 14950), Vector2(6200, 15400),
+	Vector2(3350, 13900), Vector2(13250, 14350), Vector2(4100, 11050), Vector2(5750, 13750)]
+const CRABS_AT_HOME := 5
+const CRAB_BACK_DAYS := 0.5         # game days until a caught crab is replaced
+# parrots: colour, name, x, y
+const PARROT_HOMES := [["red", "Grove spring", 6990, 12390], ["red", "Grove east", 7700, 12800], ["red", "Big Berry Meadow", 8300, 11100],
+	["blue", "Crash Beach palms", 9182, 14588], ["blue", "East palms", 10900, 14700], ["blue", "Hook Bay palms", 5600, 14600]]
+const PARROTS_AT_HOME := 3
+const PARROT_TREE_RANGE := 350.0    # they sit in trees this close to their home
+const PARROT_SEATS := [Vector2(-22, 2), Vector2(2, -12), Vector2(24, 4)]   # where each sits in their tree
+const PARROT_PERCH_UP := 40.0       # how high in the tree they are drawn
+const PARROT_FLUSH := 260.0         # somebody walking this close sends them up
+const PARROT_UP_SECS := 4.0
+const PARROT_CIRCLE := 60.0
+const PARROT_REST_SECS := 60.0      # before they can be startled again
+const PARROT_EAR := 150.0           # how close you must be to be overheard, or to hear it back
+const PARROT_TALK_SECS := 3.0
+const PARROT_MEMORY_DAYS := 1.0
+const PARROT_FEATHER_DAYS := 0.5
+const PARROT_FEATHERS_WAITING := 2
+const SCREECH_RANGE := 1200.0
 const ANIMAL_STEP := 0.05          # seconds between an animal's moves
 const HOME_WAKE := 1500.0           # a home runs, and its animals are sent, when a waking player is this close
 const HOME_SLEEP := 1800.0          # and stops once everyone is this far
@@ -335,9 +381,11 @@ const BAIT_RANGE := 320.0
 const BAIT_EAT_SECS := 5.0
 const IDLE_EVERY := 4.0             # a calm animal may start an extra idle this often
 const IDLE_EXTRA_PERCENT := 45
-const IDLE_EXTRAS := {"chicken": ["preen", "shake", "happy_hop"], "crab": ["wave", "dance", "bubbles"]}   # rows of their sheets
+const IDLE_EXTRAS := {"chicken": ["preen", "shake", "happy_hop"], "crab": ["wave", "dance", "bubbles"], "parrot_red": ["look", "tilt", "preen", "fluff", "dance"], "parrot_blue": ["look", "tilt", "preen", "fluff", "dance"]}   # rows of their sheets
+const TIME_WEAR := 1.0              # putting on a head band
+const BAND_COLORS := {"white": Color("f0ead8"), "red": Color("c0392b"), "blue": Color("2e6fb5")}
 const CHICKEN_WALK := 35.0
-const CHICKEN_RUN := 175.0          # a survivor walks 130: chasing alone does not work
+const CHICKEN_RUN := 233.0          # a survivor walks 173: chasing alone does not work
 const CHICKEN_ROAM := 140.0
 const CHICKEN_LEASH := 320.0
 const CHICKEN_FLEE_SECS := 1.2      # keeps running this long after nobody is close
@@ -398,6 +446,8 @@ const RECIPES := [
 	{"id": "fibre", "makes": "fibre", "at": "ground", "parts": {"vine": 1, "palm_leaf": 1}},
 	{"id": "flint_axe", "makes": "flint_axe", "at": "ground", "parts": {"branch": 1, "flint": 1, "fibre": 1}, "points": 1},
 	{"id": "fishing_rod", "makes": "fishing_rod", "at": "ground", "parts": {"branch": 1, "fibre": 1}, "points": 1},
+	{"id": "flint_knife", "makes": "flint_knife", "at": "ground", "parts": {"flint": 1, "fibre": 1}, "points": 1},
+	{"id": "flint_spear", "makes": "flint_spear", "at": "ground", "parts": {"branch": 2, "flint": 1, "fibre": 1}, "points": 1},
 	{"id": "torch", "makes": "torch", "at": "ground", "parts": {"branch": 1, "resin": 1, "dry_grass": 1, "fibre": 1}, "points": 1},
 	{"id": "fire_bow", "makes": "fire_bow", "at": "ground", "parts": {"branch": 1, "fibre": 1}},
 	{"id": "half_coconut", "makes": "half_coconut", "at": "ground", "parts": {"coconut": 1, "stone": 1}, "keep": "stone", "count": 2},
@@ -411,6 +461,9 @@ const RECIPES := [
 	{"id": "rod_lure", "makes": "fishing_rod", "onto": "fishing_rod", "label": "Rod lure", "at": "ground", "parts": {"fishing_rod": 1, "feather_white": 1}},
 	{"id": "snips", "makes": "snips", "at": "ground", "parts": {"red_claw": 1, "fibre": 1}},
 	{"id": "hook_rod", "makes": "hook_rod", "at": "ground", "parts": {"fishing_rod": 1, "red_claw": 1}},
+	{"id": "band_white", "makes": "head_band", "color": "white", "at": "ground", "parts": {"feather_white": 1, "fibre": 1}},
+	{"id": "band_red", "makes": "head_band", "color": "red", "at": "ground", "parts": {"feather_red": 1, "fibre": 1}},
+	{"id": "band_blue", "makes": "head_band", "color": "blue", "at": "ground", "parts": {"feather_blue": 1, "fibre": 1}},
 	{"id": "pen_red", "makes": "pen_red", "at": "ground", "parts": {"pen": 1, "red_claw": 1}},
 	{"id": "rope", "makes": "rope", "at": "table", "parts": {"fibre": 2}},
 	{"id": "plank", "makes": "plank", "at": "table", "parts": {"log": 1}, "count": 2},
@@ -423,7 +476,8 @@ const WHEEL := [
 	{"name": "Fire", "ids": ["campfire", "fire_bow", "tinder_husk", "torch"]},
 	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "shell_alarm", "can_alarm"]},
 	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
-	{"name": "Animals", "ids": ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red"]},
+	{"name": "Animals", "ids": ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red", "band_white"]},
+	{"name": "Fight", "ids": ["flint_knife", "flint_spear"]},
 ]
 const STARTERS := ["fibre", "flint_axe", "fishing_rod"]   # a new survivor sees these; the rest appear once one part has been held
 const ITEM_BLUEPRINT_GAP := 24.0    # how close a small thing's blueprint may lie to another one
@@ -444,9 +498,8 @@ const OLD_COSTS := {"rope": {"fibre": 3}}   # blueprints saved before the two pr
 const BLUEPRINT_DAYS := 1.0         # a blueprint nothing was ever put into vanishes after this many game days
 const IDLE_BLUEPRINT := 24.0        # E treats a blueprint you have nothing for as this much farther off
 const FUEL := {"branch": 1.0, "resin": 2.0}   # how many branches' worth of fire each one is
-const BUILD_REACH := 135.0          # how far from your feet an outline can be placed
+const BUILD_REACH := 236.0          # how far from your feet an outline can be placed (was 135)
 const BUILD_COUNT_RANGE := 110.0    # this close to an outline shows what it still needs
-const PROMPT_HELD_SECS := 7.0       # what you can do with the thing in your hand stays this long
 const MESSAGE_SECS := Vector2(5.0, 9.0)   # a short and a long message stay this long
 const MESSAGES_MAX := 3             # this many on screen at once
 const UI_SCALE := 0.87              # the size of the wooden HUD, slots, signs and messages (1.0 = as first drawn)
@@ -454,8 +507,9 @@ const WARN_LOW := 25.0              # food or water under this: the row turns re
 const WARN_BAD := 10.0              # under this: the row blinks and says so once more
 const WARN_AGAIN := 35.0            # back above this, the two messages may come again
 const DRAG_MOVE := 10.0             # the mouse moving this far from a slot makes it a drag, not a click
-const FIGHT_LINE_SECS := 4.0        # "Fighting with" stays this long after the last strike, block or hit
+const FIGHT_LINE_SECS := 4.0        # item hints stay hidden this long after the last strike, block or hit
 const WALL_SIZE := 32.0             # walls snap to squares this big, so a line has no gaps
+const STASH_HALF := 10.0             # half a stash or chest: this near a wall's face it may stand
 const WALL_BLOCK := 18.0            # half the side of what a wall blocks
 const TIME_ADD := 0.8               # putting one material into an outline, or a branch on a fire
 const TIME_BREAK := 8.0             # breaking a campfire or a wall by hand
@@ -503,11 +557,18 @@ const XP_BASE := 50                 # skill level L -> L+1 costs XP_BASE + XP_ST
 const XP_STEP := 25
 const SKILL_MAX := 20
 const COMBAT_BAR_MAX := 10          # melee and ranged stop here for now
-const SURVIVOR_XP_BASE := 100       # survivor level N -> N+1
+const SURVIVOR_XP_BASE := 100       # Survival level N -> N+1
 const SURVIVOR_XP_STEP := 50
-const SURVIVOR_MAX := 20
-const SURVIVOR_AP := 5              # action points for each survivor level, the first time only
-const SURVIVOR_REFILLS := {10: 6, 20: 7}   # from this survivor level on, a refill gives this many
+const SURVIVOR_MAX := 40            # the Survival level's highest
+const SURVIVOR_AP := 5              # action points for each Survival level, the first time only
+# every refill gives one point more for each of these Survival levels reached
+const SURVIVOR_REFILL_AT := [1, 3, 7, 9, 12, 16, 20, 21, 23, 25, 27, 28, 29, 31, 32, 34, 35, 37, 39, 40]
+# XP variety, for the seven skills (per player, per real day)
+const XP_DAY_FULL := 250            # this much in one skill counts fully, and each further lot moves the bonus
+const XP_DAY_SLOW := 0.8            # after that the skill gives this share
+const XP_BONUS := 0.3               # what another skill then gets on top...
+const XP_BONUS_SECS := 1200.0       # ...for this long, while playing
+const XP_BONUS_POOL := ["foraging", "fishing", "building", "crafting"]   # never a fighting or stealing skill
 const XP_FROM_ONE := 100            # most XP per skill from one other survivor per real day
 # what each finished thing gives
 const XP_MATERIAL := 2
@@ -565,21 +626,26 @@ const SNEAK_TAKE_CUT := 0.4
 const SNEAK_SQUASH := 0.82          # how crouched you look to yourself
 const SNEAK_DARK := 0.45
 const SNEAK_CROWN := 70.0           # this close to a palm's crown counts as under it
-const SURV_NEED_CUT := 0.2
-const SURV_REGEN := 0.5
-const SURV_FUEL := 0.5
+# what Survival level 40 gives (level L gives L/40 of it)
+const SURV_NEED_CUT := 0.3
+const SURV_REGEN := 0.75
+const SURV_FUEL := 0.75
+const SURV_STAM := 0.5              # of STAM_MAX: 100 -> 150
+const SURV_WALK := 0.1              # walking only
+const SURV_HANDS := 0.1             # felling, picking up, casting, cooking, building, crafting
 
 # --- Fishing ---------------------------------------------------------------------
 const FISH_TIME := 10.0             # real seconds per cast at Fishing 0
 const FISH_CHANCE := 0.5            # chance a cast lands a fish at Fishing 0
 const FISH_AREA := 110.0            # you can walk around this far from a fishing spot while you fish
+const SPEAR_FISH_CHANCE := 0.35     # a flint spear instead of a rod: this instead of FISH_CHANCE
 
 # --- Movement ------------------------------------------------------------------
 # 130 units/s = 3.75 survivor heights a second (1 H = 104/3 units at the 1080p view), so the S1 -> S4 walk of
 # 93,600 units takes 12 minutes. It was 150. What it touches: only how long a trip takes. Fights are not
 # affected (reach, wind-ups, step distance and knock-back are fixed numbers), but stepping is now relatively
 # quicker than walking (320 vs 130 units/s, was vs 150) and a chase is slower in real time for everyone.
-const MOVE_SPEED := 130.0
+const MOVE_SPEED := 173.0
 const INTERACT_RANGE := 60.0
 const GIVE_RANGE := 60.0
 const CHAT_RANGE := 380.0
@@ -595,21 +661,24 @@ const STASH_GAP := 70.0             # min distance from other props
 # your feet, arc = degrees of the swing (centred on where you aim), wind = visible wind-up before
 # the hit lands, recover = time after the hit before you can act again.
 # quick / heavy = the smallest and biggest damage of that hit: every hit rolls a whole number in between (health is 100).
-const FIST := {"label": "Fists", "reach": 32.0, "arc": 100.0, "wind": 0.30, "recover": 0.35, "quick": [2, 5], "heavy": [6, 10]}
+const FIST := {"label": "Fists", "reach": 28.0, "arc": 100.0, "wind": 0.30, "recover": 0.35, "quick": [2, 5], "heavy": [6, 10]}
 const WEAPONS := {
-	"branch": {"label": "Branch", "reach": 66.0, "arc": 70.0, "wind": 0.40, "recover": 0.40, "quick": [4, 6], "heavy": [8, 12]},
-	"stone": {"label": "Stone", "reach": 40.0, "arc": 90.0, "wind": 0.65, "recover": 0.60, "quick": [5, 7], "heavy": [10, 14]},
-	"flint_axe": {"label": "Flint axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [8, 9], "heavy": [15, 19]},
-	"stone_axe": {"label": "Stone axe", "reach": 68.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [10, 14], "heavy": [20, 28]},
+	"branch": {"label": "Branch", "reach": 50.0, "arc": 70.0, "wind": 0.40, "recover": 0.40, "quick": [4, 6], "heavy": [8, 12]},
+	"stone": {"label": "Stone", "reach": 34.0, "arc": 90.0, "wind": 0.65, "recover": 0.60, "quick": [5, 7], "heavy": [10, 14]},
+	"flint_axe": {"label": "Flint axe", "reach": 54.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [8, 9], "heavy": [15, 19]},
+	"stone_axe": {"label": "Stone axe", "reach": 54.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [10, 14], "heavy": [20, 28]},
+	"flint_knife": {"label": "Flint knife", "reach": 34.0, "arc": 90.0, "wind": 0.22, "recover": 0.28, "quick": [4, 6], "heavy": [9, 13], "back": 2.0, "cost": 8.0},
+	"flint_spear": {"label": "Flint spear", "reach": 74.0, "arc": 35.0, "wind": 0.50, "recover": 0.50, "quick": [7, 10], "heavy": [13, 18]},
 	# one on the whole island, lying on the islet. The game never speaks of it.
-	"cutlass": {"label": "Old fire axe", "reach": 76.0, "arc": 100.0, "wind": 0.38, "recover": 0.40, "quick": [14, 18], "heavy": [27, 35]},
+	"cutlass": {"label": "Old fire axe", "reach": 60.0, "arc": 100.0, "wind": 0.38, "recover": 0.40, "quick": [14, 18], "heavy": [27, 35]},
 }
+# Optional on a weapon: "back" = its own back hit multiplier (else BACK_MULT), "cost" = its own stamina a strike.
 # Strike button: tap = light (lands after the weapon's wind-up, or when you let go if you held a bit longer).
 # Hold it HEAVY_HOLD seconds and the strike charges into a heavy (red, "HEAVY!" pop). Let go and it swings at once
 # (HEAVY_RELEASE_WIND is only the flick of the swing), or it swings by itself after HEAVY_MAX_HOLD.
-const HEAVY_HOLD := 0.75
-const HEAVY_RELEASE_WIND := 0.10
-const HEAVY_MAX_HOLD := 2.35
+const HEAVY_HOLD := 1.8
+const HEAVY_RELEASE_WIND := 0.35
+const HEAVY_MAX_HOLD := 3.4
 const HEAVY_RECOVER_MULT := 1.5
 const BACK_MULT := 1.5              # hit from behind (more than ~110 degrees off their aim)
 const BACK_DOT := -0.35
@@ -617,15 +686,17 @@ const KNOCKBACK := 36.0
 const HEAVY_KNOCK_MULT := 1.8
 const HURT_FLASH := 0.5            # seconds a hit survivor stays red
 const BLOCK_PUSH := 10.0
-const HIT_STUN := 0.30              # a hit interrupts a wind-up and staggers this long
-const HEAVY_HIT_STUN := 0.5
+const HIT_STUN := 0.60              # a hit interrupts a wind-up and staggers this long
+const HEAVY_HIT_STUN := 1.2
 # The shield. Both are the base numbers a later Defence skill can improve (world.guard_arc / world.guard_turn).
 const GUARD_ARC := 90.0             # guard covers this many degrees in front; hits from the sides/back ignore it
 const GUARD_TURN := 150.0           # degrees a second you can turn while guarding (without it you turn at once)
-const PARRY_WINDOW := 0.45          # guard raised less than this long ago when a light hit lands = parry (the shield is yellow, then blue)
+const PARRY_WINDOW := 0.45          # guard raised less than this long ago when a light hit lands = parry, heavy or light (the shield is yellow, then blue)
 const GUARD_RELOWER := 0.4          # after lowering the guard you can't raise it again for this long (no parry spam)
-const PARRY_STAGGER := 1.0          # the parried attacker can't act this long
-const GUARD_BREAK_STAGGER := 1.1    # a guard broken by a heavy hit
+const PARRY_STAGGER := 1.6          # the parried attacker can't act this long
+const GUARD_BREAK_STAGGER := 1.8    # a guard broken by a heavy hit
+const STRIKE_TURN := 120.0          # degrees a second your aim can turn while you wind up and swing
+const STRIKE_GUARD_DELAY := 0.35    # after a swing is over you can't raise the guard for this much longer
 const MOVE_GUARD := 0.4             # walking speed multipliers
 const MOVE_WIND := 0.6
 const MOVE_RECOVER := 0.7
@@ -660,14 +731,31 @@ const STARVE_DOWN := [180.0, 90.0, 45.0]   # real seconds to be saved: the first
 const STARVE_DOWN_RESET := DAY             # world seconds after the last collapse before it is 180 again
 const STARVE_SAVE_HP := 15.0
 const STARVE_SAVE_NEED := 15.0              # both bars are at least this afterwards
+# --- The flint knife's work, and throwing (scripts/shots.gd). All first guesses -----
+const KNIFE_PICKS := ["vine", "palm_leaf", "dry_grass"]   # picked in KNIFE_WORK of the time with the knife selected
+const KNIFE_WORK := 0.5             # ...and somebody is cut loose in this share of the time too
+const THROW_RANGE := 260.0
+const THROW_WIND := 0.35            # the visible wind-up
+const THROW_RECOVER := 0.5
+const THROW_COST := 10.0            # stamina
+const THROW_SPEED := 420.0          # units a second
+const THROW_HIT := 14.0             # it hits whoever stands this close to its path
+const THROW_STEP := 8.0             # how finely the path is checked for trees and people
+const THROW_ARC := 14.0             # how high it is drawn in mid-flight
+const THROW_KNOCK := 1.0 / 3.0      # share of KNOCKBACK (and of the push on a block)
+const THROW_SHORE_STEP := 12.0      # what would end in water washes up, looked for in steps this long
+const THROW_DOUSE := 40.0           # a thrown shell of water puts out a fire this close
+const THROW_DAMAGE := {"flint_spear": [12, 16], "flint_knife": [8, 11], "stone": [5, 7], "branch": [4, 6]}   # any axe: half its quick
+const THROW_WEARS := ["flint_knife", "flint_spear"]   # a throw takes one use off these
 const FX_TTL := 0.8                 # how long a hit/miss/block/parry marker stays in snapshots
 
 # --- Map ------------------------------------------------------------------------
 # The island is data (scripts/map_data.gd, made by tools/gen_island_map.py). This ONE number turns the plan's
 # units into world units: change it and the whole island grows or shrinks. 3.984802 = 93,600 world units
-# (12 minutes at MOVE_SPEED) divided by the S1 -> S4 route length on the plan (23,489).
+# (12 minutes at the first walking speed, 130; 9 at today's MOVE_SPEED) divided by the S1 -> S4 route length on
+# the plan (23,489).
 const MAP_SCALE := 3.984802
-const WALK_MINUTES := 12.0          # the target for the S1 -> S4 walk
+const WALK_MINUTES := 9.0           # the target for the S1 -> S4 walk
 # After dying you wait, then start a new survivor at one of the 8 beach spawns.
 const RESPAWN_COOLDOWN := 120.0     # real seconds
 const KEEP_XP := 0.25               # share of each skill's XP a new survivor keeps
@@ -755,6 +843,7 @@ const NOISE := {
 	"break": {"range": BREAK_NOISE_RANGE, "prio": 5, "again": 1.0, "per": "place", "loud": true, "shape": "plank", "color": Color("c9a46b")},
 	"snap": {"range": SNARE_SOUND, "prio": 6, "again": 0.5, "per": "place", "loud": true, "shape": "plank", "color": Color("e0d3b0")},
 	"yelp": {"range": YELP_RANGE, "prio": 6, "again": 0.5, "per": "maker", "loud": true, "shape": "talk", "color": Color("e0a08c")},
+	"screech": {"range": SCREECH_RANGE, "prio": 5, "again": 1.0, "per": "place", "loud": true, "shape": "talk", "color": Color("8fd07a")},
 	"talk": {"range": 600.0, "from": CHAT_RANGE, "prio": 4, "again": 0.5, "per": "maker", "loud": false, "shape": "talk", "color": Color("e9e0c6")},
 	"chop": {"range": CHOP_NOISE_RANGE, "prio": 3, "again": 0.3, "per": "place", "loud": true, "shape": "axe", "color": Color("a9bcc4")},
 	"step": {"range": 250.0, "prio": 1, "again": 1.0, "per": "maker", "loud": false, "shape": "step", "color": Color("c6ab8c")},

@@ -59,6 +59,8 @@ static func data() -> Dictionary:
 		{"kind": "fishing_mark", "pos": Vector2(2800, 1800), "stand": Vector2(2810, 1910), "name": "Test far shore", "cap": "3"},
 		{"kind": "loose_branch", "pos": SPAWN + Vector2(120, -50)},
 		{"kind": "loose_stone", "pos": SPAWN + Vector2(170, -20)},
+		{"kind": "loose_knife", "pos": SPAWN + Vector2(220, -50)},
+		{"kind": "loose_spear", "pos": SPAWN + Vector2(270, -20)},
 		# one of each piece of scenery, in a row just north of the spawn
 		# one giant of each kind on open ground, with room to fall both ways (0 kapok, 1 strangler fig, 2 sea almond)
 		{"kind": "giant_tree", "pos": Vector2(1960, 2000), "species": 0},
@@ -82,5 +84,5 @@ static func data() -> Dictionary:
 		var at := Vector2(1900 + (i % 7) * 140 + (i / 7) * 60, 2540 + (i / 7) * 160)
 		d.objects.append({"kind": marks[i][0], "pos": at, "name": marks[i][1], "cap": "", "unit": ""})
 	# a small flock by the building ground and crabs at the crab rocks, so both can be tried in seconds
-	d["animal_homes"] = [["chicken", "Test flock", Vector2(2950, 2420)], ["crab", "Crab rocks", Vector2(1900, 2540)]]
+	d["animal_homes"] = [["chicken", "Test flock", Vector2(2950, 2420)], ["crab", "Crab rocks", Vector2(1900, 2540)], ["parrot_red", "Test parrots", Vector2(2500, 2150)], ["parrot_blue", "Test blue parrots", Vector2(3400, 2950)]]
 	return d

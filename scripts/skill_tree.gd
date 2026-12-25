@@ -1,6 +1,6 @@
 extends Control
-## The skills window (K), plain for now. Left: the eight skills with level and XP bar.
-## Right: the survivor level with its next reward, and the chosen skill's numbers now and at the next level.
+## The skills window (K), plain for now. Left: the seven skills with level and XP bar, and apart from them
+## the Survival level. Right: what is chosen, with its numbers now and at the next level.
 
 const T = preload("res://scripts/tune.gd")
 const Sk = preload("res://scripts/skills.gd")
@@ -16,6 +16,7 @@ var skill := "foraging"      # the chosen skill
 # layout, rebuilt every draw
 var panel := Rect2()
 var rows := {}               # id -> Rect2
+const PICKS := Sk.ORDER + ["survival"]
 
 
 func _init() -> void:
@@ -46,11 +47,11 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()   # the game behind doesn't get keys while this is open
 	if not event.pressed or event.echo:
 		return
-	var i: int = Sk.ORDER.find(skill)
+	var i: int = PICKS.find(skill)
 	match event.physical_keycode:
 		KEY_K, KEY_ESCAPE, KEY_TAB: toggle()
-		KEY_UP, KEY_W: skill = Sk.ORDER[(i + Sk.ORDER.size() - 1) % Sk.ORDER.size()]
-		KEY_DOWN, KEY_S: skill = Sk.ORDER[(i + 1) % Sk.ORDER.size()]
+		KEY_UP, KEY_W: skill = PICKS[(i + PICKS.size() - 1) % PICKS.size()]
+		KEY_DOWN, KEY_S: skill = PICKS[(i + 1) % PICKS.size()]
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -72,7 +73,7 @@ func _draw() -> void:
 	var me := _me()
 	var xp: Dictionary = me.get("xp", {})
 
-	# the eight skills
+	# the seven skills
 	rows.clear()
 	var y := p.y + 16.0
 	for id in Sk.ORDER:
@@ -91,51 +92,73 @@ func _draw() -> void:
 			_bar(Rect2(r.position + Vector2(10, 30), Vector2(230, 8)), _towards(xp, id), Sk.SKILLS[id].color)
 		y += ROW
 
-	# the survivor level
-	var at := p + Vector2(292, 20)
+	# the Survival level, apart from them
 	var sxp := int(me.get("sxp", 0))
 	var slv := Sk.survivor_level(sxp)
-	_text(at, "Survivor level %d" % slv)
 	var share := 1.0
 	if slv < T.SURVIVOR_MAX:
 		share = float(sxp - Sk.survivor_xp_for(slv)) / (Sk.survivor_xp_for(slv + 1) - Sk.survivor_xp_for(slv))
-	_bar(Rect2(at + Vector2(0, 28), Vector2(450, 8)), share, UiArt.GOLD)
-	if slv < T.SURVIVOR_MAX:
-		var next := "Level %d: +%d action points" % [slv + 1, T.SURVIVOR_AP]
-		if T.SURVIVOR_REFILLS.has(slv + 1):
-			next += ", refills give %d" % T.SURVIVOR_REFILLS[slv + 1]
-		_soft(at + Vector2(0, 42), next)
-	draw_rect(Rect2(at + Vector2(0, 74), Vector2(450, 2)), UiArt.INK_SOFT)
+	draw_rect(Rect2(Vector2(p.x + 14.0, y + 14.0), Vector2(250.0, 2)), UiArt.INK_SOFT)
+	var box := Rect2(Vector2(p.x + 14.0, y + 26.0), Vector2(250.0, ROW + 4.0))
+	rows["survival"] = box
+	if skill == "survival":
+		draw_rect(box, Color(0, 0, 0, 0.12))
+		draw_rect(box, UiArt.INK, false, 2.0)
+	_text(box.position + Vector2(10, 6), Sk.title("survival"))
+	_right(Vector2(box.end.x - 10.0, box.position.y + 6.0), str(slv))
+	_bar(Rect2(box.position + Vector2(10, 36), Vector2(230, 8)), share, UiArt.GOLD)
 
-	# the chosen skill
-	at = p + Vector2(292, 108)
-	_text(at, "%s %d" % [Sk.SKILLS[skill].name, Sk.skill_level(xp, skill)])
-	at.y += 30.0
-	var maxed := true
-	for bar in Sk.BARS.get(skill, [skill]):
-		var lv := Sk.bar_level(xp, bar)
-		var line: String = (Sk.title(bar) + " %d   " % lv) if Sk.BARS.has(skill) else ""
-		if lv >= Sk.bar_max(bar):
-			line += "Highest level"
+	var at := p + Vector2(292, 20)
+	var mine: Dictionary = me.get("var", {})
+	if skill == "survival":
+		_text(at, "%s %d" % [Sk.title(skill), slv])
+		at.y += 30.0
+		if slv < T.SURVIVOR_MAX:
+			_soft(at, "%d / %d XP" % [sxp - Sk.survivor_xp_for(slv), Sk.survivor_xp_for(slv + 1) - Sk.survivor_xp_for(slv)])
+			_soft(at + Vector2(0, 24), "Each level: +%d action points, once" % T.SURVIVOR_AP)
 		else:
-			maxed = false
-			line += "%d / %d XP" % [int(xp.get(bar, 0)) - Sk.xp_for_level(lv), Sk.xp_to_next(lv)]
-		_soft(at, line)
-		at.y += 24.0
-	at.y += 8.0
+			_soft(at, "Highest level")
+		_soft(at + Vector2(0, 48), "A refill gives %d. %s" % [Sk.refill(slv), Sk.next_reward(slv)])
+		at.y += 84.0
+		_table(at, Sk.bonuses(slv), Sk.bonuses(slv + 1) if slv < T.SURVIVOR_MAX else [])
+		_soft(p + Vector2(292, SIZE.y - 34), "Rises with every skill.")
+	else:
+		_text(at, "%s %d" % [Sk.SKILLS[skill].name, Sk.skill_level(xp, skill)])
+		at.y += 30.0
+		var maxed := true
+		for bar in Sk.BARS.get(skill, [skill]):
+			var lv := Sk.bar_level(xp, bar)
+			var line: String = (Sk.title(bar) + " %d   " % lv) if Sk.BARS.has(skill) else ""
+			if lv >= Sk.bar_max(bar):
+				line += "Highest level"
+			else:
+				maxed = false
+				line += "%d / %d XP" % [int(xp.get(bar, 0)) - Sk.xp_for_level(lv), Sk.xp_to_next(lv)]
+			_soft(at, line)
+			at.y += 24.0
+		if mine.get("bonus", "") == skill:
+			_soft(at, "+%d%% XP for %d min" % [roundi(T.XP_BONUS * 100), ceili(mine.left / 60.0)])
+			at.y += 24.0
+		elif skill in mine.get("slow", []):
+			_soft(at, "%d%% XP until tomorrow" % roundi(T.XP_DAY_SLOW * 100))
+			at.y += 24.0
+		at.y += 8.0
+		_table(at, Sk.stats(xp, skill), [] if maxed else Sk.stats(xp, skill, 1))
+		_soft(p + Vector2(292, SIZE.y - 34), Sk.SKILLS[skill].blurb)
+
+
+## The numbers now and, unless `next` is empty, at the next level.
+func _table(at: Vector2, now: Array, next: Array) -> void:
 	_soft(at, "Now")
-	if not maxed:
+	if not next.is_empty():
 		_soft(at + Vector2(360, 0), "Next")
 	at.y += 28.0
-	var now := Sk.stats(xp, skill)
-	var next := Sk.stats(xp, skill, 1)
 	for i in now.size():
 		_text(at, now[i][0])
 		_right(at + Vector2(350, 0), now[i][1])
-		if not maxed:
+		if not next.is_empty():
 			_right(at + Vector2(440, 0), next[i][1])
 		at.y += 28.0
-	_soft(p + Vector2(292, SIZE.y - 34), Sk.SKILLS[skill].blurb)
 
 
 ## How far a bar is towards its next level, 0..1.

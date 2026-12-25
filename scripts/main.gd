@@ -191,7 +191,7 @@ func _build_menu() -> void:
 	panel.add_child(box)
 
 	var title := Label.new()
-	title.text = "Monkey Island"
+	title.text = "Beyond the Reef"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 40)
 	title.add_theme_color_override("font_color", Color("e2584d"))

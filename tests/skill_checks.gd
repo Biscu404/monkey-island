@@ -1,5 +1,5 @@
 extends RefCounted
-## The eight skills: XP, levels, what they change, and old saves. Run from selftest.gd.
+## The seven skills and the Survival level: XP, what they change, and old saves. Run from selftest.gd.
 
 const T = preload("res://scripts/tune.gd")
 const Sk = preload("res://scripts/skills.gd")
@@ -16,6 +16,7 @@ static func _ticks(w, sec: float) -> void:
 
 
 static func _clean(p: Dictionary) -> void:
+	p.erase("var")
 	p.xp = {}
 	p["sxp"] = 0
 	p.slots = [null, null]
@@ -43,10 +44,10 @@ static func run(World, root: Node, check: Callable) -> void:
 	_clean(bob)
 
 	# --- levels and numbers
-	check.call(Sk.ORDER == ["foraging", "fishing", "building", "crafting", "fighting", "defence", "sneaking", "survival"], "the eight skills, in order")
+	check.call(Sk.ORDER == ["foraging", "fishing", "building", "crafting", "fighting", "defence", "sneaking"], "the seven skills, in order")
 	check.call(Sk.xp_for_level(10) == 1625 and Sk.xp_for_level(20) == 5750 and Sk.level_of(49) == 0 and Sk.level_of(50) == 1, "XP for a level")
-	check.call(Sk.survivor_xp_for(1) == 100 and Sk.survivor_xp_for(2) == 250 and Sk.survivor_level(99999) == 20, "survivor levels cost 100 + 50 x level")
-	check.call(Sk.refill(0) == 5 and Sk.refill(9) == 5 and Sk.refill(10) == 6 and Sk.refill(20) == 7, "refills give 5, 6 from level 10, 7 from 20")
+	check.call(Sk.survivor_xp_for(1) == 100 and Sk.survivor_xp_for(2) == 250 and Sk.survivor_level(999999) == 40 and Sk.survivor_xp_for(40) == 43000, "Survival levels cost 100 + 50 x level, up to 40")
+	check.call(Sk.refill(0) == 5 and Sk.refill(1) == 6 and Sk.refill(20) == 12 and Sk.refill(40) == 25, "a refill gives 5, 12 and 25 points at levels 0, 20 and 40")
 	check.call(is_equal_approx(Sk.cast_time(10.0, 20), 6.0) and is_equal_approx(Sk.catch_chance(0.5, 20), 0.9) and is_equal_approx(Sk.cast_time(10.0, 0), 10.0), "fishing: every level a share of the level 20 numbers")
 	check.call(is_equal_approx(Sk.guard_arc(T.GUARD_ARC, 20), T.GUARD_ARC + 40.0) and is_equal_approx(Sk.seen_distance(0), 160.0) and is_equal_approx(Sk.seen_distance(20), 96.0), "defence and sneaking numbers")
 
@@ -125,6 +126,7 @@ static func run(World, root: Node, check: Callable) -> void:
 	_clean(ann)
 	w.given = {}
 	for i in 50:
+		w.variety.clear()
 		Sk.earn(w, ann, "melee", T.XP_HEAVY, "Bob")
 		Sk.earn(w, ann, "ranged", T.XP_HEAVY, "Bob")
 	check.call(int(ann.xp.get("melee", 0)) + int(ann.xp.get("ranged", 0)) == 100 and ann.sxp == 100, "100 from one person, melee and ranged together")
@@ -163,6 +165,7 @@ static func run(World, root: Node, check: Callable) -> void:
 		highest = highest and Sk.roll_up(r, 5.0, 10) <= 5.0 and Sk.roll_up(r, 5.0, 10) >= r
 	check.call(highest and is_equal_approx(Sk.roll_up(5.0, 5.0, 10), 5.0) and is_equal_approx(Sk.roll_up(5.0, 5.0, 0), 5.0), "the highest damage at melee and ranged 10 equals the highest at 0")
 
+	w.variety.clear()
 	# a real hit, block and parry
 	_clean(ann)
 	_clean(bob)
@@ -170,7 +173,9 @@ static func run(World, root: Node, check: Callable) -> void:
 	ann.pos = w.map.test_ground
 	bob.pos = ann.pos + Vector2(25, 0)
 	ann.aim = Vector2.RIGHT
+	ann["want_aim"] = Vector2.RIGHT
 	bob.aim = Vector2.RIGHT   # back turned
+	bob["want_aim"] = Vector2.RIGHT
 	w._press_strike(ann)
 	w._on_cmd(1, "strike_up", 0)
 	_ticks(w, T.FIST.wind + 0.1)
@@ -179,6 +184,7 @@ static func run(World, root: Node, check: Callable) -> void:
 	bob.hurt = 0.0
 	bob.pos = ann.pos + Vector2(25, 0)
 	bob.aim = Vector2.LEFT
+	bob["want_aim"] = Vector2.LEFT
 	bob.want_guard = true
 	w._raise_guard(bob)
 	w._press_strike(ann)
@@ -189,11 +195,13 @@ static func run(World, root: Node, check: Callable) -> void:
 
 	# --- survivor levels pay points once, also after death
 	_clean(ann)
+	w.variety.clear()
 	w.paid = {}
 	w.points["Ann"] = 0
 	Sk.earn(w, ann, "foraging", 250)
 	check.call(int(w.points["Ann"]) == 2 * T.SURVIVOR_AP and int(w.paid["Ann"]) == 2, "two survivor levels pay 10 points")
 	ann.sxp = 0
+	w.variety.clear()
 	Sk.earn(w, ann, "foraging", 250)
 	check.call(int(w.points["Ann"]) == 2 * T.SURVIVOR_AP, "earning them again pays nothing")
 	ann.xp = {"fishing": 400, "melee": 200}
@@ -205,6 +213,7 @@ static func run(World, root: Node, check: Callable) -> void:
 	ann.peer = 0
 	check.call(int(ann.xp.get("fishing", 0)) == 100 and int(ann.xp.get("melee", 0)) == 50 and ann.sxp == 200 and not ann.xp.has("_sxp"), "a new survivor keeps 25% of each bar and of the survivor XP")
 	var had := int(w.points["Ann"])
+	w.variety.clear()
 	Sk.earn(w, ann, "foraging", 50)
 	check.call(int(w.points["Ann"]) == had, "a level paid before death is not paid again")
 
@@ -216,20 +225,27 @@ static func run(World, root: Node, check: Callable) -> void:
 	w.points["Ann"] = 0
 	w.S.ap_clock = 0.0
 	w._advance_points(w._refill_secs() + 1.0)
-	check.call(int(w.points["Ann"]) == 6 and int(ann.xp.get("survival", 0)) == T.XP_REFILL, "a refill at level 10 gives 6 points and 15 survival XP")
+	check.call(int(w.points["Ann"]) == Sk.refill(10) and ann.sxp == Sk.survivor_xp_for(10) + T.XP_REFILL and ann.xp.is_empty(), "a refill at level 10 gives 9 points and 15 XP straight to the Survival level")
 	w._advance_points(w._refill_secs())
-	check.call(int(ann.xp.get("survival", 0)) == T.XP_REFILL, "not again without playing in between")
+	check.call(ann.sxp == Sk.survivor_xp_for(10) + T.XP_REFILL, "not again without playing in between")
 
 	# --- luck never gives food; survival never shrinks the food supply
 	check.call(T.LUCK_DROPS.values().all(func(k): return T.ITEMS[k].food == 0.0 and T.ITEMS[k].water == 0.0), "luck never gives food or water")
-	var limit: float = w.food_limit()
-	ann.xp = {"survival": Sk.xp_for_level(20)}
-	check.call(is_equal_approx(w.food_limit(), limit), "the food supply doesn't change with Survival")
+	var grown := []
+	for sxp in [0, Sk.survivor_xp_for(40)]:
+		ann.sxp = sxp
+		for key in w.map.stocks:
+			w.S.stock[key] = 0.0
+		w._grow(3600.0)
+		grown.append(w.food_held())
+	check.call(grown[0] > 0.0 and is_equal_approx(grown[0], grown[1]), "the food supply doesn't change with the Survival level")
 	ann.hunger = 80.0
 	ann.thirst = 80.0
 	ann.asleep = false
 	w._tick_player(ann, 0.01, T.DAY / 10.0)
-	check.call(is_equal_approx(ann.hunger, 80.0 - T.HUNGER_PER_DAY / 10.0 * 0.8), "at Survival 20 hunger drops 20% slower")
+	check.call(is_equal_approx(ann.hunger, 80.0 - T.HUNGER_PER_DAY / 10.0 * 0.7), "at Survival level 40 hunger drops 30% slower")
+
+	_survival(w, ann, bob, check)
 
 	# --- crafting: more uses, saved on the tool
 	_clean(ann)
@@ -281,3 +297,69 @@ static func run(World, root: Node, check: Callable) -> void:
 	w.queue_free()
 	w2.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+
+
+## The Survival level's bonuses, and the variety rule.
+static func _survival(w, ann: Dictionary, bob: Dictionary, check: Callable) -> void:
+	_clean(ann)
+	_clean(bob)
+	w.variety.clear()
+	w.paid = {}
+	# a maxed skill still raises the Survival level
+	ann.xp = {"fishing": Sk.xp_for_level(20)}
+	Sk.earn(w, ann, "fishing", 50)
+	check.call(ann.sxp == 50 and ann.xp.fishing == Sk.xp_for_level(20), "a maxed skill still raises the Survival level")
+	ann.sxp = Sk.survivor_xp_for(40)
+	check.call(Sk.survivor_level(ann.sxp + 5000) == 40, "level 40 is the end")
+
+	# cooking and the rest count once, straight to the Survival level
+	_clean(ann)
+	Sk.earn(w, ann, "survival", T.XP_COOK)
+	check.call(ann.sxp == T.XP_COOK and ann.xp.is_empty(), "cooking counts once")
+
+	# 80% after 250 in a day, kept through death, over the next day
+	_clean(ann)
+	w.variety.clear()
+	Sk.earn(w, ann, "foraging", 250)
+	check.call(ann.xp.foraging == 250, "the first 250 of a day count fully")
+	var bonus: String = w.variety["Ann"].bonus
+	check.call(bonus in T.XP_BONUS_POOL and bonus != "foraging", "and another skill gets the bonus (%s)" % bonus)
+	ann.xp = {}
+	Sk.earn(w, ann, "foraging", 100)
+	check.call(ann.xp.foraging == 80 and ann.sxp == 330, "then 80%, the Survival level too")
+	ann.xp = {}
+	Sk.earn(w, ann, "foraging", T.XP_NEW_ITEM, "", true)
+	check.call(ann.xp.foraging == T.XP_NEW_ITEM, "a new item is always full")
+	ann.xp = {}
+	Sk.earn(w, ann, bonus, 100)
+	check.call(ann.xp[bonus] == 130, "the bonus skill gets 30% more")
+	w.variety["Ann"].day -= 1
+	ann.xp = {}
+	Sk.earn(w, ann, "foraging", 100)
+	check.call(ann.xp.foraging == 100, "the next real day it is full again")
+	var never := true
+	for i in 60:
+		w.variety.clear()
+		Sk.earn(w, ann, ["foraging", "melee", "defence", "sneaking"][i % 4], 250)
+		never = never and w.variety["Ann"].bonus in T.XP_BONUS_POOL
+	check.call(never, "the bonus never lands on a fighting skill")
+	w.variety["Ann"].left = 0.5
+	Sk.variety_tick(w, ann, 1.0)
+	check.call(w.variety["Ann"].bonus == "" and ann["var"].bonus == "", "the bonus runs out while playing")
+
+	# walking, stamina and hands at level 40
+	_clean(ann)
+	ann.sxp = Sk.survivor_xp_for(40)
+	bob.sxp = 0
+	check.call(is_equal_approx(Sk.pace(ann), 1.1) and is_equal_approx(Sk.pace(bob), 1.0), "walking at level 40 is 10% faster")
+	ann.cs = "guard"
+	check.call(is_equal_approx(Sk.pace(ann), 1.0), "but not while guarding or striking")
+	ann.cs = ""
+	check.call(is_equal_approx(w.stam_max(ann), T.STAM_MAX * 1.5) and is_equal_approx(w.stam_max(bob), T.STAM_MAX), "the stamina bar is 150 at level 40")
+	w._start(ann, "gather", 10.0, "x")
+	var gather: float = ann.act_len
+	w._start(ann, "break", 10.0, "x")
+	var breaking: float = ann.act_len
+	w._start(ann, "take", 10.0, "x")
+	check.call(is_equal_approx(gather, 9.0) and is_equal_approx(breaking, 10.0) and is_equal_approx(ann.act_len, 10.0), "faster hands, but not for breaking or stealing")
+	ann.act = ""

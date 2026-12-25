@@ -118,7 +118,7 @@ static func notice(w, p: Dictionary, quiet := false) -> void:
 		p.known[k] = true
 	if quiet:
 		return
-	Sk.earn(w, p, "foraging", T.XP_NEW_ITEM * fresh.reduce(func(a, k): return a if k in a else a + [k], []).size())
+	Sk.earn(w, p, "foraging", T.XP_NEW_ITEM * fresh.reduce(func(a, k): return a if k in a else a + [k], []).size(), "", true)
 	var new_names: Array = []
 	for id in all_ids():
 		var word: String = label(id).to_lower()
@@ -187,6 +187,8 @@ static func finish(w, p: Dictionary, b: Dictionary) -> void:
 	var out: Array = []
 	for n in int(r.get("count", 1)):
 		var it: Dictionary = w._new_item(r.makes)
+		if r.has("color"):
+			it["color"] = r.color
 		if T.ITEMS[r.makes].spoil_days > 0.0:
 			it.born = born   # cracking a coconut doesn't make it keep longer
 		out.append(it)

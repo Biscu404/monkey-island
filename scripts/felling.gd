@@ -83,7 +83,7 @@ static func strike(w, p: Dictionary, reached: bool) -> bool:
 		w.S.chips[key] = chip
 	if not p.name in chip.paid:
 		chip.paid.append(p.name)
-	chip.by[p.name] = minf(cap, mine + float(T.TOOLS[axe].cut) * Sk.cut_mult(w.level(p, "building")))
+	chip.by[p.name] = minf(cap, mine + float(T.TOOLS[axe].cut) * Sk.cut_mult(w.level(p, "building")) / Sk.hands_mult(w.level(p, "survival")))
 	chip.axes[p.name] = axe
 	chip.left = T.CUT_HEAL_SECS
 	w._fx("chop", tree.pos)

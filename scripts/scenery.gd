@@ -192,6 +192,7 @@ func fill(d: Dictionary, rect: Rect2) -> void:
 	for e in _scenes.get(decor._cell_of(rect.position + Vector2.ONE), []):
 		list.append([1 if e[0] == "burn_mark" else 3, e[1].y, e[0], e[1], false])
 	list.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	d["big_rocks"] = list.filter(func(e): return e[2].begins_with("rock_group")).map(func(e): return [e[2], e[3]])
 	d["scenery"] = _arrays(list)
 	d.scenery["square"] = decor._cell_of(rect.position + Vector2.ONE)
 

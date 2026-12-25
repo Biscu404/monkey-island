@@ -7,10 +7,6 @@ const T = preload("res://scripts/tune.gd")
 const Pix = preload("res://scripts/pix.gd")
 const Ui = preload("res://scripts/ui_art.gd")
 
-const KEY := preload("res://art/ui/key.png")
-const KEY_GOLD := preload("res://art/ui/key_gold.png")
-const MOUSE_LEFT := preload("res://art/ui/mouse_left.png")
-const MOUSE_RIGHT := preload("res://art/ui/mouse_right.png")
 const ICONS := {"food": preload("res://art/ui/icon_food.png"), "water": preload("res://art/ui/icon_water.png"),
 	"heart": preload("res://art/ui/icon_heart.png")}
 const SUN := preload("res://art/ui/sun.png")
@@ -29,10 +25,7 @@ const BAR := Rect2(62, -8, 134, 16)   # x and width on the board, y from the row
 const POINTS := Rect2(12, 134, 216, 52)
 const CLOCK_SIZE := Vector2(166, 70)
 
-const KEY_HIGH := 30.0
-const ROW_HIGH := 34.0
 
-static var _key_box := {}
 
 
 static func begin(ci: CanvasItem, anchor: Vector2) -> void:
@@ -49,142 +42,6 @@ static func wood(ci: CanvasItem, r: Rect2, tint := Color.WHITE) -> void:
 	sb.modulate_color = tint
 	ci.draw_style_box(sb, r)
 	sb.modulate_color = Color.WHITE
-
-
-## The name a mouse action is written with in a list of actions.
-static func is_mouse(key: String) -> bool:
-	return key == "LMB" or key == "RMB"
-
-
-static func key_width(key: String) -> float:
-	return 22.0 if is_mouse(key) else maxf(28.0, Pix.width(key) + 14.0)
-
-
-## A light key cap (gold for the main action), or a small mouse with the button marked. `at` is its top left.
-static func keycap(ci: CanvasItem, at: Vector2, key: String, main: bool) -> void:
-	if is_mouse(key):
-		ci.draw_texture_rect(MOUSE_LEFT if key == "LMB" else MOUSE_RIGHT, Rect2(at + Vector2(0, 4), Vector2(22, 22)), false)
-		return
-	var tex: Texture2D = KEY_GOLD if main else KEY
-	if not _key_box.has(tex):
-		var sb := StyleBoxTexture.new()
-		sb.texture = tex
-		sb.texture_margin_left = 4
-		sb.texture_margin_right = 4
-		sb.texture_margin_top = 4
-		sb.texture_margin_bottom = 6
-		_key_box[tex] = sb
-	var w := key_width(key)
-	ci.draw_style_box(_key_box[tex], Rect2(at, Vector2(w, KEY_HIGH)))
-	Pix.centred(ci, at + Vector2(w / 2.0, 13.0), key, INK, false)
-
-
-## Actions are [key, label]; two to a row.
-static func acts_size(acts: Array) -> Vector2:
-	var wide := 0.0
-	for i in range(0, acts.size(), 2):
-		var w := 0.0
-		for a in acts.slice(i, i + 2):
-			w += key_width(a[0]) + 8.0 + Pix.width(a[1]) + (18.0 if w > 0.0 else 0.0)
-		wide = maxf(wide, w)
-	return Vector2(wide, ceili(acts.size() / 2.0) * ROW_HIGH)
-
-
-static func draw_acts(ci: CanvasItem, at: Vector2, acts: Array) -> void:
-	for i in acts.size():
-		if i % 2 == 0:
-			var x := at.x
-			var y := at.y + i / 2 * ROW_HIGH
-			for n in range(i, mini(i + 2, acts.size())):
-				var a: Array = acts[n]
-				keycap(ci, Vector2(x, y), a[0], n == 0)
-				x += key_width(a[0]) + 8.0
-				Pix.draw(ci, Vector2(x, y + 1), a[1], LIGHT)
-				x += Pix.width(a[1]) + 18.0
-
-
-# --- the sign beside the thing you can use ------------------------------------------
-
-## `sign`: {title, note, items: [item kinds] or null, spaces, acts}
-static func sign_size(sign: Dictionary) -> Vector2:
-	var acts := acts_size(sign.acts)
-	var w := acts.x
-	var h := acts.y
-	if sign.title != "":
-		w = maxf(w, Pix.width(sign.title))
-		h += 24.0
-	if sign.spaces > 0:
-		w = maxf(w, sign.spaces * 32.0)
-		h += 38.0
-	if sign.note != "":
-		w = maxf(w, Pix.width(sign.note))
-		h += 24.0
-	return Vector2(w + 28.0, h + 14.0)
-
-
-## Where the items of a stash sign are, from the sign's top left, at full size.
-static func sign_item_at(sign: Dictionary, i: int) -> Vector2:
-	var w := sign_size(sign).x
-	return Vector2(w / 2.0 - sign.spaces * 16.0 + 16.0 + i * 32.0, 9.0 + (24.0 if sign.title != "" else 0.0) + 18.0)
-
-
-## Draws the sign with its top left at `at`; `side` says which way it points at the thing: "right" means the
-## sign stands right of the thing.
-static func draw_sign(ci: CanvasItem, at: Vector2, sign: Dictionary, side: String) -> void:
-	var size := sign_size(sign)
-	begin(ci, at)
-	wood(ci, Rect2(Vector2.ZERO, size))
-	var tip := Color("38261a")
-	match side:
-		"right": ci.draw_colored_polygon(PackedVector2Array([Vector2(1, size.y / 2 - 8), Vector2(-9, size.y / 2), Vector2(1, size.y / 2 + 8)]), tip)
-		"left": ci.draw_colored_polygon(PackedVector2Array([Vector2(size.x - 1, size.y / 2 - 8), Vector2(size.x + 9, size.y / 2), Vector2(size.x - 1, size.y / 2 + 8)]), tip)
-		"above": ci.draw_colored_polygon(PackedVector2Array([Vector2(size.x / 2 - 8, size.y - 1), Vector2(size.x / 2, size.y + 9), Vector2(size.x / 2 + 8, size.y - 1)]), tip)
-	var y := 8.0
-	if sign.title != "":
-		Pix.centred(ci, Vector2(size.x / 2.0, y + 11), sign.title, GOLD)
-		y += 24.0
-	if sign.spaces > 0:
-		for i in sign.spaces:
-			var c := sign_item_at(sign, i)
-			ci.draw_rect(Rect2(c - Vector2(14, 14), Vector2(28, 28)), Color(0, 0, 0, 0.35))
-			if i < sign.items.size():
-				Ui.item(ci, c, sign.items[i], 2)
-		y += 38.0
-	if sign.note != "":
-		Pix.centred(ci, Vector2(size.x / 2.0, y + 11), sign.note, LIGHT)
-		y += 24.0
-	var acts := acts_size(sign.acts)
-	draw_acts(ci, Vector2((size.x - acts.x) / 2.0, y + 2), sign.acts)
-	end(ci)
-
-
-## Where a sign of `size` goes, in screen units: beside `thing` on the side away from `me`, else the other side,
-## else above (or below). It never covers `me`, `thing` or anything in `taken`. `keep` is the side it is on now,
-## which wins while it still fits, so it doesn't jump about. -> {at, side}
-static func place_sign(size: Vector2, thing: Rect2, me: Rect2, screen: Vector2, taken: Array, keep := "") -> Dictionary:
-	var away := "right" if thing.get_center().x >= me.get_center().x else "left"
-	var sides: Array = [away, "left" if away == "right" else "right", "above", "below"]
-	if keep != "":
-		sides.push_front(keep)
-	var fallback := {}
-	for side in sides:
-		var at := Vector2.ZERO
-		var mid := thing.get_center()
-		match side:
-			"right": at = Vector2(thing.end.x + 12.0, mid.y - size.y / 2.0)
-			"left": at = Vector2(thing.position.x - 12.0 - size.x, mid.y - size.y / 2.0)
-			"above": at = Vector2(mid.x - size.x / 2.0, thing.position.y - 12.0 - size.y)
-			"below": at = Vector2(mid.x - size.x / 2.0, maxf(thing.end.y, me.end.y) + 12.0)
-		if side == "above":
-			at.y = minf(at.y, me.position.y - 12.0 - size.y)
-		at = at.snapped(Vector2(2, 2))
-		var r := Rect2(at, size)
-		if fallback.is_empty():
-			fallback = {"at": at.clamp(Vector2.ONE * 8.0, screen - size - Vector2.ONE * 8.0), "side": side}
-		if Rect2(Vector2.ONE * 4.0, screen - Vector2.ONE * 8.0).encloses(r) and not r.intersects(me) and not r.intersects(thing) \
-				and not taken.any(func(b): return r.intersects(b)):
-			return {"at": at, "side": side}
-	return fallback
 
 
 # --- the corners ----------------------------------------------------------------------

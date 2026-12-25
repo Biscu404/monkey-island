@@ -1,5 +1,5 @@
 extends RefCounted
-## The eight skills: names and texts, the XP maths, one small function per effect, and the one place XP is given.
+## The seven skills and the Survival level: names and texts, the XP maths, one small function per effect, and the one place XP is given.
 ## Numbers are in tune.gd. The server decides everything here; clients only show it.
 ##
 ## Fighting is one skill with two XP bars, "melee" and "ranged". There is no third number:
@@ -7,9 +7,11 @@ extends RefCounted
 
 const T = preload("res://scripts/tune.gd")
 
-const ORDER := ["foraging", "fishing", "building", "crafting", "fighting", "defence", "sneaking", "survival"]
+const ORDER := ["foraging", "fishing", "building", "crafting", "fighting", "defence", "sneaking"]
 const BARS := {"fighting": ["melee", "ranged"]}   # skills whose XP is kept in more than one bar
-const BAR_NAMES := {"melee": "Melee", "ranged": "Ranged"}
+const BAR_NAMES := {"melee": "Melee", "ranged": "Ranged", "survival": "Survival level"}
+# acts that the Survival level's faster hands shorten (felling is in felling.gd)
+const HAND_ACTS := ["gather", "palm", "berries", "ground", "fish", "cook", "add"]
 const OLD_SKILLS := ["gathering", "scavenging", "hunting", "fighting", "medicine", "sneaking", "endurance"]
 # what a level made better, for the one line said on reaching it
 const GAINS := {
@@ -21,7 +23,6 @@ const GAINS := {
 	"ranged": "harder hits, quicker wind-up",
 	"defence": "a wider, quicker, cheaper shield",
 	"sneaking": "faster sneaking, harder to see, quicker taking",
-	"survival": "slower hunger, faster healing, longer fires",
 }
 
 const SKILLS := {
@@ -31,8 +32,7 @@ const SKILLS := {
 	"crafting": {"name": "Crafting", "color": Color("a88a62"), "blurb": "Things made on the ground or at the table."},
 	"fighting": {"name": "Fighting", "color": Color("a85f52"), "blurb": "Strikes, throws and shots."},
 	"defence": {"name": "Defence", "color": Color("7b8794"), "blurb": "Blocks and parries."},
-	"sneaking": {"name": "Sneaking", "color": Color("77708f"), "blurb": "Hold Ctrl to sneak."},
-	"survival": {"name": "Survival", "color": Color("b0925a"), "blurb": "Fire, cooking and helping others stay alive."},
+	"sneaking": {"name": "Sneaking", "color": Color("77708f"), "blurb": "The sneak key comes with the crouch update."},
 }
 
 
@@ -81,7 +81,7 @@ static func skill_of(bar: String) -> String:
 	return "fighting" if bar in BARS.fighting else bar
 
 
-# --- Survivor level --------------------------------------------------------------
+# --- Survival level (the code calls it "survivor" in places: p.sxp) --------------------------------------------------------------
 
 static func survivor_xp_for(level: int) -> int:
 	var total := 0
@@ -97,13 +97,17 @@ static func survivor_level(sxp: int) -> int:
 	return lv
 
 
-## Action points a refill gives at this survivor level.
+## Action points a refill gives at this Survival level.
 static func refill(level: int) -> int:
-	var n: int = T.AP_REFILL
-	for step in T.SURVIVOR_REFILLS:
-		if level >= step:
-			n = T.SURVIVOR_REFILLS[step]
-	return n
+	return T.AP_REFILL + T.SURVIVOR_REFILL_AT.filter(func(at): return level >= at).size()
+
+
+## The line naming the next big reward, or "" when there is none left.
+static func next_reward(level: int) -> String:
+	for at in T.SURVIVOR_REFILL_AT:
+		if at > level:
+			return "At level %d refills give %d." % [at, refill(at)]
+	return ""
 
 
 # --- Effects: `lv` is the level of the skill named in each block --------------------
@@ -189,15 +193,35 @@ static func seen_distance(lv: int) -> float:
 static func steal_time(base: float, lv: int) -> float:
 	return base * (1.0 - T.SNEAK_TAKE_CUT * _f(lv))
 
-# survival
+# the Survival level (`lv` 0..SURVIVOR_MAX). A new small bonus is one line here plus one in bonuses()
+static func _s(lv: int) -> float:
+	return float(clampi(lv, 0, T.SURVIVOR_MAX)) / T.SURVIVOR_MAX
+
 static func need_mult(lv: int) -> float:
-	return 1.0 - T.SURV_NEED_CUT * _f(lv)
+	return 1.0 - T.SURV_NEED_CUT * _s(lv)
 
 static func regen_mult(lv: int) -> float:
-	return 1.0 + T.SURV_REGEN * _f(lv)
+	return 1.0 + T.SURV_REGEN * _s(lv)
 
 static func fuel_mult(lv: int) -> float:
-	return 1.0 + T.SURV_FUEL * _f(lv)
+	return 1.0 + T.SURV_FUEL * _s(lv)
+
+static func stam_max(lv: int) -> float:
+	return T.STAM_MAX * (1.0 + T.SURV_STAM * _s(lv))
+
+static func walk_mult(lv: int) -> float:
+	return 1.0 + T.SURV_WALK * _s(lv)
+
+## Time of work done by hand, as a share of the usual.
+static func hands_mult(lv: int) -> float:
+	return 1.0 - T.SURV_HANDS * _s(lv)
+
+
+## For the K window: every bonus of the Survival level, at level `lv`.
+static func bonuses(lv: int) -> Array:
+	return [["Hunger and thirst", _cut(1.0 - need_mult(lv))], ["Health comes back", _add(regen_mult(lv) - 1.0)],
+		["Fuel you add lasts", _add(fuel_mult(lv) - 1.0)], ["Stamina bar", "%d" % roundi(stam_max(lv))],
+		["Walking", _add(walk_mult(lv) - 1.0)], ["Work by hand", _cut(1.0 - hands_mult(lv))]]
 
 
 # --- XP --------------------------------------------------------------------------
@@ -244,9 +268,10 @@ static func title(bar: String) -> String:
 	return BAR_NAMES[bar] if BAR_NAMES.has(bar) else SKILLS[bar].name
 
 
-## The one place XP is given. Call it only when an action really finished. `bar` is a skill id, or
-## "melee" / "ranged". `other` names the survivor it came from, for the daily limit. `w` is the World.
-static func earn(w, p: Dictionary, bar: String, amount: int, other := "") -> void:
+## The one place XP is given. Call it only when an action really finished. `bar` is a skill id,
+## "melee" / "ranged", or "survival" for what goes straight to the Survival level. `other` names the survivor
+## it came from, for the daily limit. `full` skips the variety rule (a new item). `w` is the World.
+static func earn(w, p: Dictionary, bar: String, amount: int, other := "", full := false) -> void:
 	if p.is_empty() or p.get("dummy", false):
 		return
 	if other != "":
@@ -255,16 +280,71 @@ static func earn(w, p: Dictionary, bar: String, amount: int, other := "") -> voi
 		amount = allow(w.given, real_day(), p.name, other, skill_of(bar), amount)
 	if amount <= 0:
 		return
-	if not p.has("xp"):
-		p["xp"] = {}
-	var lv := add_to_bar(p.xp, bar, amount)
-	if lv[1] > lv[0]:
-		w._tell(p, "%s %d: %s." % [title(bar), lv[1], GAINS[bar]])
+	if bar != "survival":
+		if not full:
+			amount = vary(variety_of(w, p.name), skill_of(bar), amount)
+			_show_variety(w, p)
+		if not p.has("xp"):
+			p["xp"] = {}
+		var lv := add_to_bar(p.xp, bar, amount)
+		if lv[1] > lv[0]:
+			w._tell(p, "%s %d: %s." % [title(bar), lv[1], GAINS[bar]])
 	p["sxp"] = int(p.get("sxp", 0)) + amount
 	pay(w, p)
 
 
-## Action points for survivor levels this player has not been paid for yet, ever.
+# --- XP variety: saved per player, so dying does not reset it ----------------------
+
+static func variety_of(w, nm: String) -> Dictionary:
+	var v: Dictionary = w.variety.get_or_add(nm, {"day": -1, "n": {}, "carry": {}, "bonus": "", "left": 0.0})
+	if v.day != real_day():
+		v.day = real_day()
+		v.n = {}
+	return v
+
+
+## What `amount` of XP in `skill` is worth today. Also counts it, and moves the bonus on every 250.
+static func vary(v: Dictionary, skill: String, amount: int) -> int:
+	var before := int(v.n.get(skill, 0))
+	var after := before + amount
+	v.n[skill] = after
+	var first := clampi(T.XP_DAY_FULL - before, 0, amount)
+	var boost: float = 1.0 + T.XP_BONUS if v.bonus == skill else 1.0
+	var worth: float = first * boost + (amount - first) * T.XP_DAY_SLOW + float(v.carry.get(skill, 0.0))
+	var out := int(worth + 0.0001)
+	v.carry[skill] = maxf(0.0, worth - out)
+	if v.bonus == skill and after >= T.XP_DAY_FULL:
+		v.bonus = ""
+	@warning_ignore("integer_division")
+	if after / T.XP_DAY_FULL > before / T.XP_DAY_FULL:
+		var pool: Array = T.XP_BONUS_POOL.filter(func(k): return k != skill and int(v.n.get(k, 0)) < T.XP_DAY_FULL)
+		if not pool.is_empty():
+			v.bonus = pool.pick_random()
+			v.left = T.XP_BONUS_SECS
+	return out
+
+
+## Every step of a survivor who is playing: the bonus runs out, and a new real day starts.
+static func variety_tick(w, p: Dictionary, dt: float) -> void:
+	if not w.variety.has(p.name):
+		p.erase("var")
+		return
+	var v := variety_of(w, p.name)
+	if v.bonus != "":
+		v.left -= dt
+		if v.left <= 0.0:
+			v.bonus = ""
+	_show_variety(w, p)
+
+
+## What the screens are told: the bonus and its time left, and which skills are at 80%.
+static func _show_variety(w, p: Dictionary) -> void:
+	var v := variety_of(w, p.name)
+	p["var"] = {"bonus": v.bonus, "left": int(ceil(v.left)) if v.bonus != "" else 0,
+		"slow": v.n.keys().filter(func(k): return v.n[k] >= T.XP_DAY_FULL)}
+
+
+## Action points for Survival levels this player has not been paid for yet, ever.
 static func pay(w, p: Dictionary) -> void:
 	var lv := survivor_level(int(p.get("sxp", 0)))
 	var done := int(w.paid.get(p.name, 0))
@@ -273,7 +353,7 @@ static func pay(w, p: Dictionary) -> void:
 	w.paid[p.name] = lv
 	var n: int = (lv - done) * T.SURVIVOR_AP
 	w.points[p.name] = int(w.points.get(p.name, 0)) + n
-	w._tell(p, "Survivor level %d: +%d action points." % [lv, n])
+	w._tell(p, "Survival level %d: +%d action points. %s" % [lv, n, next_reward(lv)])
 
 
 ## Before a refill: everyone alive who played since the last one.
@@ -288,7 +368,10 @@ static func refill_played(w) -> void:
 
 ## Walking speed of a survivor as a share of the usual (a sprint can go in here too).
 static func pace(p: Dictionary) -> float:
-	return sneak_mult(skill_level(p.get("xp", {}), "sneaking")) if p.get("sneaking", false) else 1.0
+	if p.get("sneaking", false):
+		return sneak_mult(skill_level(p.get("xp", {}), "sneaking"))
+	# walking only: guarding, striking and charging are the same speed for everyone (a side step never comes here)
+	return walk_mult(survivor_level(int(p.get("sxp", 0)))) if p.get("cs", "") == "" else 1.0
 
 
 ## Sneaking lasts while Ctrl is held. Anything that breaks it needs Ctrl let go and pressed again.
@@ -373,7 +456,6 @@ static func stats(xp: Dictionary, id: String, more := 0) -> Array:
 		"crafting": return [["Uses of tools you make", _add(T.CRAFT_USES * _f(lv))], ["Chance a part is left", "%d%%" % roundi(part_saved_chance(lv) * 100)], ["Your torches burn", _add(torch_secs(1.0, lv) - 1.0)]]
 		"defence": return [["Shield covers", "%d deg" % roundi(guard_arc(T.GUARD_ARC, lv))], ["Shield turns", _add(guard_turn(1.0, lv) - 1.0)], ["Block stamina", _cut(1.0 - block_cost(1.0, lv))]]
 		"sneaking": return [["Sneak speed", "%d%%" % roundi(sneak_mult(lv) * 100)], ["Seen from", "%d" % roundi(seen_distance(lv))], ["Taking from a stash", _cut(1.0 - steal_time(1.0, lv))]]
-		"survival": return [["Hunger and thirst", _cut(1.0 - need_mult(lv))], ["Health comes back", _add(regen_mult(lv) - 1.0)], ["Fuel you add lasts", _add(fuel_mult(lv) - 1.0)]]
 	var m := mini(bar_level(xp, "melee") + more, T.COMBAT_BAR_MAX)
 	var r := mini(bar_level(xp, "ranged") + more, T.COMBAT_BAR_MAX)
 	return [["Melee: roll moved to the top", "%d%%" % roundi(T.FIGHT_ROLL_UP * _f(m) * 100)], ["Melee: recovery", _cut(1.0 - recover_time(1.0, m))],
@@ -407,7 +489,7 @@ static func upgrade(w) -> void:
 			w.S.legacy[nm]["_sxp"] = sxp
 
 
-## What the next survivor of this player keeps: a share of each bar, and of the survivor XP (under "_sxp").
+## What the next survivor of this player keeps: a share of each bar, and of the Survival XP (under "_sxp").
 static func legacy(p: Dictionary) -> Dictionary:
 	var out := {}
 	for bar in p.get("xp", {}):

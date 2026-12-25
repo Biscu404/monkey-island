@@ -31,6 +31,8 @@ var item_rows := {}       # item -> its row in the Items tab
 var search: LineEdit
 var info_button: Button
 var boxes_button: Button
+var admins_box: VBoxContainer
+var admins_of := []       # what the admin rows were made for
 var points_buttons: Array = []
 var places_box: VBoxContainer
 var places_of := ""      # which island the list of places was made for
@@ -219,6 +221,7 @@ func _skills_tab(box: VBoxContainer) -> void:
 	for id in Sk.ORDER:
 		for bar in Sk.BARS.get(id, [id]):
 			skill_sliders[bar] = _slider(box, Sk.title(bar), 0, Sk.bar_max(bar), 1, func(v): world._send_debug("skill", [bar, int(v)]))
+	skill_sliders["survival"] = _slider(box, Sk.title("survival"), 0, T.SURVIVOR_MAX, 1, func(v): world._send_debug("skill", ["survival", int(v)]))
 
 
 func _items_tab(box: VBoxContainer) -> void:
@@ -287,6 +290,8 @@ func _world_tab(box: VBoxContainer) -> void:
 	_button(regrow, "Grass", world._send_debug.bind("grass", true))
 	hurt_button = _switch(box, "Falling trees hurt", func(v): world._send_debug("tree_hurt", v))
 	_animal_rows(box)
+	admins_box = VBoxContainer.new()
+	box.add_child(admins_box)
 	info_button = _switch(box, "Show frame rate, position, spots, animals", func(v): world.dbg_info = v)
 	info_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not world.is_host:
@@ -303,12 +308,29 @@ func _world_tab(box: VBoxContainer) -> void:
 
 
 ## The animals' buttons, on their own so they can move to another tab.
+## One row per survivor, for the island's owner: give admin, or take it back.
+func _fill_admins() -> void:
+	var granted: Array = world.S.get("granted", [])
+	var names: Array = world.S.players.values().filter(func(p): return not p.get("bot", false) and not p.get("dummy", false) and p.name != world.my_name).map(func(p): return p.name)
+	var made := [names, granted.duplicate()]
+	if made == admins_of:
+		return
+	admins_of = made
+	for c in admins_box.get_children():
+		c.queue_free()
+	for nm in names:
+		var has: bool = nm in granted
+		var row := _row(admins_box, nm)
+		_button(row, "Take admin" if has else "Make admin", world._send_debug.bind("grant", [nm, not has]))
+
+
 func _animal_rows(box: VBoxContainer) -> void:
 	for kind in world.Animals.KINDS:
 		var row := _row(box, kind.capitalize())
 		_button(row, "Spawn", world._send_debug.bind("animal_add", kind))
 		_button(row, "Bring here", world._send_debug.bind("animal_here", kind))
 	_button(box, "Put all animals back home", world._send_debug.bind("animal_reset", null))
+	_button(box, "Parrots forget what they heard", world._send_debug.bind("parrots_forget", null))
 
 
 func _sounds_tab(box: VBoxContainer) -> void:
@@ -375,6 +397,9 @@ func _process(_dt: float) -> void:
 		skill_sliders[bar][1].text = str(lv)
 	_show(info_button, world.dbg_info)
 	_show(boxes_button, world.hide_boxes)
+	admins_box.visible = world.is_host or world.is_owner
+	if admins_box.visible:
+		_fill_admins()
 	_show(hurt_button, not world.S.get("trees_safe", false))
 	var doing: String = world.S.players.get(Debug.DUMMY, {}).get("dummy_mode", "")
 	for mode in dummy_buttons:

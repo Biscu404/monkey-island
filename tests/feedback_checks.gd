@@ -110,7 +110,7 @@ func _prompts() -> void:
 
 
 func _range() -> void:
-	check(is_equal_approx(T.BUILD_REACH, 90.0 * 1.5), "you can build one and a half times as far as before")
+	check(is_equal_approx(T.BUILD_REACH, 236.0), "you can build three quarters further than before")
 	_reset()
 	check(w.place_error(ann, "campfire", ann.pos + Vector2(T.BUILD_REACH - 2.0, 0)) == "", "just inside the range is fine")
 	check(w.place_error(ann, "campfire", ann.pos + Vector2(T.BUILD_REACH + 2.0, 0)) != "", "just outside it is too far")
@@ -143,8 +143,8 @@ func _old_save() -> void:
 	check(not T.ITEMS.has("stick") and not T.ITEMS.has("rock") and not T.WEAPONS.has("stick") and not T.WEAPONS.has("rock"), "the old stick and rock are gone")
 	var br: Dictionary = T.WEAPONS.branch
 	var st: Dictionary = T.WEAPONS.stone
-	check([br.reach, br.arc, br.wind, br.recover] == [66.0, 70.0, 0.40, 0.40], "a branch swings like the old stick, a little shorter")
-	check([st.reach, st.arc, st.wind, st.recover] == [40.0, 90.0, 0.65, 0.60], "a stone swings like the old rock")
+	check([br.reach, br.arc, br.wind, br.recover] == [50.0, 70.0, 0.40, 0.40], "a branch swings like the old stick, shorter")
+	check([st.reach, st.arc, st.wind, st.recover] == [34.0, 90.0, 0.65, 0.60], "a stone swings like the old rock")
 
 
 ## Hovering opens a stash only where you could already see into it: standing next to it.
