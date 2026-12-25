@@ -26,6 +26,7 @@ const TallGrass = preload("res://scripts/tall_grass.gd")
 const Drawing = preload("res://scripts/drawing.gd")
 const Bridge = preload("res://scripts/bridge.gd")
 const Traps = preload("res://scripts/traps.gd")
+const Holes = preload("res://scripts/holes.gd")
 const Sounds = preload("res://scripts/noise.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 const Animals = preload("res://scripts/animals.gd")
@@ -47,6 +48,10 @@ var drawing := Drawing.new()   # maps and signs: its own file, with its own call
 var is_host := false
 var dedicated := false
 var save_path := SAVE_PATH
+var dug_view := {"holes": [], "earth": []}   # client: the holes and fresh earth this player was told of
+var _dug_sent := {}   # host: peer -> hash of what they were last told
+var e_down := -1.0    # when E went down on something that can also be held
+var e_holding := false
 var player_key := ""    # client: secret that proves the sleeping body with our name is ours
 var show_ip := false
 var wanted_name := ""
@@ -670,6 +675,8 @@ func snapshot() -> PackedByteArray:
 		out.erase(part)
 	out.players = Parts.light(S.players)
 	out.erase("shots")   # sent once each, by cl_shot
+	out.erase("holes")   # secret: see holes.gd
+	out.erase("earth")
 	if out.has("fx"):
 		out.fx = out.fx.filter(func(f): return not f.kind in T.LOCAL_FX)
 	return var_to_bytes(out).compress(FileAccess.COMPRESSION_DEFLATE)
@@ -699,6 +706,26 @@ func _send_animals() -> void:
 			cl_animals.rpc_id(peer, Animals.view(self, S.players[peer_names[peer]].pos))
 	if not dedicated and S.players.has(my_name):
 		_see(Animals.view(self, S.players[my_name].pos))
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_dug(view: Dictionary) -> void:
+	dug_view = view
+
+
+func _send_dug() -> void:
+	for peer in multiplayer.get_peers():
+		if peer_names.has(peer) and S.players.has(peer_names[peer]):
+			var view := Holes.view(self, peer_names[peer], S.players[peer_names[peer]].pos)
+			var mark := hash(view)
+			if _dug_sent.get(peer, 0) != mark:
+				_dug_sent[peer] = mark
+				cl_dug.rpc_id(peer, view)
+	for peer in _dug_sent.keys():
+		if not peer_names.has(peer):
+			_dug_sent.erase(peer)
+	if not dedicated and S.players.has(my_name):
+		dug_view = Holes.view(self, my_name, S.players[my_name].pos)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -844,6 +871,8 @@ func _new_world() -> Dictionary:
 		"deck": {},           # plank tiles and bridge supports, by square (bridge.gd)
 		"alarms": [],         # finished rattle alarms (traps.gd)
 		"shots": [],          # things in the air (shots.gd)
+		"holes": [],          # dug holes (holes.gd), secret
+		"earth": [],          # fresh earth, {id, pos, until}
 		"homes": {},          # flocks and crab places, and the animals in them (animals.gd)
 		"picked": {},         # material spot (Vector2i) -> world time it was picked
 		"cut": {},            # tree (Vector2i of its foot) -> world time it was felled
@@ -951,7 +980,7 @@ func _load_save() -> void:
 		points = S.get("points", {})
 		S.erase("points")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "granted", "shots"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "granted", "shots", "holes", "earth"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		S["chips"] = {}   # unfinished cuts don't outlive a restart
@@ -997,7 +1026,7 @@ func _rename_old_items() -> void:
 	var items: Array = []
 	for p in S.players.values():
 		items.append_array(p.get("slots", []))
-	for st in S.get("stashes", []):
+	for st in S.get("stashes", []) + S.get("holes", []):
 		items.append_array(st.items)
 	for g in S.get("ground", []):
 		items.append(g.item)
@@ -1317,6 +1346,7 @@ func _simulate(dt: float) -> void:
 	var gdt: float = 0.0 if S.get("paused", false) else dt * S.speed
 	S.time += gdt
 	sounds.tick(dt)
+	Holes.tick(self, dt)
 	_look_ahead(dt)
 	_advance_points(gdt)   # refills follow the time speed, like everything else
 	if bots != null and gdt > 0.0:
@@ -1353,6 +1383,7 @@ func _simulate(dt: float) -> void:
 				cl_parts.rpc(Parts.pack(news), false)
 			cl_state.rpc(snapshot())
 		_send_animals()
+		_send_dug()
 		_send_points()
 	save_timer += dt
 	if save_timer > T.SAVE_EVERY:
@@ -1529,6 +1560,8 @@ func _spoil() -> void:
 	for st in S.stashes:
 		st.items = st.items.filter(func(it): return it.has("guard") or not _rotten(it))   # a guard is kept alive by feeding
 	S.ground = S.ground.filter(func(g): return not _rotten(g.item))
+	for h in S.holes:
+		h.items = h.items.filter(func(it): return not _rotten(it))
 	S.corpses = S.corpses.filter(func(c): return S.time - c.died < T.CORPSE_DAYS * T.DAY)
 	for b in S.builds.duplicate():   # blueprints nobody ever put anything into
 		if not b.done and b.need == b.cost and S.time - float(b.get("placed", S.time)) >= T.BLUEPRINT_DAYS * T.DAY:
@@ -1712,6 +1745,9 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		var picked := _pointed(pos, point)
 		if not picked.is_empty():
 			return picked
+	var hole := Holes.open_at(self, pos, me_name)
+	if not hole.is_empty():
+		return {"kind": "hole", "id": hole.id, "pos": hole.pos}
 	var best := {}
 	var bd: float = T.INTERACT_RANGE
 	for q in S.players.values():   # a downed or tied survivor can be robbed
@@ -1798,6 +1834,11 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 				table = {"kind": "table", "id": b.id}
 		if not table.is_empty():
 			return table
+	if not me.is_empty() and (best.is_empty() or best.kind == "spot"):
+		if _held_type(me) in Holes.COVERS and not Holes.earth_at(self, pos).is_empty():
+			return {"kind": "earth", "id": 0, "pos": Holes.earth_at(self, pos).pos}
+		if best.is_empty() and _held_type(me) == "digging_stick" and Holes.soft(self, pos):
+			return {"kind": "dig", "id": 0, "pos": pos}
 	return litter if best.is_empty() else best
 
 
@@ -2038,10 +2079,20 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			if t.kind == "wreck" and _held_type(p) == "torch" and Fire.plane_smoulders(self):
 				_start(p, "torch_plane", T.TIME_ADD, "Lighting the torch", t)
 				return
-			if t.kind not in ["water", "build", "tree", "table", "alarm", "downed"] and _free_slot(p) < 0:   # logs fall on the ground
+			if t.kind not in ["water", "build", "tree", "table", "alarm", "downed", "dig", "earth", "hole"] and _free_slot(p) < 0:   # logs fall on the ground
 				_tell(p, "Your hands are full! (%d slots) Eat something, drop (Q) or store (R)." % p.slots.size())
 				return
 			match t.kind:
+				"dig": _start(p, "dig", T.DIG_SECS, "Digging")
+				"earth": Holes.cover(self, p)
+				"hole":
+					var h := Holes.by_id(self, t.id)
+					if h.items.is_empty():
+						_tell(p, "The hole is empty. R: put something in. Hold E: fill it in.")
+					elif _free_slot(p) < 0:
+						_tell(p, "Your hands are full!")
+					else:
+						_start(p, "hole_take", T.TIME_TAKE, "Taking", t)
 				"downed":
 					var q: Dictionary = S.players.get(t.name, {})
 					if not q.is_empty() and q.down and not starving(q) and _held_type(p) == "rope":
@@ -2109,8 +2160,23 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 						if t.has("i"):   # the one pointed at, not just the next
 							t["item"] = st.items[t.i]
 						_start(p, "take", T.TIME_TAKE, "Rummaging", t)
+		"hold":   # E held down, for what a tap does not do
+			var t := find_target(p.pos, p.name)
+			if t.get("kind", "") == "hole":
+				_start(p, "hole_close", T.HOLE_CLOSE_SECS, "Filling it in", t)
 		"store":
 			var t := find_target(p.pos, p.name)
+			if t.get("kind", "") == "hole":
+				var h := Holes.by_id(self, t.id)
+				if _sel(p) < 0 or p.slots[_sel(p)] == null:
+					_tell(p, "Your selected slot is empty.")
+				elif h.items.size() >= T.HOLE_PLACES:
+					_tell(p, "The hole is full.")
+				elif _held_type(p) == "torch_lit":
+					_tell(p, "Not with that fire.")
+				else:
+					_start(p, "hole_store", T.TIME_STORE, "Storing", {"id": t.id, "slot": _sel(p)})
+				return
 			if t.get("kind", "") != "stash":
 				_tell(p, "Stand next to a stash to store things.")
 				return
@@ -2749,6 +2815,17 @@ func _finish(p: Dictionary) -> void:
 			_knife_job(p, t)
 			p.slots[slot] = _new_item(t.item)
 			S.picked[t.key] = S.time
+			if t.item == "clay" and _held_type(p) == "digging_stick" and _free_slot(p) >= 0:
+				p.slots[_free_slot(p)] = _new_item("clay")
+		"dig":
+			Holes.dig(self, p)
+			noise("dig", p.pos, p)
+		"hole_take": Holes.take(self, p, t.id)
+		"hole_store": Holes.store(self, p, t.id, t.slot)
+		"hole_close":
+			var h := Holes.by_id(self, t.id)
+			if not h.is_empty() and h.open and p.pos.distance_to(h.pos) < T.INTERACT_RANGE:
+				Holes.close(self, h)
 		"add", "put", "takeback", "pickup":
 			_finish_build(p, kind, _find_by_id(S.builds, t.id))
 		"break":
@@ -3888,8 +3965,27 @@ func slot_at(at: Vector2, count: int, size: Vector2) -> int:
 func _press_e() -> void:
 	if table_id != 0:
 		_table_e()
+		return
+	var me: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
+	if not me.is_empty() and me.act == "" and find_target(me.pos, my_name, pointed).get("kind", "") == "hole":
+		e_down = clock   # a tap takes, holding fills it in: decided in _process
 	else:
 		_interact()
+
+
+func _tap_or_hold() -> void:
+	var down := Input.is_physical_key_pressed(KEY_E)
+	if e_down >= 0.0:
+		if not down:
+			e_down = -1.0
+			_interact()
+		elif clock - e_down >= T.HOLD_TAP:
+			e_down = -1.0
+			e_holding = true
+			_send_cmd("hold")
+	elif e_holding and not down:
+		e_holding = false
+		_send_cmd("unhold")
 
 
 ## The F1 menu is for whoever may use it: the host of a test island, and admins.
@@ -3952,6 +4048,7 @@ func _process(dt: float) -> void:
 	clock += dt
 	if dedicated:
 		return
+	_tap_or_hold()
 	if build_mode == "":
 		line_from = Vector2.INF
 	_animate_slots(dt)
@@ -4191,6 +4288,7 @@ func _draw() -> void:
 				_draw_breakable(look, m[0], ready)
 			_local(Vector2.ZERO)
 	var littered := screen.grow(SMALL_REACH)
+	_draw_dug(littered)
 	for c in S.corpses:
 		if littered.has_point(c.pos):
 			_local(c.pos)
@@ -4843,6 +4941,7 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"build", "table": return _find_by_id(S.builds, t.id).get("pos", Vector2.ZERO) + Vector2(0, -40)
 		"alarm": return _find_by_id(S.alarms, t.id).get("pos", Vector2.ZERO) + Vector2(0, -24)
 		"spot": return t.pos + Vector2(0, -16)
+		"dig", "earth", "hole": return t.pos + Vector2(0, -16)
 		"crab": return t.pos + Vector2(0, -24)
 		"tree": return t.pos + Vector2(0, -84)
 		"rock": return map.rocks[t.id] + Vector2(0, -24)
@@ -4971,6 +5070,26 @@ func _draw_prompt_sign(me: Dictionary, sign: Dictionary, looked: Dictionary, siz
 
 
 ## The one prompt on screen: the nearest thing you can use, in one short line. "" = nothing to say.
+func _draw_dug(seen_rect: Rect2) -> void:
+	var me: Vector2 = disp.get(my_name, Vector2.INF)
+	for e in dug_view.earth:
+		if seen_rect.has_point(e.pos):
+			_local(e.pos)
+			Art.thing(self, Vector2.ZERO, Art.EARTH)
+			_local(Vector2.ZERO)
+	for h in dug_view.holes:
+		if not seen_rect.has_point(h.pos):
+			continue
+		_local(h.pos)
+		if h.open:
+			Art.thing(self, Vector2.ZERO, Art.HOLE)
+			for i in h.items.size():
+				Art.item(self, Vector2((i - 1) * 9, 0), h.items[i].type, 0.6)
+		if h.owner == my_name and me.distance_to(h.pos) < T.HOLE_MARK:   # only its owner sees this
+			draw_colored_polygon(PackedVector2Array([Vector2(-4, -16), Vector2(4, -16), Vector2(0, -10)]), Color(1, 0.95, 0.7, 0.9))
+		_local(Vector2.ZERO)
+
+
 func _hint(me: Dictionary) -> String:
 	if me.act != "" or Traps.tied(me):
 		return ""   # the bar over your head says what you are doing
@@ -5012,6 +5131,11 @@ func _target_hint(me: Dictionary) -> String:
 			return "" if u.is_empty() else ("E: stuff with moss" if u.act == "muffle" else "E: set the alarm")
 		"grass": return "E: set the grass alight"
 		"rock": return "E: the flat rock"
+		"dig": return "E: dig"
+		"earth": return "E: cover the fresh earth"
+		"hole":
+			var h := Holes.by_id(self, t.id)
+			return "R: put in · hold E: fill in" if h.items.is_empty() else "E: take %s · R: put in · hold E: fill in" % T.ITEMS[h.items.back().type].label.to_lower()
 		"ground": return "E: pick up %s" % T.ITEMS[_find_by_id(S.ground, t.id).item.type].label.to_lower()
 		"palm":
 			var n := stock_left(map.thing("palm", t.id).key)

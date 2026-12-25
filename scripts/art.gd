@@ -13,6 +13,8 @@ const BAG := preload("res://art/things/bag.png")
 const BAG_OPEN := preload("res://art/things/bag_open.png")
 const CRATE := preload("res://art/things/crate.png")
 const GRAVE := preload("res://art/things/grave.png")
+const HOLE := preload("res://art/things/hole.png")
+const EARTH := preload("res://art/things/fresh_earth.png")
 const COCONUT_HANG := preload("res://art/things/coconut_hang.png")
 const SEA := Color8(42, 74, 86)
 const MAP_SIZE := Vector2(1600, 1600)
@@ -25,6 +27,7 @@ const ITEM_ART := {
 	"palm_leaf": preload("res://art/materials/palm_leaf.png"), "vine": preload("res://art/materials/vine.png"),
 	"moss": preload("res://art/materials/moss.png"), "dry_grass": preload("res://art/materials/dry_grass.png"),
 	"berries": preload("res://art/items/berries.png"),
+	"digging_stick": preload("res://art/items/digging_stick.png"),
 	"cooked_fish": preload("res://art/items/cooked_fish.png"), "cooked_big_fish": preload("res://art/items/cooked_big_fish.png"),
 	"flint": preload("res://art/materials/flint.png"), "log": preload("res://art/materials/log.png"),
 	"resin": preload("res://art/materials/resin.png"), "fibre": preload("res://art/materials/fibre.png"),
@@ -86,7 +89,7 @@ const BUILD_ART := {
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
 	"flint_axe": preload("res://art/items/flint_axe.png"), "fishing_rod": preload("res://art/items/fishing_rod.png"),
-	"torch": preload("res://art/items/torch.png"), "fire_bow": preload("res://art/items/fire_bow.png"),
+	"torch": preload("res://art/items/torch.png"), "digging_stick": preload("res://art/items/digging_stick.png"), "fire_bow": preload("res://art/items/fire_bow.png"),
 	"half_coconut": preload("res://art/items/half_coconut.png"), "tinder_husk": preload("res://art/materials/tinder.png"),
 	"tinder_grass": preload("res://art/materials/tinder.png"), "tinder_branch": preload("res://art/materials/tinder.png"),
 	"pen": preload("res://art/items/pen.png"), "pen_charcoal": preload("res://art/items/pen_charcoal.png"),
@@ -111,6 +114,7 @@ const BUILD_PARTS := {
 	"stone_axe": [["branch", 1], ["stone", 1], ["rope", 1]],
 	"flint_axe": [["branch", 1], ["flint", 1], ["fibre", 1]],
 	"fishing_rod": [["branch", 1], ["fibre", 1]],
+	"digging_stick": [["branch", 1], ["stone", 1], ["fibre", 1]],
 	"torch": [["branch", 1], ["resin", 1], ["dry_grass", 1], ["fibre", 1]],
 	"fire_bow": [["branch", 1], ["fibre", 1]],
 	"half_coconut": [["coconut", 1], ["stone", 1]],
@@ -138,7 +142,7 @@ const BUILD_PARTS := {
 # how far below its spot the image ends
 const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
 	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0, "sign": 8.0,
-	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0,
+	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0, "digging_stick": 16.0,
 	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,
 	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0,
 	"snare": 6.0, "snare_sprung": 6.0, "quill_pen": 16.0, "rod_lure": 16.0, "snips": 16.0, "hook_rod": 16.0, "pen_red": 16.0,
@@ -491,6 +495,12 @@ const CHARCOAL_PILE := preload("res://art/builds/charcoal_pile.png")
 static func charcoal_pile(ci: CanvasItem) -> void:
 	var size := CHARCOAL_PILE.get_size() * 2.0
 	ci.draw_texture_rect(CHARCOAL_PILE, Rect2((Vector2(-size.x / 2.0, 10.0 - size.y)).round(), size), false)
+
+
+## A picture on the ground, centred: 1 art pixel = 2 world units.
+static func thing(ci: CanvasItem, p: Vector2, tex: Texture2D) -> void:
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2(p - size / 2.0, size), false)
 
 
 static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
