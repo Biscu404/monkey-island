@@ -199,7 +199,7 @@ func _build_menu() -> void:
 	title.add_theme_color_override("font_color", Color("e2584d"))
 	box.add_child(title)
 	var test_note := Label.new()
-	test_note.text = "EXPERIMENTAL 0.10: to play, use \"Host a test island on this PC\".\nThe online server is older and will not let this version in."
+	test_note.text = "EXPERIMENTAL 0.10: Play opens your own island on this PC."
 	test_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	test_note.add_theme_color_override("font_color", Color("e2584d"))
 	box.add_child(test_note)
@@ -214,10 +214,11 @@ func _build_menu() -> void:
 	var saved := _saved_name()
 	name_edit.text = saved if saved != "" else "Survivor"
 	name_edit.max_length = 16
-	name_edit.text_submitted.connect(func(_t): _start("join", server_addr))
+	name_edit.text_submitted.connect(func(_t): play_btn.pressed.emit())
 	box.add_child(_labeled("Your name", name_edit))
 
-	play_btn = _button("Play", func(): _start("join", server_addr))
+	# the online server runs an older version, so Play hosts here
+	play_btn = _button("Play", func(): _start("host", "", false, ["small", "big", "sector1"][island_box.selected]))
 	play_btn.custom_minimum_size = Vector2(0, 52)
 	play_btn.add_theme_font_size_override("font_size", 22)
 	box.add_child(play_btn)
@@ -260,7 +261,7 @@ func _build_menu() -> void:
 	island_box.add_item("Small test island")
 	island_box.add_item("Big island")
 	island_box.add_item("Sector 1")
-	island_box.selected = 0
+	island_box.selected = 2   # Sector 1, where the new things are
 	box.add_child(_labeled("Island to host", island_box))
 	var host_btn := _button("Host a test island on this PC", func(): _start("host", "", false, ["small", "big", "sector1"][island_box.selected]))
 	box.add_child(host_btn)
