@@ -90,6 +90,14 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - ChatGPT makes the final art later. Claude draws the art for the alpha when Biscu asks (asked on 23 and 24 December; the latter for all tools, items and animations). Claude does the programming.
 - A new player starts with 70 action points (23 December; replaces 40).
 
+## Campfire (2026-12-25)
+- Built on its own branch (`claude/project-thread-1jnww0`), build 1 of 4. Not yet playtested.
+- Biscu's rules: fires burn in real seconds (branch 60 s, log 300 s, at most 2,700 s of fuel). Resin is no longer fuel.
+- A fire shows its fuel by its size: low from the start, big from 240 s, with no bar or timer. When the fuel runs out it gives embers for 120 s, then it is cold.
+- Charcoal comes only from logs (2 pieces each, at most 6 held). Water puts a fire out.
+- Standing in flames hurts (see [combat.md](combat.md)).
+- All numbers are first-guess dials in `scripts/tune.gd`.
+
 ## Where things stand (2026-12-24)
 **Built** means it is in the combined test version (branch `claude/project-thread-s7q88f`; not all of it is on `main`). **Being built** means a chat is on it or it sits on its own branch. **Planned** means not built.
 

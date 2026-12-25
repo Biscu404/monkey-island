@@ -111,12 +111,25 @@ The bottom middle of the file is where it stands.
 
 | File | Size (px) | What it shows | How it is seen |
 |---|---|---|---|
-| `art/builds/campfire_lit.png` | 24x24 | ring of stones, crossed branches, flames | burning; the game adds the warm glow itself |
-| `art/builds/campfire_out.png` | 24x24 | the same ring with ash and charred wood | after the wood runs out |
+| `art/builds/campfire_lit.png` | 24x24 | ring of stones, crossed branches, flames | now only the icon; the burning fire is drawn from the fire files below |
+| `art/builds/campfire_out.png` | 24x24 | the same ring with ash and charred wood | the ring under every finished campfire |
 | `art/builds/leaf_stash.png` | 24x20 | a small box covered with palm leaves | the owner and item count show in the prompt when you stand by it |
 | `art/builds/leaf_wall.png` | 16x24 | one section of woven leaf wall between two branch posts | repeated side by side and one behind another, so its left and right edges must join; it stands on a square 16 px wide |
 
 **Wanted: a leafy, hidden leaf stash.** `art/builds/leaf_stash.png` (with its outline and two part pictures) should look like a heap of palm leaves lying over a hollow, not a box, so that it is easy to walk past. Keep the sizes and file names. It still needs to be findable by someone looking for it.
+
+## Campfire (drawn by `tools/fire_art.py`)
+The fire files below are in `art/builds/`. Running the script overwrites them.
+
+| File | Size (px) | What it shows | How it is seen |
+|---|---|---|---|
+| `fire_low.png` | 3 frames of 12x10 (36x10 strip) | small flames | a fire with little fuel, and every new fire |
+| `fire_big.png` | 3 frames of 24x20 (72x20 strip) | tall flames | a fire with 240 s of fuel or more |
+| `fire_embers.png` | 20x12 | a bed of orange glowing bits | the fire after its fuel runs out |
+| `fire_log.png` | 18x7 | a pale log | a log on a fire |
+| `fire_log_black.png` | 18x7 | the same log, black and cracked | a log whose charcoal clock has ended |
+| `charcoal_heap_1.png` to `_3.png` | 9x6, 13x8, 17x10 | black heaps of 2, 4 and 6 pieces | the pile that rolls out of a burnt log |
+| `charcoal_glow_1.png` to `_3.png` | same sizes as the heaps | the glowing edges of each heap (white, tinted by the game) | on the edges of the pile |
 
 ## Unfinished builds
 While a build is being filled, the game draws a faint outline and then one picture for each material already put in, stacked in the order below (first is at the back). Each file is the same size as the finished picture and lines up with it.
@@ -176,7 +189,7 @@ Each of the four new builds also has `<name>_outline.png` and `<name>_part_<mate
 
 | File | Size | What it shows | Used for |
 |---|---|---|---|
-| `art/builds/charcoal_pile.png` | 16x16 | a small black heap of charcoal | lies on a campfire that burned out |
+| `art/builds/charcoal_pile.png` | 16x16 | a small black heap of charcoal | no longer used; see Campfire below |
 | `art/builds/stone_axe_part_rope_1.png` | 16x16 | rope tied round the axe head | the half-made stone axe (replaces `_fibre_1`) |
 
 ## The wheel, the table menu and small blueprints

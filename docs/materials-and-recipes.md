@@ -31,7 +31,7 @@ Picked up with **E**, free of action points, one per slot.
 |---|---|
 | Log | felled trees |
 | Resin | sometimes from a felled small tree (1 in 3) |
-| Charcoal | the black pile on a campfire that burned out (2 pieces) |
+| Charcoal | from logs burning on a campfire; each log gives 2 pieces (see Fire) |
 | Plane steel | the wreck (3 pieces) |
 | Coconut shell, husk | eating a coconut half |
 | Empty can | eating canned beans (drops at your feet) |
@@ -52,7 +52,7 @@ Picked up with **E**, free of action points, one per slot.
 | Two coconut halves | coconut + stone (stone comes back) | ground | 0 | |
 | Tinder | husk, dry grass or branch + stone (stone comes back) | ground | 0 | |
 | Pen (dry) | branch + flint (flint comes back) | ground | 0 | |
-| Charcoal pen | pen + charcoal, or dip a pen in the pile on a burnt-out fire | ground or at the fire | 0 | draws 5000 pixels |
+| Charcoal pen | pen + charcoal, or dip a pen in the pile on a cold campfire | ground or at the fire | 0 | draws 5000 pixels |
 | Quill pen | white feather + charcoal | ground | 0 | black, lasts twice as long |
 | Red pen | pen + red claw | ground | 0 | |
 | Rod lure | fishing rod + white feather | ground | 0 | next 10 casts catch 65% instead of 50% |
@@ -90,10 +90,17 @@ The wheel's groups are Tools, Fire, Camp, Building and Animals.
 ## Fire
 
 - A finished campfire is laid but not lit. Put **tinder** on it, then light it with a **fire bow**, or with **flint and plane steel**, or with a **burning torch** (no tinder needed). Lighting costs 1 point.
-- One branch burns 6 game hours; resin counts as two; up to 8 can wait on a fire.
-- Cooks raw fish, big fish, raw meat and live crab (5 s).
-- Burnt out: leaves charcoal. A doused fire (bottle or full shell) leaves none.
-- A torch is lit at any fire, or at the smoking plane on day 1.
+- Campfires burn in real seconds, so they stop while the island is paused. The island's time speed does not change this.
+- Fuel: a branch gives 60 s, a log 300 s. A fire holds at most 2,700 s (45 minutes); a piece goes on only if all of it fits. A new fire starts with 2 branches (120 s). Feeding is free.
+- Resin is no longer fuel. It still goes into the torch and is smeared on log walls.
+- Every fire starts LOW: small flames, thin smoke, light 160. From 240 s of fuel it turns BIG: flames about twice as tall and wide, thicker smoke, sparks now and then, light 240. Under 120 s it falls back to low. The change takes about half a second. There is no bar, timer or text; read it from the fire.
+- Cooks raw fish, big fish, raw meat and live crab (5 s) while flames burn. Embers do not cook.
+- At 0 fuel the fire gives embers for 120 s: orange glow, light 70, thin smoke, and the far-smoke mark stays. Embers do not light torches. A branch or log put on embers makes it burn again at once, free, with no tinder. Then it is cold: lighting it needs tinder or a lit torch, and 1 point.
+- Charcoal comes only from logs. Each log has its own 120 s clock, which runs only while there are flames. When it ends, the log turns black and breaks, with a dark cough of smoke and sparks, and a pile with glowing edges rolls out. Each log gives 2 pieces; the pile comes in 3 sizes (2, 4 or 6 pieces). A fire holds at most 6 pieces; more is lost.
+- You cannot take charcoal or dip a pen while there are flames or embers.
+- Water (a water bottle or a shell of water selected, then E at the fire) puts flames or embers out at once, with white steam. The pile's edges go black, unburnt wood stays, and unfinished log clocks pause and carry on when the fire is lit again. Then charcoal can be taken, one piece each time, free.
+- Old saves: charcoal already in fires stays. Old fuel became branches at 6 game hours each, so one branch is 60 s.
+- A torch is lit at any fire with flames, or at the smoking plane on day 1.
 - A burning torch sets a leaf wall or leaf stash alight (gone in 60 s). A log wall burns only after resin is smeared on it (150 s). Survivors nearby smell smoke. A stash's contents are left on the ground.
 - **Clay** on a wall fireproofs it for 3 game days.
 

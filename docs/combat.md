@@ -27,6 +27,12 @@ Status: BUILT (PR 10, tuned since). Updated 2026-12-24. All numbers are in `scri
 - It hits the first standing, awake survivor within 14 units of its path. Guard blocks or parries it (no stagger for the thrower), a back hit counts x1.5, the first part of a step dodges it, the push is a third.
 - Trees, rocks and walls stop it, water does not. What would sink washes up. A shell of water puts out the fire it lands on.
 
+## Fire (2026-12-25)
+- Standing in flames hurts: feet within 20 units of the middle of a burning campfire, or on burning grass. It costs 2 health at once and then 2 more every 1.0 s. Several fires still give 2. The rhythm stays 1 s after you step out. An orange flash and smoke come from your feet.
+- Guard and dodging do not help. Fire can knock you down with no attacker named. Pushing someone into a fire is allowed.
+- Fire never hurts sleeping, knocked-down or tied survivors, or admin god mode. Embers and cold fires do not hurt.
+- Bots and animals walk round burning fires.
+
 ## Sources used
 For Honor "Rock-Paper-Guard Breaks" (gamedeveloper.com); Ubisoft For Honor input-delay post (latency hides about 100 ms of a wind-up).
 
