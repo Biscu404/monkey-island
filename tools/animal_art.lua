@@ -124,10 +124,12 @@ local chicken = { name = "chicken", w = 20, h = 16, tags = {
 		{600, { at(hen.body, 3, 7), at({ "BBBk.", "BJBio", "BBBk." }, 12, 11), at({ "i.i", ".i.i" }, 7, 5) }} } },
 }}
 
--- ------------------------------------------------------------ CRAB (seen from the front, walks sideways)
+-- ------------------------------------------------------------ CRAB (walks sideways; its eyes lean to the way it faces)
 local cr = {
 	shell = { "..RRRR..", ".RRRRQQ.", "QRRQQQQQ", "QQQQQQQQ", ".PPQQPP." },
-	eyes = { "B....B", "K....K", "Q....Q" },
+	-- big eyes on stalks that lean hard to the facing side, so its front and its behind are plain
+	eyes = { "...BBB.BBB", "...BKK.BKK", "...Q...Q..", "..Q...Q...", ".Q...Q....", },
+	peer = { "....BBB.BBB", "....BKK.BKK", "....Q...Q..", "..QQ..QQ...", ".Q...Q.....", },   -- stretched further
 	clawL = { "R..R.", "RR.RR", "RRRRQ", ".QQQ." },
 	clawR = { ".R..R", "RR.RR", "QRRRR", ".QQQ." },
 	shutL = { ".RRR.", "RRRRR", ".RRRQ", "..QQ." },
@@ -137,20 +139,23 @@ local cr = {
 	legs3 = { "PPP....PPP", "P........P" },
 }
 local function cf(dy, cl, cr_, legs, lx, ly, cy, eyes)
+	eyes = eyes == nil and cr.eyes or eyes
 	local f = {}
 	if legs then f[#f+1] = at(legs, 4, 11 + dy) end
 	f[#f+1] = at(cr.shell, 5, 7 + dy)
-	if eyes ~= false then f[#f+1] = at(cr.eyes, 6, 4 + dy) end
-	f[#f+1] = at(cl, 1 + lx, (cy or 5) + dy)
-	f[#f+1] = at(cr_, 12 - lx, (ly or cy or 5) + dy)
+	f[#f+1] = at(cl, 1 + lx, (cy or 6) + dy)
+	f[#f+1] = at(cr_, 12 - lx, (ly or cy or 6) + dy)
+	if eyes then f[#f+1] = at(eyes, 6, 2 + dy) end   -- last, so a raised claw never hides them
 	return f
 end
 
 local crab = { name = "crab", w = 18, h = 14, tags = {
-	{ name = "idle", loop = true, frames = { {800, cf(0, cr.clawL, cr.clawR, cr.legs1, 0)}, {200, cf(0, cr.clawL, cr.shutR, cr.legs1, 0, 4)} } },
+	{ name = "idle", loop = true, frames = {
+		{700, cf(0, cr.clawL, cr.clawR, cr.legs1, 0)}, {600, cf(0, cr.clawL, cr.clawR, cr.legs1, 0, nil, nil, cr.peer)},
+		{200, cf(0, cr.clawL, cr.shutR, cr.legs1, 0, 4, nil, cr.peer)} } },
 	{ name = "walk", loop = true, frames = {
-		{90, cf(0, cr.clawL, cr.clawR, cr.legs1, 0)}, {90, cf(-1, cr.clawL, cr.clawR, cr.legs2, 0)},
-		{90, cf(0, cr.clawL, cr.clawR, cr.legs3, 0)}, {90, cf(-1, cr.clawL, cr.clawR, cr.legs2, 0)} } },
+		{90, cf(0, cr.clawL, cr.clawR, cr.legs1, 0, nil, nil, cr.peer)}, {90, cf(-1, cr.clawL, cr.clawR, cr.legs2, 0, nil, nil, cr.peer)},
+		{90, cf(0, cr.clawL, cr.clawR, cr.legs3, 0, nil, nil, cr.peer)}, {90, cf(-1, cr.clawL, cr.clawR, cr.legs2, 0, nil, nil, cr.peer)} } },
 	{ name = "eat", loop = true, frames = {
 		{200, cf(0, cr.shutL, cr.clawR, cr.legs1, 3, 5, 7)}, {200, cf(0, cr.clawL, cr.shutR, cr.legs1, 0, 7, 5)} } },
 	{ name = "pinch", loop = false, frames = {
@@ -159,8 +164,8 @@ local crab = { name = "crab", w = 18, h = 14, tags = {
 		{250, cf(-1, cr.clawL, cr.clawR, cr.legs3, 0, 3, 3)} } },
 	{ name = "hide", loop = false, frames = {
 		{120, cf(1, cr.shutL, cr.shutR, cr.legs2, 2, 6, 6)},
-		{120, { at(cr.eyes, 6, 8), at({ ".RRRRRR.", "RRRRQQQQ", "PPQQQQPP" }, 5, 10), at({ "RR" }, 3, 12), at({ "RR" }, 13, 12) }},
-		{600, { at(cr.eyes, 6, 11), at({ "PPPPPP" }, 6, 13) }} } },
+		{120, { at(cr.eyes, 6, 7), at({ ".RRRRRR.", "RRRRQQQQ", "PPQQQQPP" }, 5, 10), at({ "RR" }, 3, 12), at({ "RR" }, 13, 12) }},
+		{600, { at(cr.eyes, 6, 9), at({ "PPPPPP" }, 6, 13) }} } },
 	{ name = "held", loop = true, frames = {
 		{250, cf(0, cr.clawL, cr.clawR, cr.legs2, 0, 4, 4)}, {250, cf(0, cr.shutL, cr.shutR, cr.legs1, 0, 5, 5)} } },
 }}
