@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1i74ir2bjy4k"
-path="res://.godot/imported/palm_2.png-1382816a47b2bc44b84703491df45ff0.ctex"
+uid="uid://bdnjdcgxflbdq"
+path="res://.godot/imported/jungle.png-faa8c554a2abdd3cf411aec7f74bfaa3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/title/palm_2.png"
-dest_files=["res://.godot/imported/palm_2.png-1382816a47b2bc44b84703491df45ff0.ctex"]
+source_file="res://tools/title_art/jungle.png"
+dest_files=["res://.godot/imported/jungle.png-faa8c554a2abdd3cf411aec7f74bfaa3.ctex"]
 
 [params]
 

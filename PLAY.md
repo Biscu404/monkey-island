@@ -4,7 +4,7 @@ This describes the experimental version (0.10). `docs/materials-and-recipes.md` 
 
 **Start:** open the game → type your name → **Wake up on the island**. You land on the shared island with everyone else. Nothing to host or type in.
 In the experimental exe, it opens your own island instead, because the online server runs an older version.
-**Practise alone:** **Practise alone** gives you a private island. To play with a second window on the same PC, use **Play with a friend on this PC** at the bottom.
+**Practise alone:** **Practise alone** gives you a private Sector 1 island (the big map isn't ready yet). To play with a second window on the same PC, use **Play with a friend on this PC** at the bottom.
 **Try the server setup on one PC:** double-click `Test server.bat` (a local island server plus two player windows; click a window to control it).
 The real island server is explained in `server/README.md`.
 

@@ -201,7 +201,7 @@ func _build_menu(forced := "") -> void:
 	menu.set_choice(_saved("island", "ap_on", T.AP_DEFAULT_ON), int(_saved("island", "ap_hours", T.AP_REFILL_HOURS)),
 		_saved("island", "together", false))
 	menu.wake.connect(_wake_up)
-	menu.solo.connect(func(): _start("solo", ""))
+	menu.solo.connect(func(): _start("solo", "", false, "sector1"))   # the big map isn't ready
 	menu.host.connect(func(): _start("host", "", false, menu.island_pick.value))
 	menu.join.connect(func(addr): _start("join", addr))
 	menu.settings.connect(_open_options)

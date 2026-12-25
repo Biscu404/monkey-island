@@ -21,10 +21,10 @@ const BEACH := preload("res://art/title/beach_4_frames.png")
 const CLEARING := preload("res://art/title/night.png")
 const LOGO := preload("res://art/title/logo.png")
 const LOGO_NIGHT := preload("res://art/title/logo_night.png")
-const PALMS := {
-	1: preload("res://art/title/palm_1.png"), 2: preload("res://art/title/palm_2.png"),
-	3: preload("res://art/title/palm_3.png"), 4: preload("res://art/title/palm_4.png"),
-	6: preload("res://art/title/palm_6.png")}
+const PalmArt = preload("res://scripts/palm_art.gd")
+const Decor = preload("res://scripts/island_decor.gd")
+const GULL_DOWN := preload("res://art/things/gull_down.png")
+const SMOKE := preload("res://art/builds/smoke.png")
 const CRAB := preload("res://art/animals/crab.png")
 const GULL := preload("res://art/things/gull_up.png")
 const GULL_SHADOW := preload("res://art/things/gull_shadow.png")
@@ -34,13 +34,14 @@ const FLAMES := preload("res://art/builds/fire_big.png")
 const SPARK := preload("res://art/ui/spark.png")
 
 const ART := Vector2(640, 360)
-## [palm, x, y, mirrored], back to front (art/title/layout.json)
-const PALM_AT := [[2, 14, 140, false], [1, -30, 176, true], [6, 92, 226, false], [3, 16, 246, false], [4, 560, 262, true], [1, 478, 276, false]]
-const CRAB_AT := [Vector2(190, 262), Vector2(418, 216), Vector2(208, 336)]
+## [palm picture of the game, its foot], back to front; tools/title_art/beach.py paints their shade
+const PALM_AT := [[0, Vector2(96, 204)], [4, Vector2(612, 214)], [4, Vector2(58, 232)], [2, Vector2(108, 286)], [5, Vector2(28, 298)], [0, Vector2(540, 326)]]
+const ENGINE_SMOKE := Vector2(588, 236)
+const Z_AT := Vector2(180, 204)   # over the sleeper's head
+const CRAB_AT := [Vector2(190, 262), Vector2(418, 216), Vector2(208, 316)]
 const GULL_AT := [Vector2(128, 92), Vector2(150, 104), Vector2(520, 52)]
 const FIRE_AT := Vector2(362, 250)
 const NIGHT_SHIFT := -182     # art pixels: the night menu stands on the left
-const PALM_CROWN := 46        # rows of a palm picture that move in the wind
 const FADE := 1.0
 
 var forced := ""              # "day" or "night" from the command line
@@ -438,32 +439,59 @@ func _draw_day(c: Control) -> void:
 	var surf := int(t * (1.0 if calm else 3.0)) % 4
 	c.draw_texture_rect_region(BEACH, Rect2(Vector2.ZERO, ART), Rect2(0, surf * ART.y, ART.x, ART.y))
 	var move := 0.0 if calm else t
-	for i in PALM_AT.size():
-		var p: Array = PALM_AT[i]
-		var tex: Texture2D = PALMS[p[0]]
-		var w := float(tex.get_width())
-		var sway := 0.0 if calm else roundf(sin(t * 0.8 + i * 1.9) * 0.8)
-		var flip: bool = p[3]
-		for part in [[PALM_CROWN, tex.get_height(), 0.0], [0, PALM_CROWN, sway]]:
-			var h: float = part[1] - part[0]
-			c.draw_texture_rect_region(tex, Rect2(p[1] + part[2], p[2] + part[0], -w if flip else w, h), Rect2(0, part[0], w, h))
 	for i in CRAB_AT.size():
-		# now and then a few steps to one side, the next time back again
-		var round := int(move / 7.0 + i * 0.37)
-		var into := fposmod(move + i * 2.6, 7.0)
-		var walking := not calm and into < 1.2
-		var went := clampf(into / 1.2, 0.0, 1.0) * 8.0
-		var off: float = went if round % 2 == 0 else 8.0 - went
+		# a few steps to one side, a rest, then back again
+		var round := int(move / 4.0 + i * 0.37)
+		var into := fposmod(move + i * 1.5, 4.0)
+		var walking := not calm and into < 1.6
+		var went := clampf(into / 1.6, 0.0, 1.0) * 14.0
+		var off: float = went if round % 2 == 0 else 14.0 - went
 		var frame := int(t * 8.0) % 4 if walking else 0
 		c.draw_texture_rect_region(CRAB, Rect2((CRAB_AT[i] + Vector2(0.0 if calm else off, 0)).round(), Vector2(18, 14)),
 			Rect2(frame * 18, 14 if walking else 0, 18, 14))
 	c.draw_texture(DOWN, Vector2(166, 204))
+	# the sleeper's z's, and what still smoulders in the engine
+	var z_time := 0.5 if calm else t * 0.45
+	for i in 3:
+		var k := fmod(z_time + i / 3.0, 1.0)
+		var size := 3 + int(k * 4.0)
+		var at := (Z_AT + Vector2(k * 14.0 + sin(k * 5.0) * 2.0, -k * 26.0)).round()
+		_draw_z(c, at + Vector2.ONE, size, Color(0.11, 0.06, 0.19, 0.7 * (1.0 - k * 0.7)))
+		_draw_z(c, at, size, Color(1, 1, 1, 1.0 - k * 0.7))
+	var puff_time := 0.6 if calm else t * 0.22
+	for i in 5:
+		var k := fmod(puff_time + i / 5.0, 1.0)
+		var size := (SMOKE.get_size() * (0.7 + 1.3 * k)).round()
+		var at := ENGINE_SMOKE + Vector2(sin(k * 5.0 + i) * 4.0 + k * 16.0, -k * 70.0)
+		c.draw_texture_rect(SMOKE, Rect2((at - size / 2.0).round(), size), false, Color(0.42, 0.4, 0.45, 0.85 * (1.0 - k)))
+	for i in PALM_AT.size():
+		_draw_palm(c, PALM_AT[i][0], PALM_AT[i][1], 2 if calm else Decor.palm_frame(i * 2.1, t * 1.6))
 	for i in GULL_AT.size():
 		var at: Vector2 = GULL_AT[i]
-		at.x = fposmod(at.x + move * 5.0 + 20.0, ART.x + 40.0) - 20.0
-		at = at.round()
-		c.draw_texture(GULL_SHADOW, at + Vector2(6, 22))
-		c.draw_texture(GULL, at)
+		at.x = fposmod(at.x + move * 9.0 + 20.0, ART.x + 40.0) - 20.0
+		var bob := 0.0 if calm else sin(t * 1.4 + i * 2.0) * 3.0
+		var wings := GULL if calm or fmod(t + i * 0.7, 2.4) > 1.2 or int(t * 6.0) % 2 == 0 else GULL_DOWN
+		c.draw_texture(GULL_SHADOW, (at + Vector2(6, 22)).round())
+		c.draw_texture(wings, (at + Vector2(0, bob)).round())
+
+
+## One of the game's own palms, in its wind frame `k`, with its coconuts.
+func _draw_palm(c: Control, picture: int, foot: Vector2, k: int) -> void:
+	var art: Dictionary = PalmArt.PALMS[picture]
+	var r: Rect2 = art.frame
+	r.position.x += r.size.x * k
+	c.draw_texture_rect_region(PalmArt.ATLAS, Rect2(foot - art.foot, r.size), r)
+	var nut: Rect2 = PalmArt.LITTLE_NUT if art.small else PalmArt.NUT
+	for i in (2 if art.small else 3):
+		var at: Vector2 = foot + art.nuts[i] + Vector2(art.sway[k], 0)
+		c.draw_texture_rect_region(PalmArt.ATLAS, Rect2((at - nut.size / 2.0).round(), nut.size), nut)
+
+
+func _draw_z(c: Control, at: Vector2, size: int, col: Color) -> void:
+	c.draw_rect(Rect2(at, Vector2(size, 1)), col)
+	c.draw_rect(Rect2(at + Vector2(0, size - 1), Vector2(size, 1)), col)
+	for i in range(1, size - 1):
+		c.draw_rect(Rect2(at + Vector2(size - 1 - i, i), Vector2.ONE), col)
 
 
 func _draw_night(c: Control) -> void:
