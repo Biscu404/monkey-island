@@ -267,3 +267,12 @@ One PNG per piece in `art/plants`, `art/wood`, `art/rocks`, `art/debris`, `art/s
 `tools/gen_band_art.py` wrote these and overwrites them: `art/items/head_band.png` and `art/builds/band_{white,red,blue}*.png`. The band on a survivor's head is drawn in code (`world.gd`, `_draw_combat`).
 ## Weapons (stand-ins)
 `art/items/flint_knife.png` and `art/items/flint_spear.png`, 16x16: a chipped flint blade with fibre wound round the end, and a crooked branch with a lashed flint point. Meant to look rough and makeshift. `python tools/weapon_art.py` draws them and their blueprint pieces (`art/builds/flint_knife_*`, `flint_spear_*`) and overwrites them. In hand, on the ground, in flight and in a slot it is the same picture.
+
+## Washing ashore (stand-ins)
+
+| File | Size (px) | What it shows | How it is seen |
+|---|---|---|---|
+| art/things/gull_up.png | 16x8 | A white gull, wings up | Circling above a washed-ashore piece and at the screen edge |
+| art/things/gull_down.png | 16x8 | The same gull, wings down | The second wing position |
+| art/things/gull_shadow.png | 14x4 | Its shadow | Slides over the ground near the piece |
+| art/materials/cloth.png | 16x16 | A folded length of cloth | In a slot and on the ground |

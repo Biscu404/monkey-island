@@ -15,6 +15,7 @@ static func data() -> Dictionary:
 	d["title"] = "Sector 1"
 	d["speed"] = T.SECTOR_SPEED
 	d["smoke"] = true
+	d["washup"] = true   # pieces of the plane wash up on its sea beaches (washup.gd)
 	d["border"] = line
 	# the sector is what lies south and west of the line
 	var area := PackedVector2Array([Vector2(-3000.0, line[0].y)])

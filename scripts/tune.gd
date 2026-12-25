@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 34                # 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 35                # 35: pieces of the plane wash ashore; 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -163,6 +163,7 @@ const ITEMS := {
 	# weapons (see WEAPONS)
 	"flint_knife": {"label": "Flint knife", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"flint_spear": {"label": "Flint spear", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"cloth": {"label": "Cloth", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
 # What the card says an item is for, when you point at it.
 const ITEM_USE := {
@@ -190,6 +191,7 @@ const ITEM_USE := {
 	"snips": "Cuts ties fast, takes traps down silently.", "hook_rod": "Fishing, and it lasts.",
 	"pen_quill": "Draws on your map and signs, on half the ink.", "pen_red": "Draws in red on your map and signs.",
 	"flint_knife": "A quick blade. Cuts plants and ties in half the time.", "flint_spear": "A long reach. Throws well and spears fish.",
+	"cloth": "Flags, later.",
 }
 const POINT_RANGE := 16.0           # the mouse this close to an item on the ground points at it
 const RENAMED_ITEMS := {"stick": "branch", "rock": "stone"}   # old saves are converted when they load
@@ -774,3 +776,33 @@ const NOISE_RIPPLE_SECS := 0.6
 const NOISE_FADE_SECS := 2.5        # an edge mark fades out over this
 const NOISE_EDGE := 34.0            # screen pixels in from the edge
 const LOCAL_FX := ["chop", "bounce", "crack", "rattle", "clank"]   # only sent to those who have the spot on screen
+
+# --- Something washes ashore (washup.gd). Starting guesses, to test -------------------------------------------
+const WASH_STAYS_DAYS := 1.0                 # game days a piece lies there
+const WASH_GAP_DAYS := Vector2(0.5, 2.0)     # from one gone to the next, at random
+const WASH_HELD_BY := 1000.0                 # an awake survivor this close keeps the sea from taking it
+const WASH_STEP := 40.0                      # the coast is looked at in stretches this long
+const WASH_WALK_GRID := 128.0                # squares used to see which beach can be walked to
+const WASH_UP := Vector2(35.0, 100.0)        # how far up the sand it lies
+const WASH_FROM_START := 700.0
+const WASH_FROM_BORDER := 200.0
+const WASH_FROM_BUILDS := 400.0
+const WASH_FROM_AWAKE := 1500.0              # nobody sees it appear
+const WASH_APART := 5000.0                   # from the last three places
+const WASH_TRIES := 200
+const WASH_RETRY := 3600.0                   # game seconds, after that many failed tries
+const WASH_THINGS := Vector2i(6, 8)          # things inside, cloth included
+const WASH_CLOTH := Vector2i(2, 3)
+const WASH_LOOT := ["rope", "steel", "plank", "fibre", "can", "bottle"]
+const WASH_REACH := 60.0                     # how close counts as at the piece, before INTERACT_RANGE
+const WASH_HEAVY_OFF := 110.0                # the heavy part lies this far from the piece
+const WASH_HEAVY_REACH := 20.0
+const WASH_HEAVY_DROPS := {"steel": 2, "cloth": 2}
+const WASH_PULL_COST := 3                    # action points, pulling alone
+const WASH_PULL_SECS := 5.0                  # time for a second person to press E
+const WASH_JUNK := Vector2i(45, 70)          # bits of junk along the waterline
+const WASH_JUNK_REACH := 1500.0              # to each side
+const WASH_GULL_RANGE := 5000.0
+const WASH_GULL_FADE := 0.8                  # gulls a second, coming
+const WASH_GULL_LEAVE := 3.0                 # and leaving
+const WASH_SHADOWS := 700.0

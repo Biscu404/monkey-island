@@ -113,3 +113,10 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Decided: C while holding food or water saves them. They stand with 15 health and at least 15 in both bars. Eating their own does the same.
 - Decided: C while down calls for help (the "help" noise, 2,000, every 5 s at most), with no name and a raised hand.
 - Claude's call, to check in play: a collapsed survivor can't be tied up, since a rope would stand them up without food.
+
+## Washing ashore (2026-12-25, to be playtested)
+- Now and then a broken-off piece of the plane lands on a random stretch of sector 1's sea beach. There is no list of beaches, so places can't be learned by heart: every metre of usable beach has the same chance. Rules and numbers: `scripts/washup.gd`, `scripts/tune.gd` (WASH_*).
+- Nobody is told. Gulls (screen edge from 5,000 units, then circling above) and junk along the waterline lead people there.
+- 6 to 8 things inside, 2 or 3 of them cloth (no use until flags). The heavy part costs 3 action points alone, or nothing when a second survivor presses E within 5 seconds.
+- One at a time, stays a game day (longer while somebody awake is near), the next 0.5 to 2 days later, only while somebody is awake.
+- The piece is not solid. The admins' "Near me" button also ignores the spacing from the last three places.

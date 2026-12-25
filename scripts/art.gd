@@ -43,8 +43,11 @@ const ITEM_ART := {
 	"big_fish": preload("res://art/items/big_fish.png"),
 	"empty_can": preload("res://art/items/empty_can.png"), "cutlass": preload("res://art/items/fire_axe.png"),
 	"flint_knife": preload("res://art/items/flint_knife.png"), "flint_spear": preload("res://art/items/flint_spear.png"),
-	"meat": preload("res://art/items/meat.png"), "cooked_meat": preload("res://art/items/cooked_meat.png"), "crab": preload("res://art/items/crab.png"), "cooked_crab": preload("res://art/items/cooked_crab.png"), "feather_white": preload("res://art/materials/feather_white.png"), "feather_red": preload("res://art/materials/feather_red.png"), "feather_blue": preload("res://art/materials/feather_blue.png"), "head_band": preload("res://art/items/head_band.png"), "red_claw": preload("res://art/materials/red_claw.png"), "snips": preload("res://art/items/snips.png"), "hook_rod": preload("res://art/items/hook_rod.png"), "pen_quill": preload("res://art/items/pen_quill.png"), "pen_red": preload("res://art/items/pen_red.png"),
+	"meat": preload("res://art/items/meat.png"), "cooked_meat": preload("res://art/items/cooked_meat.png"), "crab": preload("res://art/items/crab.png"), "cooked_crab": preload("res://art/items/cooked_crab.png"), "feather_white": preload("res://art/materials/feather_white.png"), "feather_red": preload("res://art/materials/feather_red.png"), "feather_blue": preload("res://art/materials/feather_blue.png"), "cloth": preload("res://art/materials/cloth.png"), "head_band": preload("res://art/items/head_band.png"), "red_claw": preload("res://art/materials/red_claw.png"), "snips": preload("res://art/items/snips.png"), "hook_rod": preload("res://art/items/hook_rod.png"), "pen_quill": preload("res://art/items/pen_quill.png"), "pen_red": preload("res://art/items/pen_red.png"),
 }
+const DEBRIS := {"scraps": preload("res://art/debris/scraps.png"), "seats": preload("res://art/debris/seats.png"),
+	"suitcase_open": preload("res://art/debris/suitcase_open.png"), "suitcase_shut": preload("res://art/debris/suitcase_shut.png"),
+	"wing_sheet": preload("res://art/debris/wing_sheet.png")}
 const LANDMARK_ART := {
 	"whale_bones": preload("res://art/landmarks/whale_skeleton.png"),
 	"lone_tree": preload("res://art/landmarks/lone_tree.png"), "old_camp": preload("res://art/landmarks/old_camp.png"),
@@ -310,6 +313,17 @@ static func plane_piece(ci: CanvasItem, p: Vector2, piece: Array, fresh: bool, t
 		for i in 3:
 			var k := fmod(t * 0.35 + i / 3.0, 1.0)
 			ci.draw_circle(p + PLANE_SMOKE[name] + Vector2(sin(k * 6.0 + i) * 6.0, -k * 60.0), 7 + k * 13, Color(0.33, 0.32, 0.35, 0.6 * (1.0 - k)))
+
+
+## The broken-off piece that washed ashore, its bottom a little below `p`, lying its own way.
+static func washed_piece(ci: CanvasItem, p: Vector2, name: String, flip: bool, angle: float) -> void:
+	if not _plane_art.has(name):
+		_plane_art[name] = load(PLANE_DIR + name + ".png")
+	var tex: Texture2D = _plane_art[name]
+	var size := Vector2(tex.get_size()) * PLANE_UNIT
+	ci.draw_set_transform(p, angle, Vector2(-1.0 if flip else 1.0, 1.0))
+	ci.draw_texture_rect(tex, Rect2(Vector2(-size.x / 2.0, -size.y + 16.0), size), false)
+	ci.draw_set_transform(Vector2.ZERO)
 
 
 ## Crates spilled out of the plane = loot left.

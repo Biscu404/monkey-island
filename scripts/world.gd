@@ -12,6 +12,7 @@ const Art = preload("res://scripts/art.gd")
 const PlaneLayout = preload("res://scripts/plane_layout.gd")
 const IslandMap = preload("res://scripts/island_map.gd")
 const CanopyShader = preload("res://scripts/canopy.gdshader")
+const Washup = preload("res://scripts/washup.gd")
 const SkillTree = preload("res://scripts/skill_tree.gd")
 const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
@@ -177,6 +178,7 @@ var table_pick := "rope"     # client: the recipe clicked in that menu
 var chat: LineEdit
 var skill_ui: Control
 var debug_ui: Control   # the F1 menu, made the first time it is opened
+var wash_view := Washup.new()   # this screen's junk and gulls
 var dbg_info := false   # debug menu: frame rate, position and nearby spots on screen
 var hide_boxes := false # debug menu: no grey boxes at the top of this screen (needs, clock, points, area name)
 
@@ -666,6 +668,7 @@ func snapshot() -> PackedByteArray:
 	out.erase("cut")
 	out.erase("big")
 	out.erase("burnt")
+	out.erase("wash_last")   # the host's own memory
 	for part in Parts.LISTS + Parts.TABLES:
 		out.erase(part)
 	out.players = Parts.light(S.players)
@@ -841,6 +844,8 @@ func _new_world() -> Dictionary:
 		"fx": [],
 		"builds": [],         # outlines, campfires and walls (finished stashes are in "stashes")
 		"bags": {},           # wreck bags already searched (name -> true)
+		"wash": {},           # what has washed ashore, or when the next does (washup.gd)
+		"wash_last": [],      # where the last three lay
 		"deck": {},           # plank tiles and bridge supports, by square (bridge.gd)
 		"alarms": [],         # finished rattle alarms (traps.gd)
 		"shots": [],          # things in the air (shots.gd)
@@ -881,6 +886,11 @@ func _fresh_island() -> void:
 		S.next_id += 1
 		S["prize_made"] = true
 	_fill_new_spots()
+	if not S.has("wash"):   # an island saved before anything washed ashore
+		S["wash"] = {}
+		S["wash_last"] = []
+	if map.D.get("washup", false):
+		Washup.spots(map)   # the coast is worked out once, now
 	Animals.init_homes(self)
 	if not S.get("weapons_seeded", false):   # new island, or an old one that never had weapons
 		for th in map.things:
@@ -1333,6 +1343,7 @@ func _simulate(dt: float) -> void:
 		f.ttl -= dt
 	S.fx = S.fx.filter(func(f): return f.ttl > 0.0)
 	_grow(gdt)
+	Washup.tick(self)
 	Animals.tick(self, 0.0 if S.get("paused", false) else dt, gdt)
 	_burn(gdt)
 	Shots.tick(self, 0.0 if S.get("paused", false) else dt)
@@ -1766,6 +1777,10 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		if d < bd:
 			bd = d
 			best = {"kind": th.use, "id": th.id}
+	var ashore := Washup.target(S.get("wash", {}), pos)
+	if not ashore.is_empty() and ashore.far < bd:
+		bd = ashore.far
+		best = ashore
 	if not me.is_empty() and _held_type(me) == "":   # a crab is caught with an empty hand
 		var crab := Animals.crab_near(self, pos)
 		if not crab.is_empty() and pos.distance_to(crab.pos) < bd:
@@ -2083,6 +2098,10 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 						_tell(p, "The wreck has been picked clean.")
 					else:
 						_start(p, "wreck", T.TIME_SEARCH, "Searching wreck", t)
+				"wash":
+					Washup.search(self, p)
+				"wash_heavy":
+					Washup.pull(self, p)
 				"bag":
 					if S.bags.has(map.thing("bag", t.id).name):
 						_tell(p, "This bag is empty.")
@@ -2811,6 +2830,10 @@ func _finish(p: Dictionary) -> void:
 			_take_stock(key)
 			p.slots[slot] = _new_item("coconut" if kind == "palm" else "berries")
 			_tell(p, "Got a coconut!" if kind == "palm" else "Got a handful of berries!")
+		"wash_search":
+			Washup.finish_search(self, p, t)
+		"wash_pull":
+			Washup.finish_pull(self, p, t)
 		"wreck":
 			var kinds := []
 			for k in S.wreck:
@@ -3972,6 +3995,7 @@ func _process(dt: float) -> void:
 			var d: Dictionary = anims[e.id]
 			d.draw = e.pos if d.draw.distance_to(e.pos) > 200.0 else d.draw.lerp(e.pos, k)
 		if disp.has(my_name):
+			wash_view.fly(map, S.get("wash", {}), disp[my_name], dt)
 			_zoom_tick(dt, disp[my_name])
 			var watching: bool = fall_view.watching(disp[my_name])
 			reveal = move_toward(reveal, 1.0 if watching or fall_view.cutting(disp[my_name]) or map.decor.under_canopy(disp[my_name] + Vector2(0, -16)) else 0.0, dt * 3.0)
@@ -4225,6 +4249,12 @@ func _draw() -> void:
 					var line: float = -200.0 if piece[0] == "shadow" else piece[3] * Art.PLANE_UNIT
 					things.append([th.pos.y + line, "plane", th, piece])
 				things.append([th.pos.y + 80, "crates", th])
+	var wash: Dictionary = S.get("wash", {})
+	wash_view.draw_ground(self, screen, (S.builds + S.stashes).map(func(b): return b.pos), Art.DEBRIS, clock)
+	if wash.has("pos") and near.has_point(wash.pos):
+		things.append([wash.pos.y, "washed", wash])
+		if wash.heavy:
+			things.append([wash.heavy_pos.y, "washed_heavy", wash])
 	for st in S.stashes:
 		if near.has_point(st.pos):
 			if not _concealed(st.pos):
@@ -4297,6 +4327,10 @@ func _draw() -> void:
 				_local(th[2].pos)
 				Art.plane_piece(self, Vector2.ZERO, th[3], Fire.plane_smoulders(self), clock)
 				_local(Vector2.ZERO)
+			"washed":
+				Art.washed_piece(self, th[2].pos, Washup.PIECES[th[2].piece], th[2].flip, th[2].angle)
+			"washed_heavy":
+				Washup._sprite(self, Art.DEBRIS.wing_sheet, th[2].heavy_pos, 2.0, th[2].flip, -th[2].angle)
 			"crates":
 				_local(th[2].pos)
 				Art.wreck_crates(self, Vector2.ZERO, _wreck_left())
@@ -4763,6 +4797,7 @@ func _draw_overlay() -> void:
 		return
 	var ci := overlay
 	Shots.draw_flights(self, ci)
+	wash_view.draw_above(ci, _view_rect(), clock)
 	if aiming and disp.has(my_name):
 		Shots.draw_aim(ci, disp[my_name], get_global_mouse_position())
 	if drag_slot >= 0 and table_id == 0:   # where the dragged item would go in
@@ -4855,6 +4890,8 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"berries": return map.thing("berries", t.id).stand + Vector2(0, -32)
 		"bag": return map.thing("bag", t.id).pos + Vector2(0, -30)
 		"wreck": return map.wreck + Vector2(0, -36)
+		"wash": return S.wash.get("pos", Vector2.ZERO) + Vector2(0, -40)
+		"wash_heavy": return S.wash.get("heavy_pos", Vector2.ZERO) + Vector2(0, -30)
 		"fish": return map.thing("fish", t.id).stand + Vector2(0, -26)
 	return Vector2.ZERO
 
@@ -4935,7 +4972,7 @@ func _draw_held(held: Dictionary, base: Vector2, last: Rect2, size: Vector2) -> 
 ## How far under its arrow point (_target_pos) each thing's middle is.
 const THING_DROP := {"downed": 42.0, "stash": 32.0, "build": 28.0, "table": 28.0, "alarm": 20.0, "spot": 16.0, "ground": 0.0,
 	"crab": 22.0, "tree": 62.0, "rock": 22.0, "grass": 34.0, "palm": 62.0, "water": 26.0, "berries": 24.0, "bag": 26.0,
-	"wreck": 24.0, "fish": 22.0}
+	"wreck": 24.0, "fish": 22.0, "wash": 24.0, "wash_heavy": 20.0}
 
 
 ## Where a thing is on screen, roughly: the box the sign must not cover.
@@ -5023,6 +5060,13 @@ func _target_hint(me: Dictionary) -> String:
 			if _held_type(me) == "torch" and Fire.plane_smoulders(self):
 				return "E: light torch"
 			return "E: search wreck (%d)" % _wreck_left() if _wreck_left() > 0 else "Wreck is empty"
+		"wash":
+			var n := Washup.left(S.wash) - int(S.wash.heavy)
+			return "E: search it (%d)" % n if n > 0 else "Nothing left"
+		"wash_heavy":
+			if not S.ap_on:
+				return "E: pull free"
+			return "E: pull free (%d points, or free with a second person)" % T.WASH_PULL_COST
 		"bag": return "Empty bag" if S.bags.has(map.thing("bag", t.id).name) else "E: search bag"
 		"water":
 			var n := stock_left(water_key(t.id))
@@ -5332,6 +5376,7 @@ func _draw_hud_now() -> void:
 		for i in lines.size():
 			hud.draw_string(ThemeDB.fallback_font, r.position + Vector2(14, 24 + i * 19), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 	_draw_smoke(size)   # late, so no panel hides it
+	wash_view.draw_edge(hud, size, cam.get_screen_center_position(), cam.zoom.x, clock)
 	sounds.draw_edge(hud, size, cam.get_screen_center_position(), cam.zoom.x, _hud_boxes(size))
 
 
@@ -5463,6 +5508,9 @@ func _draw_debug_hud(me: Dictionary) -> void:
 	var trees: int = map.decor.young_near(me.pos, T.DEBUG_INFO_RANGE).size()
 	if trees > 0:
 		lines.append("Small trees: %d" % trees)
+	var ashore := Washup.info(S.get("wash", {}), S.time)
+	if ashore != "":
+		lines.append(ashore)
 	Art.round_rect(hud, Rect2(14, y - 8, 250, 14 + lines.size() * 17), Color(0.1, 0.15, 0.2, 0.55), 8)
 	for i in lines.size():
 		hud.draw_string(ThemeDB.fallback_font, Vector2(24, y + 9 + i * 17), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
