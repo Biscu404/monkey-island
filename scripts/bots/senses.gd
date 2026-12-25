@@ -36,13 +36,14 @@ static func look(b, p: Dictionary) -> void:
 		r.cs = q.cs
 		r.held = "" if q.asleep or q.down else w._held_type(q)
 
+	for palm in w.map.decor.palms_near(p.pos, T.BOT_SIGHT):
+		if w.map.decor.coconut_cap([palm.pos, "palm", palm.look]) > 0:
+			b.mem.see_place("palm:%d,%d" % [palm.key.x, palm.key.y], "coconut", palm.pos + Vector2(0, 20), w.coconuts(palm.key) > 0, now)
 	for th in w.map.usable:
-		if not (th.use in ["palm", "water", "berries", "wreck"]) or p.pos.distance_to(th.stand) > T.BOT_SIGHT:
+		if not (th.use in ["water", "berries", "wreck"]) or p.pos.distance_to(th.stand) > T.BOT_SIGHT:
 			continue
 		var key := "%s:%d" % [th.use, th.id]
 		match th.use:
-			"palm":
-				b.mem.see_place(key, "coconut", th.stand, w.stock_left(th.key) > 0, now)
 			"berries":
 				b.mem.see_place(key, "berries", th.stand, w.stock_left(th.key) > 0, now)
 			"water":

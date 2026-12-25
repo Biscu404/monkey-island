@@ -424,8 +424,14 @@ func _do_find_food(p: Dictionary) -> void:
 		return
 	if _go(p, target.pos, 16.0, target.key):
 		var use := {"coconut": "palm", "berries": "berries", "wreck": "wreck"}
-		var th: Dictionary = w.map.thing(use[kind], int(target.key.get_slice(":", 1)))
-		var empty: bool = w._wreck_left() <= 0 if kind == "wreck" else w.stock_left(th.key) <= 0
+		var empty := false
+		if kind == "coconut":
+			var at: PackedStringArray = target.key.get_slice(":", 1).split(",")
+			empty = w.coconuts(Vector2i(int(at[0]), int(at[1]))) <= 0
+		elif kind == "wreck":
+			empty = w._wreck_left() <= 0
+		else:
+			empty = w.stock_left(w.map.thing(use[kind], int(target.key.get_slice(":", 1))).key) <= 0
 		if empty:
 			mem.see_place(target.key, kind, target.pos, false, w.S.time)
 			_give_up(target.key, "bare")

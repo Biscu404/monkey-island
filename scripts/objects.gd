@@ -4,7 +4,7 @@ extends RefCounted
 ## it in an island's object list (islands/*.gd). Every kind must also be on the small test island (self-test), except
 ## the ones marked sector_only.
 ##
-##   look       how it is drawn: tree, palm, roof, flat, young (a small or medium tree) | fallen (a dry log) | grove_palm, spring, fishing,
+##   look       how it is drawn: tree, palm, roof, flat, young (a small or medium tree) | fallen (a dry log) | spring, fishing,
 ##              wreck, item, stash (things with a state) | material (a spot to pick up from) |
 ##              build (made by survivors) | marker (a planned spot) | bag | landmark | none
 ##   block      radius around its foot that stops you walking (0 = walk through)
@@ -30,7 +30,6 @@ const KINDS := {
 	"fallen_tree": {"look": "fallen", "block": 13.0, "clear": 150.0},   # a dry log on the ground: free to cut
 
 	# --- things you can use --------------------------------------------------
-	"coconut_palm": {"look": "grove_palm", "use": "palm", "res": "coconut", "clear": 140.0, "build_gap": T.STASH_GAP},
 	"spring": {"look": "spring", "use": "water", "res": "water", "reach": 30.0, "clear": 190.0, "build_gap": T.STASH_GAP + 30.0},
 	"fishing_spot": {"look": "fishing", "use": "fish", "res": "fish", "clear": 190.0},
 	"fishing_mark": {"look": "fishing", "use": "fish", "res": "fish", "clear": 90.0},     # the other planned fishing spots

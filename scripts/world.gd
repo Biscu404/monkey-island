@@ -7,6 +7,7 @@ extends Node2D
 
 signal leave(reason: String)
 
+const PalmArt := preload("res://scripts/palm_art.gd")
 const T = preload("res://scripts/tune.gd")
 const Keys = preload("res://scripts/keys.gd")
 const Settings = preload("res://scripts/settings.gd")
@@ -86,6 +87,7 @@ var seen: Array = []    # the animals near this screen's survivor, as the host l
 var anims := {}         # animal id -> {draw, st, since}: smoothing and animation, presentation only
 var deck := {}          # square -> what is laid there (bridge.gd). Host: S.deck. Never in a snapshot
 var line_from := Vector2.INF   # client: the first end of the alarm being strung
+var coco: Dictionary = {}   # palms that are not full: key -> {"n": missing, "t": since}. S.coco on the host
 var felled := {}        # client: trees down (the host's are S.cut and S.big). Never in a snapshot
 var felled_big := {}
 var broken := {}        # client: rocks mined away (the host's are S.broken). Never in a snapshot
@@ -466,6 +468,7 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 	cl_deck.rpc_id(id, deck_packed())
 	cl_grass.rpc_id(id, grass_now())
 	cl_felled.rpc_id(id, S.cut, S.big)
+	cl_coco.rpc_id(id, S.coco)
 	cl_broken.rpc_id(id, S.broken)
 	cl_plants.rpc_id(id, Plants.all_public(self))
 	cl_treeless.rpc_id(id, S.treeless)
@@ -737,6 +740,71 @@ func cl_felled_change(key: Vector2i, time: float, giant: bool) -> void:
 		felled_big[key] = true
 
 
+# --- coconuts: a palm holds what its place gives (island_decor.gd); only the ones picked from are remembered ---
+
+func _coco_book() -> Dictionary:
+	return S.coco if S.has("coco") else coco
+
+
+## Coconuts hanging on the palm at `key` now. They come back one at a time, all of them in FOOD_REFILL_HOURS.
+func coconuts(key: Vector2i) -> int:
+	var t: Array = map.decor.tree_at(key)
+	return 0 if t.is_empty() or not map.decor.is_palm(t) else coconuts_of(t)
+
+
+func coconuts_of(t: Array) -> int:
+	var key := Vector2i(t[0])
+	if (S.cut if S.has("cut") else felled).has(key) or S.get("falls", []).any(func(f): return f.key == key):
+		return 0
+	var cap: int = map.decor.coconut_cap(t)
+	var rec: Dictionary = _coco_book().get(key, {})
+	return cap if rec.is_empty() else cap - ceili(_missing(rec, cap) - 0.001)
+
+
+func _missing(rec: Dictionary, cap: int) -> float:
+	return maxf(0.0, rec.n - (S.time - rec.t) * cap / (T.FOOD_REFILL_HOURS * 3600.0))
+
+
+## Host: one is picked.
+func take_coconut(key: Vector2i) -> void:
+	var cap: int = map.decor.coconut_cap(map.decor.tree_at(key))
+	var missing: float = _missing(S.coco[key], cap) if S.coco.has(key) else 0.0
+	_set_coco(key, {"n": missing + 1.0, "t": S.time})
+
+
+## Host: `rec` empty means the palm is full again.
+func _set_coco(key: Vector2i, rec: Dictionary) -> void:
+	if rec.is_empty():
+		if not S.coco.erase(key):
+			return
+	else:
+		S.coco[key] = rec
+	if is_inside_tree() and multiplayer.get_peers().size() > 0:
+		cl_coco_change.rpc(key, rec)
+
+
+func _refill_palms() -> void:
+	for key in S.coco.keys():
+		var t: Array = map.decor.tree_at(key)
+		if t.is_empty() or _missing(S.coco[key], map.decor.coconut_cap(t)) <= 0.001:
+			_set_coco(key, {})
+
+
+## Every palm that is not full, sent to someone who has just joined.
+@rpc("authority", "call_remote", "reliable")
+func cl_coco(all: Dictionary) -> void:
+	coco.clear()
+	coco.merge(all)
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_coco_change(key: Vector2i, rec: Dictionary) -> void:
+	if rec.is_empty():
+		coco.erase(key)
+	else:
+		coco[key] = rec
+
+
 ## Host: a tree comes down.
 func set_cut(key: Vector2i, time: float, giant: bool) -> void:
 	S.cut[key] = time
@@ -784,6 +852,7 @@ func snapshot() -> PackedByteArray:
 	out.erase("cut")
 	out.erase("big")
 	out.erase("broken")
+	out.erase("coco")
 	out.erase("burnt")
 	out.erase("wash_last")   # the host's own memory
 	for part in Parts.LISTS + Parts.TABLES:
@@ -974,6 +1043,7 @@ func _new_world() -> Dictionary:
 		"time": T.START_HOUR * 3600.0,
 		"speed": map.D.get("speed", T.DEFAULT_SPEED) if map else T.DEFAULT_SPEED,
 		"players": {},
+		"coco": {},           # palms that are not full (see coconuts())
 		"stock": {},          # what is at each food and water place (map.stocks), shared by all its spots
 		"granted": [],        # names an owner made admin in the game (debug menu)
 		"wreck": T.WRECK_LOOT.duplicate(),
@@ -1044,6 +1114,9 @@ func _fresh_island() -> void:
 		S.ground.append({"id": S.next_id, "pos": map.near_walkable(middle), "item": {"type": "cutlass", "born": 0.0}})
 		S.next_id += 1
 		S["prize_made"] = true
+	for key in S.stock.keys():   # places that are gone: the old coconut groves
+		if not map.stocks.has(key):
+			S.stock.erase(key)
 	_fill_new_spots()
 	if not S.has("wash"):   # an island saved before anything washed ashore
 		S["wash"] = {}
@@ -1075,6 +1148,7 @@ func _fresh_island() -> void:
 		_relay_trees()
 	if is_inside_tree() and multiplayer.get_peers().size() > 0:
 		cl_felled.rpc(S.cut, S.big)
+		cl_coco.rpc(S.coco)
 		cl_treeless.rpc(S.treeless)
 		cl_broken.rpc(S.broken)
 	Plants.reset(self)
@@ -1181,7 +1255,7 @@ func _load_save() -> void:
 		given = S.get("given", {})
 		S.erase("given")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "broken", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "loose", "together", "died_at", "granted", "shots", "plants", "holes", "earth", "graves", "treeless"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "broken", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "loose", "together", "died_at", "granted", "shots", "plants", "holes", "earth", "graves", "treeless", "coco"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		for p in S.players.values():   # nobody holds a chicken through a restart: it is on the ground
@@ -1849,15 +1923,16 @@ func _spoil() -> void:
 		if t.is_empty():
 			clear_cut(k)
 			continue
-		var size: String = map.decor.TREE_SIZE[t[1]]
+		var size: String = map.decor.size_of(t)
 		var rule: Dictionary = T.TREE_SIZES[size]
 		if S.time - S.cut[k] >= rule.days * T.DAY and _room_to_grow(t, size):
 			clear_cut(k)
+	_refill_palms()
 	Mining.grow(self)
 	var back := false
 	for k in S.treeless.keys():
 		var t: Array = map.decor.tree_at(k)
-		if t.is_empty() or not _tree_taken(map.decor.circles(t), T.TREE_SIZES[map.decor.TREE_SIZE[t[1]]].room):
+		if t.is_empty() or not _tree_taken(map.decor.circles(t), T.TREE_SIZES[map.decor.size_of(t)].room):
 			S.treeless.erase(k)
 			back = true
 	if back and is_inside_tree() and multiplayer.get_peers().size() > 0:
@@ -2073,6 +2148,8 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 	var me: Dictionary = S.players.get(me_name, {})
 	if not me.is_empty() and _is_axe(_held_type(me)):   # trees only get in the way of E when you hold an axe
 		for tree in map.decor.trees_near(pos, bd + 110.0):
+			if tree.size.ends_with("_palm") and map.decor.coconut_cap([tree.pos, "palm", tree.look]) > 0:
+				continue   # E climbs it (below), and a swing cuts it all the same
 			var near := Felling.nearest(tree, pos)
 			var d: float = maxf(0.0, near.d + 9.0)
 			if d < bd and map.inside(tree.pos):
@@ -2117,7 +2194,16 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		if best.is_empty() or d < bd:
 			bd = d
 			best = {"kind": "plant", "id": r.id}
-	for th in map.usable:    # palms, the wreck, the spring, the fishing spot (objects.gd: reach)
+	for tree in map.decor.palms_near(pos, T.INTERACT_RANGE):   # one that never has coconuts offers nothing
+		if map.decor.coconut_cap([tree.pos, "palm", tree.look]) == 0:
+			continue
+		var d := pos.distance_to(tree.pos)
+		if d <= T.PALM_TOUCH:
+			d = -1.0   # at the trunk the coconuts come first; further out, whatever lies closer
+		if d < bd:
+			bd = d
+			best = {"kind": "palm", "id": 0, "key": tree.key, "pos": tree.pos}
+	for th in map.usable:    # the wreck, the spring, the fishing spot (objects.gd: reach)
 		var d: float = pos.distance_to(th.stand) - th.reach
 		if d < bd:
 			bd = d
@@ -2471,7 +2557,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					if not u.is_empty():
 						_start(p, u.act, T.TIME_ALARM if u.act == "reset" else T.TIME_ADD, Traps.LABELS[u.act], {"id": t.id})
 				"palm":
-					if stock_left(map.thing("palm", t.id).key) <= 0:
+					if coconuts(t.key) <= 0:
 						_tell(p, "No coconuts on this palm right now.")
 					else:
 						_start(p, "palm", Sk.pick_time(T.TIME_PICK, level(p, "foraging")), "Climbing palm", t)
@@ -3348,17 +3434,24 @@ func _finish(p: Dictionary) -> void:
 				return
 			p.slots[slot] = g.item
 			S.ground.erase(g)
-		"palm", "berries":
+		"palm":
+			if coconuts(t.key) <= 0 or slot < 0:
+				_tell(p, "Someone got there first.")
+				return
+			take_coconut(t.key)
+			p.slots[slot] = Sk.picked(p, _new_item("coconut"))
+			Sk.earn(self, p, "foraging", T.XP_FRUIT)
+			_tell(p, "Got a coconut!")
+		"berries":
 			var key: String = map.thing(kind, t.id).key
 			if stock_left(key) <= 0 or slot < 0:
 				_tell(p, "Someone got there first.")
 				return
 			_take_stock(key)
-			p.slots[slot] = Sk.picked(p, _new_item("coconut" if kind == "palm" else "berries"))
+			p.slots[slot] = Sk.picked(p, _new_item("berries"))
 			Sk.earn(self, p, "foraging", T.XP_FRUIT)
-			_tell(p, "Got a coconut!" if kind == "palm" else "Got a handful of berries!")
-			if kind == "berries":
-				Plants.seed_chance(self, p)
+			_tell(p, "Got a handful of berries!")
+			Plants.seed_chance(self, p)
 		"wash_search":
 			Washup.finish_search(self, p, t)
 		"wash_pull":
@@ -3855,6 +3948,8 @@ func _resolve_strike(p: Dictionary) -> void:
 	if Animals.strike(self, p, reach, w.arc):
 		any = true
 	var chopped: bool = _is_axe(p.swing_item) and Felling.strike(self, p, any)
+	if _is_axe(p.swing_item) and not chopped and not any:
+		Plants.swung_at_palm(self, p, reach)
 	var mined: bool = T.TOOLS.get(p.swing_item, {}).has("mine") and Mining.strike(self, p, any)
 	if not any and not chopped and not mined:
 		_fx("miss", p.pos + aim * reach * 0.8)
@@ -5065,7 +5160,6 @@ func _draw() -> void:
 	map.decor.gather(screen.grow_individual(TREE_REACH_SIDE, TREE_REACH_UP, TREE_REACH_SIDE, TREE_REACH_DOWN), things)
 	for th in here:
 		match th.def.look:
-			"grove_palm": things.append([th.pos.y, "palm", th])
 			"wreck":   # each piece of the plane is sorted on its own, so you can walk between them
 				for piece in PlaneLayout.PIECES:
 					var line: float = -200.0 if piece[0] == "shadow" else piece[3] * Art.PLANE_UNIT
@@ -5113,11 +5207,10 @@ func _draw() -> void:
 			"trunk":
 				map.decor.draw_trunk(self, th[2], mine)
 			"decor_palm":
-				map.decor.draw_palm(self, th[2][0], th[2][2], th[2][3], clock, mine)
+				map.decor.draw_wild_palm(self, th[2], clock, mine)
+				_hanging(th[2])
 			"young":
 				map.decor.draw_young(self, th[2], mine)
-			"palm":
-				_grove_palm(th[2].pos, stock_left(th[2].key), th[2].id)
 			"landmark":
 				_local(th[2].pos)
 				Art.landmark(self, th[2].kind, me_under(th[2].pos, mine))
@@ -5584,12 +5677,21 @@ func _zoom_tick(dt: float, me: Vector2) -> void:
 	cam.position = me.lerp(map.bounds.get_center(), f)
 
 
-## One of the five coconut groves: a big palm with its coconuts.
-func _grove_palm(at: Vector2, coconuts: int, i: int) -> void:
-	map.decor.draw_palm(self, at, 2 + i % 2, float(i) * 1.7, clock, disp.get(my_name, Vector2.INF))
-	for n in mini(coconuts, 8):   # the label has the full count
-		var c := at + Vector2(-16 + (n % 4) * 8, -100 + (n % 2) * 6 + (n / 4) * 9)
-		draw_texture_rect(Art.COCONUT_HANG, Rect2(c - Vector2(1, 1), Vector2(8, 10)), false)
+## The coconuts on a palm that grows here: as many as can be picked, swinging with its leaves and with each chop.
+func _hanging(t: Array) -> void:
+	var key := Vector2i(t[0])
+	var n := coconuts_of(t)
+	if n <= 0 or map.decor.now.get(key, {}).get("gone", false):
+		return
+	var art: Dictionary = PalmArt.PALMS[PalmArt.picture(t[2], t[0])]
+	var sway := Vector2(art.sway[map.decor.palm_frame(t[3], clock)], 0)
+	var hit: float = clock - fall_view.shaken_at.get(key, -1000.0)
+	var nut: Rect2 = PalmArt.LITTLE_NUT if art.small else PalmArt.NUT
+	for i in mini(n, art.nuts.size()):
+		var at: Vector2 = t[0] + (art.nuts[i] + sway) * 2.0
+		if hit < T.COCONUT_JIGGLE_SECS:
+			at.x += roundf(sin(hit * (38.0 + i * 7.0) + i * 2.4) * 1.5) * 2.0
+		draw_texture_rect_region(PalmArt.ATLAS, Rect2(at - (nut.size * 0.5).floor() * 2.0, nut.size * 2.0), nut)
 
 
 ## Is this survivor hidden from me by the leaves? Under the trees you only see people inside your own circle.
@@ -5870,7 +5972,7 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"tree": return t.pos + Vector2(0, -84 if t.size in ["big", "medium"] else -48)
 		"rock": return map.rocks[t.id] + Vector2(0, -24)
 		"grass": return map.decor.grass.patch(t.key).pos + Vector2(0, -40)
-		"palm": return map.palms[t.id] + Vector2(10, -88)
+		"palm": return t.pos + Vector2(0, -88)
 		"water":
 			if t.id < 0:
 				return map.lake_edge(disp.get(my_name, S.players[my_name].pos))
@@ -6010,8 +6112,12 @@ func _target_hint(me: Dictionary) -> String:
 			return "R: put in · hold E: fill in" if h.items.is_empty() else "E: take %s · R: put in · hold E: fill in" % T.ITEMS[h.items.back().type].label.to_lower()
 		"ground": return "E: pick up %s" % T.ITEMS[_find_by_id(S.ground, t.id).item.type].label.to_lower()
 		"palm":
-			var n := stock_left(map.thing("palm", t.id).key)
-			return "E: pick coconut (%d)" % n if n > 0 else "No coconuts yet"
+			var n := coconuts(t.key)
+			var hint := "E: pick coconut (%d)" % n if n > 0 else "No coconuts yet"
+			if _is_axe(_held_type(me)):
+				var tree: Array = map.decor.tree_at(t.key)
+				hint += "  ·  Swing to chop" + _cost_note(T.TREE_SIZES[map.decor.size_of(tree)].ap)
+			return hint
 		"berries":
 			var n := stock_left(map.thing("berries", t.id).key)
 			return "E: pick berries (%d)" % n if n > 0 else "Picked bare"
@@ -6438,6 +6544,12 @@ func _draw_debug_hud(me: Dictionary) -> void:
 	for size in ["fallen", "small", "medium", "big"]:
 		if sizes.has(size):
 			lines.append("%s trees: %d" % [size.capitalize(), sizes[size]])
+	var palms: Array = map.decor.palms_near(me.pos, T.DEBUG_INFO_RANGE)
+	if not palms.is_empty():
+		var nuts := 0
+		for tree in palms:
+			nuts += coconuts(tree.key)
+		lines.append("Palms: %d, coconuts: %d" % [palms.size(), nuts])
 	var trees: int = map.decor.young_near(me.pos, T.DEBUG_INFO_RANGE).size()
 	if trees > 0:
 		lines.append("Small trees: %d" % trees)

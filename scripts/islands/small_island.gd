@@ -47,10 +47,10 @@ static func data() -> Dictionary:
 		"AREA_POINTS": [["Spawn clearing", SPAWN.x, SPAWN.y], ["Test lake", 2650, 1900], ["Test beach", 2300, 3150], ["North shore", 2300, 700], ["East ridge", 3700, 1800]],
 	}
 	d["objects"] = [
-		# food: three coconut palms and the wreck on the south beach
-		{"kind": "coconut_palm", "pos": Vector2(1750, 3050), "name": "West beach", "cap": "4"},
-		{"kind": "coconut_palm", "pos": Vector2(2080, 3130), "name": "South beach", "cap": "4"},
-		{"kind": "coconut_palm", "pos": Vector2(2800, 3060), "name": "East beach", "cap": "4"},
+		# food: three big palms and the wreck on the south beach
+		{"kind": "palm", "pos": Vector2(1750, 3050), "species": 4},
+		{"kind": "palm", "pos": Vector2(2080, 3130), "species": 5},
+		{"kind": "palm", "pos": Vector2(2800, 3060), "species": 4},
 		{"kind": "wreck", "pos": Vector2(2450, 3090), "name": "Test wreck"},
 		{"kind": "spring", "pos": Vector2(1930, 2180), "name": "Test spring", "cap": "5"},
 		{"kind": "fishing_spot", "pos": Vector2(2580, 1800), "stand": Vector2(2580, 1915), "name": "Test lake", "cap": "8"},

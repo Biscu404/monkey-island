@@ -11,6 +11,13 @@ const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
 const Traps = preload("res://scripts/traps.gd")
 
+static var roll_override := -1.0   # tests fix the coconut's luck with this
+
+
+## A coconut that falls with its palm: is the water lost?
+static func spills() -> bool:
+	return (roll_override if roll_override >= 0.0 else randf()) < T.COCONUT_SPILL
+
 
 static func full(size: String) -> int:
 	return T.TREE_SIZES[size].need
@@ -140,7 +147,8 @@ static func _start(w, key: Vector2i, chip: Dictionary, last: String) -> void:
 	# a big tree falls to the side of its first cut; a smaller one falls away from whoever cut it
 	var side: float = chip.side if chip.size == "big" else -chip.side
 	var t: Array = w.map.decor.tree_at(key)
-	w.S.falls.append({"key": key, "pos": chip.pos, "size": chip.size, "side": side, "kind": t[2] if not t.is_empty() else 0, "t": 0.0})
+	var nuts: int = w.coconuts_of(t) if not t.is_empty() and w.map.decor.is_palm(t) else 0
+	w.S.falls.append({"key": key, "pos": chip.pos, "size": chip.size, "side": side, "kind": t[2] if not t.is_empty() else 0, "t": 0.0, "nuts": nuts})
 	w.S.chips.erase(key)
 	var worn := payers(chip, last)
 	for nm in chip.axes:
@@ -199,12 +207,12 @@ static func land(w, f: Dictionary, live: bool) -> void:
 	var drops: Array = []
 	for n in rule.logs:
 		drops.append("log")
-	if rule.leafy:
-		for n in randi_range(T.TREE_LEAVES[0], T.TREE_LEAVES[1]):
-			drops.append("palm_leaf")
+	for n in randi_range(rule.leaves[0], rule.leaves[1]):
+		drops.append("palm_leaf")
 	if rule.resin and randf() < T.TREE_RESIN_CHANCE:
 		drops.append("resin")
-	var length: float = {"big": T.FALL_LENGTH, "medium": T.MEDIUM_FALL_LENGTH}.get(size, T.SMALL_FALL_LENGTH)
+	var length: float = {"big": T.FALL_LENGTH, "medium": T.MEDIUM_FALL_LENGTH, "thin_palm": T.THIN_PALM_FALL_LENGTH,
+		"thick_palm": T.THICK_PALM_FALL_LENGTH}.get(size, T.SMALL_FALL_LENGTH)
 	var wide: float = T.FALL_WIDTH * 0.42 if size == "big" else 12.0
 	var log: Array = w.map.decor.circles(t) if size == "fallen" and not t.is_empty() else []
 	for i in drops.size():
@@ -214,6 +222,8 @@ static func land(w, f: Dictionary, live: bool) -> void:
 			want = log[0][0].lerp(log[2][0], (i + randf()) / drops.size())
 		w.S.ground.append({"id": w.S.next_id, "pos": _free_spot(w, foot, want), "item": w._new_item(drops[i])})
 		w.S.next_id += 1
+	if size.ends_with("_palm"):
+		_coconuts_fall(w, f, foot, length, live)
 	if not live or size != "big":
 		return
 	w._fx("crash", foot)
@@ -232,6 +242,25 @@ static func land(w, f: Dictionary, live: bool) -> void:
 			w._fx("heavy", q.pos, int(T.TREE_HURT))
 			if q.hp <= 0.0:
 				w._down(q, {"name": "a falling tree", "peer": 0, "asleep": false})
+
+
+## Every coconut that still hung comes down where the crown lands and splits: it holds, and gives two halves, or
+## the water runs out and only the shell and husk are left.
+static func _coconuts_fall(w, f: Dictionary, foot: Vector2, length: float, live: bool) -> void:
+	w._set_coco(f.key, {})   # it grows back full
+	var spilled := false
+	for i in int(f.get("nuts", 0)):
+		var lost := spills()
+		spilled = spilled or lost
+		var want := foot + Vector2(f.side * length * randf_range(0.7, 1.05), randf_range(-32.0, 32.0))
+		for kind in (["shell", "husk"] if lost else ["half_coconut", "half_coconut"]):
+			var at := _free_spot(w, foot, want + Vector2(randf_range(-9.0, 9.0), randf_range(-6.0, 6.0)))
+			w.S.ground.append({"id": w.S.next_id, "pos": at, "item": w._new_item(kind)})
+			w.S.next_id += 1
+		if lost and live:
+			w._fx("splash", want)
+	if live and int(f.get("nuts", 0)) > 0:
+		w.noise("crack", foot + Vector2(f.side * length, 0.0))
 
 
 ## `want`, or the free ground nearest it that can be walked to from the stump: never water, a build or a trunk.

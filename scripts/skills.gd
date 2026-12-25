@@ -439,7 +439,7 @@ static func unseen(w, from: Vector2, q: Dictionary, at := Vector2.INF) -> bool:
 	if from.distance_to(pos) <= seen_distance(skill_level(q.get("xp", {}), "sneaking")):
 		return false
 	return w.map.decor.under_canopy(pos + Vector2(0, -16)) or w.map.decor.grass.covers(pos) \
-		or w.map.palms.any(func(c): return c.distance_to(pos) <= T.SNEAK_CROWN)
+		or w.map.decor.under_palm(pos, T.SNEAK_CROWN)
 
 
 ## One picked-up material: perhaps something extra drops at your feet.

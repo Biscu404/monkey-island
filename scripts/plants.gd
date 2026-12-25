@@ -5,6 +5,7 @@ extends RefCounted
 ## checks against `w.plants`, the public record of each plant (never the kind of a strange one before it is young);
 ## the host sends the whole list to whoever joins and after that only what changed. Numbers are in tune.gd.
 
+const PalmArt := preload("res://scripts/palm_art.gd")
 const T = preload("res://scripts/tune.gd")
 const Fire = preload("res://scripts/fire.gd")
 const Bridge = preload("res://scripts/bridge.gd")
@@ -106,6 +107,16 @@ static func ripe_time(pl: Dictionary) -> float:
 static func _rebase(w, pl: Dictionary) -> void:
 	pl.grown = progress(w, pl)
 	pl.at = w.S.time
+
+
+## The host: an axe swung at a grown palm somebody planted cuts nothing, and says what to do instead.
+static func swung_at_palm(w, p: Dictionary, reach: float) -> void:
+	for pl in w.S.plants:
+		if pl.kind == "palm" and (pl.picks > 0 or stage(w, pl) == RIPE):
+			var to: Vector2 = pl.pos - p.pos
+			if to.length() < reach + 20.0 and to.normalized().dot(p.aim) > 0.4:
+				w._tell(p, "Someone planted this palm. Hold E to pull it up.")
+				return
 
 
 # --- what every screen knows ----------------------------------------------------
@@ -339,10 +350,11 @@ static func draw(w, rec: Dictionary, me: Vector2, tint := Color.WHITE) -> void:
 	var col: Color = tint * (Color(1.12, 1.12, 1.05) if rec.mood == HAPPY else Color.WHITE)
 	if rec.kind == "palm" and rec.stage >= 2:   # the same palm that grows on the beach
 		var pale := Color(0.85, 0.8, 0.6) if rec.mood == SAD else Color.WHITE
-		w.map.decor.draw_palm(w, Vector2.ZERO, 2, float(rec.id) * 1.7, w.clock, me - rec.pos, col * pale)
+		w.map.decor.draw_palm(w, Vector2.ZERO, 2, float(rec.id) * 1.7, w.clock, me - rec.pos, col * pale, 0.0, rec.pos)
 		if rec.stage == RIPE:
+			var art: Dictionary = PalmArt.PALMS[PalmArt.picture(2, rec.pos)]
 			for n in 4:
-				w.draw_texture_rect(Art.COCONUT_HANG, Rect2(Vector2(-17 + n * 8, -101 + (n % 2) * 6), Vector2(8, 10)), false, col)
+				w.draw_texture_rect_region(PalmArt.ATLAS, Rect2((art.nuts[n] - (PalmArt.NUT.size * 0.5).floor()) * 2.0, PalmArt.NUT.size * 2.0), PalmArt.NUT, col)
 		return
 	var art := "sprout"
 	if rec.stage > 0 and rec.kind != "strange":

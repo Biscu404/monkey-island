@@ -2,6 +2,7 @@ extends RefCounted
 ## Cutting trees down: the giants (two axes), the fall, what it leaves and how it grows back.
 ## Run by selftest.gd, on the small test island. The rules for where trees grow are checked on sector 1.
 
+const Plants := preload("res://scripts/plants.gd")
 const World = preload("res://scripts/world.gd")
 const Felling = preload("res://scripts/felling.gd")
 const Decor = preload("res://scripts/island_decor.gd")
@@ -49,6 +50,8 @@ func run(selftest) -> void:
 	_fallen()
 	_old_island()
 	_art()
+	_palms()
+	_old_save_palms()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	_sector()
@@ -70,6 +73,7 @@ func _reset(axe := "stone_axe") -> void:
 	w.S.fx.clear()
 	w.S.erase("trees_safe")
 	w.map.walls.clear()
+	w.S.homes.clear()   # a chicken that wanders up takes the axe instead of the trunk
 	w.set_ap(true, 6)
 	for p in [ann, bob, cat]:
 		p["sxp"] = 0   # no Survival bonus carried over from an earlier check
@@ -537,7 +541,7 @@ func _sector() -> void:
 	var same := true
 	var counts := {}
 	for centre in [m.spawns[0], Vector2(7253, 12878) * m.scale, Vector2(5300, 4700) * m.scale]:
-		var list: Array = m.decor.trees_near(centre, 1800.0)
+		var list: Array = m.decor.trees_near(centre, 1800.0).filter(func(t): return not t.size.ends_with("_palm"))   # palms stand in tight groups
 		for a in list:
 			counts[a.size] = int(counts.get(a.size, 0)) + 1
 		for i in list.size():
@@ -597,5 +601,254 @@ func _sector() -> void:
 	check(shut == 0, "every food and water place can still be stood at")
 	for s in m.spawns:
 		check(m.walkable(s), "every start point is free")
+	_sector_palms(m, again)
 	m.decor.finish()
 	again.decor.finish()
+
+
+# --- palms and their coconuts ------------------------------------------------
+
+## A palm of picture `look` put on the test ground, with `cap` coconuts to its place.
+func _palm(look: int, cap := -1) -> Dictionary:
+	var decor = w.map.decor
+	for i in 2000:
+		var p: Vector2 = (w.map.test_ground + Vector2(-260.0 + (i % 40) * 13.0, -200.0 + (i / 40) * 9.0)).round()
+		var rec: Array = [p, "palm", look, 0.0]
+		if (cap < 0 or decor.coconut_cap(rec) == cap) and decor.trees_near(p, 90.0).is_empty() and w.map.walkable(p):
+			decor.cell(decor._cell_of(p)).solids.append(rec)
+			return {"pos": p, "key": Vector2i(p), "rec": rec, "size": decor.size_of(rec), "look": look, "block": 12.0, "circles": decor.circles(rec)}
+	check(false, "found a place for a palm of picture %d with %d coconuts" % [look, cap])
+	return {}
+
+
+func _unpalm(tree: Dictionary) -> void:
+	var list: Array = w.map.decor.cell(w.map.decor._cell_of(tree.pos)).solids
+	list.erase(tree.rec)
+
+
+func _by(p: Dictionary, tree: Dictionary) -> void:
+	p.pos = tree.pos + Vector2(0, 24)
+	p.aim = Vector2.UP
+
+
+func _pick(p: Dictionary, tree: Dictionary) -> void:
+	_by(p, tree)
+	p.slots = [null, null]
+	p.sel = 0
+	p.act = ""
+	w._on_cmd(1, "interact", {"kind": "palm", "key": tree.key})
+	if p.act == "palm":
+		w._finish(p)
+
+
+func _palms() -> void:
+	_reset("flint_axe")
+	var names := {"thin_palm": [24, 1, 2, 3, 4, 3.0, 1], "thick_palm": [40, 2, 4, 4, 6, 5.0, 2]}
+	for size in names:
+		var r: Dictionary = T.TREE_SIZES[size]
+		var e: Array = names[size]
+		check([r.need, w.ap_cost(r.ap), r.logs, r.leaves[0], r.leaves[1], r.days, r.wear] == e and r.most == r.need and not r.resin, "%s: cutting, point, logs, leaves, days, wear" % size)
+	for size in ["small", "medium", "big"]:
+		check(T.TREE_SIZES[size].leaves == [2, 4], "%s trees still drop 2 to 4 leaves" % size)
+	check(T.COCONUT_SPILL == 0.5 and T.PROTOCOL == 43, "half the coconuts spill; the protocol went up")
+
+	# each picture: its size, one survivor, the point at the fall, the drops
+	for look in 6:
+		_reset("flint_axe")
+		var tree := _palm(look)
+		var thick := look >= 4
+		check(tree.size == ("thick_palm" if thick else "thin_palm"), "palm picture %d is %s" % [look, tree.size])
+		var had: int = w.points["Ann"]
+		_swing_at(ann, tree)
+		check(w.S.chips.has(tree.key) and w.points["Ann"] == had, "palm %d: a cut takes no point yet" % look)
+		var n := _until_down(ann, tree)
+		check(n > 0 and w.S.cut.has(tree.key) and w.points["Ann"] == had - (2 if thick else 1), "palm %d: one survivor fells it, and pays when it falls" % look)
+		var logs := _on_ground("log").size()
+		var leaves := _on_ground("palm_leaf").size()
+		check(logs == (4 if thick else 2) and leaves >= (4 if thick else 3) and leaves <= (6 if thick else 4) and _on_ground("resin").is_empty(), "palm %d: %d logs, %d leaves, no resin" % [look, logs, leaves])
+		check(w.S.ground.all(func(g): return w.map.walkable(g.pos)), "palm %d: all of it lies where it can be picked up" % look)
+		_unpalm(tree)
+
+	_palm_standing()
+	_palm_coconuts()
+	_palm_falling()
+	_palm_planted()
+
+
+func _palm_standing() -> void:
+	_reset("flint_axe")
+	var tree := _palm(4)
+	var decor = w.map.decor
+	var key: Vector2i = tree.key
+	check(decor.blocked(tree.pos + Vector2(3, 0)), "a standing palm blocks the way")
+	decor.cell(decor._cell_of(tree.pos)).mats.append([tree.pos + Vector2(30, 20), "palm_leaf", 0.0, key])
+	var leaf := Rect2(tree.pos + Vector2(30, 20) - Vector2.ONE, Vector2(2, 2))
+	var there: int = decor.mats_in(leaf).size()
+	_until_down(ann, tree)
+	check(not decor.blocked(tree.pos + Vector2(3, 0)), "its stump does not block")
+	check(there == 1 and decor.mats_in(leaf).is_empty(), "the leaf at its foot goes with it")
+	check(not decor.trees_near(tree.pos, 8.0).any(func(t): return t.key == key), "and it can't be cut again")
+	w.S.time += 3.0 * T.DAY
+	_slow_tick()
+	check(w.S.cut.has(key), "a thick palm is not back after 3 days")
+	w.S.builds.append({"id": w.S.next_id, "kind": "campfire", "pos": tree.pos, "done": true, "parts": {}, "owner": "Ann", "lit": false, "left": 0.0, "slots": []})
+	w.S.time += 2.1 * T.DAY
+	_slow_tick()
+	check(w.S.cut.has(key), "it waits while something is built there")
+	w.S.builds.clear()
+	w._save()
+	w.S.cut.clear()
+	w._load_or_new()
+	_people()
+	check(w.S.cut.has(key) and decor.cut.has(key), "a felled palm is still down after save and load")
+	_slow_tick()
+	check(not w.S.cut.has(key) and decor.blocked(tree.pos + Vector2(3, 0)) and decor.mats_in(leaf).size() == 1, "then it stands again, with its leaf")
+	_unpalm(tree)
+
+
+## The host's slow tick, where trees grow back.
+func _slow_tick() -> void:
+	for q in w.S.players.values():
+		if q.slots.any(func(it): return it != null and (not T.ITEMS.has(it.get("type", "")) or not T.ITEMS[it.type].has("spoil_days"))):
+			print("  BAD slots ", q.name, " ", q.slots)
+	w._spoil()
+
+
+func _palm_coconuts() -> void:
+	_reset()
+	ann.slots = [null, null]
+	var a := _palm(4, 5)
+	var b := _palm(2, 2)
+	var none := _palm(0, 0)
+	check(w.coconuts(a.key) == 5 and w.coconuts(b.key) == 2 and w.coconuts(none.key) == 0, "a full palm holds what its place gives")
+	_by(ann, a)
+	check(w.find_target(ann.pos, "Ann").get("kind", "") == "palm", "E at the trunk is the coconuts")
+	_pick(ann, a)
+	check(ann.slots[0] != null and ann.slots[0].type == "coconut" and w.coconuts(a.key) == 4 and w.coconuts(b.key) == 2, "picking takes one from that palm only")
+	_by(ann, none)
+	check(w.find_target(ann.pos, "Ann").get("kind", "") != "palm", "a palm that never has coconuts offers nothing")
+	_pick(ann, a)
+	check(w.coconuts(a.key) == 3 and w.S.coco.size() == 1, "only palms that are not full are remembered")
+	var sent: PackedByteArray = w.snapshot()
+	var snap: Dictionary = bytes_to_var(sent.decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE))
+	check(not snap.has("coco"), "they are not sent 20 times a second")
+	w.cl_coco(w.S.coco.duplicate(true))
+	check(w.coco.size() == 1 and w.coco.has(a.key), "someone who joins is sent them all")
+	w.coco.clear()
+	w._save()
+	w.S.coco.clear()
+	w._load_or_new()
+	_people()
+	ann.peer = 1   # loading leaves everyone asleep
+	ann.asleep = false
+	check(w.coconuts(a.key) == 3, "and they survive save and load")
+	var step: float = T.FOOD_REFILL_HOURS * 3600.0 / 5.0
+	w.S.time += step + 1.0
+	check(w.coconuts(a.key) == 4, "one coconut at a time comes back")
+	w.S.time += step
+	_slow_tick()
+	check(w.coconuts(a.key) == 5 and w.S.coco.is_empty(), "full again after %d game hours" % int(T.FOOD_REFILL_HOURS))
+	for i in 5:
+		_pick(ann, a)
+	_pick(ann, a)
+	check(w.coconuts(a.key) == 0 and ann.act == "" and ann.slots[0] == null, "an empty palm gives nothing")
+	w.S.time += T.FOOD_REFILL_HOURS * 3600.0 + 1.0
+	check(w.coconuts(a.key) == 5, "an emptied palm is full after its hours")
+	# hiding and parrots
+	ann.pos = a.pos + Vector2(0, T.SNEAK_CROWN - 5.0)
+	check(w.map.decor.under_palm(ann.pos, T.SNEAK_CROWN), "a big palm's crown hides")
+	var young := _palm(1)
+	check(w.map.decor.palms_near(young.pos, 4.0).size() == 1 and not w.map.decor.under_palm(young.pos + Vector2(0, 1), 3.0), "a young one's does not")
+	for t in [a, b, none, young]:
+		_unpalm(t)
+	w.S.coco.clear()
+
+
+func _palm_falling() -> void:
+	# held or spilled
+	for case in [[0.9, 2, 0, 0], [0.1, 0, 1, 1]]:
+		_reset("flint_axe")
+		var tree := _palm(2, 2)
+		w.S.coco[tree.key] = {"n": 1.0, "t": w.S.time}
+		Felling.roll_override = case[0]
+		_until_down(ann, tree)
+		Felling.roll_override = -1.0
+		check(_on_ground("half_coconut").size() == case[1] and _on_ground("shell").size() == case[2] and _on_ground("husk").size() == case[3] and _on_ground("coconut").is_empty(),
+			"a coconut that %s gives %d halves, %d shell, %d husk" % ["holds" if case[1] > 0 else "spills", case[1], case[2], case[3]])
+		check(not w.S.coco.has(tree.key), "and the palm comes back full")
+		_unpalm(tree)
+	_reset("flint_axe")
+	var five := _palm(5, 5)
+	_pick(ann, five)
+	_pick(ann, five)
+	ann.slots = [w._new_item("flint_axe"), null]
+	Felling.roll_override = 0.9
+	_until_down(ann, five)
+	check(_on_ground("half_coconut").size() == 6, "5 coconuts, 2 picked: 3 fall")
+	_unpalm(five)
+	_reset("flint_axe")
+	var bare := _palm(3, 3)
+	w.S.coco[bare.key] = {"n": 3.0, "t": w.S.time}
+	_until_down(ann, bare)
+	check(_on_ground("half_coconut").is_empty() and _on_ground("shell").is_empty(), "an empty palm drops none")
+	_unpalm(bare)
+	Felling.roll_override = -1.0
+	var spilled := 0
+	for i in 2000:
+		spilled += 1 if Felling.spills() else 0
+	check(spilled > 880 and spilled < 1120, "about half spill (%d of 2000)" % spilled)
+
+
+func _palm_planted() -> void:
+	_reset("flint_axe")
+	var at: Vector2 = w.map.test_ground + Vector2(150, 140)
+	Plants.add(w, "palm", at, "Ann").picks = 1   # picked once: a grown palm
+	ann.pos = at + Vector2(0, 26)
+	ann.aim = Vector2.UP
+	ann.swing_item = w._held_type(ann)
+	ann.heavy = false
+	var uses: int = ann.slots[0].uses
+	w._resolve_strike(ann)
+	check(w.S.chips.is_empty() and w.S.plants.size() == 1 and ann.slots[0].uses == uses, "an axe does nothing to a planted palm")
+	w.S.plants.clear()
+
+
+## A save from before coconuts: every palm stands, and the old groves' stocks are forgotten.
+func _old_save_palms() -> void:
+	_reset()
+	w.S.stock["coconut:West beach"] = 2.0
+	w.S.erase("coco")
+	w._save()
+	w._load_or_new()
+	_people()
+	check(w.S.coco.is_empty() and not w.S.stock.has("coconut:West beach"), "an old save loads, and the old stocks are dropped")
+	check(w.map.decor.cut.is_empty(), "with every palm standing")
+
+
+func _sector_palms(m, again) -> void:
+	check(not m.things.any(func(th): return th.kind == "coconut_palm") and not m.stocks.keys().any(func(k): return k.begins_with("coconut:")), "no grove of shared coconuts is left")
+	var n := [0, 0, 0]
+	var with := [0, 0, 0]
+	var ok := true
+	var same := true
+	var seen := {}
+	for y in range(0, 40):
+		for x in range(0, 40):
+			var p: Vector2 = m.bounds.position + m.bounds.size * Vector2(x, y) / 40.0
+			var k: Vector2i = m.decor._cell_of(p)
+			if seen.has(k):
+				continue
+			seen[k] = true
+			for t in m.decor.cell(k).solids:
+				if not m.decor.is_palm(t):
+					continue
+				var age: int = t[2] / 2
+				var cap: int = m.decor.coconut_cap(t)
+				n[age] += 1
+				with[age] += 1 if cap > 0 else 0
+				ok = ok and (cap == 0 or (cap == 1 if age == 0 else (cap in [2, 3] if age == 1 else cap in [4, 5, 6])))
+				same = same and again.decor.coconut_cap(t) == cap and not again.decor.tree_at(Vector2i(t[0])).is_empty()
+	var share := [float(with[0]) / maxi(1, n[0]), float(with[1]) / maxi(1, n[1]), float(with[2]) / maxi(1, n[2])]
+	print("  palms young, medium, big: ", n, ", with coconuts: ", share)
+	check(n[0] > 100 and absf(share[0] - 0.6) < 0.07 and absf(share[1] - 0.9) < 0.05 and share[2] == 1.0, "about 6 in 10 young, 9 in 10 medium and every big palm has coconuts")
+	check(ok and same, "within their numbers, and host and client agree")

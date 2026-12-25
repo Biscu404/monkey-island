@@ -30,6 +30,7 @@ const ROOF_UP := Vector2(0, -118)   # ...and of the extra leaves that have no tr
 const CROWN_REACH := 160.0          # further than this from the middle of any crown, sideways or up, is not under it
 const LEAN_SHIFT := 8.0             # how far the leaves of a leaning tree hang over
 const BLOCK_REACH := 80.0           # no trunk or log reaches further than this from its foot
+const PalmArt := preload("res://scripts/palm_art.gd")
 const TREE_SIZE := {"giant_tree": "big", "medium_tree": "medium", "small_tree": "small", "fallen_tree": "fallen"}
 
 const TRAIL_CLEAR := 110.0          # no trunk or palm closer than this to the middle of a trail
@@ -661,6 +662,9 @@ func _add_solid(d: Dictionary, kind: String, p: Vector2, species := -1) -> void:
 		d.solids.append([p, kind, species if species >= 0 else _species("big", p)])
 		return
 	var r := _rand(h.x, h.y, 42)
+	if species >= 0:   # an island that says which picture
+		d.solids.append([p, kind, species, _rand(h.x, h.y, 44) * TAU])
+		return
 	var size := 0
 	while size < def.sizes.size() - 1 and r >= def.sizes[size][0]:
 		size += 1
@@ -863,7 +867,7 @@ func circles(t: Array) -> Array:
 ## Is a standing trunk or a log within `room` of `p`?
 func near_trunk(p: Vector2, room: float) -> bool:
 	return not trees_near(p, room + BLOCK_REACH).filter(func(tree):
-		return tree.circles.any(func(c): return p.distance_to(c[0]) < c[1] + room)).is_empty()
+		return not tree.size.ends_with("_palm") and tree.circles.any(func(c): return p.distance_to(c[0]) < c[1] + room)).is_empty()
 
 
 # --- material spots: [pos, item, rank]. Which are picked is the world's business. ---
@@ -882,8 +886,6 @@ func _materials(d: Dictionary, rect: Rect2, rule_list: Array, extra := false) ->
 					if d.mats.size() > had:
 						d.mats[-1].append(Vector2i(b[0]))   # it grows on that rock: gone while the rock is
 		elif rule.has("at"):
-			if rule.at == "palm":
-				_coconut_palm_leaves(d, rect, rule, extra)
 			for t in d.solids + d.young:
 				var at_it: bool = t[1] in ["giant_tree", "medium_tree"] if rule.at == "tree" else O.KINDS[t[1]].look == rule.at
 				if not at_it:
@@ -898,7 +900,7 @@ func _materials(d: Dictionary, rect: Rect2, rule_list: Array, extra := false) ->
 				var at: Vector2 = t[0] + Vector2.from_angle(PI * (0.08 + 0.84 * _rand(h.x, h.y, rule.salt + 200))) * far
 				var before: int = d.mats.size()
 				_add_spot(d, rule, at)
-				if rule.at == "tree" and rule.item in ["vine", "moss"] and d.mats.size() > before:
+				if (rule.at == "palm" or (rule.at == "tree" and rule.item in ["vine", "moss"])) and d.mats.size() > before:
 					d.mats[-1].append(h)    # it hangs on that tree: gone while the tree is
 		else:
 			var grid: float = rule.grid
@@ -910,22 +912,6 @@ func _materials(d: Dictionary, rect: Rect2, rule_list: Array, extra := false) ->
 					var p := (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * grid
 					if rect.has_point(p):
 						_add_spot(d, rule, p)
-
-
-## Every coconut palm has a frond to pull to each side of its trunk, so E at the trunk still climbs.
-func _coconut_palm_leaves(d: Dictionary, rect: Rect2, rule: Dictionary, second: bool) -> void:
-	for th in map.usable:
-		if th.use != "palm":
-			continue
-		var side := 1.0 if _rand(int(th.pos.x), int(th.pos.y), 65) < 0.5 else -1.0   # 65: the first frond stays put
-		if second:
-			side = -side
-		for at in [th.pos + Vector2(46.0 * side, 12.0), th.pos + Vector2(-46.0 * side, 12.0)]:
-			at = at.round()
-			if map.wild_ground(at):
-				if rect.has_point(at):
-					d.mats.append([at, rule.item, _rand(int(at.x), int(at.y), 80)])
-				break
 
 
 ## Flint on the beach nearest every spawn: rank 0, so there is always something on these spots.
@@ -1034,7 +1020,7 @@ func describe(k: Vector2i) -> PackedStringArray:
 		if def.look == "tree":
 			out.append("tree %s %d" % [t[0], t[2]])
 		else:
-			out.append("palm %s %s %.4f" % [t[0], A.PALMS[t[2]][0], t[3]])
+			out.append("palm %s %d %.4f" % [t[0], PalmArt.picture(t[2], t[0]), t[3]])
 	for t in d.roof:
 		out.append("roof %s %d" % [t[0], t[2]])
 	for t in d.bits:
@@ -1046,6 +1032,37 @@ func describe(k: Vector2i) -> PackedStringArray:
 
 # --- trees that can be cut ---------------------------------------------------
 
+## A palm record: [foot, kind, picture, gust phase]. Pictures 0..5 go young, young, middle, middle, big, big.
+func is_palm(t: Array) -> bool:
+	return O.KINDS[t[1]].look == "palm"
+
+
+## Its line in T.TREE_SIZES, "" for what can't be cut.
+func size_of(t: Array) -> String:
+	if is_palm(t):
+		return "thick_palm" if t[2] >= 4 else "thin_palm"
+	return TREE_SIZE.get(t[1], "")
+
+
+## Coconuts a full palm holds: fixed by where it stands, so every screen knows it.
+func coconut_cap(t: Array) -> int:
+	var h := Vector2i(t[0])
+	var row: Array = T.PALM_COCONUTS[t[2] >> 1]
+	if _rand(h.x, h.y, 150) >= row[0]:
+		return 0
+	return row[1] + mini(int(_rand(h.x, h.y, 151) * (row[2] - row[1] + 1)), row[2] - row[1])
+
+
+## The standing palms within `radius` of `p`, as trees_near gives them.
+func palms_near(p: Vector2, radius: float) -> Array:
+	return trees_near(p, radius).filter(func(tree): return tree.size.ends_with("_palm"))
+
+
+## Is `p` within `reach` of a middle-sized or big palm that stands?
+func under_palm(p: Vector2, reach: float) -> bool:
+	return palms_near(p, reach).any(func(tree): return tree.look >= 2)
+
+
 ## The standing trees within `radius` of `p`, fallen ones too: {pos, key, size, look, block, circles}.
 func trees_near(p: Vector2, radius: float) -> Array:
 	var out: Array = []
@@ -1056,8 +1073,8 @@ func trees_near(p: Vector2, radius: float) -> Array:
 			var d := cell(Vector2i(x, y))
 			for list in [d.solids, d.young]:
 				for t in list:
-					if TREE_SIZE.has(t[1]) and p.distance_squared_to(t[0]) < radius * radius and not _off(Vector2i(t[0])):
-						out.append({"pos": t[0], "key": Vector2i(t[0]), "size": TREE_SIZE[t[1]], "look": t[2],
+					if p.distance_squared_to(t[0]) < radius * radius and size_of(t) != "" and not _off(Vector2i(t[0])):
+						out.append({"pos": t[0], "key": Vector2i(t[0]), "size": size_of(t), "look": t[2],
 							"block": float(O.KINDS[t[1]].block), "circles": circles(t)})
 	return out
 
@@ -1067,7 +1084,7 @@ func tree_at(key: Vector2i) -> Array:
 	var d := cell(_cell_of(Vector2(key)))
 	for list in [d.solids, d.young]:
 		for t in list:
-			if TREE_SIZE.has(t[1]) and Vector2i(t[0]) == key:
+			if Vector2i(t[0]) == key and size_of(t) != "":
 				return t
 	return []
 
@@ -1109,7 +1126,7 @@ func blocked(p: Vector2, from := Vector2.INF) -> bool:
 			for t in d.solids:
 				var block: float = O.KINDS[t[1]].block
 				if p.distance_squared_to(t[0]) < block * block and not from.distance_squared_to(t[0]) < block * block \
-						and not gone.has(Vector2i(t[0])):
+						and not gone.has(Vector2i(t[0])) and not (cut.has(Vector2i(t[0])) and is_palm(t)):
 					return true
 			for t in d.young:
 				if absf(p.x - t[0].x) > BLOCK_REACH or absf(p.y - t[0].y) > BLOCK_REACH or _off(Vector2i(t[0])):
@@ -1271,16 +1288,37 @@ func draw_young(ci: CanvasItem, t: Array, me: Vector2) -> void:
 	ci.draw_texture_rect_region(Trees.ATLAS, at, crown, tint)
 
 
-## `kind` picks the palm; `phase` sets when its gust comes. Mostly at rest.
-func draw_palm(ci: CanvasItem, p: Vector2, kind: int, phase: float, clock: float, me := Vector2.INF, tint := Color.WHITE) -> void:
-	var rec: Array = A.PALMS[kind]
-	var r: Rect2 = rec[0]
-	var gust := sin(clock * 0.5 + phase) + 0.35 * sin(clock * 2.6 + phase * 3.0)
-	var frame := clampi(2 + roundi(maxf(0.0, gust - 0.7) * 3.0), 0, A.FRAMES - 1)
-	r.position.x += r.size.x * frame
-	var dst := Rect2(p - rec[1] * U, r.size * U)
+## `kind` picks the palm's look; `phase` sets when its gust comes. Mostly at rest. `spot` is where it grows, when
+## that is not `p`: it picks which of the look's pictures it wears.
+func draw_palm(ci: CanvasItem, p: Vector2, kind: int, phase: float, clock: float, me := Vector2.INF, tint := Color.WHITE, jolt := 0.0, spot := Vector2.INF) -> void:
+	var art: Dictionary = PalmArt.PALMS[PalmArt.picture(kind, p if spot == Vector2.INF else spot)]
+	var r: Rect2 = art.frame
+	r.position.x += r.size.x * palm_frame(phase, clock)
+	var dst := Rect2(p - art.foot * U + Vector2(jolt, 0), r.size * U)
 	var behind := me.y < p.y and dst.grow(-r.size.x * 0.4).has_point(me + Vector2(0, -16))
-	ci.draw_texture_rect_region(A.ATLAS, dst, r, Color(tint, tint.a * (0.5 if behind else 1.0)))
+	ci.draw_texture_rect_region(PalmArt.ATLAS, dst, r, Color(tint, tint.a * (0.5 if behind else 1.0)))
+
+
+## The wind frame of a palm at `clock`. Mostly at rest.
+static func palm_frame(phase: float, clock: float) -> int:
+	var gust := sin(clock * 0.5 + phase) + 0.35 * sin(clock * 2.6 + phase * 3.0)
+	return clampi(2 + roundi(maxf(0.0, gust - 0.7) * 3.0), 0, A.FRAMES - 1)
+
+
+## A palm that grows here: standing with its cuts, or its stump.
+func draw_wild_palm(ci: CanvasItem, t: Array, clock: float, me := Vector2.INF) -> void:
+	var key := Vector2i(t[0])
+	var state: Dictionary = now.get(key, {})
+	var art: Dictionary = PalmArt.PALMS[PalmArt.picture(t[2], t[0])]
+	var dst := Rect2(t[0] - art.foot * U, (art.frame as Rect2).size * U)
+	if cut.has(key) or state.get("gone", false):
+		ci.draw_texture_rect_region(PalmArt.ATLAS, dst, art.stump)
+		return
+	var jolt := 0.0 if not state.has("shake") else (U if state.shake == 1 else -U)
+	draw_palm(ci, t[0], t[2], t[3], clock, me, Color.WHITE, jolt)
+	dst.position.x += jolt
+	for c in state.get("cuts", []):
+		ci.draw_texture_rect_region(PalmArt.ATLAS, dst, (art.cuts_left if c[0] < 0.0 else art.cuts)[c[1] - 1])
 
 
 ## The leaf roof (drawn on its own node above everyone, with the see-through shader).

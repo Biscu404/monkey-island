@@ -60,8 +60,6 @@ var crossings: Array = []           # [{kind, name, pos, t, n, hw, hl, poly}]
 var spawns: Array = []              # Vector2, S1..S8
 var things: Array = []              # every placed object: [{kind, def, pos, stand, name, ...}]
 var usable: Array = []              # those E works on, each with `use` and `id` (which one of its use)
-var palms: Array = []
-var palm_names: Array = []
 var wreck := Vector2.ZERO
 var spring := Vector2.ZERO
 var fish_stand := Vector2.ZERO
@@ -197,9 +195,6 @@ func _place(objects: Array) -> void:
 			counts[def.use] = th.id + 1
 			usable.append(th)
 		match def.look:
-			"grove_palm":
-				palms.append(th.pos)
-				palm_names.append(th.name)
 			"wreck": wreck = th.pos
 			"spring": spring = th.pos
 			"fishing":
@@ -292,7 +287,7 @@ func at_lake(p: Vector2) -> bool:
 	return lake_key != "" and inside(p) and p.distance_to(lake_edge(p)) <= T.LAKE_REACH
 
 
-## The `n`th usable thing of a use ("palm", "wreck" ...), or {}.
+## The `n`th usable thing of a use ("wreck", "berries" ...), or {}.
 func thing(use: String, n: int) -> Dictionary:
 	for th in usable:
 		if th.use == use and th.id == n:

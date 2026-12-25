@@ -59,9 +59,9 @@ static func _perch(w, home: Dictionary, n: int) -> Vector2:
 ## The tree or palm nearest `at`, or `at` itself where there is none.
 static func _tree_for(w, at: Vector2) -> Vector2:
 	var trees: Array = w.map.decor.young_near(at, T.PARROT_TREE_RANGE).map(func(tr): return tr[0])
-	for th in w.map.usable:
-		if th.use == "palm" and th.pos.distance_to(at) < T.PARROT_TREE_RANGE:
-			trees.append(th.pos)
+	for palm in w.map.decor.palms_near(at, T.PARROT_TREE_RANGE):
+		if palm.look >= 2:
+			trees.append(palm.pos)
 	trees.sort_custom(func(a, b): return at.distance_squared_to(a) < at.distance_squared_to(b))
 	return trees[0] if not trees.is_empty() else at
 

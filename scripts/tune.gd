@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 42                # 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 43                # 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -92,7 +92,7 @@ const FOOD_PLENTY := 3.0            # THE number: every coconut grove, berry pat
 const FOOD_REFILL_HOURS := 6.0      # game hours for an empty food spot to fill again
 const PORTIONS := {"coconut": 2, "berries": 3, "fish": 1, "water": 1}   # per planned palm, bush, fish and sip
 # Extra food beside every beach start: [kind, turned this far from "straight inland" (radians), distance, name, planned size]
-const NEAR_START := [["coconut_palm", -0.6, 600.0, "Beach palm", "3"], ["berry_bush", 0.6, 900.0, "Beach berries", "3"],
+const NEAR_START := [["palm", -0.6, 600.0, "Beach palm", "3"], ["berry_bush", 0.6, 900.0, "Beach berries", "3"],
 	["berry_bush", -0.1, 1700.0, "Inland berries", "4"]]
 # --- Water spots --------------------------------------------------------------
 const WATER_REFILL_HOURS := 6.0     # game hours for an empty spot to fill again
@@ -309,14 +309,17 @@ const PEN_SAME_INK := {"pen_quill": "pen_charcoal"}   # pens that write in anoth
 const OLD_CHARCOAL := 2             # pieces in a campfire that burned out before logs made charcoal
 
 # --- Trees: cut by swinging an axe at them (scripts/felling.gd; where they grow: islands/rules.gd) --
-# Four sizes. need: cutting it takes (a flint axe cuts 3 a swing, a stone axe 4). most: the most one survivor can
-# do of it. logs. days: game days until it is back. wear: uses off each axe that cut it. ap: its line in AP_COSTS
-# ("" = free). room: it waits while something built is this close. leafy: drops TREE_LEAVES leaves. resin: may give one.
+# Four sizes of tree and two of palm. need: cutting it takes (a flint axe cuts 3 a swing, a stone axe 4). most: the
+# most one survivor can do of it. logs. days: game days until it is back. wear: uses off each axe that cut it. ap:
+# its line in AP_COSTS ("" = free). room: it waits while something built is this close. leaves: [fewest, most]
+# dropped with the logs. resin: may give one.
 const TREE_SIZES := {
-	"fallen": {"need": 12, "most": 12, "logs": 1, "days": 5.0, "wear": 1, "ap": "", "room": 40.0, "leafy": false, "resin": false},
-	"small": {"need": 24, "most": 24, "logs": 2, "days": 3.0, "wear": 1, "ap": "chop", "room": 40.0, "leafy": true, "resin": true},
-	"medium": {"need": 40, "most": 40, "logs": 5, "days": 5.0, "wear": 2, "ap": "chop_medium", "room": 45.0, "leafy": true, "resin": true},
-	"big": {"need": 96, "most": 48, "logs": 24, "days": 10.0, "wear": 5, "ap": "chop_giant", "room": 70.0, "leafy": true, "resin": false},
+	"fallen": {"need": 12, "most": 12, "logs": 1, "days": 5.0, "wear": 1, "ap": "", "room": 40.0, "leaves": [0, 0], "resin": false},
+	"small": {"need": 24, "most": 24, "logs": 2, "days": 3.0, "wear": 1, "ap": "chop", "room": 40.0, "leaves": [2, 4], "resin": true},
+	"medium": {"need": 40, "most": 40, "logs": 5, "days": 5.0, "wear": 2, "ap": "chop_medium", "room": 45.0, "leaves": [2, 4], "resin": true},
+	"big": {"need": 96, "most": 48, "logs": 24, "days": 10.0, "wear": 5, "ap": "chop_giant", "room": 70.0, "leaves": [2, 4], "resin": false},
+	"thin_palm": {"need": 24, "most": 24, "logs": 2, "days": 3.0, "wear": 1, "ap": "chop", "room": 40.0, "leaves": [3, 4], "resin": false},
+	"thick_palm": {"need": 40, "most": 40, "logs": 4, "days": 5.0, "wear": 2, "ap": "chop_medium", "room": 45.0, "leaves": [4, 6], "resin": false},
 }
 # How close to each size the foot of a tree may stand (the rules in islands/rules.gd grow the biggest first).
 const TREE_APART := {
@@ -341,8 +344,18 @@ const FALL_LENGTH := 340.0          # where a big one lands: this long, on the s
 const FALL_WIDTH := 120.0           # ...and this wide
 const MEDIUM_FALL_LENGTH := 150.0
 const SMALL_FALL_LENGTH := 80.0
+const THIN_PALM_FALL_LENGTH := 100.0   # logs and leaves of a felled palm land this far along...
+const THICK_PALM_FALL_LENGTH := 170.0
+
+# --- Coconuts: they grow on the palms of every island, and fill again like the other food places ---------
+# Young, middle and big palms: [how many in ten have any, fewest, most]. Which palm has how many is fixed by where
+# it stands.
+const PALM_COCONUTS := [[0.6, 1, 1], [0.9, 2, 3], [1.0, 4, 6]]
+const COCONUT_HEARD := 350.0         # a coconut cracking open is heard this near
+const COCONUT_SPILL := 0.5          # a coconut that falls with its palm splits, and this often the water is lost
+const COCONUT_JIGGLE_SECS := 0.3    # they swing this long after each chop
+const PALM_TOUCH := 30.0            # this near a trunk, E climbs it rather than taking a leaf that lies closer
 const FALL_HEARD := 2500.0          # survivors this near read which way it was
-const TREE_LEAVES := [2, 4]         # leaves from a felled small, medium or big tree
 const ROOF_HOLE := 150.0            # radius of the hole a felled big tree leaves in the leaf roof
 const TREE_RESIN_CHANCE := 1.0 / 3.0
 const TREE_ROOM := 40.0             # a new base clears no nearer than this; dropped wood lands past it
@@ -999,7 +1012,7 @@ const NO_BUILD_START := 700.0       # world units around a start
 const NO_BUILD_SPOT := 220.0
 const SECTOR_OPEN_SPOTS := [        # by stock key, so a place that shares a name with another kind isn't caught
 	"water:Crash Beach rain pool", "water:South Beach rain pool", "water:Grove spring", "water:Ford 1",
-	"coconut:Crash Beach", "coconut:Southwest hook", "fish:West river mouth", "fish:Central Lake", "berries:Big Berry Meadow",
+	"fish:West river mouth", "fish:Central Lake", "berries:Big Berry Meadow",
 ]
 # smoke of a burning campfire that is off your screen, shown at the screen's edge
 const SMOKE_RANGE := 14000.0        # world units: it fades out to nothing at this distance
@@ -1061,6 +1074,7 @@ const NOISE := {
 	"yelp": {"range": YELP_RANGE, "prio": 6, "again": 0.5, "per": "maker", "loud": true, "shape": "talk", "color": Color("e0a08c")},
 	"screech": {"range": SCREECH_RANGE, "prio": 5, "again": 1.0, "per": "place", "loud": true, "shape": "talk", "color": Color("8fd07a")},
 	"talk": {"range": 600.0, "from": CHAT_RANGE, "prio": 4, "again": 0.5, "per": "maker", "loud": false, "shape": "talk", "color": Color("e9e0c6")},
+	"crack": {"range": COCONUT_HEARD, "prio": 3, "again": 0.3, "per": "place", "loud": false, "shape": "shell", "color": Color("d8c090")},
 	"chop": {"range": CHOP_NOISE_RANGE, "prio": 3, "again": 0.3, "per": "place", "loud": true, "shape": "axe", "color": Color("a9bcc4")},
 	"mine": {"range": CHOP_NOISE_RANGE, "prio": 3, "again": 0.3, "per": "place", "loud": true, "shape": "pick", "color": Color("c9c6b8")},
 	"dig": {"range": HOLE_NOISE, "prio": 2, "again": 1.0, "per": "place", "loud": true, "shape": "step", "color": Color("a08060")},
