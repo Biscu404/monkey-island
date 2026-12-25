@@ -227,6 +227,8 @@ func _skills_tab(box: VBoxContainer) -> void:
 func _items_tab(box: VBoxContainer) -> void:
 	_cheat(box, "free", "Free building (done when placed)")
 	_button(box, "Remove the build closest to me", world._send_debug.bind("remove_build", null))
+	_button(box, "Place finished flag (with snips, pens, resin)", world._send_debug.bind("flag_kit", null))
+	_button(box, "Clear nearest drawing", world._send_debug.bind("clear_drawing", null))
 	search = LineEdit.new()
 	search.placeholder_text = "Search items..."
 	search.clear_button_enabled = true

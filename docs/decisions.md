@@ -127,3 +127,8 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Stamina is shared with fighting. `stam_max(p)` is the size of the bar (the survival skill will raise it to 150 later) and `sprint_cost(p)` is the cost.
 - Sprinting is louder (hidden steps carry 500, not 250) and animals notice it from 330. A chicken is 1.15 x faster than a sprint.
 - Claude's call, to check in play: the crafting wheel and table release Shift like other menus do; the F1 debug menu does not, so admins can test sprinting.
+## Your own flag (2026-12-25, flags and graves plan, build 1)
+- A flag is a Camp build (1 log, 2 leaves, 1 fibre, 1 AP), breakable like a sign, at most 3 standing per survivor (blueprints count).
+- The cloth is 64x44. Pens draw on it, snips cut its shape (what comes loose from the pole side falls), resin seals it for good.
+- Anyone may change an unsealed flag. Admins see who last changed it and can clear a drawing from F1.
+- Pictures are never in the 20 Hz updates. A flag carries a cloth id and a revision; a client asks once per revision. PROTOCOL 37 (35 and 36 are used on other branches). SAVE_VERSION unchanged.

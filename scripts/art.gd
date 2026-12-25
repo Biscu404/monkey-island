@@ -81,7 +81,7 @@ const BUILD_ART := {
 	"campfire": preload("res://art/builds/campfire_lit.png"), "campfire_out": preload("res://art/builds/campfire_out.png"),
 	"leaf_stash": preload("res://art/builds/leaf_stash.png"), "leaf_wall": preload("res://art/builds/leaf_wall.png"),
 	"crafting_table": preload("res://art/builds/crafting_table.png"), "log_wall": preload("res://art/builds/log_wall.png"),
-	"chest": preload("res://art/builds/chest.png"), "sign": preload("res://art/builds/sign.png"),
+	"chest": preload("res://art/builds/chest.png"), "sign": preload("res://art/builds/sign.png"), "flag": preload("res://art/builds/flag.png"),
 	# item recipes: the blueprint ghost is the item itself
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
@@ -105,6 +105,7 @@ const BUILD_PARTS := {
 	"log_wall": [["log", 1], ["log", 2], ["log", 3], ["rope", 1]],
 	"chest": [["plank", 1], ["plank", 2], ["plank", 3], ["plank", 4], ["rope", 1], ["resin", 1]],
 	"sign": [["plank", 1], ["plank", 2]],
+	"flag": [["log", 1], ["palm_leaf", 1], ["palm_leaf", 2], ["fibre", 1]],
 	"fibre": [["vine", 1], ["palm_leaf", 1]],
 	"rope": [["fibre", 1], ["fibre", 2], ["fibre", 3]],
 	"plank": [["log", 1]],
@@ -137,7 +138,7 @@ const BUILD_PARTS := {
 }
 # how far below its spot the image ends
 const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
-	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0, "sign": 8.0,
+	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0, "sign": 8.0, "flag": 6.0,
 	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0,
 	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,
 	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0,

@@ -26,6 +26,7 @@ const Fire = preload("res://scripts/fire.gd")
 const FireArt = preload("res://scripts/fire_art.gd")
 const TallGrass = preload("res://scripts/tall_grass.gd")
 const Drawing = preload("res://scripts/drawing.gd")
+const Flag = preload("res://scripts/flag.gd")
 const Bridge = preload("res://scripts/bridge.gd")
 const Traps = preload("res://scripts/traps.gd")
 const Sounds = preload("res://scripts/noise.gd")
@@ -45,6 +46,7 @@ const SAVE_PATHS := {"big": SAVE_PATH, "small": "user://test_island.save", "sect
 
 var island_id := "big"   # host: which island this is; a client learns it from the first snapshot
 
+var flags := Flag.new()      # how flags look on this screen
 var drawing := Drawing.new()   # maps and signs: its own file, with its own calls between host and screens
 var is_host := false
 var dedicated := false
@@ -203,6 +205,7 @@ func setup_server(path: String, speed: float) -> void:
 
 func _ready() -> void:
 	drawing.w = self
+	flags.w = self
 	drawing.name = "Drawing"
 	add_child(drawing)
 	sounds = Sounds.new()
@@ -1780,7 +1783,7 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 	var table := {}
 	for b in S.builds:   # an outline to fill, or a campfire (a finished wall has nothing to use)
 		var d := pos.distance_to(b.pos)
-		if d >= T.INTERACT_RANGE or (b.done and b.kind not in ["campfire", "sign"] and (me.is_empty() or build_use(me, b).is_empty())):
+		if d >= T.INTERACT_RANGE or (b.done and b.kind not in ["campfire", "sign", "flag"] and (me.is_empty() or build_use(me, b).is_empty())):
 			continue
 		if not b.done and not me.is_empty() and build_use(me, b).is_empty():
 			d += T.IDLE_BLUEPRINT   # one you can't add to never gets in front of one you can
@@ -2292,6 +2295,8 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 		return "Too far away: place it closer to you."
 	if kind == "snare" and Animals.snares_of(self, p.name) >= T.SNARE_MAX:
 		return "You already have %d snares. Take one down first." % T.SNARE_MAX
+	if kind == "flag" and S.builds.filter(func(b): return b.kind == "flag" and b.owner == p.name).size() >= T.FLAG_MAX:
+		return "You already have %d flags. Break one first." % T.FLAG_MAX
 	var def := Craft.def(kind)
 	var small: bool = def.has("item")   # a small thing may go anywhere you can stand, the start beach too
 	if def.has("deck"):
@@ -2393,6 +2398,10 @@ func _on_build(peer: int, kind: String, at: Vector2, to := Vector2.INF) -> void:
 		b["a"] = from
 		b["b"] = to.round()
 	S.next_id += 1
+	if kind == "flag":   # its cloth has a number of its own, apart from the pole's
+		b["cloth"] = S.next_id
+		b["rev"] = 0
+		S.next_id += 1
 	S.builds.append(b)
 	Craft.made(self, p, kind)
 	if kind == "leaf_stash":
@@ -2484,6 +2493,12 @@ func build_use(p: Dictionary, b: Dictionary) -> Dictionary:
 func _use_build(p: Dictionary, b: Dictionary) -> void:
 	if b.done and b.kind == "sign":
 		drawing._on_open(p.peer, "sign", b.id)
+		return
+	if b.done and b.kind == "flag":
+		if _held_type(p) == "resin" and not b.get("sealed", false):
+			drawing.seal(p, b)
+		else:
+			drawing._on_open(p.peer, "flag", b.id)
 		return
 	var use := build_use(p, b)
 	if b.done and b.kind == "snare":
@@ -4406,7 +4421,7 @@ func _draw() -> void:
 			things.append([row[0], "grass", tg, row[1]])
 	var built := screen.grow(BUILD_REACH)
 	for b in S.builds:
-		if built.has_point(b.pos) and not (not b.done and b.kind == "leaf_stash" and b.owner != my_name and _concealed(b.pos)):
+		if (built.has_point(b.pos) or b.kind == "flag" and built.grow(T.FLAG_POLE).has_point(b.pos)) and not (not b.done and b.kind == "leaf_stash" and b.owner != my_name and _concealed(b.pos)):
 			things.append([b.pos.y, "build", b])
 	for nm in S.players:
 		var at: Vector2 = disp.get(nm, S.players[nm].pos)
@@ -4609,7 +4624,9 @@ func _build_art(b: Dictionary) -> String:
 ## A finished campfire or wall, or an outline that fills in as materials go into it.
 func _draw_build(b: Dictionary) -> void:
 	_local(b.pos)
-	if b.done:
+	if b.done and b.kind == "flag":
+		flags.draw(b, clock)
+	elif b.done:
 		Art.build(self, Vector2.ZERO, _build_art(b))
 		if b.kind == "campfire" and b.out and b.get("tinder", false):
 			Art.spot(self, Vector2(0, -2), "tinder")
@@ -5225,9 +5242,26 @@ func _build_hint(me: Dictionary, b: Dictionary) -> String:
 		return _unlit_text(b)
 	if b.done and b.kind == "sign":
 		return "E: draw on the sign" if drawing.pen_slot(me) >= 0 else "E: look at the sign"
+	if b.done and b.kind == "flag":
+		return _flag_hint(me, b)
 	if break_target(me).get("id", -1) == b.id:
 		return "X: break %s" % Craft.def(b.kind).label.to_lower() if b.done else "X: remove blueprint"
 	return ""
+
+
+func _flag_hint(me: Dictionary, b: Dictionary) -> String:
+	var out := "E: look at the flag"
+	if b.get("sealed", false):
+		out += " (sealed)"
+	elif _held_type(me) == "resin":
+		out = "E: seal it with resin"
+	elif drawing.pen_slot(me) >= 0:
+		out = "E: draw on the flag"
+	elif drawing.snips_slot(me) >= 0:
+		out = "E: cut the flag"
+	if is_admin and b.get("by", "") != "":
+		out += " · last changed by %s" % b.by
+	return out
 
 
 ## "E: ..." for what `u` (from build_use or Fire.use) would do at `e`.

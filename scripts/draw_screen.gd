@@ -4,6 +4,7 @@ extends Control
 
 const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
+const Flag = preload("res://scripts/flag.gd")
 
 const FRAME := preload("res://art/ui/draw_frame.png")
 const PAPER := preload("res://art/ui/map_paper.png")
@@ -36,6 +37,9 @@ var _ink_tex: ImageTexture
 var _last := Vector2i(-1, -1)   # the pixel the drag was on, x < 0 = not drawing
 var _rubbing := false           # this drag erases (eraser chosen, or the right button)
 var _wipe_held := -1.0
+var cut_line := PackedVector2Array()   # the line being dragged with the snips, in picture pixels
+var _falls: Array = []  # what letting go would cut away
+var _corner := 0        # how many points stay put while Shift pulls a straight piece
 
 
 func _init() -> void:
@@ -48,6 +52,21 @@ func _init() -> void:
 
 func is_map() -> bool:
 	return key.begins_with("map:")
+
+
+func is_cloth() -> bool:
+	return key.begins_with("cloth:")
+
+
+## Snips in hand at a flag you may change.
+func cutting() -> bool:
+	return is_cloth() and can_write and dye == 0
+
+
+func drop_cut() -> void:
+	cut_line = PackedVector2Array()
+	_falls = []
+	queue_redraw()
 
 
 ## The whole picture from the host: on opening, after a wipe, and when what you may do changes.
@@ -71,9 +90,10 @@ func show_picture(of: String, pic, write: bool, pen_left: int, pen_dye: int, msg
 	note = msg
 	_last = Vector2i(-1, -1)
 	_wipe_held = -1.0
+	drop_cut()
 	_ink = Image.create_empty(pic.wide, pic.high, false, Image.FORMAT_RGBA8)
 	for i in pic.pix.size():
-		if pic.pix[i] != 0:
+		if pic.pix[i] != 0 or is_cloth():
 			_put(i)
 	_ink_tex = ImageTexture.create_from_image(_ink)
 	show()
@@ -86,6 +106,9 @@ func close() -> void:
 
 
 func _put(i: int) -> void:
+	if is_cloth():
+		_ink.set_pixel(i % picture.wide, i / picture.wide, Flag.colour(picture, i))
+		return
 	var v: int = picture.pix[i]
 	var col: Color = Color.TRANSPARENT if v == 0 else T.DYES[mini(v, T.DYES.size()) - 1].color
 	if is_map() and v > 0 and v <= T.MAP_COLOURS.size():
@@ -193,7 +216,7 @@ func _get_tooltip(at: Vector2) -> String:
 func _buttons() -> Array:
 	if is_map():
 		return _map_buttons()
-	if not can_write:
+	if not can_write or cutting():
 		return []
 	var list := [["pen", "Pen", 76], ["eraser", "Eraser", 76], ["", "", 14]]
 	var names := ["Small", "Medium", "Big"]
@@ -247,6 +270,9 @@ func _gui_input(event: InputEvent) -> void:
 				_move_to(origin - (event.position - pan_start) / _canvas().size * _span())
 				pan_start = event.position
 			return
+	if cutting():
+		_cut_input(event)
+		return
 	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		_wipe_held = -1.0
 		_last = Vector2i(-1, -1)
@@ -273,6 +299,60 @@ func _gui_input(event: InputEvent) -> void:
 			_line(from, now)
 
 
+## Hold the left button and drag a dotted line; Shift makes straight pieces; the right button drops it.
+func _cut_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		drop_cut()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			start_cut(_cut_point(event.position))
+		elif not cut_line.is_empty():
+			end_cut()
+	elif event is InputEventMouseMotion and not cut_line.is_empty():
+		drag_cut(_cut_point(event.position), event.shift_pressed)
+
+
+## Not held inside the cloth, so a line can run over its edge.
+func _cut_point(at: Vector2) -> Vector2:
+	return ((at - _canvas().position) / _zoom()).floor().clamp(Vector2(-64, -64), Vector2(picture.wide + 64, picture.high + 64))
+
+
+func start_cut(at: Vector2) -> void:
+	cut_line = PackedVector2Array([at])
+	_corner = 1
+	_preview()
+
+
+func drag_cut(at: Vector2, straight: bool) -> void:
+	if at == cut_line[cut_line.size() - 1]:
+		return
+	if straight:
+		cut_line.resize(_corner)
+	cut_line.append(at)
+	if cut_line.size() > T.CUT_POINTS:   # every other one of the older points goes
+		var thin := PackedVector2Array()
+		for i in cut_line.size():
+			if i % 2 == 0 or i == cut_line.size() - 1:
+				thin.append(cut_line[i])
+		cut_line = thin
+	if not straight:
+		_corner = cut_line.size()
+	_preview()
+
+
+func end_cut() -> void:
+	if not _falls.is_empty():
+		drawing.send_cut(cut_line)
+	elif picture.cut_along(cut_line).error != "":
+		world._toast(picture.cut_along(cut_line).error)
+	drop_cut()
+
+
+func _preview() -> void:
+	_falls = picture.cut_along(cut_line).cut
+	queue_redraw()
+
+
 func _press(id: String) -> void:
 	if id == "fit":
 		zoom_index = 0
@@ -295,7 +375,9 @@ func _press(id: String) -> void:
 ## Keys while the screen is up (world.gd sends them all here, so nothing else happens under it).
 func key_press(event: InputEventKey) -> void:
 	var k := event.physical_keycode
-	if k == KEY_ESCAPE or k == (KEY_M if is_map() else KEY_E):
+	if k == KEY_ESCAPE and not cut_line.is_empty():
+		drop_cut()
+	elif k == KEY_ESCAPE or k == (KEY_M if is_map() else KEY_E):
 		close()
 
 
@@ -368,11 +450,16 @@ func _draw() -> void:
 	if is_map():
 		_draw_map(c)
 	else:
-		draw_texture_rect(PLANK, c, false)
+		if is_cloth():   # what is cut away shows the dark behind it
+			draw_rect(c, DARK)
+		else:
+			draw_texture_rect(PLANK, c, false)
 		draw_texture_rect(_ink_tex, c, false)
+		if not cut_line.is_empty():
+			_draw_cut(c)
 		var top := board.position.y - 14.0
-		_text(Vector2(board.position.x + 70, top), "SIGN", 20)
-		if can_write:
+		_text(Vector2(board.position.x + 70, top), "FLAG" if is_cloth() else "SIGN", 20)
+		if can_write and not cutting():
 			_text(Vector2(board.end.x - 90, top), "Pen: %d / %d" % [maxi(left, 0), _full()], 16, Color("ffe7a3"))
 	for b in _buttons():
 		var r: Rect2 = b[2]
@@ -392,8 +479,25 @@ func _draw() -> void:
 		Art.text(self, r.get_center() + Vector2(0, 5), b[1], 14, DARK, Color(0, 0, 0, 0))
 	if is_map():
 		return
-	var under := _buttons_y() + (56.0 if can_write else 20.0)
+	var under := _buttons_y() + (56.0 if can_write and not cutting() else 20.0)
 	if note != "":
 		_text(Vector2(size.x / 2.0, under), note, 16)
 		under += 22.0
-	_text(Vector2(size.x / 2.0, under), "%s or Esc to close%s" % ["M" if is_map() else "E", " · right mouse erases" if can_write else ""], 13)
+	if cutting():
+		_text(Vector2(size.x / 2.0, under), "Drag a line to cut · Shift for straight pieces · right mouse drops it", 16)
+		under += 22.0
+	_text(Vector2(size.x / 2.0, under), "%s or Esc to close%s" % ["M" if is_map() else "E", " · right mouse erases" if can_write and not cutting() else ""], 13)
+
+
+## What would fall turns dark, and the line shows dotted.
+func _draw_cut(c: Rect2) -> void:
+	var z := float(_zoom())
+	for i in _falls:
+		draw_rect(Rect2(c.position + Vector2(i % picture.wide, i / picture.wide) * z, Vector2(z, z)), Color(0, 0, 0, 0.6))
+	for i in range(1, cut_line.size()):
+		var a: Vector2 = c.position + (cut_line[i - 1] + Vector2(0.5, 0.5)) * z
+		var b: Vector2 = c.position + (cut_line[i] + Vector2(0.5, 0.5)) * z
+		if a.distance_to(b) > 12.0:
+			draw_dashed_line(a, b, CREAM, 2.0, 6.0)
+		elif i % 2 == 0:
+			draw_line(a, b, CREAM, 2.0)

@@ -432,6 +432,8 @@ const BUILDS := {
 	"log_wall": {"label": "Log wall", "use": "A strong wall.", "points": 2, "cost": {"log": 3, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": TIME_BREAK * 4.0},
 	"chest": {"label": "Chest", "use": "Keeps many things. One each.", "points": 3, "cost": {"plank": 4, "rope": 1, "resin": 1}, "gap": 70.0, "breakable": false, "stash": CHEST_SLOTS},
 	"sign": {"label": "Sign", "use": "Draw on it with a dipped pen.", "points": 1, "cost": {"plank": 2}, "gap": 40.0, "breakable": true},
+	# a cloth you cut and draw on (scripts/flag.gd)
+	"flag": {"label": "Flag", "use": "Cut it and draw on it.", "points": 1, "cost": {"log": 1, "palm_leaf": 2, "fibre": 1}, "gap": 30.0, "breakable": true},
 	# deck = laid on a square (scripts/bridge.gd). line = strung between two points (scripts/traps.gd)
 	"plank_tile": {"label": "Plank tile", "use": "A floor on land, a bridge over water.", "points": 1, "cost": {"plank": 2, "rope": 1}, "gap": 0.0, "breakable": true, "deck": 1, "break": TIME_BREAK_PLANK},
 	"bridge_support": {"label": "Bridge support", "use": "Holds a bridge: one on each bank, one in the water.", "points": 2, "cost": {"log": 4, "stone": 4, "rope": 2}, "gap": 0.0, "breakable": true, "deck": 2, "break": TIME_BREAK_SUPPORT},
@@ -476,7 +478,7 @@ const KEEP_NOTEBOOK := false        # true: a new survivor of the same player ke
 const WHEEL := [
 	{"name": "Tools", "ids": ["fibre", "flint_axe", "fishing_rod", "pen", "pen_charcoal"]},
 	{"name": "Fire", "ids": ["campfire", "fire_bow", "tinder_husk", "torch"]},
-	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "shell_alarm", "can_alarm"]},
+	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "flag", "shell_alarm", "can_alarm"]},
 	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
 	{"name": "Animals", "ids": ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red", "band_white"]},
 	{"name": "Fight", "ids": ["flint_knife", "flint_spear"]},
@@ -882,3 +884,18 @@ const NOISE_RIPPLE_SECS := 0.6
 const NOISE_FADE_SECS := 2.5        # an edge mark fades out over this
 const NOISE_EDGE := 34.0            # screen pixels in from the edge
 const LOCAL_FX := ["chop", "bounce", "crack", "rattle", "clank"]   # only sent to those who have the spot on screen
+
+# --- Flags (scripts/flag.gd) ---------------------------------------------------------
+const FLAG_PIXELS := Vector2i(64, 44)   # the cloth: one pixel is one world unit
+const FLAG_POLE := 108.0            # how tall the pole stands
+const FLAG_MAX := 3                 # standing or blueprinted, for one survivor
+const CLOTH_CUT := 255              # a pixel value: cut away, nothing paints or clears it
+const CUT_MIN_LEFT := 500           # a cut must leave this many pixels...
+const CUT_MIN_POLE := 8             # ...and this many of them on the pole
+const CUT_POINTS := 256             # the most points in one cut line
+const FLAG_REV_EVERY := 2.0         # while someone works on a cloth, others are told at most this often (seconds)
+const FLAG_SEND_PER_SEC := 8        # pictures sent to one player in a second
+const FLAG_SEND_RANGE := 2400.0     # a picture is only sent to someone this near its pole
+const FLAG_ASK_AGAIN := 5.0         # a screen asks again after this long without an answer
+const FLAG_TEXTURES := 128          # cloth pictures one screen keeps
+const CLEAR_DRAWING_RANGE := 600.0  # debug: how near a drawing has to be to be cleared

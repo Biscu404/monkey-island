@@ -104,6 +104,10 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 						p.slots[slot] = it
 		"remove_build":
 			_remove_build(w, p)
+		"clear_drawing":
+			_clear_drawing(w, p)
+		"flag_kit":
+			_flag_kit(w, p)
 		"time":
 			if arg is float and arg in T.DEBUG_SPEEDS:
 				w.S.speed = arg
@@ -253,6 +257,42 @@ static func _noise(w, p: Dictionary, kind: String, dir: int) -> void:
 	else:
 		ev["d"] = posmod(dir, 16)
 	w.sounds.send(p, ev)
+
+
+## Wipes the ink off the nearest flag or sign, sealed or not. A flag keeps its shape.
+static func _clear_drawing(w, p: Dictionary) -> void:
+	var best := {}
+	var far: float = T.CLEAR_DRAWING_RANGE
+	for b in w.S.builds:
+		if b.done and b.kind in ["flag", "sign"] and p.pos.distance_to(b.pos) < far:
+			far = p.pos.distance_to(b.pos)
+			best = b
+	if best.is_empty():
+		w._tell(p, "No flag or sign near you.")
+		return
+	var key := ("cloth:%d" % best.cloth) if best.kind == "flag" else ("sign:%d" % best.id)
+	w.drawing._picture(key).wipe()
+	best.erase("by")
+	if best.kind == "flag":
+		w.drawing.changed_cloth(best)
+	for peer in w.drawing._viewers(key):
+		w.drawing._show(peer)
+
+
+## A finished flag beside you, with snips, both pens and resin, to try it alone.
+static func _flag_kit(w, p: Dictionary) -> void:
+	var cost: Dictionary = w.cost_of("flag")
+	var b := {"id": w.S.next_id, "kind": "flag", "pos": (p.pos + Vector2(46, 0)).round(), "owner": p.name, "cost": cost.duplicate(), "need": {},
+		"parts": [], "paid": 0, "placed": w.S.time, "done": true, "fuel": 0.0, "out": false, "cloth": w.S.next_id + 1, "rev": 0}
+	w.S.next_id += 2
+	w.S.builds.append(b)
+	for kind in ["snips", "pen_charcoal", "pen_red", "resin"]:
+		var it: Dictionary = w._new_item(kind)
+		var slot: int = w._free_slot(p)
+		if slot < 0:
+			w._drop_at(p.pos, it)
+		else:
+			p.slots[slot] = it
 
 
 static func _remove_build(w, p: Dictionary) -> void:
