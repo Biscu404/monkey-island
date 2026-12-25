@@ -150,12 +150,12 @@ static func run(World, root: Node, check: Callable) -> void:
 		Sk.earn(w, ann, "melee", T.XP_HEAVY)
 	check.call(Sk.bar_level(ann.xp, "melee") > 0 and Sk.bar_level(ann.xp, "ranged") == 0, "100 melee hits leave the ranged level alone")
 	var st := Sk.stats(ann.xp, "fighting")
-	check.call(st[2][1] == "0%" and st[3][1] == "-0%" and st[4][1] != "-0%", "and every ranged number but the stamina cost")
+	check.call(st[2][1] == "0%" and st[3][1] == "0%" and st[4][1] != "0%", "and every ranged number but the stamina cost")
 	_clean(ann)
 	for i in 100:
 		Sk.earn(w, ann, "ranged", T.XP_HEAVY)
 	st = Sk.stats(ann.xp, "fighting")
-	check.call(Sk.bar_level(ann.xp, "melee") == 0 and st[0][1] == "0%" and st[1][1] == "-0%", "and the reverse")
+	check.call(Sk.bar_level(ann.xp, "melee") == 0 and st[0][1] == "0%" and st[1][1] == "0%", "and the reverse")
 	ann.xp = {"melee": 999999, "ranged": 999999}
 	check.call(Sk.bar_level(ann.xp, "melee") == 10 and Sk.skill_level(ann.xp, "fighting") == 10, "the fighting bars stop at level 10")
 	var highest := true
