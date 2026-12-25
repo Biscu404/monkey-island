@@ -16,6 +16,7 @@ settings.tab.access,Accessibility
 settings.tab.language,Language
 settings.back,Back
 settings.normal,Back to normal
+settings.apply,Apply
 settings.keys_normal,All keys back to normal
 settings.on,On
 settings.off,Off

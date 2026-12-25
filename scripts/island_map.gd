@@ -35,6 +35,7 @@ const WATER_TILE := 256.0
 
 # muted colours taken from the game's own ground art
 const SEA := Color8(42, 74, 88)
+const GRAIN_MEAN := 0.924   # the average of art/grain.png
 const C_HALO := Color8(121, 174, 162)
 const C_SAND := Color8(224, 200, 146)
 const C_EDGE := Color8(196, 230, 214)
@@ -566,6 +567,18 @@ func _build_layers() -> void:
 		{"polys": shallow, "color": Color8(112, 150, 140), "edge": Color(0, 0, 0, 0)},
 		{"polys": deck, "color": Color8(112, 88, 60), "edge": Color8(66, 48, 32)},
 	]
+
+
+## The flat colour of the ground at `p` as it is drawn: the top layer there, under the grain.
+func ground_colour(p: Vector2) -> Color:
+	if _layers.is_empty():
+		_build_layers()
+	for i in range(_layers.size() - 1, -1, -1):
+		for poly in _layers[i].polys:
+			if _in(_entry(poly), p):
+				var c: Color = _layers[i].color
+				return Color(c.r * GRAIN_MEAN, c.g * GRAIN_MEAN, c.b * GRAIN_MEAN)
+	return SEA
 
 
 ## A shape the island may not have: [] or [it].

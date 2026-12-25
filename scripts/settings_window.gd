@@ -25,6 +25,8 @@ var key_buttons := {}   # action id -> Button
 var choices := {}       # setting key -> {value: Button}
 var back: Button
 var normal_btn: Button
+var apply_btn: Button
+var pending := {}        # setting key -> the value picked and not yet applied
 var scroll: ScrollContainer
 var body: VBoxContainer
 var note: Label
@@ -78,6 +80,8 @@ func _ready() -> void:
 	foot.add_child(note)
 	normal_btn = _button("", _back_to_normal)
 	foot.add_child(normal_btn)
+	apply_btn = _button(Lang.t("settings.apply"), apply)
+	foot.add_child(apply_btn)
 	Settings.bus.changed.connect(_on_changed)
 	resized.connect(_place)
 	_place()
@@ -118,6 +122,7 @@ func show_tab(i: int) -> void:
 	choices.clear()
 	key_buttons.clear()
 	note.text = ""
+	_mark_apply()
 	normal_btn.visible = i != 3
 	normal_btn.text = Lang.t("settings.keys_normal" if i == CONTROLS else "settings.normal")
 	match i:
@@ -137,7 +142,7 @@ func _choice(key: String, label: String, values: Array, names: Array) -> void:
 	var group := ButtonGroup.new()
 	choices[key] = {}
 	for i in values.size():
-		var b := _button(names[i], Settings.set_value.bind(key, values[i]))
+		var b := _button(names[i], pick.bind(key, values[i]))
 		b.toggle_mode = true
 		b.button_group = group
 		row.add_child(b)
@@ -148,13 +153,43 @@ func _choice(key: String, label: String, values: Array, names: Array) -> void:
 func _mark(key: String) -> void:
 	if not choices.has(key):
 		return
+	var v: Variant = pending[key] if pending.has(key) else _current(key)
+	for value in choices[key]:
+		choices[key][value].set_pressed_no_signal(value == v)
+
+
+## What the game is using now.
+func _current(key: String) -> Variant:
 	var v: Variant = Settings.get_value(key)
 	if key == "screen.fullscreen" and Settings.windows:
 		v = Settings.is_fullscreen()
 	if key == "screen.monitor" and (v < 0 or v >= DisplayServer.get_screen_count()):
 		v = DisplayServer.window_get_current_screen()
-	for value in choices[key]:
-		choices[key][value].set_pressed_no_signal(value == v)
+	return v
+
+
+## A choice only waits here: nothing changes until Apply, and leaving the window drops it.
+func pick(key: String, v: Variant) -> void:
+	if v == _current(key):
+		pending.erase(key)
+	else:
+		pending[key] = v
+	_mark(key)
+	_mark_apply()
+
+
+func apply() -> void:
+	var picked := pending.duplicate()
+	pending.clear()
+	for key in picked:
+		Settings.set_value(key, picked[key])
+		_mark(key)
+	_mark_apply()
+
+
+func _mark_apply() -> void:
+	apply_btn.visible = tab == 0 or tab == 2 or not pending.is_empty()
+	apply_btn.disabled = pending.is_empty()
 
 
 func _on_off(key: String, label: String) -> void:
@@ -279,11 +314,13 @@ func _back_to_normal() -> void:
 	var mine := "screen." if tab == 0 else "access."
 	for key in Settings.DEFAULTS:
 		if key.begins_with(mine):
-			Settings.set_value(key, Settings.DEFAULTS[key][0])
+			pick(key, Settings.DEFAULTS[key][0])
 
 
 func _on_changed(key: String) -> void:
+	pending.erase(key)   # changed from outside (Alt+Enter): what is real wins
 	_mark(key)
+	_mark_apply()
 
 
 func _input(event: InputEvent) -> void:

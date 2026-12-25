@@ -36,6 +36,7 @@ func run(selftest) -> void:
 	w.set_process(false)
 	_presses()
 	_escape()
+	_apply_button()
 	_texts()
 	_sizes()
 	w.queue_free()
@@ -44,6 +45,28 @@ func run(selftest) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	Settings.path = old_path
 	Settings.load_file()
+
+
+func _apply_button() -> void:
+	w.open_menu()
+	w.pause.open_settings()
+	var win = w.pause.window
+	win.show_tab(2)
+	var was: bool = Settings.get_value("access.calm")
+	win.choices["access.calm"][not was].pressed.emit()
+	check(Settings.get_value("access.calm") == was and not win.apply_btn.disabled, "settings: a choice waits for Apply")
+	win.back.pressed.emit()
+	w.pause.open_settings()
+	win = w.pause.window
+	win.show_tab(2)
+	check(Settings.get_value("access.calm") == was and win.pending.is_empty(), "settings: leaving drops what was not applied")
+	win.choices["access.calm"][not was].pressed.emit()
+	win.show_tab(0)
+	check(not win.apply_btn.disabled, "settings: Apply stays for a choice on another tab")
+	win.apply_btn.pressed.emit()
+	check(Settings.get_value("access.calm") != was and win.apply_btn.disabled, "settings: Apply uses the choices")
+	Settings.set_value("access.calm", was)
+	w.close_menu()
 
 
 func _write(text: String) -> void:

@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 40                # 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 41                # 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -890,18 +890,18 @@ const STARVE_SAVE_NEED := 15.0              # both bars are at least this afterw
 # --- The flint knife's work, and throwing (scripts/shots.gd). All first guesses -----
 const KNIFE_PICKS := ["vine", "palm_leaf", "dry_grass"]   # picked in KNIFE_WORK of the time with the knife selected
 const KNIFE_WORK := 0.5             # ...and somebody is cut loose in this share of the time too
-const THROW_RANGE := 260.0
+const THROW_RANGE := 180.0
 const THROW_WIND := 0.35            # the visible wind-up
 const THROW_RECOVER := 0.5
 const THROW_COST := 10.0            # stamina
-const THROW_SPEED := 420.0          # units a second
+const THROW_SPEED := 399.0          # units a second
 const THROW_HIT := 14.0             # it hits whoever stands this close to its path
 const THROW_STEP := 8.0             # how finely the path is checked for trees and people
 const THROW_ARC := 14.0             # how high it is drawn in mid-flight
 const THROW_KNOCK := 1.0 / 3.0      # share of KNOCKBACK (and of the push on a block)
 const THROW_SHORE_STEP := 12.0      # what would end in water washes up, looked for in steps this long
 const THROW_DOUSE := 40.0           # a thrown shell of water puts out a fire this close
-const THROW_DAMAGE := {"flint_spear": [12, 16], "flint_knife": [8, 11], "stone": [5, 7], "branch": [4, 6]}   # any axe: half its quick
+const THROW_DAMAGE := {"flint_spear": [12, 16], "flint_knife": [8, 11], "stone": [5, 7], "branch": [4, 6], "flint": [6, 9]}   # any axe: half its quick
 const THROW_WEARS := ["flint_knife", "flint_spear"]   # a throw takes one use off these
 const FX_TTL := 0.8                 # how long a hit/miss/block/parry marker stays in snapshots
 

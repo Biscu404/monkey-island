@@ -12,6 +12,7 @@ const U := 2.0
 const FLYER_GRID := 170.0
 
 static var atlas: ImageTexture
+static var pixels: Image        # the same sheet, for reading a ground colour back
 static var regions := {}            # piece name -> Rect2 in the atlas, in art pixels
 
 var decor                           # island_decor.gd
@@ -75,6 +76,22 @@ static func build_atlas() -> void:
 		at.x += img.get_width() + 1
 		row = maxi(row, img.get_height())
 	atlas = ImageTexture.create_from_image(sheet)
+	pixels = sheet
+
+
+## `under` with this square's flat ground pieces (the patches) laid over it at `p`.
+func colour_at(d: Dictionary, p: Vector2, under: Color) -> Color:
+	for e in d.get("flats", []):    # [piece, foot]
+		var r: Rect2 = regions[e[0]]
+		var foot: Vector2 = e[1].round()
+		var at := ((p - foot + Vector2(floorf(r.size.x * 0.5), r.size.y) * U) / U).floor()
+		if not Rect2(Vector2.ZERO, r.size).has_point(at):
+			continue
+		if _rand(int(foot.x), int(foot.y), 350) < 0.5:    # mirrored, as in _arrays
+			at.x = r.size.x - 1 - at.x
+		var c := pixels.get_pixelv(Vector2i(r.position + at))
+		under = under.lerp(Color(c.r, c.g, c.b), c.a)
+	return under
 
 
 func _put_in(into: Dictionary, piece: String, p: Vector2) -> void:
@@ -189,10 +206,17 @@ func fill(d: Dictionary, rect: Rect2) -> void:
 		list.append([1, e[1].y, e[0], e[1], false])
 	_carpet(list, rect, tall)
 	_groups(list, rect, keep)
+	list = list.filter(func(e):
+		if e[0] != 3 or regions[e[2]].size.x < 16.0:
+			return true
+		var mine: Dictionary = decor.piece_shape("plant", e[3], regions[e[2]].size)
+		return not decor.crosses_trunk(mine))
+	d["big_pieces"] = list.filter(func(e): return e[0] == 3 and regions[e[2]].size.x >= 16.0).map(func(e): return [e[2], e[3]])
 	for e in _scenes.get(decor._cell_of(rect.position + Vector2.ONE), []):
 		list.append([1 if e[0] == "burn_mark" else 3, e[1].y, e[0], e[1], false])
 	list.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
 	d["big_rocks"] = list.filter(func(e): return e[2].begins_with("rock_group")).map(func(e): return [e[2], e[3]])
+	d["flats"] = list.filter(func(e): return e[0] <= 1).map(func(e): return [e[2], e[3]])
 	d["scenery"] = _arrays(list)
 	d.scenery["square"] = decor._cell_of(rect.position + Vector2.ONE)
 
