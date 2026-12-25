@@ -25,7 +25,8 @@ static func data() -> Dictionary:
 		# extra dry grass along the top of the south beach: the random rule alone leaves this small beach nearly bare
 		"mat_spots": [["dry_grass", Vector2(1950, 3012)], ["dry_grass", Vector2(2170, 3020)], ["dry_grass", Vector2(2205, 3072)],
 			["dry_grass", Vector2(2392, 3018)], ["dry_grass", Vector2(2610, 3032)], ["dry_grass", Vector2(2690, 2998)],
-			["flint", Vector2(1860, 3060)], ["flint", Vector2(2520, 3070)]],
+			["flint", Vector2(1860, 3060)], ["flint", Vector2(2520, 3070)],
+			["carrot", Vector2(1900, 2400)], ["pumpkin", Vector2(2900, 2300)]],
 		"HALO": [halo], "LAND": [land], "ISLETS": [], "GRASS": [grass],
 		"MEADOW": [PackedFloat32Array([2780,2030, 3080,1920, 3420,2020, 3520,2320, 3400,2620, 3080,2720, 2780,2580, 2680,2300])],
 		"FORESTS": [PackedFloat32Array([900,1500, 1350,1150, 1800,1300, 1850,1900, 1750,2600, 1250,2700, 900,2250])],

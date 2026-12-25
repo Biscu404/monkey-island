@@ -901,7 +901,7 @@ func draw_young(ci: CanvasItem, t: Array, me: Vector2) -> void:
 
 
 ## `kind` picks the palm; `phase` sets when its gust comes. Mostly at rest.
-func draw_palm(ci: CanvasItem, p: Vector2, kind: int, phase: float, clock: float, me := Vector2.INF) -> void:
+func draw_palm(ci: CanvasItem, p: Vector2, kind: int, phase: float, clock: float, me := Vector2.INF, tint := Color.WHITE) -> void:
 	var rec: Array = A.PALMS[kind]
 	var r: Rect2 = rec[0]
 	var gust := sin(clock * 0.5 + phase) + 0.35 * sin(clock * 2.6 + phase * 3.0)
@@ -909,7 +909,7 @@ func draw_palm(ci: CanvasItem, p: Vector2, kind: int, phase: float, clock: float
 	r.position.x += r.size.x * frame
 	var dst := Rect2(p - rec[1] * U, r.size * U)
 	var behind := me.y < p.y and dst.grow(-r.size.x * 0.4).has_point(me + Vector2(0, -16))
-	ci.draw_texture_rect_region(A.ATLAS, dst, r, Color(1, 1, 1, 0.5 if behind else 1.0))
+	ci.draw_texture_rect_region(A.ATLAS, dst, r, Color(tint, tint.a * (0.5 if behind else 1.0)))
 
 
 ## The leaf roof (drawn on its own node above everyone, with the see-through shader).

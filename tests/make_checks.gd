@@ -150,7 +150,8 @@ func _rule() -> void:
 	var on_wheel: Array = []
 	for g in T.WHEEL:
 		for id in g.ids:
-			on_wheel.append_array(Craft.variants(id))
+			if id != "plant":   # planting is on the wheel but makes nothing
+				on_wheel.append_array(Craft.variants(id))
 	var ground := Craft.all_ids().filter(func(id): return Craft.place_of(id) == "ground")
 	check(ground.all(func(id): return on_wheel.count(id) == 1) and on_wheel.size() == ground.size(), "everything that isn't table work is on the wheel once")
 	check(T.WHEEL.map(func(g): return g.name) == ["Tools", "Fire", "Camp", "Building", "Animals", "Fight"], "six groups")

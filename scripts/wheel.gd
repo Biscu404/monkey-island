@@ -95,6 +95,11 @@ static func _draw_paper(w, hud: CanvasItem, me: Dictionary, r: Rect2, id: String
 		Art.text(hud, mid + Vector2(0, -6), "Not discovered yet", 15, Ui.INK, Color(0, 0, 0, 0))
 		Art.text(hud, mid + Vector2(0, 16), "Pick up new things and see what turns up.", 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
 		return
+	if id == "plant":
+		var points: int = Craft.points(w, id)
+		Art.text(hud, mid + Vector2(0, -6), "Plant" + ("  ·  %d point" % points if points > 0 else ""), 15, Ui.INK, Color(0, 0, 0, 0))
+		Art.text(hud, mid + Vector2(0, 16), "Hold something that grows.", 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
+		return
 	var recipe: Dictionary = {} if T.BUILDS.has(id) else Craft.recipe(id)
 	var name_s := Craft.label(id)
 	if int(recipe.get("count", 1)) > 1:

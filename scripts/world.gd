@@ -24,6 +24,7 @@ const Hud = preload("res://scripts/hud.gd")
 const Pix = preload("res://scripts/pix.gd")
 const Fire = preload("res://scripts/fire.gd")
 const FireArt = preload("res://scripts/fire_art.gd")
+const Plants = preload("res://scripts/plants.gd")
 const TallGrass = preload("res://scripts/tall_grass.gd")
 const Drawing = preload("res://scripts/drawing.gd")
 const Flag = preload("res://scripts/flag.gd")
@@ -69,6 +70,8 @@ var admins := []        # host only: names allowed to change the time speed (ser
 var bots                # host only: the computer survivors (scripts/bots/bots.gd), null until there are any
 var bots_wanted := 0    # --bots N
 
+var plants := {}        # planted things as this screen knows them: id -> public record (plants.gd)
+var e_hold := {}        # client: E held on a plant {id, t, sent}
 var S := {}             # the whole game state (host: authoritative, client: last snapshot)
 var seen: Array = []    # the animals near this screen's survivor, as the host last sent them (animals.gd)
 var anims := {}         # animal id -> {draw, st, since}: smoothing and animation, presentation only
@@ -433,6 +436,7 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 	cl_deck.rpc_id(id, deck_packed())
 	cl_grass.rpc_id(id, grass_now())
 	cl_felled.rpc_id(id, S.cut, S.big)
+	cl_plants.rpc_id(id, Plants.all_public(self))
 	points_sent.erase(id)   # tell them their balance with the next snapshot
 	print("[mi] ", nm, " joined (peer ", id, ")")
 
@@ -608,7 +612,7 @@ func light_grass(k: Vector2i, fire := {"n": 0}) -> void:
 	S.burnt[k] = {"left": T.GRASS_BURN, "at": S.time, "fire": fire, "spread": false}
 	for e in S.builds + S.stashes:   # leaf walls and leaf stashes inside catch by the usual rules
 		var kind: String = e.get("kind", "leaf_stash")
-		if kind in ["leaf_wall", "leaf_stash"] and e.get("done", true) and TallGrass.inside(g, e.pos) and Fire.burnable(self, e):
+		if kind in ["leaf_wall", "leaf_stash", "leaf_shade"] and e.get("done", true) and TallGrass.inside(g, e.pos) and Fire.burnable(self, e):
 			e["burn"] = T.BURN_SECS[kind]
 	_grass_changed()
 
@@ -668,6 +672,7 @@ func set_cut(key: Vector2i, time: float, giant: bool) -> void:
 		S.big[key] = true
 	if is_inside_tree() and multiplayer.get_peers().size() > 0:
 		cl_felled_change.rpc(key, time, giant)
+	Plants.tick(self)   # light may have changed
 
 
 ## Host: it has grown back.
@@ -676,6 +681,25 @@ func clear_cut(key: Vector2i) -> void:
 	S.big.erase(key)
 	if is_inside_tree() and multiplayer.get_peers().size() > 0:
 		cl_felled_change.rpc(key, -1.0, false)
+	Plants.tick(self)
+
+
+## Every plant, sent once to someone who has just joined (and if the island is reset); after that only changes.
+@rpc("authority", "call_remote", "reliable")
+func cl_plants(list: Array) -> void:
+	plants.clear()
+	for rec in list:
+		plants[rec.id] = rec
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_plant(rec: Dictionary) -> void:
+	plants[rec.id] = rec
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_plant_gone(id: int) -> void:
+	plants.erase(id)
 
 
 ## What goes to the players 20 times a second: people, the clock and what is happening right now. The deck, the felled
@@ -693,6 +717,7 @@ func snapshot() -> PackedByteArray:
 	out.erase("shots")   # sent once each, by cl_shot
 	out.erase("holes")   # secret: see holes.gd
 	out.erase("earth")
+	out.erase("plants")   # sent on their own, only what changed
 	if out.has("fx"):
 		out.fx = out.fx.filter(func(f): return not f.kind in T.LOCAL_FX)
 	return var_to_bytes(out).compress(FileAccess.COMPRESSION_DEFLATE)
@@ -894,6 +919,7 @@ func _new_world() -> Dictionary:
 		"graves": [],         # graves.gd
 		"homes": {},          # flocks and crab places, and the animals in them (animals.gd)
 		"picked": {},         # material spot (Vector2i) -> world time it was picked
+		"plants": [],         # what survivors have planted (plants.gd)
 		"cut": {},            # tree (Vector2i of its foot) -> world time it was felled
 		"big": {},            # the giant trees among them
 		"chips": {},          # trees part cut, and trees on their way down (felling.gd)
@@ -955,6 +981,7 @@ func _fresh_island() -> void:
 			S.cut[Vector2i(tree[0])] = S.time
 	if is_inside_tree() and multiplayer.get_peers().size() > 0:
 		cl_felled.rpc(S.cut, S.big)
+	Plants.reset(self)
 	_index_walls()
 
 
@@ -1015,7 +1042,7 @@ func _load_save() -> void:
 		given = S.get("given", {})
 		S.erase("given")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "together", "died_at", "granted", "shots", "holes", "earth", "graves"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "together", "died_at", "granted", "shots", "plants", "holes", "earth", "graves"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		S["chips"] = {}   # unfinished cuts don't outlive a restart
@@ -1659,20 +1686,24 @@ func _spoil() -> void:
 	for b in S.builds.duplicate():   # blueprints nobody ever put anything into
 		if not b.done and b.need == b.cost and S.time - float(b.get("placed", S.time)) >= T.BLUEPRINT_DAYS * T.DAY:
 			_call_off(b)
+	var slowest := T.MAT_REGROW_DAYS   # wild carrots and pumpkins take longer than the rest
+	for m in T.MATERIALS.values():
+		slowest = maxf(slowest, m.get("regrow", 0.0))
 	for k in S.picked.keys():
-		if S.time - S.picked[k] >= T.MAT_REGROW_DAYS * T.DAY:
+		if S.time - S.picked[k] >= slowest * T.DAY and not Plants.near(self, Vector2(k), T.PLANT_ON):
 			S.picked.erase(k)
 	for k in S.cut.keys():
 		var giant: bool = S.big.has(k)
 		var days: float = T.GIANT_REGROW_DAYS if giant else T.TREE_REGROW_DAYS
 		if S.time - S.cut[k] >= days * T.DAY and _room_to_grow(Vector2(k), T.GIANT_ROOM if giant else T.TREE_ROOM):
 			clear_cut(k)
+	Plants.tick(self)
 
 
 ## A tree never comes back on top of anything built: it waits until the stump is free. A survivor standing
 ## there doesn't stop it: they can walk out (island_map.walkable).
 func _room_to_grow(at: Vector2, room: float) -> bool:
-	if deck.has(Bridge.cell(at)):
+	if deck.has(Bridge.cell(at)) or Plants.near(self, at, room):
 		return false
 	for list in [S.builds, S.stashes]:
 		for e in list:
@@ -1793,6 +1824,7 @@ func _drop_at(pos: Vector2, it: Dictionary) -> void:
 ## deleted. Their items drop where they fell and a corpse marks the spot (others can loot).
 ## The player has to start a new survivor from the menu.
 func _die(p: Dictionary, cause: String) -> void:
+	Plants.orphan(self, p.name)
 	for i in p.slots.size():
 		if p.slots[i] != null:
 			_drop_at(p.pos, p.slots[i])
@@ -1895,6 +1927,15 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		if s.ready and d < bd:
 			bd = d
 			best = {"kind": "spot", "id": 0, "key": s.key, "item": s.item, "pos": s.pos}
+	for r in plants.values():   # one with nothing to do to it never gets in front of one you can use
+		var d := pos.distance_to(r.pos)
+		if d >= T.INTERACT_RANGE:
+			continue
+		if not Plants.useful(self, me, r):
+			d += T.IDLE_BLUEPRINT
+		if best.is_empty() or d < bd:
+			bd = d
+			best = {"kind": "plant", "id": r.id}
 	for th in map.usable:    # palms, the wreck, the spring, the fishing spot (objects.gd: reach)
 		var d: float = pos.distance_to(th.stand) - th.reach
 		if d < bd:
@@ -1969,6 +2010,10 @@ func _pointed(pos: Vector2, point: Dictionary) -> Dictionary:
 				for s in spots_near(pos, T.INTERACT_RANGE):
 					if s.key == key and s.ready:
 						return {"kind": "spot", "id": 0, "key": s.key, "item": s.item, "pos": s.pos}
+		"plant":
+			var id = point.get("id")
+			if id is int and plants.has(id) and pos.distance_to(plants[id].pos) < T.INTERACT_RANGE:
+				return {"kind": "plant", "id": id}
 		"stash":
 			var id = point.get("id")
 			var i = point.get("i")
@@ -1988,6 +2033,11 @@ func point_at_ground(pos: Vector2, mouse: Vector2) -> Dictionary:
 		if d < bd and pos.distance_to(g.pos) < T.INTERACT_RANGE:
 			bd = d
 			best = {"kind": "ground", "id": g.id}
+	for r in plants.values():
+		var d := mouse.distance_to(r.pos + Vector2(0, -12))
+		if d < bd and pos.distance_to(r.pos) < T.INTERACT_RANGE:
+			bd = d
+			best = {"kind": "plant", "id": r.id}
 	var spots := spots_near(mouse, T.POINT_RANGE) if mouse.distance_to(pos) < T.POINT_RANGE + T.INTERACT_RANGE else []
 	for s in spots:
 		var d := mouse.distance_to(s.pos)
@@ -2167,6 +2217,11 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 		"table":   # the crafting table's menu: {id, do, slot, recipe, n}
 			if arg is Dictionary:
 				_use_table(p, arg)
+		"pull":
+			if arg is int:
+				Plants.start_pull(self, p, arg)
+		"pull_stop":
+			Plants.stop_pull(p)
 		"interact":
 			var t := find_target(p.pos, p.name, arg if arg is Dictionary else {})
 			if t.is_empty():
@@ -2184,7 +2239,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			if t.kind == "wreck" and _held_type(p) == "torch" and Fire.plane_smoulders(self):
 				_start(p, "torch_plane", T.TIME_ADD, "Lighting the torch", t)
 				return
-			if t.kind not in ["water", "build", "tree", "table", "alarm", "downed", "dig", "earth", "hole", "body"] and _free_slot(p) < 0:   # logs fall on the ground
+			if t.kind not in ["water", "build", "tree", "table", "alarm", "downed", "dig", "earth", "hole", "body", "plant"] and _free_slot(p) < 0:   # logs fall on the ground
 				_tell(p, "Your hands are full! (%d slots) Eat something, drop (Q) or store (R)." % p.slots.size())
 				return
 			match t.kind:
@@ -2209,6 +2264,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 						_tell(p, "%s has nothing on them." % t.name)
 					else:
 						_start(p, "rob", T.TIME_ROB, "Robbing %s" % t.name, {"name": t.name})
+				"plant": Plants.interact(self, p, t.id)
 				"ground": _start(p, "ground", T.TIME_GROUND, "Picking up", t)
 				"rock": drawing._on_open(p.peer, "rock", t.id)
 				"grass": _start(p, "light_grass", T.TIME_ADD, "Setting the grass alight", t)
@@ -2396,6 +2452,8 @@ func _draw_breakable(look: String, pos: Vector2, ready: bool) -> void:
 
 func _spot_ready(key: Vector2i, rank: float, share: float, item: String) -> bool:
 	var last: float = maxf(S.picked.get(key, -INF), S.get("emptied", -INF))
+	if S.picked.has(key) and Plants.near(self, Vector2(key), T.PLANT_ON):
+		return false   # it waits while a plant is in its place
 	return rank < share and S.time - last >= T.MATERIALS[item].get("regrow", T.MAT_REGROW_DAYS) * T.DAY
 
 
@@ -2432,6 +2490,8 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 		return "You already have %d snares. Take one down first." % T.SNARE_MAX
 	if kind == "flag" and S.builds.filter(func(b): return b.kind == "flag" and b.owner == p.name).size() >= T.FLAG_MAX:
 		return "You already have %d flags. Break one first." % T.FLAG_MAX
+	if Plants.near(self, at, T.PLANT_ON):
+		return "Too close to a plant."
 	var def := Craft.def(kind)
 	var small: bool = def.has("item")   # a small thing may go anywhere you can stand, the start beach too
 	if def.has("deck"):
@@ -2479,6 +2539,26 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 func _wall_crowds(wall: Vector2, at: Vector2) -> bool:
 	var d := (at - wall).abs()
 	return maxf(d.x, d.y) < T.WALL_SIZE * 0.5 + T.STASH_HALF
+
+
+func _send_plant(at: Vector2) -> void:
+	if is_host:
+		_on_plant(1, at)
+	else:
+		srv_plant.rpc_id(1, at)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_plant(at: Vector2) -> void:
+	if is_host:
+		_on_plant(multiplayer.get_remote_sender_id(), at)
+
+
+func _on_plant(peer: int, at: Vector2) -> void:
+	var p := _player_of(peer)
+	if p.is_empty() or p.asleep or p.down or Traps.tied(p) or p.cs != "" or not at.is_finite():
+		return
+	Plants.start_plant(self, p, at.round())
 
 
 func _send_build(kind: String, at: Vector2, to := Vector2.INF) -> void:
@@ -2972,6 +3052,8 @@ func _finish(p: Dictionary) -> void:
 			Sk.earn(self, p, "foraging", T.XP_MATERIAL)
 			if t.item == "clay" and _held_type(p) == "digging_stick" and _free_slot(p) >= 0:
 				p.slots[_free_slot(p)] = _new_item("clay")
+			if t.item in ["dry_grass", "moss"]:
+				Plants.seed_chance(self, p)
 		"dig":
 			Holes.dig(self, p)
 			noise("dig", p.pos, p)
@@ -3045,6 +3127,8 @@ func _finish(p: Dictionary) -> void:
 			p.slots[slot] = Sk.picked(p, _new_item("coconut" if kind == "palm" else "berries"))
 			Sk.earn(self, p, "foraging", T.XP_FRUIT)
 			_tell(p, "Got a coconut!" if kind == "palm" else "Got a handful of berries!")
+			if kind == "berries":
+				Plants.seed_chance(self, p)
 		"wreck":
 			var kinds := []
 			for k in S.wreck:
@@ -3158,6 +3242,9 @@ func _finish(p: Dictionary) -> void:
 			Fire.consume(self, p, t.slot)
 			if had and starving(p):
 				_stand(p)
+		"plant", "water_plant", "pick_plant", "pull", "uproot":
+			if not Plants.finish(self, p, kind, t):
+				return
 		"rob", "revive", "finish":
 			_finish_downed(p, kind, t, slot)
 	if ap_cost(kind) > 0 and not Debug.on(p, "ap"):   # reached only if it happened: an interrupted or failed action costs nothing
@@ -3993,7 +4080,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if build_mode != "" and event.pressed and not skill_ui.visible and not chat.visible:
 			if event.button_index == MOUSE_BUTTON_LEFT:
 				var spot: Vector2 = make_input_local(event).position
-				if Craft.def(build_mode).has("line"):   # two clicks: one end, then the other
+				if build_mode == "plant":
+					_send_plant(spot)
+					build_mode = ""
+				elif Craft.def(build_mode).has("line"):   # two clicks: one end, then the other
 					if not line_from.is_finite():
 						line_from = spot
 						get_viewport().set_input_as_handled()
@@ -4002,7 +4092,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					line_from = Vector2.INF
 				else:
 					_send_build(build_mode, spot)
-				if not (_is_wall(build_mode) or Craft.def(build_mode).has("deck")):   # walls and tiles come in rows: keep placing
+				if build_mode != "" and not (_is_wall(build_mode) or Craft.def(build_mode).has("deck")):   # walls and tiles come in rows: keep placing
 					build_mode = ""
 				get_viewport().set_input_as_handled()
 				return
@@ -4124,7 +4214,10 @@ func _craft_click(event: InputEventMouseButton) -> bool:
 			if h.has("tab"):
 				wheel_group = h.tab
 			elif h.has("item"):
-				if Craft.discovered(self, me, h.item):
+				if h.item == "plant" and Plants.kind_of(_held_type(me)) == "":
+					wheel_open = false
+					_toast("Hold something that grows.")
+				elif Craft.discovered(self, me, h.item):
 					wheel_open = false
 					build_mode = h.item
 			elif not h.has("inside"):
@@ -4233,8 +4326,25 @@ func _press_e() -> void:
 			or not me.is_empty() and me.act == "" and me.slots[me.sel] != null and me.slots[me.sel].type == "digging_stick" \
 			and not Graves.corpse_near(self, me.pos, my_name).is_empty():
 		e_down = clock   # a tap takes, holding fills it in: decided in _process
+	elif not me.is_empty() and me.cs == "" and not me.down and not Traps.tied(me) and find_target(me.pos, my_name, pointed).get("kind", "") == "plant":
+		e_hold = {"id": find_target(me.pos, my_name, pointed).id, "t": clock, "sent": false}
 	else:
 		_interact()
+
+
+func _tick_e_hold() -> void:
+	if e_hold.is_empty():
+		return
+	if Input.is_physical_key_pressed(KEY_E):
+		if not e_hold.sent and clock - e_hold.t >= T.PLANT_HOLD:
+			e_hold.sent = true
+			_send_cmd("pull", e_hold.id)
+		return
+	if e_hold.sent:
+		_send_cmd("pull_stop")
+	else:
+		_interact()
+	e_hold = {}
 
 
 func _tap_or_hold() -> void:
@@ -4315,6 +4425,7 @@ func _process(dt: float) -> void:
 	_tap_or_hold()
 	if build_mode == "":
 		line_from = Vector2.INF
+	_tick_e_hold()
 	_animate_slots(dt)
 	var self_now: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
 	if not self_now.is_empty() and (self_now.cs != "" or self_now.hurt > 0.0 or self_now.down) and not starving(self_now):
@@ -4546,7 +4657,7 @@ func _draw() -> void:
 	for m in map.decor.mats_in(screen.grow(SPOT_REACH)):   # materials to pick up
 		var look := _breakable_look(m[0], m[1])
 		var ready := _spot_ready(Vector2i(m[0]), m[2], share, m[1])
-		if ready or (look != "" and S.picked.has(Vector2i(m[0]))):
+		if ready or (look != "" and S.picked.has(Vector2i(m[0])) and S.time - S.picked[Vector2i(m[0])] < T.MAT_REGROW_DAYS * T.DAY):
 			_local(m[0])
 			if look == "":
 				Art.spot(self, Vector2.ZERO, m[1])
@@ -4601,6 +4712,9 @@ func _draw() -> void:
 			continue
 		for row in map.decor.grass.rows(tg):
 			things.append([row[0], "grass", tg, row[1]])
+	for r in plants.values():
+		if near.has_point(r.pos):
+			things.append([r.pos.y, "plant", r])
 	var built := screen.grow(BUILD_REACH)
 	for b in S.builds:
 		if (built.has_point(b.pos) or b.kind == "flag" and built.grow(T.FLAG_POLE).has_point(b.pos)) and not (not b.done and b.kind == "leaf_stash" and b.owner != my_name and _concealed(b.pos)):
@@ -4673,6 +4787,10 @@ func _draw() -> void:
 				_local(th[2].pos)
 				Art.stash(self, Vector2.ZERO, th[2].get("kind", "leaf_stash"))
 				_draw_coating(th[2], th[2].get("kind", "leaf_stash"))
+				_local(Vector2.ZERO)
+			"plant":
+				_local(th[2].pos)
+				Plants.draw(self, th[2], mine)
 				_local(Vector2.ZERO)
 			"build":
 				_draw_build(th[2])
@@ -4818,7 +4936,8 @@ func _draw_build(b: Dictionary) -> void:
 	if b.done and b.kind == "flag":
 		flags.draw(b, clock)
 	elif b.done:
-		Art.build(self, Vector2.ZERO, _build_art(b))
+		var under: bool = b.kind == "leaf_shade" and disp.get(my_name, Vector2.INF).distance_to(b.pos) < T.SHADE_REACH
+		Art.build(self, Vector2.ZERO, _build_art(b), Color(1, 1, 1, 0.45) if under else Color.WHITE)
 		if b.kind == "campfire" and b.out and b.get("tinder", false):
 			Art.spot(self, Vector2(0, -2), "tinder")
 		_draw_coating(b, b.kind)
@@ -4914,6 +5033,9 @@ func _draw_ghost() -> void:
 	var me: Dictionary = S.players.get(my_name, {})
 	if me.is_empty():
 		return
+	if build_mode == "plant":
+		_draw_plant_ghost(me)
+		return
 	var at := snap_build(build_mode, get_global_mouse_position())
 	var paid := Debug.on(me, "ap") or Debug.on(me, "free")
 	var ok := (paid or Craft.points(self, build_mode) <= maxi(0, shown_points()))
@@ -4931,6 +5053,25 @@ func _draw_ghost() -> void:
 		ok = ok and place_error(me, build_mode, at) == ""
 	_local(at)
 	Art.build(self, Vector2.ZERO, build_mode, Color(0.6, 1.0, 0.6, 0.7) if ok else Color(1.0, 0.4, 0.4, 0.55))
+	_local(Vector2.ZERO)
+
+
+## Where the plant would go: red where it can't; else green, white or yellow for what you know about it
+## (only after you have grown one of its kind to full), white otherwise.
+func _draw_plant_ghost(me: Dictionary) -> void:
+	var at := get_global_mouse_position().round()
+	var item := _held_type(me)
+	var kind := Plants.kind_of(item)
+	var paid := Debug.on(me, "ap") or Debug.on(me, "free")
+	var ok := kind != "" and (paid or Craft.points(self, "plant") <= maxi(0, shown_points())) and Plants.place_error(self, me, at, item) == ""
+	var col := Color(1.0, 0.35, 0.35)
+	if ok:
+		col = Color.WHITE
+		if kind != "strange" and me.get("learned", {}).has(kind):
+			col = [Color(1.0, 0.85, 0.2), Color.WHITE, Color(0.45, 1.0, 0.45)][Plants.mood(self, kind, at)]
+	_local(at)
+	draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 24, col, 2.0)
+	Plants.draw(self, {"id": 0, "pos": at, "kind": "strange", "stage": 0, "mood": -1, "water": false}, Vector2.INF, Color(col, 0.7))
 	_local(Vector2.ZERO)
 
 
@@ -5296,6 +5437,7 @@ func _target_pos(t: Dictionary) -> Vector2:
 			if t.id < 0:
 				return map.lake_edge(disp.get(my_name, S.players[my_name].pos))
 			return map.thing("water", t.id).stand + Vector2(0, -32)
+		"plant": return plants.get(t.id, {}).get("pos", Vector2.ZERO) + Vector2(0, -90 if plants.get(t.id, {}).get("kind", "") == "palm" else -30)
 		"berries": return map.thing("berries", t.id).stand + Vector2(0, -32)
 		"bag": return map.thing("bag", t.id).pos + Vector2(0, -30)
 		"wreck": return map.wreck + Vector2(0, -36)
@@ -5387,6 +5529,7 @@ func _target_hint(me: Dictionary) -> String:
 			return ""
 		return "X: break %s" % Craft.def(b.kind).label.to_lower() if b.done else "X: remove blueprint"
 	match t.kind:
+		"plant": return Plants.hint(self, me, plants[t.id]) if plants.has(t.id) else ""
 		"spot": return "E: pick up %s" % T.ITEMS[t.item].label.to_lower()
 		"tree": return "Swing to chop%s" % _cost_note("chop_giant" if t.giant else "chop")
 		"build": return _build_hint(me, _find_by_id(S.builds, t.id))
