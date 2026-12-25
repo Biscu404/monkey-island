@@ -13,9 +13,13 @@ extends Node
 const T = preload("res://scripts/tune.gd")
 const World = preload("res://scripts/world.gd")
 const Settings = preload("res://scripts/settings.gd")
+const SettingsWindow = preload("res://scripts/settings_window.gd")
+const UiScale = preload("res://scripts/ui_scale.gd")
+const Lang = preload("res://scripts/lang.gd")
 const SETTINGS_PATH := "user://settings.cfg"
 
 var menu: Control
+var options: CanvasLayer   # the settings window over the title menu, while it is open
 var name_edit: LineEdit
 var play_btn: Button
 var ip_edit: LineEdit
@@ -180,9 +184,14 @@ func _build_menu() -> void:
 	bg.color = Color("4cbfe6")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.add_child(bg)
+	var scroll := ScrollContainer.new()   # at a big text size the panel is taller than the window
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.follow_focus = true
+	menu.add_child(scroll)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	menu.add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("fff6e0")
@@ -276,9 +285,54 @@ func _build_menu() -> void:
 	box.add_child(ip_edit)
 	box.add_child(_button("Join a test island at that address", func(): _start("join", ip_edit.text.strip_edges())))
 
+	box.add_child(_button(Lang.t("menu.settings"), _open_options))
+	menu.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	get_viewport().size_changed.connect(_fit_menu)
+	Settings.bus.changed.connect(func(_key): _fit_menu())
+	_fit_menu()
+
 	if server_addr == "":
 		status.text = "The island server isn't set up yet. You can practice offline for now."
 	name_edit.grab_focus.call_deferred()
+
+
+## "Text and menu size" for the title menu.
+func _fit_menu() -> void:
+	var f := UiScale.factor()
+	menu.scale = Vector2(f, f)
+	menu.size = (get_viewport().get_visible_rect().size / f).floor()
+
+
+func _open_options() -> void:
+	options = CanvasLayer.new()
+	var root := Control.new()
+	options.add_child(root)
+	var bg := ColorRect.new()
+	bg.color = Color("4cbfe6")
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(bg)
+	var window := SettingsWindow.new()
+	window.tab = Settings.get_value("ui.tab")
+	window.closed.connect(_close_options)
+	window.dismissed.connect(_close_options)
+	root.add_child(window)
+	add_child(options)
+	UiScale.fit(options, root, UiScale.factor())
+	Settings.bus.changed.connect(_refit_options)
+	menu.hide()
+
+
+func _refit_options(_key: String) -> void:
+	if options != null:
+		UiScale.fit(options, options.get_child(0), UiScale.factor())
+
+
+func _close_options() -> void:
+	Settings.bus.changed.disconnect(_refit_options)
+	options.queue_free()
+	options = null
+	menu.show()
+	play_btn.grab_focus()
 
 
 func _labeled(text: String, c: Control) -> Control:

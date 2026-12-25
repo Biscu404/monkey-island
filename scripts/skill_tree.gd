@@ -2,6 +2,7 @@ extends Control
 ## The skills window (K), plain for now. Left: the seven skills with level and XP bar, and apart from them
 ## the Survival level. Right: what is chosen, with its numbers now and at the next level.
 
+const Keys = preload("res://scripts/keys.gd")
 const T = preload("res://scripts/tune.gd")
 const Sk = preload("res://scripts/skills.gd")
 const UiArt = preload("res://scripts/ui_art.gd")
@@ -48,10 +49,14 @@ func _input(event: InputEvent) -> void:
 	if not event.pressed or event.echo:
 		return
 	var i: int = PICKS.find(skill)
-	match event.physical_keycode:
-		KEY_K, KEY_ESCAPE, KEY_TAB: toggle()
-		KEY_UP, KEY_W: skill = PICKS[(i + PICKS.size() - 1) % PICKS.size()]
-		KEY_DOWN, KEY_S: skill = PICKS[(i + 1) % PICKS.size()]
+	var k: Key = event.physical_keycode
+	var action := Keys.of_event(event)
+	if k == KEY_ESCAPE or k == KEY_TAB or action == "skills":
+		toggle()
+	elif k == KEY_UP or action == "up":
+		skill = PICKS[(i + PICKS.size() - 1) % PICKS.size()]
+	elif k == KEY_DOWN or action == "down":
+		skill = PICKS[(i + 1) % PICKS.size()]
 
 
 func _gui_input(event: InputEvent) -> void:

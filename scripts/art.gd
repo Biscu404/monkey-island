@@ -254,6 +254,7 @@ static func _colour_mesh(pts: PackedVector2Array, cols: PackedColorArray, idx: P
 
 
 static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, col := Color.WHITE, outline := Color(0, 0, 0, 0.55)) -> void:
+	size = maxi(size, 12)   # nothing smaller than 12 at 1280x720
 	var f := ThemeDB.fallback_font
 	var w := 1200.0
 	var at := pos - Vector2(w / 2.0, 0)
@@ -263,6 +264,7 @@ static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, col := Colo
 
 
 static func text_width(s: String, size: int) -> float:
+	size = maxi(size, 12)
 	return ThemeDB.fallback_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 

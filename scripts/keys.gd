@@ -108,14 +108,14 @@ static func bind(id: String, code: int) -> String:
 	var other := _primary(code)
 	if other == id:
 		return ""
-	_set(id, code)
+	_put(id, code)
 	if other != "":
-		_set(other, old)
+		_put(other, old)
 	version += 1
 	return other
 
 
-static func _set(id: String, code: int) -> void:
+static func _put(id: String, code: int) -> void:
 	if code == normal(id):
 		changed.erase(id)
 	else:
@@ -136,7 +136,7 @@ static func restore(saved: Dictionary) -> void:
 		if typeof(code) != TYPE_INT or row(str(id)).is_empty() or not may_bind(code) or taken.has(code):
 			continue
 		taken[code] = true
-		_set(str(id), code)
+		_put(str(id), code)
 	# two actions on one key (a file edited by hand): that file is not believed
 	var seen := {}
 	for r in TABLE:

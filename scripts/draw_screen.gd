@@ -2,6 +2,7 @@ extends Control
 ## The drawing screen: your map or a sign's plank on a wooden board, pen, eraser, three sizes, hold to wipe.
 ## It paints at once on this computer and tells the host each line; the host has the real picture (drawing.gd).
 
+const Keys = preload("res://scripts/keys.gd")
 const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
 const Flag = preload("res://scripts/flag.gd")
@@ -396,9 +397,10 @@ func _press(id: String) -> void:
 ## Keys while the screen is up (world.gd sends them all here, so nothing else happens under it).
 func key_press(event: InputEventKey) -> void:
 	var k := event.physical_keycode
+	var action := Keys.of_event(event)
 	if k == KEY_ESCAPE and not cut_line.is_empty():
 		drop_cut()
-	elif k == KEY_ESCAPE or k == (KEY_M if is_map() else KEY_E):
+	elif k == KEY_ESCAPE or action == ("map" if is_map() else "use"):
 		close()
 
 
@@ -445,7 +447,7 @@ func _draw_map(c: Rect2) -> void:
 	_text(base - Vector2(0, 151), "Middle drag to pan", 13)
 	if can_write:
 		_text(base - Vector2(0, 130), "Right click erases", 13)
-	_text(base - Vector2(0, 12), "M / Esc to close", 14)
+	_text(base - Vector2(0, 12), Keys.fill("{map} / Esc to close"), 14)
 
 
 ## What the pen in your hand holds when new.
@@ -513,7 +515,7 @@ func _draw() -> void:
 	if cutting():
 		_text(Vector2(size.x / 2.0, under), "Drag a line to cut · Shift for straight pieces · right mouse drops it", 16)
 		under += 22.0
-	_text(Vector2(size.x / 2.0, under), "%s or Esc to close%s" % ["M" if is_map() else "E", " · right mouse erases" if can_write and not cutting() else ""], 13)
+	_text(Vector2(size.x / 2.0, under), "%s or Esc to close%s" % [Keys.name_of("map" if is_map() else "use"), " · right mouse erases" if can_write and not cutting() else ""], 13)
 
 
 ## What would fall turns dark, and the line shows dotted.

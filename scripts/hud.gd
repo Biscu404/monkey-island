@@ -3,6 +3,7 @@ extends RefCounted
 ## check (when a warning shows, where the sign goes). Everything is laid out at full size and drawn at
 ## T.UI_SCALE, round the corner or edge it hangs from.
 
+const Settings = preload("res://scripts/settings.gd")
 const T = preload("res://scripts/tune.gd")
 const Pix = preload("res://scripts/pix.gd")
 const Ui = preload("res://scripts/ui_art.gd")
@@ -17,6 +18,12 @@ const GOLD := Color("ffd884")
 const BED := Color("2b1c12")
 const WARN := Color("7a2f24")
 const FILL := {"food": Color("c58a3a"), "water": Color("5a98b4"), "heart": Color("b8504a"), "stam": Color("8fb060")}
+## "Stronger colours": blue and orange, brighter, nothing that leans on red against green.
+const STRONG := {"food": Color("f2c230"), "water": Color("2f8ff0"), "heart": Color("f2761c"), "stam": Color("6fd6ff")}
+
+
+static func fill(k: String) -> Color:
+	return STRONG[k] if Settings.get_value("access.colours") else FILL[k]
 
 # the needs board, at full size, from the screen's top left corner
 const NEEDS := Rect2(12, 12, 216, 114)
@@ -54,15 +61,15 @@ static func needs(ci: CanvasItem, values: Dictionary, stam: float, cap: float, s
 	for k in ["food", "water", "heart"]:
 		var y: float = ROW_Y[k]
 		if k in low:
-			ci.draw_rect(Rect2(NEEDS.position.x + 6, y - 16, NEEDS.size.x - 12, 32), Color(WARN, 0.85))
+			ci.draw_rect(Rect2(NEEDS.position.x + 6, y - 16, NEEDS.size.x - 12, 32), Color(Color("b85a00") if Settings.get_value("access.colours") else WARN, 0.9))
 			ci.draw_colored_polygon(PackedVector2Array([Vector2(203, y - 4), Vector2(217, y - 4), Vector2(210, y + 5)]), Color("f0a08a"))
 		ci.draw_texture_rect(ICONS[k], Rect2(Vector2(28, y - 11), Vector2(26, 22)), false)
-		_bar(ci, Rect2(BAR.position + Vector2(0, y), BAR.size), values[k], FILL[k])
+		_bar(ci, Rect2(BAR.position + Vector2(0, y), BAR.size), values[k], fill(k))
 		if k in numbers:
 			Pix.centred(ci, Vector2(BAR.get_center().x, y), str(int(ceilf(values[k]))), Color.WHITE)
 	if stam < cap - 0.5:
 		var r := Rect2(BAR.position.x, 116, BAR.size.x, 6)
-		_bar(ci, r, stam * 100.0 / stam_max, FILL.stam)
+		_bar(ci, r, stam * 100.0 / stam_max, fill("stam"))
 		ci.draw_rect(Rect2(r.position.x + r.size.x * cap / stam_max - 1, r.position.y - 3, 2, r.size.y + 6), LIGHT)
 	end(ci)
 

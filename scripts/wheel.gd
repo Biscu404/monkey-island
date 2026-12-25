@@ -3,6 +3,7 @@ extends RefCounted
 ## paper label saying what the thing under the mouse takes. Picking one gives you its blueprint to put down.
 ## What you have not discovered yet is a "?". The groups are in tune.gd (WHEEL).
 
+const Keys = preload("res://scripts/keys.gd")
 const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
 const Craft = preload("res://scripts/craft.gd")
@@ -89,7 +90,7 @@ static func _draw_paper(w, hud: CanvasItem, me: Dictionary, r: Rect2, id: String
 		return
 	if id == "":
 		Art.text(hud, mid + Vector2(0, -6), "Point at something to see what it takes.", 13, Ui.INK, Color(0, 0, 0, 0))
-		Art.text(hud, mid + Vector2(0, 16), "Mouse wheel: next group.   B or Esc: close.", 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
+		Art.text(hud, mid + Vector2(0, 16), Keys.fill("Mouse wheel: next group.   {wheel} or Esc: close."), 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
 		return
 	if not Craft.discovered(w, me, id):
 		Art.text(hud, mid + Vector2(0, -6), "Not discovered yet", 15, Ui.INK, Color(0, 0, 0, 0))

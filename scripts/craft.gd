@@ -134,9 +134,9 @@ static func notice(w, p: Dictionary, quiet := false) -> void:
 	var on_table := new_names.filter(func(word): return at_table.has(word))
 	var on_wheel := new_names.filter(func(word): return not at_table.has(word))
 	if on_wheel.size() > 3:
-		w._tell(p, "%d new things on your wheel (B)." % on_wheel.size())
+		w._tell(p, "%d new things on your wheel." % on_wheel.size())
 	elif not on_wheel.is_empty():
-		w._tell(p, "New on your wheel (B): %s." % ", ".join(on_wheel))
+		w._tell(p, "New on your wheel: %s." % ", ".join(on_wheel))
 	if not on_table.is_empty():
 		w._tell(p, "New at the crafting table: %s." % ", ".join(on_table))
 

@@ -1,1 +1,110 @@
 key,en
+lang.en,English
+key.mouse_left,Left mouse
+key.mouse_right,Right mouse
+key.mouse_middle,Middle mouse
+key.mouse_other,Mouse %d
+menu.title,It's getting late
+menu.stay,Stay a little longer
+menu.settings,Settings
+menu.leave,Lie down and sleep
+menu.footer,The island goes on without you.
+menu.hosting,You are hosting: this closes the island for everyone.
+settings.tab.screen,Screen
+settings.tab.controls,Controls
+settings.tab.access,Accessibility
+settings.tab.language,Language
+settings.back,Back
+settings.normal,Back to normal
+settings.keys_normal,All keys back to normal
+settings.on,On
+settings.off,Off
+settings.screen.fullscreen,Full screen
+settings.screen.monitor,Monitor
+settings.screen.vsync,V-Sync (stops tearing)
+settings.screen.max_fps,Highest frame rate
+settings.screen.no_limit,No limit
+settings.screen.show_fps,Show frame rate
+settings.access.ui_scale,Text and menu size
+settings.access.too_small,Greyed sizes: needs a bigger window.
+settings.access.shake,Screen shake
+settings.access.shake_full,Full
+settings.access.shake_half,Half
+settings.access.shake_off,Off
+settings.access.calm,Calm effects
+settings.access.colours,Stronger colours
+settings.access.guard,Guard
+settings.access.sprint,Sprint
+settings.access.hold,Hold
+settings.access.toggle,Press on/off
+settings.language.more,More languages are on the way.
+settings.controls.hint,"Click an action, then press a key or mouse button. Esc cancels."
+settings.controls.press,press a key
+settings.controls.kept,That one is kept for the game. Try another.
+keys.group.moving,Moving
+keys.group.hands,Hands
+keys.group.fighting,Fighting
+keys.group.other,Other
+keys.group.fixed,Always the same
+keys.up,Walk up
+keys.left,Walk left
+keys.down,Walk down
+keys.right,Walk right
+keys.sprint,Sprint (uses stamina)
+keys.step,Step aside; a dash out of a sprint
+keys.use,"Use: take, search, drink, fish, build"
+keys.store,Put in the stash
+keys.drop,Drop
+keys.give,Give to who is nearest
+keys.wheel,The wheel: what you can make
+keys.slot1,Slot 1 (again: eat or drink)
+keys.slot2,Slot 2
+keys.slot3,Slot 3
+keys.slot4,Slot 4
+keys.slot5,Slot 5
+keys.slot6,Slot 6
+keys.slot7,Slot 7
+keys.slot8,Slot 8
+keys.slot9,Slot 9
+keys.slot10,Slot 10
+keys.strike,Strike and chop (hold: heavy)
+keys.guard,Guard (just in time: parry)
+keys.throw,Throw (hold to aim)
+keys.revive,Help up the fallen
+keys.finish,"Finish off, or break fire or wall"
+keys.skills,Skills
+keys.map,Your map
+keys.help,These keys
+keys.fixed.also,"The arrow keys also walk, F also strikes and V also guards, while nothing else uses them."
+keys.fixed.menu,"Esc: close what is open, or the menu"
+keys.fixed.talk,Enter: talk to the people nearby
+keys.fixed.full,Alt+Enter: full screen
+keys.fixed.f1,F1: player or admin mode
+keys.fixed.zoom,Mouse wheel or - =: zoom out; click the island to go there (admins)
+keys.fixed.speed,T: time speed (admins)
+keys.fixed.points,"P: more action points, O: none (testing, admins)"
+keys.fixed.jump,J and Shift+J: jump between landing places (test build)
+diary.day,Day %d.
+diary.any1,The sea says nothing new.
+diary.any2,Still no ship.
+diary.any3,The palms keep their own counsel.
+diary.any4,Nobody has come looking yet.
+diary.morning1,The sand is still cool.
+diary.morning2,The birds were up before me.
+diary.day1,The sun has no mercy today.
+diary.day2,"Plenty of light left, not much else."
+diary.dusk1,The shadows are getting long.
+diary.dusk2,Red sky. Someone at home would call that good.
+diary.night1,"Dark, and the sea is loud."
+diary.night2,I count the stars instead of sleeping.
+diary.hurt1,Everything aches.
+diary.hurt2,This cut needs a quiet night.
+diary.thirst1,My mouth is made of sand.
+diary.thirst2,I keep thinking of cold water.
+diary.hunger1,My belly has opinions.
+diary.hunger2,I would eat almost anything.
+diary.fire1,"The fire holds, and so do I."
+diary.fire2,"Warm hands, for once."
+diary.fire3,"The fire is low, and still no ship."
+diary.beach1,My footprints are the only new ones.
+diary.beach2,The tide took my letter.

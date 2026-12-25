@@ -8,6 +8,10 @@ extends Node2D
 signal leave(reason: String)
 
 const T = preload("res://scripts/tune.gd")
+const Keys = preload("res://scripts/keys.gd")
+const Settings = preload("res://scripts/settings.gd")
+const UiScale = preload("res://scripts/ui_scale.gd")
+const PauseMenu = preload("res://scripts/pause_menu.gd")
 const DUST := preload("res://art/fx/dust.png")   # three 6x6 frames, tools/gen_dust_art.py
 const Art = preload("res://scripts/art.gd")
 const PlaneLayout = preload("res://scripts/plane_layout.gd")
@@ -116,6 +120,10 @@ var pointed := {}       # client: the item under the mouse (see _pointed), {} = 
 var looked_id := 0      # client: the stash opened under the mouse, 0 = none
 var drag_slot := -1     # client: the slot whose item is being dragged, -1 = none
 var drag_from := Vector2.ZERO
+var ui_root: Control      # everything on the HUD layer, blown up by "Text and menu size"
+var pause: CanvasLayer    # the Esc menu, while it is open
+var guard_on := false     # "press on/off": guard and sprint stay until pressed again
+var sprint_on := false
 var fight_until := 0.0  # client: in a fight until then, so item hints stay out of the way
 var aiming := false     # client: Z is held, the throw line shows
 var flights := {}       # client: things in the air, to draw (shots.gd)
@@ -319,7 +327,10 @@ func _ready() -> void:
 	blink.visible = false
 	blink.draw.connect(_draw_blink)
 	panels.add_child(blink)
-	layer.add_child(hud)
+	ui_root = Control.new()
+	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(ui_root)
+	ui_root.add_child(hud)
 	chat = LineEdit.new()
 	chat.placeholder_text = "Say something... (Enter to send, Esc to cancel)"
 	chat.max_length = 70
@@ -340,11 +351,12 @@ func _ready() -> void:
 	chat.add_theme_color_override("font_placeholder_color", Ui.LIGHT_SOFT)
 	chat.hide()
 	chat.text_submitted.connect(_on_chat_submitted)
-	layer.add_child(chat)
+	ui_root.add_child(chat)
 	skill_ui = SkillTree.new()
 	skill_ui.world = self
-	layer.add_child(skill_ui)
-	drawing.make_screen(layer)
+	ui_root.add_child(skill_ui)
+	drawing.make_screen(ui_root)
+	_fit_ui()
 
 	if show_ip:
 		var list := []
@@ -375,6 +387,7 @@ func _exit_tree() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not dedicated and not S.is_empty():
 		_release_combat()
+		_drop_toggles()
 	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE) and is_host:
 		_save()
 
@@ -2292,7 +2305,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 				return
 			var it = p.slots[arg]
 			if it != null and T.ITEMS[it.type].get("crack", false):
-				_tell(p, "Split it first: B, Camp, coconut halves.")
+				_tell(p, "Split it first: coconut halves, under Camp on your wheel.")
 			if it != null and it.type == "head_band" and p.cs == "":
 				_start(p, "wear", T.TIME_WEAR, "Putting it on", {"slot": arg, "item": it})
 			elif not _usable(it):
@@ -2328,7 +2341,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 				_start(p, "torch_plane", T.TIME_ADD, "Lighting the torch", t)
 				return
 			if t.kind not in ["water", "build", "tree", "table", "alarm", "downed", "dig", "earth", "hole", "body", "plant"] and _free_slot(p) < 0:   # logs fall on the ground
-				_tell(p, "Your hands are full! (%d slots) Eat something, drop (Q) or store (R)." % p.slots.size())
+				_tell(p, "Your hands are full! (%d slots) Eat something, drop it or stash it." % p.slots.size())
 				return
 			match t.kind:
 				"dig": _start(p, "dig", T.DIG_SECS, "Digging")
@@ -2347,7 +2360,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					if not q.is_empty() and q.down and not starving(q) and _held_type(p) == "rope":
 						_start(p, "tie", T.TIME_TIE, "Tying %s up" % t.name, {"name": t.name, "slot": _sel(p)})
 					elif _free_slot(p) < 0:
-						_tell(p, "Your hands are full! (%d slots) Eat something, drop (Q) or store (R)." % p.slots.size())
+						_tell(p, "Your hands are full! (%d slots) Eat something, drop it or stash it." % p.slots.size())
 					elif q.is_empty() or _first_filled(q) < 0:
 						_tell(p, "%s has nothing on them." % t.name)
 					else:
@@ -2356,7 +2369,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 				"ground": _start(p, "ground", T.TIME_GROUND, "Picking up", t)
 				"rock": drawing._on_open(p.peer, "rock", t.id)
 				"grass": _start(p, "light_grass", T.TIME_ADD, "Setting the grass alight", t)
-				"tree": _tell(p, "Swing your axe at it (left mouse button).")
+				"tree": _tell(p, "Swing your axe at it.")
 				"spot":
 					var secs: float = T.MATERIALS[t.item].secs
 					if _held_type(p) == "flint_knife" and t.item in T.KNIFE_PICKS:
@@ -2718,7 +2731,7 @@ func _on_build(peer: int, kind: String, at: Vector2, to := Vector2.INF) -> void:
 	if kind == "chest":
 		p["chest"] = b.id
 	if not free:
-		_tell(p, "Blueprint placed. Press E to add each part.")
+		_tell(p, "Blueprint placed. Now add each part to it.")
 	elif Craft.def(kind).has("item"):
 		b.need = {}
 		Craft.finish(self, p, b)
@@ -3366,7 +3379,7 @@ func _land_fish(p: Dictionary, slot: int, key: String) -> void:
 			rod.erase("lure")
 			_tell(p, "The feather came off your rod.")
 	if randf() >= Sk.catch_chance(chance, lv):
-		_tell(p, "Nothing bit. Press E to cast again.")
+		_tell(p, "Nothing bit. Cast again.")
 		Sk.earn(self, p, "fishing", T.XP_EMPTY_CAST)
 		return
 	var it := _new_item("fish")
@@ -3796,7 +3809,7 @@ func _down(t: Dictionary, a: Dictionary) -> void:
 	if by == "":
 		_tell_near(t, "%s collapsed in the flames." % t.name)
 	else:
-		_tell(a, "You knocked %s down. [E] rob  [C] revive  [X] finish off" % t.name)
+		_tell(a, "You knocked %s down. Rob them, help them up, or finish them off." % t.name)
 		_tell_near(t, "%s was knocked down by %s." % [t.name, by])
 		if bots != null:
 			bots.event("downed", by, t.name)
@@ -3957,7 +3970,7 @@ func _bubble(who: String, msg: String) -> void:
 
 ## Are the movement keys the game's right now (no menu or typing in the way)?
 func dir_keys_free() -> bool:
-	return not _typing() and not skill_ui.visible and not drawing.is_open()
+	return pause == null and not _typing() and not skill_ui.visible and not drawing.is_open()
 
 
 func _physics_process(dt: float) -> void:
@@ -3968,9 +3981,10 @@ func _physics_process(dt: float) -> void:
 	var dir := Vector2.ZERO
 	var shift := false
 	if dir_keys_free():
-		shift = Input.is_physical_key_pressed(KEY_SHIFT) and not wheel_open and table_id == 0 and get_window().has_focus()
-		dir.x = float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
-		dir.y = float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
+		shift = (sprint_on if Settings.get_value("access.sprint_toggle") else Keys.down("sprint")) \
+				and not wheel_open and table_id == 0 and get_window().has_focus()
+		dir.x = float(Keys.down("right")) - float(Keys.down("left"))
+		dir.y = float(Keys.down("down")) - float(Keys.down("up"))
 	var sneak := false   # the crouch series (PR 73 onwards) brings the key; Sk.sneak_tick is ready for it
 	if walk_test and is_host:
 		dir = _walk_test_dir(dt)
@@ -4140,13 +4154,14 @@ func _typing() -> bool:
 ## Let go of strike and guard (opening a menu, chat, or leaving the window must not leave them stuck on).
 func _release_combat() -> void:
 	aiming = false
+	guard_on = false
 	if my_name != "":
 		_send_cmd("strike_up")
 		_send_cmd("guard_up")
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if dedicated:
+	if dedicated or pause != null:
 		return
 	if drawing.is_open():   # the drawing screen has the mouse itself; keys do nothing else while it is up
 		if event is InputEventKey:
@@ -4201,54 +4216,31 @@ func _unhandled_input(event: InputEvent) -> void:
 			aiming = false
 			get_viewport().set_input_as_handled()
 			return
-		if event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT:
+		var on_mouse := Keys.of_event(event)
+		if on_mouse != "":
 			if event.pressed and (skill_ui.visible or chat.visible):
 				return
-			var strike: bool = event.button_index == MOUSE_BUTTON_LEFT
-			_send_cmd(("strike_" if strike else "guard_") + ("down" if event.pressed else "up"))
+			if event.pressed:
+				_act(on_mouse, event)
+			else:
+				_act_up(on_mouse)
 			get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and _typing():
+	if not event is InputEventKey or event.pressed and (_typing() or event.echo):
 		return
-	if event is InputEventKey and not event.pressed:
-		if event.physical_keycode == KEY_F:
-			_send_cmd("strike_up")
-		elif event.physical_keycode == KEY_V:
-			_send_cmd("guard_up")
-		elif event.physical_keycode == KEY_Z and aiming:
-			aiming = false
-			_send_throw(get_global_mouse_position())
+	var id := Keys.of_event(event)
+	if not event.pressed:
+		_act_up(id)
 		return
-	if not (event is InputEventKey and event.pressed and not event.echo):
-		return
-	var k: Key = event.physical_keycode
-	if k == KEY_ESCAPE and (build_mode != "" or wheel_open or table_id != 0):
-		_close_crafting()
-		get_viewport().set_input_as_handled()
-		return
-	var slot := 9 if k == KEY_0 else (k - KEY_1 if k >= KEY_1 and k <= KEY_9 else -1)
-	if slot >= 0 and slot < (S.players[my_name].slots.size() if S.get("players", {}).has(my_name) else T.HAND_SLOTS):
-		_send_cmd("slot", slot)
-		get_viewport().set_input_as_handled()
-		return
+	var k: Key = Keys.code_of(event)
 	match k:
-		KEY_E: _press_e()
-		KEY_R: _send_cmd("store")
-		KEY_Q: _send_cmd("drop")
-		KEY_B:
-			var opening := build_mode == "" and not wheel_open and table_id == 0
-			_close_crafting()
-			wheel_open = opening and not skill_ui.visible
-			if wheel_open:
-				_release_combat()
-		KEY_G: _send_cmd("give")
-		KEY_Z: aiming = not skill_ui.visible and build_mode == "" and not wheel_open and table_id == 0 \
-			and S.get("players", {}).has(my_name) and _held_type(S.players[my_name]) != ""
-		KEY_F: _send_cmd("strike_down")
-		KEY_V: _send_cmd("guard_down")
-		KEY_SPACE: _send_cmd("step")
-		KEY_C: _send_cmd("revive")
-		KEY_X: _send_cmd("finish")
+		KEY_ESCAPE:
+			if build_mode != "" or wheel_open or table_id != 0:
+				_close_crafting()
+			elif debug_ui != null and debug_ui.visible:
+				debug_ui.hide()
+			else:
+				open_menu()
 		KEY_T:
 			if admin_on():
 				_send_cmd("speed", -1 if event.shift_pressed else 1)
@@ -4256,11 +4248,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				_toast("Switch to admin mode first (F1).")
 			else:
 				_toast("Only island admins can change the time speed.")
-		KEY_M:   # your own map; from the zoomed-out island (admins: - and =) it takes you back
-			if zoom_now < ZOOM_SIMPLE:
-				toggle_map()
-			else:
-				drawing.ask_map()
 		KEY_F1:
 			toggle_debug()
 		KEY_MINUS, KEY_KP_SUBTRACT:
@@ -4272,10 +4259,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_P, KEY_O:
 			if can_zoom() and S.get("ap_on", false):
 				_send_cmd("ap_give" if k == KEY_P else "ap_zero")
-		KEY_K:
-			_release_combat()
-			_close_crafting()
-			skill_ui.toggle()
 		KEY_J:
 			jump_beach(-1 if event.shift_pressed else 1)
 		KEY_ENTER, KEY_KP_ENTER:
@@ -4284,13 +4267,128 @@ func _unhandled_input(event: InputEvent) -> void:
 			_release_combat()
 			chat.show()
 			chat.grab_focus()
-		KEY_ESCAPE:
-			if debug_ui != null and debug_ui.visible:
-				debug_ui.hide()
-			else:
-				leave.emit("")
-		_: return
+		_:
+			if id == "":
+				return
+			_act(id, event)
 	get_viewport().set_input_as_handled()
+
+
+## A player's action, from whichever key or button it is on.
+func _act(id: String, _event: InputEvent) -> void:
+	if id.begins_with("slot"):
+		var slot := int(id.substr(4)) - 1
+		if slot < (S.players[my_name].slots.size() if S.get("players", {}).has(my_name) else T.HAND_SLOTS):
+			_send_cmd("slot", slot)
+		return
+	match id:
+		"use": _press_e()
+		"store": _send_cmd("store")
+		"drop": _send_cmd("drop")
+		"wheel":
+			var opening := build_mode == "" and not wheel_open and table_id == 0
+			_close_crafting()
+			wheel_open = opening and not skill_ui.visible
+			if wheel_open:
+				_release_combat()
+		"give": _send_cmd("give")
+		"throw": aiming = not skill_ui.visible and build_mode == "" and not wheel_open and table_id == 0 \
+			and S.get("players", {}).has(my_name) and _held_type(S.players[my_name]) != ""
+		"strike": _send_cmd("strike_down")
+		"guard":
+			if Settings.get_value("access.guard_toggle"):
+				guard_on = not guard_on
+				_send_cmd("guard_down" if guard_on else "guard_up")
+			else:
+				_send_cmd("guard_down")
+		"sprint": sprint_on = not sprint_on   # only read when sprint is press on/off
+		"step": _send_cmd("step")
+		"revive": _send_cmd("revive")
+		"finish": _send_cmd("finish")
+		"map":   # your own map; from the zoomed-out island (admins: - and =) it takes you back
+			if zoom_now < ZOOM_SIMPLE:
+				toggle_map()
+			else:
+				drawing.ask_map()
+		"skills":
+			_release_combat()
+			_close_crafting()
+			skill_ui.toggle()
+		"help":
+			open_menu(true)
+
+
+## The same key or button coming up.
+func _act_up(id: String) -> void:
+	match id:
+		"strike": _send_cmd("strike_up")
+		"guard":
+			if not Settings.get_value("access.guard_toggle"):
+				_send_cmd("guard_up")
+		"throw":
+			if aiming:
+				aiming = false
+				_send_throw(get_global_mouse_position())
+
+
+## Esc with nothing else open (or H, straight to the list of keys). The island goes on behind it.
+func open_menu(help := false) -> void:
+	if pause != null:
+		return
+	_release_combat()
+	_drop_toggles()
+	_close_crafting()
+	e_hold = {}
+	e_down = -1.0
+	pause = PauseMenu.new()
+	pause.world = self
+	pause.hosting = is_host and show_ip
+	pause.closed.connect(close_menu)
+	pause.left.connect(func(): leave.emit(""))
+	add_child(pause)
+	ui_layer().hide()
+	if help:
+		pause.open_settings(PauseMenu.SettingsWindow.CONTROLS)
+		pause.from_help = true
+
+
+func close_menu() -> void:
+	if pause == null:
+		return
+	pause.queue_free()
+	remove_child(pause)
+	pause = null
+	ui_layer().show()
+
+
+func ui_layer() -> CanvasLayer:
+	return ui_root.get_parent()
+
+
+## Let go of whatever "press on/off" is holding down.
+func _drop_toggles() -> void:
+	sprint_on = false
+	if guard_on:
+		guard_on = false
+		_send_cmd("guard_up")
+
+
+## "Text and menu size" on the HUD layer. A wheel, table or skill screen that would not fit gets less of it.
+func _fit_ui() -> void:
+	var f := UiScale.factor()
+	if f > 1.0 and (wheel_open or table_id != 0 or skill_ui.visible):
+		f = minf(f, maxf(1.0, get_viewport_rect().size.y / 540.0))
+	UiScale.fit(ui_layer(), ui_root, f)
+
+
+## Where a click landed, in the HUD's own units.
+func _hud_point(at: Vector2) -> Vector2:
+	return hud.get_global_transform_with_canvas().affine_inverse() * at
+
+
+## The island's own coordinates to the HUD's.
+func _world_to_hud() -> Transform2D:
+	return hud.get_global_transform_with_canvas().affine_inverse() * get_viewport().get_canvas_transform()
 
 
 ## The mouse on anything to do with making things: the wheel, the table's menu and the item slots. True if
@@ -4301,13 +4399,14 @@ func _craft_click(event: InputEventMouseButton) -> bool:
 		return false
 	var left := event.button_index == MOUSE_BUTTON_LEFT
 	if left and not event.pressed and drag_slot >= 0:
-		_drop_dragged(event.position, make_input_local(event).position)
+		_drop_dragged(_hud_point(event.position), make_input_local(event).position)
 		return true
 	if not left and event.button_index != MOUSE_BUTTON_RIGHT:
 		return false
+	var at := _hud_point(event.position)
 	if wheel_open:
 		if event.pressed:
-			var h := Wheel.hit(hud.size, wheel_group, event.position) if left else {}
+			var h := Wheel.hit(hud.size, wheel_group, at) if left else {}
 			if h.has("tab"):
 				wheel_group = h.tab
 			elif h.has("item"):
@@ -4323,7 +4422,7 @@ func _craft_click(event: InputEventMouseButton) -> bool:
 	if table_id != 0:
 		var b := _find_by_id(S.builds, table_id)
 		if event.pressed and not b.is_empty():
-			var h := TableMenu.hit(self, b, hud.size, table_pick, me.slots.size(), event.position) if left else {}
+			var h := TableMenu.hit(self, b, hud.size, table_pick, me.slots.size(), at) if left else {}
 			if h.has("recipe"):
 				table_pick = h.recipe
 			elif h.has("on"):
@@ -4335,11 +4434,11 @@ func _craft_click(event: InputEventMouseButton) -> bool:
 					_send_cmd("slot", h.slot)
 				else:   # put on when the button comes up, over the slot or over the table
 					drag_slot = h.slot
-					drag_from = event.position
+					drag_from = at
 			elif not h.has("inside"):
 				_close_crafting()
 		return true
-	var over := slot_at(event.position, me.slots.size(), hud.size)
+	var over := slot_at(at, me.slots.size(), hud.size)
 	if over < 0:
 		return false
 	if left and event.pressed:
@@ -4347,7 +4446,7 @@ func _craft_click(event: InputEventMouseButton) -> bool:
 			_send_cmd("slot", over)
 		if me.slots[over] != null:
 			drag_slot = over
-			drag_from = event.position
+			drag_from = at
 	return true
 
 
@@ -4432,7 +4531,7 @@ func _press_e() -> void:
 func _tick_e_hold() -> void:
 	if e_hold.is_empty():
 		return
-	if Input.is_physical_key_pressed(KEY_E):
+	if Keys.down("use"):
 		if not e_hold.sent and clock - e_hold.t >= T.PLANT_HOLD:
 			e_hold.sent = true
 			_send_cmd("pull", e_hold.id)
@@ -4445,7 +4544,7 @@ func _tick_e_hold() -> void:
 
 
 func _tap_or_hold() -> void:
-	var down := Input.is_physical_key_pressed(KEY_E)
+	var down := Keys.down("use")
 	if e_down >= 0.0:
 		if not down:
 			e_down = -1.0
@@ -4519,6 +4618,7 @@ func _process(dt: float) -> void:
 	clock += dt
 	if dedicated:
 		return
+	_fit_ui()
 	_tap_or_hold()
 	if build_mode == "":
 		line_from = Vector2.INF
@@ -4527,6 +4627,8 @@ func _process(dt: float) -> void:
 	var self_now: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
 	if not self_now.is_empty() and (self_now.cs != "" or self_now.hurt > 0.0 or self_now.down) and not starving(self_now):
 		fight_until = clock + T.FIGHT_LINE_SECS
+	if not self_now.is_empty() and self_now.down:
+		_drop_toggles()
 	if fps_test > 0.0:
 		_fps_tick()
 	if not S.is_empty():
@@ -4562,7 +4664,7 @@ func _process(dt: float) -> void:
 	fall_view.update(dt)
 	_update_pointing()
 	shake = move_toward(shake, 0.0, dt * 22.0)
-	cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
+	cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * {"full": 1.0, "half": 0.5, "off": 0.0}[Settings.get_value("access.shake")]
 	toasts = toasts.filter(func(x): return x.until > clock)
 	floats = floats.filter(func(f): return clock - f.t0 < 1.0)
 	queue_redraw()
@@ -4649,7 +4751,7 @@ func _update_pointing() -> void:
 ## Screen space from a stash's picture to its opened view.
 func _stash_area(st: Dictionary) -> Rect2:
 	var art := Art.build_rect(st.pos, st.get("kind", "leaf_stash"))
-	var area: Rect2 = get_viewport().get_canvas_transform() * art
+	var area: Rect2 = _world_to_hud() * art
 	for r in stash_view_cells(st, hud.size):
 		area = area.merge(r)
 	return area.grow(12.0)
@@ -4690,6 +4792,8 @@ func _collect_fx() -> void:
 			"cluck": text = "SQUAWK!"; col = Color("fff3c4")
 			"pinch": text = "PINCH!"; col = Color("ff6b6b")
 			"snap": text = "SNAP!"; col = Color("ffd166")
+		if Settings.get_value("access.colours") and col.r > 0.9 and col.g < 0.5:
+			col = Color("ff8a00")   # red words turn orange
 		var near_me: bool = disp.has(my_name) and disp[my_name].distance_to(f.pos) < 320.0
 		if near_me:
 			match f.kind:
@@ -5414,13 +5518,20 @@ func _draw_signs(ci: CanvasItem, p: Dictionary, at: Vector2) -> void:
 			var half := deg_to_rad(w.arc) * 0.5
 			var k := 1.0 if p.heavy else clampf(p.cs_t / maxf(w.wind, 0.01), 0.0, 1.0)
 			var col := Color(1.0, 0.3, 0.15) if p.heavy else Color(1.0, 0.93, 0.6)
-			var pulse := 0.5 + 0.5 * sin(clock * 22.0) if p.heavy else 0.0
+			var pulse := (0.5 if Settings.get_value("access.calm") else 0.5 + 0.5 * sin(clock * 22.0)) if p.heavy else 0.0
+			if Settings.get_value("access.colours") and p.heavy:
+				col = Color(1.0, 0.55, 0.0)
 			var fill_r: float = w.reach * k
 			var pts := PackedVector2Array([c])
 			for i in 9:
 				pts.append(c + Vector2.from_angle(a0 - half + half * 2.0 * i / 8.0) * fill_r)
 			ci.draw_colored_polygon(pts, Color(col.r, col.g, col.b, 0.25 + 0.2 * pulse))
 			ci.draw_arc(c, w.reach, a0 - half, a0 + half, 12, Color(col.r, col.g, col.b, 0.5 + 0.4 * pulse), 3.0 if p.heavy else 2.0)
+			if p.heavy:   # its own shape, not only its own colour: a second rim with teeth
+				ci.draw_arc(c, w.reach + 6.0, a0 - half, a0 + half, 12, Color(col.r, col.g, col.b, 0.9), 2.0)
+				for i in 5:
+					var tooth := Vector2.from_angle(a0 - half + half * 2.0 * i / 4.0)
+					ci.draw_line(c + tooth * w.reach, c + tooth * (w.reach + 11.0), Color(col.r, col.g, col.b, 0.9), 3.0)
 			ci.draw_line(c, c + Vector2.from_angle(a0 - half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
 			ci.draw_line(c, c + Vector2.from_angle(a0 + half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
 			if not p.heavy and p.cs_t > 0.2 and p.get("want_strike", true):   # how close the heavy is
@@ -5438,6 +5549,9 @@ func _draw_signs(ci: CanvasItem, p: Dictionary, at: Vector2) -> void:
 			var half := deg_to_rad(guard_arc(p)) * 0.5
 			var ready: bool = p.guard_t <= T.PARRY_WINDOW   # bright while a hit would be a parry
 			ci.draw_arc(c, 26.0, a0 - half, a0 + half, 14, Color(1, 0.95, 0.5, 0.95) if ready else Color(0.45, 0.75, 1.0, 0.85), 5.0)
+			if ready:   # and by shape: the ends of the shield hook outwards
+				for end in [a0 - half, a0 + half]:
+					ci.draw_line(c + Vector2.from_angle(end) * 22.0, c + Vector2.from_angle(end) * 38.0, Color(1, 0.95, 0.5), 3.0)
 		"step":
 			if not p.get("dash", false):
 				ci.draw_line(c, c - p.step_dir * 36.0, Color(1, 1, 1, 0.5), 8.0)
@@ -5532,7 +5646,7 @@ func _draw_overlay() -> void:
 		if bubbles.has(nm) and bubbles[nm].until > clock:
 			Art.bubble(ci, head + Vector2(0, -12 - (26 if p.act != "" else 0)), bubbles[nm].text)
 		ci.draw_set_transform(Vector2.ZERO)
-	sounds.draw_world(ci, cam.get_screen_center_position(), hud.size / 2.0, cam.zoom.x)
+	sounds.draw_world(ci, cam.get_screen_center_position(), get_viewport_rect().size / 2.0, cam.zoom.x)
 
 
 ## Text on its own dark backing, so it stays readable over anything behind it. `at` is the text's baseline.
@@ -5832,7 +5946,7 @@ func _wear_bar(it: Dictionary, r: Rect2) -> void:
 		return
 	var bar := Rect2(r.position + Vector2(9, r.size.y - 12), Vector2(r.size.x - 18, 5))
 	hud.draw_rect(bar, Color(0, 0, 0, 0.35))
-	hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * left, bar.size.y)), Color("ff5d73") if left < 0.25 else Color("7ab648"))
+	hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * left, bar.size.y)), Color("ff8a00" if Settings.get_value("access.colours") else "ff5d73") if left < 0.25 else Color("3d8fe0" if Settings.get_value("access.colours") else "7ab648"))
 
 
 
@@ -5892,13 +6006,13 @@ func _draw_hud_now() -> void:
 		return
 	var me: Dictionary = S.players[my_name]
 	if zoom_now < ZOOM_SIMPLE:   # the map view: nothing in the way but how to get back
-		Art.text(hud, Vector2(size.x / 2.0, size.y - 16), "Click to teleport     M  back to your survivor     mouse wheel or - =  zoom", 13, Color.WHITE)
+		Art.text(hud, Vector2(size.x / 2.0, size.y - 16), Keys.fill("Click to teleport     {map}  back to your survivor     mouse wheel or - =  zoom"), 13, Color.WHITE)
 		return
 
 	if me.down:
 		var left := maxi(0, int(ceil(bleed_time(me) - me.down_t)))
 		_headline(size, "STARVING" if starving(me) else "YOU'RE DOWN", Color("f0a85a") if starving(me) else Color("ff8a80"))
-		var line := ("%d s left" if starving(me) else "Bleeding out in %d s") % left + " · C: call for help"
+		var line := ("%d s left" if starving(me) else "Bleeding out in %d s") % left + " · %s: call for help" % Keys.name_of("revive")
 		if starving(me):
 			for i in me.slots.size():
 				if _usable(me.slots[i]):   # one press if it is already the selected slot
@@ -5974,49 +6088,13 @@ func _draw_hud_now() -> void:
 		card = []
 	_draw_card(card, mouse, size)
 
-	# help
-	if Input.is_physical_key_pressed(KEY_H) and not chat.visible and not _typing() and not skill_ui.visible:
-		var lines := [
-			"WASD / arrows  move",
-			"E  interact (pick, search, drink, take, fish)",
-			"M  your map (a dipped pen in hand draws on it)",
-			"1 / 2  select a slot; press it again to eat or drink",
-			"R  store in stash     B  the wheel: everything you can make",
-			"Axe selected: E chops a small tree. Rod selected: E fishes.",
-			"Q  drop     G  give to the nearest survivor",
-			"B, pick a thing, click to put its blueprint down, then E adds each part",
-			"E with something in hand uses it on a fire, wall or water",
-			"E at a crafting table opens its menu: planks and rope",
-			"Left mouse  strike (tap = light, hold = heavy: breaks guard)",
-			"Right mouse / V  guard (slow; raise it as a hit lands = parry)",
-			"Shift  sprint (uses stamina)",
-			"Space  step (quick dodge, costs stamina); while sprinting: a dash",
-			"Aim with the mouse. Hits from behind hurt more.",
-			"Downed survivor: E rob, C revive, X finish off",
-		"X beside a campfire or wall: break it",
-			"Enter  talk (only people nearby hear you)",
-			"K  skills",
-			"hold H  this help     Esc  menu",
-		]
-		if T.TEST_BUILD and map.spawns.size() > 1 and can_zoom():
-			lines.append("J / Shift+J  jump between spawns (test build)")
-		if can_zoom():
-			lines.append("Wheel or - =  zoom out, click to teleport (admins)")
-		if can_zoom():
-			lines.append("T  time speed (admins)")
-		if may_admin():
-			lines.append("F1  player or admin mode (host and admins)")
-		if S.ap_on:
-			lines.insert(2, "Fishing, chopping and building cost points. Fighting is free.")
-			if can_zoom():
-				lines.append("P  +%d points     O  points to 0   (testing, admins)" % T.AP_TEST_GRANT)
-		var r := Rect2(14, (196 if S.ap_on else 132) * T.UI_SCALE, 440, 22 + lines.size() * 19)
-		Hud.wood(hud, r)
-		for i in lines.size():
-			hud.draw_string(ThemeDB.fallback_font, r.position + Vector2(14, 24 + i * 19), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+	if Settings.get_value("screen.show_fps"):
+		var fps := "%d FPS" % Engine.get_frames_per_second()
+		hud.draw_string_outline(ThemeDB.fallback_font, Vector2(size.x - 90, size.y - 10), fps, HORIZONTAL_ALIGNMENT_RIGHT, 80, 14, 4, Color.BLACK)
+		hud.draw_string(ThemeDB.fallback_font, Vector2(size.x - 90, size.y - 10), fps, HORIZONTAL_ALIGNMENT_RIGHT, 80, 14, Color.WHITE)
 	_draw_smoke(size)   # late, so no panel hides it
-	wash_view.draw_edge(hud, size, cam.get_screen_center_position(), cam.zoom.x, clock)
-	sounds.draw_edge(hud, size, cam.get_screen_center_position(), cam.zoom.x, _hud_boxes(size))
+	wash_view.draw_edge(hud, size, cam.get_screen_center_position(), cam.zoom.x / ui_layer().scale.x, clock)
+	sounds.draw_edge(hud, size, cam.get_screen_center_position(), cam.zoom.x / ui_layer().scale.x, _hud_boxes(size))
 
 
 ## The parts of the screen an edge mark stays out of: the bars, the clock, the area name and the item slots.
@@ -6064,7 +6142,7 @@ func _draw_panels() -> void:
 	if show_ip:
 		extra.append("Friends join: " + (ips if ips != "" else "your IP"))
 	if clock < 20.0:   # for the first moments only: where the keys went
-		extra.append("Hold H to see the keys")
+		extra.append(Keys.fill("{help}: the keys"))
 	var hour_text := "%02d:%02d" % [int(hours), int(fmod(hours * 60.0, 60.0))] if admin_on() else ""   # the sky tells players the time
 	Hud.clock(panels, size, "Day %d" % (int(S.time / T.DAY) + 1), hour_text, extra, Night.sky_picture(S))
 
@@ -6075,10 +6153,8 @@ func _low_rows(me: Dictionary, mark: float) -> Array:
 	return values.keys().filter(func(k): return values[k] < mark)
 
 
-## The bars showing their number: the one under the mouse, or all of them while H is held.
+## The bar showing its number: the one under the mouse.
 func _numbered() -> Array:
-	if Input.is_physical_key_pressed(KEY_H) and not _typing():
-		return ["food", "water", "heart"]
 	var k := Hud.bar_at(hud.get_local_mouse_position())
 	return [] if k == "" else [k]
 
@@ -6098,7 +6174,7 @@ func _warn_tick() -> void:
 	if bad != low_bars:
 		low_bars = bad
 		blink.queue_redraw()
-	blink.visible = not bad.is_empty() and not hide_boxes and zoom_now >= ZOOM_SIMPLE and fmod(clock, 1.6) < 0.8
+	blink.visible = not bad.is_empty() and not hide_boxes and zoom_now >= ZOOM_SIMPLE and (fmod(clock, 1.6) < 0.8 or Settings.get_value("access.calm"))
 
 
 func _draw_blink() -> void:
@@ -6134,7 +6210,7 @@ func _draw_debug_hud(me: Dictionary) -> void:
 	if Debug.active(S, me):
 		_pill(hud, Vector2(70, y), "Debug on", 16, Color("ff8a80"))
 		y += 28.0
-	if not dbg_info or (Input.is_physical_key_pressed(KEY_H) and not _typing()):
+	if not dbg_info:
 		return
 	var lines := ["%d fps" % Engine.get_frames_per_second(), "Position %d, %d" % [int(me.pos.x), int(me.pos.y)]]
 	for th in map.usable:
@@ -6169,11 +6245,11 @@ func _draw_debug_hud(me: Dictionary) -> void:
 ## `it` is the item itself when there is one, null for a recipe in a menu.
 func item_card(kind: String, it = null) -> Array:
 	if T.BUILDS.has(kind):   # a building
-		return [T.BUILDS[kind].label, T.BUILDS[kind].use]
+		return [T.BUILDS[kind].label, Keys.fill(T.BUILDS[kind].use)]
 	if not T.ITEMS.has(kind):   # a recipe that is not the item's own name (the kinds of tinder)
 		kind = Craft.makes(kind)
 	var def: Dictionary = T.ITEMS[kind]
-	var out: Array = [def.label, T.ITEM_USE[kind]]
+	var out: Array = [def.label, Keys.fill(T.ITEM_USE[kind])]
 	var gives: Array = []
 	for need in [["Food", def.food], ["Water", def.water]]:
 		if need[1] > 0.0:
@@ -6217,7 +6293,7 @@ func stash_view(st: Dictionary, size: Vector2) -> Dictionary:
 	var rows := ceili(slots / float(cols))
 	var whole := Vector2(cols, rows) * VIEW_STEP - Vector2.ONE * (VIEW_STEP - VIEW_BOX) + Vector2(20, 20)
 	var art := Art.build_rect(st.pos, st.get("kind", "leaf_stash"))
-	var screen := get_viewport().get_canvas_transform()
+	var screen := _world_to_hud()
 	var above: Vector2 = screen * Vector2(st.pos.x, art.position.y)
 	var at := above - Vector2(whole.x / 2.0, whole.y + 46.0)   # clear of the arrow and names
 	if at.y < 8.0:   # no room over it: open below
