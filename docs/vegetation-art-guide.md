@@ -1,4 +1,4 @@
-# Monkey Island vegetation art guide
+# Beyond the Reef vegetation art guide
 
 ## Start here
 

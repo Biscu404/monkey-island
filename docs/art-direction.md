@@ -2,6 +2,8 @@
 
 **Colour clarification approved 22 December 2026.** Aim for lively, harmonious tropical colour. Use Kingdom Two Crowns as a reference for how colours work together. Keep the island's own angled top-down view and original forms. Reserve the brightest accents for selected surfaces so the scene feels sunlit without looking neon or washed out. See the [art handoff](art-handoff.md) and [production plan](pixel-art-production-plan.md). The workflow is approved. The player size and final palette remain open.
 
+> Newest decisions (Biscu, 23 to 25 December): he keeps today's survivor, who may look cute, and wants no character classes. Things must stand in the ground with shading, never look pasted on. Newer art guide: [Unified art style](https://claude.ai/artifact/HDqbCBAp388DLr4am1M6ZK). The plane has been redrawn and the island is bigger; waves are planned with the sea.
+
 Approved 2026-12-16 (Biscu loves the colour scheme). Images: `docs/art/island-style-mockup-giant-trees-v2.png` (final mockup), `docs/art/in-game-forest.png` (in the game).
 
 

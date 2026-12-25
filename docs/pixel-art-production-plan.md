@@ -1,4 +1,4 @@
-# Monkey Island | Pixel art production plan
+# Beyond the Reef | Pixel art production plan
 
 22 December 2026 · Methodology approved · Visual Foundation 01 awaiting separate approval
 

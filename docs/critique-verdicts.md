@@ -2,6 +2,8 @@
 
 Source: the playbook critique (118 ranked proposals from four AI critics, a blind ranking and a chairman). Biscu's rule: discuss, don't implement yet. Read this before planning features.
 
+> Replaced since then: food is plentiful, so no shared supply formula and no harsh seasons (24 December); a revive gives no immunity (23 December); the skills came all together, and the Survivalist skill became the Survival level; bots, tree cutting, key changes and animals are built.
+
 ## Process
 - Roadmap: log every finished change; update it every 3 merges. Keep a cut list (keep what's cut). Always write 2-3 options per mechanic. Ugly prototypes first. Feedback from non-dev friends beats AI reviews.
 - Every feature states its goal. Every tool should be as broad in uses as possible (e.g. a writable plaque: mean, funny, helpful or alliance messages).
