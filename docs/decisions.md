@@ -141,3 +141,7 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - The dead-body grave stone is gone.
 - Graves are sent when they change, never in the 20 Hz update. PROTOCOL 38, SAVE_VERSION unchanged.
 - The Camp wheel has nine things, so a group over eight uses a slightly wider ring.
+## Start points and hidden recipes (2026-12-24)
+- Decided: sector 1 has seven start points, four by the sea and three inland. First starts are spread out by default; the host can choose all together.
+- Decided: after a death you start somewhere else, at least 12,000 units from your body.
+- Decided: a new survivor knows no recipes. Picking up a part reveals what uses it, with the full list of parts.

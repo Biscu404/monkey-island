@@ -22,6 +22,7 @@ var status: Label
 var mode_box: OptionButton
 var refill_box: OptionButton
 var island_box: OptionButton
+var start_box: OptionButton
 var island_arg := ""
 var bots_arg := 0
 var world: Node
@@ -123,11 +124,12 @@ func _saved(section: String, key: String, fallback: Variant) -> Variant:
 
 ## The mode and refill time picked in the menu, remembered for next time.
 func _island_choice() -> Dictionary:
-	var choice := {"on": mode_box.selected == 0, "hours": refill_box.get_selected_id()}
+	var choice := {"on": mode_box.selected == 0, "hours": refill_box.get_selected_id(), "together": start_box.selected == 1}
 	var cf := ConfigFile.new()
 	cf.load(SETTINGS_PATH)
 	cf.set_value("island", "ap_on", choice.on)
 	cf.set_value("island", "ap_hours", choice.hours)
+	cf.set_value("island", "together", choice.together)
 	cf.save(SETTINGS_PATH)
 	return choice
 
@@ -244,6 +246,11 @@ func _build_menu() -> void:
 	box.add_child(_labeled("Points refill", refill_box))
 	refill_box.disabled = mode_box.selected == 1
 	mode_box.item_selected.connect(func(i): refill_box.disabled = i == 1)
+	start_box = OptionButton.new()
+	start_box.add_item("Spread out")
+	start_box.add_item("All together")
+	start_box.selected = 1 if _saved("island", "together", false) else 0
+	box.add_child(_labeled("First start (Sector 1)", start_box))
 	island_box = OptionButton.new()
 	island_box.add_item("Small test island")
 	island_box.add_item("Big island")

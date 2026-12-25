@@ -83,6 +83,10 @@ static func draw(w, hud: CanvasItem, me: Dictionary, size: Vector2, group: int, 
 static func _draw_paper(w, hud: CanvasItem, me: Dictionary, r: Rect2, id: String) -> void:
 	Ui.paper(hud, r)
 	var mid := r.get_center()
+	if not Craft.all_ids().any(func(i): return Craft.discovered(w, me, i)):
+		Art.text(hud, mid + Vector2(0, -6), "You know nothing yet.", 15, Ui.INK, Color(0, 0, 0, 0))
+		Art.text(hud, mid + Vector2(0, 16), "Pick something up: a branch, a stone, a leaf.", 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
+		return
 	if id == "":
 		Art.text(hud, mid + Vector2(0, -6), "Point at something to see what it takes.", 13, Ui.INK, Color(0, 0, 0, 0))
 		Art.text(hud, mid + Vector2(0, 16), "Mouse wheel: next group.   B or Esc: close.", 11, Ui.INK_SOFT, Color(0, 0, 0, 0))

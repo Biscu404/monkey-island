@@ -30,10 +30,14 @@ static func data() -> Dictionary:
 				return false
 		return true)
 
-	# one start, on Crash Beach. No S1 -> S4 walk in here.
+	# seven starts, Crash Beach first. No S1 -> S4 walk in here.
 	var all: PackedFloat32Array = d.SPAWNS
-	var start := Vector2(all[T.SECTOR_SPAWN * 2], all[T.SECTOR_SPAWN * 2 + 1])
-	d["SPAWNS"] = PackedFloat32Array([start.x, start.y])
+	var start: Vector2 = T.SECTOR_SPAWNS[0]
+	var spawns := PackedFloat32Array()
+	for p in T.SECTOR_SPAWNS:
+		spawns.append_array(PackedFloat32Array([p.x, p.y]))
+	d["SPAWNS"] = spawns
+	d["starts_apart"] = true   # first survivors are spread over them (world.gd)
 	d["ROUTE"] = PackedFloat32Array()
 	d["spawn_spread"] = T.SECTOR_SPAWN_SPREAD
 
@@ -46,14 +50,23 @@ static func data() -> Dictionary:
 			o.pos += (start - first) * s   # the loose weapons lie by this start instead
 		elif o.kind == "fishing_mark" and o.name == "West river mouth spot 1":
 			o.pos = T.SECTOR_WEST_FISH * s
+		elif o.kind == "water_mark" and T.SECTOR_WATER.has(o.name):
+			o.pos = T.SECTOR_WATER[o.name] * s
 		elif o.kind == "luggage" and T.SECTOR_BAGS.has(o.name):
 			o.kind = "bag"
 		objects.append(o)
+	# every other start gets a loose branch and stone too
+	for i in range(1, T.SECTOR_SPAWNS.size()):
+		var at: Vector2 = T.SECTOR_SPAWNS[i] * s
+		objects.append({"kind": "loose_branch", "pos": at + Vector2(170, -60), "extra_start": true})
+		objects.append({"kind": "loose_stone", "pos": at + Vector2(148, -10), "extra_start": true})
+	var pool: Dictionary = T.SECTOR_RAIN_POOL
+	objects.append({"kind": "water_mark", "pos": pool.pos * s, "name": pool.name, "cap": pool.sips, "unit": "sips"})
 	for kind in T.SECTOR_LANDMARKS:
 		objects.append({"kind": kind, "pos": T.SECTOR_LANDMARKS[kind] * s, "name": kind})
 	d["objects"] = objects
 	d["lake_water"] = T.SECTOR_LAKE
-	d["no_build_names"] = T.SECTOR_OPEN_SPOTS
+	d["no_build_keys"] = T.SECTOR_OPEN_SPOTS
 	_scenery(d)
 	return d
 
