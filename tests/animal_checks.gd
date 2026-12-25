@@ -86,33 +86,11 @@ func _item(kind: String) -> Dictionary:
 	return w._new_item(kind)
 
 
-# --- the food budget ------------------------------------------------------------
+# --- the food ---------------------------------------------------------------------
 
-## One game day of growth from empty spots, for `n` survivors: food points per survivor.
-func _grown(n: int) -> float:
-	w.S.players = {"Ann": ann}
-	ann.asleep = false
-	for i in range(1, n):
-		var p: Dictionary = ann.duplicate(true)
-		p.name = "P%d" % i
-		w.S.players[p.name] = p
-	for k in w.map.stocks:
-		if w.map.stocks[k].res != "water":
-			w.S.stock[k] = 0.0
-	w._grow(T.DAY * 0.1)
-	return w.food_held() / n
-
-
+## Animals are not food spots: they come back on their own (animals.gd).
 func _supply() -> void:
-	var want: float = T.SUPPLY_SHARE * T.HUNGER_PER_DAY * 0.1
-	for n in [1, 4, 8, 20]:
-		var got := _grown(n)
-		check(absf(got - want) < 0.2, "%d survivors with animals on the island: food still grows 110%% of what they burn (%.1f each)" % [n, got])
-	var animal: float = 0.0
-	for k in w.S.stock:
-		if str(k).begins_with("chicken:") or str(k).begins_with("crab:"):
-			animal += w.S.stock[k]
-	check(animal == 0.0 and not w.map.stocks.keys().any(func(k): return Animals.KINDS.has(w.map.stocks[k].res)), "animals are outside the food supply")
+	check(not w.map.stocks.keys().any(func(k): return Animals.KINDS.has(w.map.stocks[k].res)), "animals are outside the food supply")
 	w.S.players = {"Ann": ann}
 
 

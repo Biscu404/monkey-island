@@ -598,7 +598,7 @@ func _run() -> void:
 	# --- the full-size island: scale, speed, passability, test build
 	var m = w.map
 	check(absf(T.MAP_SCALE / m.D.RECOMMENDED_SCALE - 1.0) < 0.001, "map scale matches the plan route (93,600 units for S1 to S4)")
-	check(T.MOVE_SPEED == 130.0, "normal walk speed is 130 units per second")
+	check(T.MOVE_SPEED == 173.0, "normal walk speed is 173 units per second")
 	check(m.spawns.size() == 8, "8 beach spawns")
 	var all_walk := true
 	for sp_pos in m.spawns:
@@ -611,7 +611,7 @@ func _run() -> void:
 		if i > 0:
 			rl += m.route[i].distance_to(m.route[i - 1])
 	check(route_ok and absf(rl - 93600.0) < 936.0, "S1 to S4 route is walkable and 93,600 units long (+-1%%): %d" % int(rl))
-	# 60 s of walking on clear ground: 7,800 units straight and diagonal, at speed x1
+	# 45 s of walking on clear ground: 7,785 units straight and diagonal, at speed x1
 	w.S.speed = 1.0
 	ann = w.S.players["Ann"]
 	m.decor.solid = false   # a straight line across the island meets trees: this times the speed only
@@ -622,14 +622,14 @@ func _run() -> void:
 		ann.thirst = 100.0
 		var p0: Vector2 = ann.pos
 		var t := 0.0
-		while t < 60.0:
+		while t < 45.0:
 			ann.hunger = 100.0
 			ann.thirst = 100.0
 			ann.stam = T.STAM_MAX
 			w._simulate(0.02)
 			t += 0.02
 		var d: float = ann.pos.distance_to(p0)
-		check(absf(d - 7800.0) < 80.0, "60 s of walking covers about 7,800 units (%s): %d" % ["straight" if dir.y == 0.0 else "diagonal", int(d)])
+		check(absf(d - 7785.0) < 80.0, "45 s of walking covers about 7,785 units (%s): %d" % ["straight" if dir.y == 0.0 else "diagonal", int(d)])
 	ann.input = Vector2.ZERO
 	m.decor.solid = true
 	# solid things stop you
@@ -685,10 +685,13 @@ func _run() -> void:
 	load("res://tests/animal_checks.gd").new().run(self)
 	await load("res://tests/bughunt_checks.gd").new().run(self)
 	load("res://tests/noise_checks.gd").new().run(self)
+	load("res://tests/parts_checks.gd").new().run(self)
+	await load("res://tests/land_checks.gd").new().run(self)
 	load("res://tests/friendly_checks.gd").new().run(self)
 	load("res://tests/pose_checks.gd").new().run(self)
 	load("res://tests/ui_checks.gd").new().run(self)
 	load("res://tests/plant_checks.gd").new().run(self)
+	load("res://tests/combat_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 
@@ -854,7 +857,7 @@ func _check_islands() -> void:
 			print("  cannot stand at ", th.kind, " ", th.stand)
 	check(blocked == 0, "you can stand at every object on the small island")
 	var across: float = maxf(m.bounds.size.x, m.bounds.size.y) / T.MOVE_SPEED
-	check(across > 25.0 and across < 36.0, "the small island is about 30 s across (%d s)" % roundi(across))
+	check(across > 18.0 and across < 27.0, "the small island is about 23 s across (%d s)" % roundi(across))
 	check(m.walkable(m.test_ground) and m.decor.cell(Vector2i((m.test_ground / m.decor.CELL).floor())).solids.all(func(t): return t[0].distance_to(m.test_ground) > 300.0), "the building ground is flat and empty")
 	# a route from the spawn to the lake, over the ford and the log, and to the far shore of the stream
 	for c in m.crossings:
@@ -866,7 +869,7 @@ func _check_islands() -> void:
 	w2.save_path = "user://selftest_small.save"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(w2.save_path))
 	root.add_child(w2)
-	check(w2.S.island == "small" and w2.map.palms.size() == 3 and w2.S.ground.size() == 3, "hosting the small island: its palms, loose weapons and the one on the islet")
+	check(w2.S.island == "small" and w2.map.palms.size() == 3 and w2.S.ground.size() == 5, "hosting the small island: its palms, loose weapons and the one on the islet")
 	var uses := {}
 	for th in m.usable:
 		uses[w2.find_target(th.stand).get("kind", "")] = true

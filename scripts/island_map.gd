@@ -237,7 +237,8 @@ func _stock(th: Dictionary, res: String) -> void:
 	th["key"] = key
 	if not stocks.has(key):
 		stocks[key] = {"res": res, "portions": 0.0}
-	stocks[key].portions = maxf(stocks[key].portions, float(th.get("cap", "0")) * T.PORTIONS[res])
+	var plenty := T.FOOD_PLENTY if res in ["coconut", "berries", "fish"] else 1.0   # animals are counted as planned
+	stocks[key].portions = maxf(stocks[key].portions, float(th.get("cap", "0")) * T.PORTIONS[res] * plenty)
 	if open_ground(th.stand):
 		return
 	# A planned spot out on the water: you stand on the nearest shore, and the bubbles or the pool are just off it.

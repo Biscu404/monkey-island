@@ -3,6 +3,7 @@ extends RefCounted
 
 const World = preload("res://scripts/world.gd")
 const T = preload("res://scripts/tune.gd")
+const Plants = preload("res://scripts/plants.gd")
 
 const SAVE := "user://selftest_materials.save"
 const MATS := ["branch", "stone", "palm_leaf", "vine", "moss", "dry_grass"]
@@ -132,7 +133,9 @@ func _picking() -> void:
 		check(ann.act == "gather" and ann.act_len >= 2.0 and ann.act_len <= 4.0, "picking up %s takes 2 to 4 s, with a bar (%s)" % [k, ann.act])
 		if ann.act != "gather":
 			continue
+		Plants.roll_override = 0.99   # no strange seed, which would fill the second slot
 		w._finish(ann)
+		Plants.roll_override = -1.0
 		check(ann.slots[0] != null and ann.slots[0].type == k and ann.slots[1] == null, "one %s in one slot" % k)
 		check(w.points["Ann"] == 40, "picking up %s costs no action points" % k)
 		check(w.spots_near(s.pos, 5.0).all(func(x): return not x.ready), "a picked %s spot is empty" % k)

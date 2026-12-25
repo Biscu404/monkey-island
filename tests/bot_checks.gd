@@ -95,7 +95,6 @@ func _check_body() -> void:
 	check(list.size() == 4 and w.S.players.size() == 5, "four bots are four more survivors")
 	check(list.all(func(b): return b.peer < 0 and w.S.players[b.name].bot and w.peer_names[b.peer] == b.name), "bots are marked, with their own negative ids")
 	check(w.multiplayer.get_peers().is_empty(), "a bot uses no connection")
-	check(w.supply_people() == 5, "bots count as survivors for the supply")
 	w._tell_all("hello")
 	w._on_chat(list[0].peer, "Stay back.")
 	_put(list[1], w.map.spawns[0])
@@ -114,7 +113,7 @@ func _check_body() -> void:
 	var saved: Dictionary = str_to_var(FileAccess.get_file_as_string(SAVE))
 	check(saved.players.keys() == ["Ann"] and not saved.keys.has(nm) and not saved.points.has(nm) and saved.corpses.is_empty(), "no bot is in the save")
 	w.bots.set_count(0)
-	check(w.S.players.size() == 1 and w.peer_names.size() == 1 and w.supply_people() == 1, "removing them takes them off the island and out of the supply")
+	check(w.S.players.size() == 1 and w.peer_names.size() == 1, "removing them takes them off the island")
 
 
 func _check_routes() -> void:

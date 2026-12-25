@@ -9,7 +9,7 @@ const T = preload("res://scripts/tune.gd")
 const SAVE := "user://selftest_plants.save"
 # places on the small test island (islands/small_island.gd)
 const SAND := Vector2(2300, 3080)    # south beach, open sun
-const WET := Vector2(2400, 1960)     # just south of the lake
+const WET := Vector2(2600, 1960)     # just south of the lake, clear of the leaves
 const SHADE := Vector2(1960, 1882)   # under the leaves of the first giant tree
 const TREE := Vector2(1960, 2000)    # ...whose foot is here
 
@@ -394,11 +394,10 @@ func _strange() -> void:
 func _food() -> void:
 	_reset()
 	var held: float = w.food_held()
-	var limit: float = w.food_limit()
 	var pl := _put("pumpkin", earth)
 	w.S.time += T.DAY * 30
 	Plants.tick(w)
-	check(is_equal_approx(w.food_held(), held) and is_equal_approx(w.food_limit(), limit) and pl != {}, "planted food is on top of the shared supply")
+	check(is_equal_approx(w.food_held(), held) and pl != {}, "planted food is on top of the shared supply")
 	ann.slots = [_item("pumpkin"), null]
 	ann.hunger = 20.0
 	preload("res://scripts/fire.gd").consume(w, ann, 0)

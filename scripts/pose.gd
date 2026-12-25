@@ -80,6 +80,10 @@ static func of(p: Dictionary, moving: bool, frame: int, t: float, holding: bool,
 		o.front = CARRY
 
 	match String(p.get("cs", "")):
+		"throw":   # the arm goes back and up
+			o.upper = Vector2i(-1, 0)
+			o.front = _v([10, 8, 11, 7, 11, 6, 11, 5])
+			return o
 		"wind":
 			var k := clampf(float(p.cs_t) / maxf(float(p.cs_len), 0.01), 0.0, 1.0)
 			if p.get("heavy", false):   # both arms high, trembling until let go
