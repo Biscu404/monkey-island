@@ -288,3 +288,11 @@ One PNG per piece in `art/plants`, `art/wood`, `art/rocks`, `art/debris`, `art/s
 ## Graves
 
 `art/builds/grave_marker*.png` (the board, its outline and blueprint pieces) and `art/things/grave_mound.png`, `grave_heap.png`, `grave_moss.png` and `grave_puffs.png`. `python tools/grave_art.py` draws them and overwrites them.
+## Washing ashore (stand-ins)
+
+| File | Size (px) | What it shows | How it is seen |
+|---|---|---|---|
+| art/things/gull_up.png | 16x8 | A white gull, wings up | Circling above a washed-ashore piece and at the screen edge |
+| art/things/gull_down.png | 16x8 | The same gull, wings down | The second wing position |
+| art/things/gull_shadow.png | 14x4 | Its shadow | Slides over the ground near the piece |
+| art/materials/cloth.png | 16x16 | A folded length of cloth | In a slot and on the ground |

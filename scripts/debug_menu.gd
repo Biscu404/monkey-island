@@ -287,6 +287,9 @@ func _world_tab(box: VBoxContainer) -> void:
 	for key in T.PRICE_SETS:
 		price_buttons[key] = _button(prices, T.PRICE_SETS[key], world._send_debug.bind("prices", key))
 		price_buttons[key].toggle_mode = true
+	var wash := _row(box, "Wash ashore")
+	for b in [["Random", "random"], ["Near me", "near"], ["Go there", "goto"], ["Take it away", "away"]]:
+		_button(wash, b[0], world._send_debug.bind("wash", b[1]))
 	var spots := _row(box, "All spots")
 	_button(spots, "Refill", world._send_debug.bind("spots", true))
 	_button(spots, "Empty", world._send_debug.bind("spots", false))

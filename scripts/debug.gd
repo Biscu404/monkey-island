@@ -4,6 +4,7 @@ extends RefCounted
 ## island's are S.paused and the test survivor.
 ## Nothing here outlives a restart or a disconnect.
 
+const Washup = preload("res://scripts/washup.gd")
 const T = preload("res://scripts/tune.gd")
 const Sk = preload("res://scripts/skills.gd")
 
@@ -90,6 +91,9 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 		"slots":
 			if arg is int and arg >= T.HAND_SLOTS and arg <= T.DEBUG_SLOTS:
 				_slots(w, p, arg)
+		"wash":
+			if arg is String:
+				Washup.debug(w, p, arg)
 		"need":
 			if arg is Array and arg.size() == 2 and arg[1] is bool:
 				_need(p, str(arg[0]), arg[1])

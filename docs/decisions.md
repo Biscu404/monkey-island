@@ -157,3 +157,9 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Claude's call, to check in play: medium trees hurt nobody; "alone" at a big tree means nobody else has cut it and nobody awake is within 300.
 - An island saved before this has all its trees stand again once; a tree stays away while a build, stash, plank, dropped item or sleeper is where it would stand (`S.treeless`, `T.TREE_LAYOUT`).
 - Trees take their action points when they fall, not at the first hit (25 December). Whoever swung at it at least twice, and whoever swung last, pays the full price; one accidental swing costs nothing. You need the points for every hit. Big rocks must later use the same way (Felling._settle).
+## Washing ashore (2026-12-25, to be playtested)
+- Now and then a broken-off piece of the plane lands on a random stretch of sector 1's sea beach. There is no list of beaches, so places can't be learned by heart: every metre of usable beach has the same chance. Rules and numbers: `scripts/washup.gd`, `scripts/tune.gd` (WASH_*).
+- Nobody is told. Gulls (screen edge from 5,000 units, then circling above) and junk along the waterline lead people there.
+- 6 to 8 things inside, 2 or 3 of them cloth (no use until flags). The heavy part costs 3 action points alone, or nothing when a second survivor presses E within 5 seconds.
+- One at a time, stays a game day (longer while somebody awake is near), the next 0.5 to 2 days later, only while somebody is awake.
+- The piece is not solid. The admins' "Near me" button also ignores the spacing from the last three places.

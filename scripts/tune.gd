@@ -175,6 +175,7 @@ const ITEMS := {
 	"cooked_taro": {"label": "Cooked taro", "food": 20.0, "water": 0.0, "spoil_days": 2.0},
 	"rope_cutting": {"label": "Rope bush cutting", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"strange_seed": {"label": "Strange seed", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"cloth": {"label": "Cloth", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 }
 # What the card says an item is for, when you point at it.
 const ITEM_USE := {
@@ -206,6 +207,7 @@ const ITEM_USE := {
 	"carrot": "Food, or plant it (B, Camp, Plant).", "pumpkin": "A big meal. Leaves a seed.", "cooked_pumpkin": "A feast. Leaves a seed.",
 	"pumpkin_seed": "Plant it (B, Camp, Plant).", "taro": "Burns the mouth raw. Cook it, or plant it.", "cooked_taro": "A good meal.",
 	"rope_cutting": "Plant it (B, Camp, Plant).", "strange_seed": "Plant it and see what comes up.",
+	"cloth": "Flags, later.",
 }
 const POINT_RANGE := 16.0           # the mouse this close to an item on the ground points at it
 const RENAMED_ITEMS := {"stick": "branch", "rock": "stone"}   # old saves are converted when they load
@@ -1045,3 +1047,32 @@ const FLAG_SEND_RANGE := 2400.0     # a picture is only sent to someone this nea
 const FLAG_ASK_AGAIN := 5.0         # a screen asks again after this long without an answer
 const FLAG_TEXTURES := 128          # cloth pictures one screen keeps
 const CLEAR_DRAWING_RANGE := 600.0  # debug: how near a drawing has to be to be cleared
+# --- Something washes ashore (washup.gd). Starting guesses, to test -------------------------------------------
+const WASH_STAYS_DAYS := 1.0                 # game days a piece lies there
+const WASH_GAP_DAYS := Vector2(0.5, 2.0)     # from one gone to the next, at random
+const WASH_HELD_BY := 1000.0                 # an awake survivor this close keeps the sea from taking it
+const WASH_STEP := 40.0                      # the coast is looked at in stretches this long
+const WASH_WALK_GRID := 128.0                # squares used to see which beach can be walked to
+const WASH_UP := Vector2(35.0, 100.0)        # how far up the sand it lies
+const WASH_FROM_START := 700.0
+const WASH_FROM_BORDER := 200.0
+const WASH_FROM_BUILDS := 400.0
+const WASH_FROM_AWAKE := 1500.0              # nobody sees it appear
+const WASH_APART := 5000.0                   # from the last three places
+const WASH_TRIES := 200
+const WASH_RETRY := 3600.0                   # game seconds, after that many failed tries
+const WASH_THINGS := Vector2i(6, 8)          # things inside, cloth included
+const WASH_CLOTH := Vector2i(2, 3)
+const WASH_LOOT := ["rope", "steel", "plank", "fibre", "can", "bottle"]
+const WASH_REACH := 60.0                     # how close counts as at the piece, before INTERACT_RANGE
+const WASH_HEAVY_OFF := 110.0                # the heavy part lies this far from the piece
+const WASH_HEAVY_REACH := 20.0
+const WASH_HEAVY_DROPS := {"steel": 2, "cloth": 2}
+const WASH_PULL_COST := 3                    # action points, pulling alone
+const WASH_PULL_SECS := 5.0                  # time for a second person to press E
+const WASH_JUNK := Vector2i(45, 70)          # bits of junk along the waterline
+const WASH_JUNK_REACH := 1500.0              # to each side
+const WASH_GULL_RANGE := 5000.0
+const WASH_GULL_FADE := 0.8                  # gulls a second, coming
+const WASH_GULL_LEAVE := 3.0                 # and leaving
+const WASH_SHADOWS := 700.0
