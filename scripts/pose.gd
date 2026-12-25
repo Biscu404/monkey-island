@@ -1,4 +1,5 @@
 extends RefCounted
+const T = preload("res://scripts/tune.gd")
 ## How a survivor is posed while doing things. Drawing only: it reads the state every screen already gets
 ## (cs, cs_t, act, act_t, swing) and nothing in the game reads it back, so timing and reach never change.
 ##
@@ -75,6 +76,14 @@ static func of(p: Dictionary, moving: bool, frame: int, t: float, holding: bool,
 		o.legs = 9 + (frame if moving else 0)
 		o.upper = Vector2i(maxi(o.upper.x, 1), 3 if moving and frame % 2 == 1 else 4)
 		o.head = Vector2i(maxi(o.head.x, 1), o.head.y)
+	var hen: Dictionary = p.get("hen", {})
+	if fall < 0.0 and not hen.is_empty():   # both arms round a chicken at the chest
+		o.back = _v([2, 8, 4, 10, 6, 10, 8, 10])
+		o.front = _v([10, 8, 11, 9, 12, 10, 12, 10])
+		if float(hen.upset) >= T.HEN_HARD:
+			o.upper += Vector2i(int(t * 16.0) % 2, 0)
+		elif p.get("rocking", false):
+			o.upper += Vector2i(int(round(sin(t * 7.0))), 0)
 	return o
 
 
@@ -194,6 +203,10 @@ static func _standing(p: Dictionary, moving: bool, frame: int, t: float, holding
 		return o
 	var beat := int(t * 4.0) % 2
 	match act:
+		"pen_pet":   # leaning over the fence, a hand on its head
+			o.upper = Vector2i(2, 1)
+			o.head = Vector2i(1, 1)
+			o.front = _v([10, 8, 11, 9, 12, 9, 13, 10 + beat])
 		"eat":
 			var drink: bool = String(p.get("act_label", "")) == "Drinking"
 			if drink:   # head back, one long pull

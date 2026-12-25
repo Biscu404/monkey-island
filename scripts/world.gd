@@ -40,6 +40,8 @@ const Holes = preload("res://scripts/holes.gd")
 const Sounds = preload("res://scripts/noise.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 const Animals = preload("res://scripts/animals.gd")
+const Chickens = preload("res://scripts/chickens.gd")
+const ChickenView = preload("res://scripts/chicken_view.gd")
 const Night = preload("res://scripts/night.gd")
 const Shots = preload("res://scripts/shots.gd")
 const Pose = preload("res://scripts/pose.gd")
@@ -504,7 +506,9 @@ func srv_throw(at: Vector2) -> void:
 
 func _on_throw(peer: int, at: Vector2) -> void:
 	var p := _player_of(peer)
-	if not p.is_empty():
+	if not p.is_empty() and Chickens.carrying(p):
+		_tell(p, "Your hands are full.")
+	elif not p.is_empty():
 		Shots.press(self, p, at)
 
 
@@ -776,6 +780,7 @@ func snapshot() -> PackedByteArray:
 	var out := S.duplicate()
 	out.erase("deck")
 	out.erase("homes")   # animals go to each player separately, only the ones near them
+	out.erase("loose")
 	out.erase("cut")
 	out.erase("big")
 	out.erase("broken")
@@ -990,6 +995,7 @@ func _new_world() -> Dictionary:
 		"earth": [],          # fresh earth, {id, pos, until}
 		"graves": [],         # graves.gd
 		"homes": {},          # flocks and crab places, and the animals in them (animals.gd)
+		"loose": [],          # chickens out of their flock or pen (chickens.gd)
 		"picked": {},         # material spot (Vector2i) -> world time it was picked
 		"plants": [],         # what survivors have planted (plants.gd)
 		"cut": {},            # tree (Vector2i of its foot) -> world time it was felled
@@ -1008,6 +1014,10 @@ func _new_world() -> Dictionary:
 		"ap_clock": 0.0,      # seconds counted towards the next refill
 		"ap_real": 0.0,       # wall-clock time of the last save, so refills count while the island is closed
 	}
+
+
+## Host only: which pens are being disturbed (chickens.gd).
+var pen_t := {}
 
 
 func _load_or_new() -> void:
@@ -1171,9 +1181,12 @@ func _load_save() -> void:
 		given = S.get("given", {})
 		S.erase("given")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "broken", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "together", "died_at", "granted", "shots", "plants", "holes", "earth", "graves", "treeless"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "broken", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "loose", "together", "died_at", "granted", "shots", "plants", "holes", "earth", "graves", "treeless"]:
 			if not S.has(k):
 				S[k] = blank[k]
+		for p in S.players.values():   # nobody holds a chicken through a restart: it is on the ground
+			p["up_t"] = 0.0
+			Chickens.put_down(self, p)
 		S["chips"] = {}   # unfinished cuts don't outlive a restart
 		S["mines"] = {}
 		Shots.settle(self)
@@ -1606,6 +1619,7 @@ func _simulate(dt: float) -> void:
 	_grow(gdt)
 	Washup.tick(self)
 	Animals.tick(self, 0.0 if S.get("paused", false) else dt, gdt)
+	Chickens.tick(self, 0.0 if S.get("paused", false) else dt)
 	_burn(0.0 if S.get("paused", false) else dt)
 	Shots.tick(self, 0.0 if S.get("paused", false) else dt)
 	Felling.tick(self, 0.0 if S.get("paused", false) else dt)
@@ -1813,6 +1827,11 @@ func _spoil() -> void:
 	for st in S.stashes:
 		st.items = st.items.filter(func(it): return it.has("guard") or not _rotten(it))   # a guard is kept alive by feeding
 	S.ground = S.ground.filter(func(g): return not _rotten(g.item))
+	for b in S.builds:
+		if b.kind == Chickens.PEN and b.done:
+			var fresh: Array = b.get("eggs", []).filter(func(born): return S.time - born < T.ITEMS.egg.spoil_days * T.DAY)
+			if fresh.size() != b.get("eggs", []).size():
+				b.eggs = fresh
 	for h in S.holes:
 		h.items = h.items.filter(func(it): return not _rotten(it))
 	S.corpses = S.corpses.filter(func(c): return S.time - c.died < T.CORPSE_DAYS * T.DAY)
@@ -1926,7 +1945,7 @@ func _emptied(p: Dictionary, i: int) -> void:
 
 ## What is in the selected slot, "" for bare hands.
 func _held_type(p: Dictionary) -> String:
-	var i := _sel(p)
+	var i := -1 if Chickens.carrying(p) else _sel(p)   # a chicken takes both hands
 	var it = null if i < 0 else p.slots[i]
 	return "" if it == null else it.type
 
@@ -1970,6 +1989,7 @@ func _drop_at(pos: Vector2, it: Dictionary) -> void:
 ## deleted. Their items drop where they fell and a corpse marks the spot (others can loot).
 ## The player has to start a new survivor from the menu.
 func _die(p: Dictionary, cause: String) -> void:
+	Chickens.jump(self, p)
 	Plants.orphan(self, p.name)
 	for i in p.slots.size():
 		if p.slots[i] != null:
@@ -2013,6 +2033,10 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		var picked := _pointed(pos, point)
 		if not picked.is_empty():
 			return picked
+	var holder: Dictionary = S.players.get(me_name, {})
+	if not holder.is_empty() and Chickens.carrying(holder):   # both hands full: only a pen is of any use
+		var pen := Chickens.pen_near(self, pos)
+		return {} if pen.is_empty() else {"kind": "build", "id": pen.id}
 	var hole := Holes.open_at(self, pos, me_name)
 	if not hole.is_empty():
 		return {"kind": "hole", "id": hole.id, "pos": hole.pos}
@@ -2057,6 +2081,12 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 	var table := {}
 	for b in S.builds:   # an outline to fill, or a campfire (a finished wall has nothing to use)
 		var d := pos.distance_to(b.pos)
+		if b.kind == Chickens.PEN and b.done:
+			d = Chickens.pen_dist(b.pos, pos)
+			if d < T.PEN_REACH and d < bd:
+				bd = d
+				best = {"kind": "build", "id": b.id}
+			continue
 		if d >= T.INTERACT_RANGE or (b.done and b.kind not in ["campfire", "sign", "flag", "grave_marker"] and (me.is_empty() or build_use(me, b).is_empty())):
 			continue
 		if not b.done and not me.is_empty() and build_use(me, b).is_empty():
@@ -2074,6 +2104,10 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		if s.ready and d < bd:
 			bd = d
 			best = {"kind": "spot", "id": 0, "key": s.key, "item": s.item, "pos": s.pos}
+	var hen := Chickens.near(self, pos)
+	if not hen.is_empty() and pos.distance_to(hen.pos) < bd:
+		bd = pos.distance_to(hen.pos)
+		best = {"kind": "hen", "id": hen.id, "pos": hen.pos}
 	for r in plants.values():   # one with nothing to do to it never gets in front of one you can use
 		var d := pos.distance_to(r.pos)
 		if d >= T.INTERACT_RANGE:
@@ -2280,6 +2314,9 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 		return
 	if p.cs != "" and cmd not in ["strike_down", "strike_up", "guard_down", "guard_up", "step", "crouch", "slot", "speed", "tp", "ap_give", "ap_zero"]:
 		return   # busy fighting
+	if Chickens.carrying(p) and cmd not in ["tp", "crouch", "step", "interact", "hold", "unhold", "speed", "ap_give", "ap_zero", "guard_up", "strike_up"]:
+		_tell(p, "Your hands are full.")
+		return
 	match cmd:
 		"tp":
 			if not _may_cheat(p, peer, "Only an island admin can jump between spawns."):
@@ -2371,6 +2408,9 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 		"pull_stop":
 			Plants.stop_pull(p)
 		"interact":
+			if Chickens.carrying(p):
+				Chickens.put(self, p)
+				return
 			var t := find_target(p.pos, p.name, arg if arg is Dictionary else {})
 			if t.is_empty():
 				return
@@ -2387,7 +2427,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			if t.kind == "wreck" and _held_type(p) == "torch" and Fire.plane_smoulders(self):
 				_start(p, "torch_plane", T.TIME_ADD, "Lighting the torch", t)
 				return
-			if t.kind not in ["water", "build", "tree", "table", "alarm", "downed", "dig", "earth", "hole", "body", "plant"] and _free_slot(p) < 0:   # logs fall on the ground
+			if t.kind not in ["water", "build", "tree", "table", "alarm", "downed", "dig", "earth", "hole", "body", "plant", "hen"] and _free_slot(p) < 0:   # logs fall on the ground
 				_tell(p, "Your hands are full! (%d slots) Eat something, drop it or stash it." % p.slots.size())
 				return
 			match t.kind:
@@ -2424,6 +2464,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 						t["knife"] = _sel(p)
 					_start(p, "gather", Sk.pick_time(secs, level(p, "foraging")), "Picking up %s" % T.ITEMS[t.item].label.to_lower(), t)
 				"build": _use_build(p, _find_by_id(S.builds, t.id))
+				"hen": _start(p, "hen_pick", T.HEN_PICK_SECS, Chickens.ACTS.hen_pick, {"id": t.id})
 				"crab": Animals.press_crab(self, p, t.id)
 				"alarm":
 					var u := Traps.use(self, p, _find_by_id(S.alarms, t.id))
@@ -2476,7 +2517,12 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 						_start(p, "take", Sk.steal_time(T.TIME_TAKE, level(p, "sneaking")), "Rummaging", t)
 		"hold":   # E held down, for what a tap does not do
 			var t := find_target(p.pos, p.name)
-			if t.get("kind", "") == "hole":
+			var pen := Chickens.pen_of(self, t)
+			if not pen.is_empty():
+				Chickens.press(self, p, pen, true)
+			elif Chickens.carrying(p):
+				return
+			elif t.get("kind", "") == "hole":
 				_start(p, "hole_close", T.HOLE_CLOSE_SECS, "Filling it in", t)
 			else:
 				Graves.start_burying(self, p)
@@ -2627,6 +2673,8 @@ func cost_of(kind: String) -> Dictionary:
 func snap_build(kind: String, at: Vector2) -> Vector2:
 	if kind == "grave_marker" and not Graves.free_mound(self, at).is_empty():
 		return Graves.free_mound(self, at).pos
+	if kind == Chickens.PEN:
+		return Chickens.snap(at)
 	if not _is_wall(kind) and not Craft.def(kind).has("deck"):
 		return at.round()
 	return (at / T.WALL_SIZE).floor() * T.WALL_SIZE + Vector2.ONE * T.WALL_SIZE * 0.5
@@ -2642,6 +2690,12 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 		return "You already have %d snares. Take one down first." % T.SNARE_MAX
 	if kind == "flag" and S.builds.filter(func(b): return b.kind == "flag" and b.owner == p.name).size() >= T.FLAG_MAX:
 		return "You already have %d flags. Break one first." % T.FLAG_MAX
+	if kind == Chickens.PEN:
+		if map.build_banned(at) and not Debug.on(p, "free"):
+			return "You can't build here: this place stays open for everyone."
+		if Chickens.pen_cells(at).any(func(c): return Plants.near(self, (Vector2(c) + Vector2(0.5, 0.5)) * T.WALL_SIZE, T.PLANT_ON)):
+			return "Too close to a plant."
+		return Chickens.place_error(self, p, at)
 	if Plants.near(self, at, T.PLANT_ON):
 		return "Too close to a plant."
 	var def := Craft.def(kind)
@@ -2676,6 +2730,8 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 	for b in S.builds:
 		if not b.done and b.owner != p.name:
 			continue   # somebody else's blueprint is never in the way
+		if b.kind == Chickens.PEN and Chickens.pen_rect(b.pos).grow(8.0).has_point(at):
+			return "Too close to something already there."
 		var other := Craft.def(b.kind)
 		if def.has("wall") and other.has("stash") or def.has("stash") and other.has("wall"):
 			if _wall_crowds(at if def.has("wall") else b.pos, b.pos if def.has("wall") else at):
@@ -2710,6 +2766,9 @@ func _on_plant(peer: int, at: Vector2) -> void:
 	var p := _player_of(peer)
 	if p.is_empty() or p.asleep or p.down or Traps.tied(p) or p.cs != "" or not at.is_finite():
 		return
+	if Chickens.carrying(p):
+		_tell(p, "Your hands are full.")
+		return
 	Plants.start_plant(self, p, at.round())
 
 
@@ -2738,6 +2797,9 @@ func _placeable(kind: String) -> bool:
 func _on_build(peer: int, kind: String, at: Vector2, to := Vector2.INF) -> void:
 	var p := _player_of(peer)
 	if p.is_empty() or p.asleep or p.down or Traps.tied(p) or p.cs != "" or not _placeable(kind) or not at.is_finite():
+		return
+	if Chickens.carrying(p):
+		_tell(p, "Your hands are full.")
 		return
 	var line: bool = Craft.def(kind).has("line")
 	if line and not to.is_finite():
@@ -2860,6 +2922,9 @@ func build_use(p: Dictionary, b: Dictionary) -> Dictionary:
 
 
 func _use_build(p: Dictionary, b: Dictionary) -> void:
+	if b.done and b.kind == Chickens.PEN:
+		Chickens.press(self, p, b, false)
+		return
 	if b.done and b.kind == "sign":
 		drawing._on_open(p.peer, "sign", b.id)
 		return
@@ -2996,7 +3061,7 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 	var left := 0
 	for k in b.need:
 		left += b.need[k]
-	if left == 1 and _is_wall(b.kind) and _someone_in(b.pos):
+	if left == 1 and (_is_wall(b.kind) and _someone_in(b.pos) or b.kind == Chickens.PEN and S.players.values().any(func(q): return Chickens.pen_rect(b.pos).grow(T.WALL_BLOCK * 0.5).has_point(q.pos))):
 		_tell(p, "Someone is standing there.")
 		return
 	if left == 1 and Craft.def(b.kind).has("deck"):   # the bridge may have changed since the outline
@@ -3060,6 +3125,9 @@ func _complete(b: Dictionary) -> void:
 		S.stashes.append({"id": b.id, "kind": b.kind, "pos": b.pos, "owner": b.owner, "items": []})
 	elif def.get("wall", false):
 		_index_walls()
+	elif b.kind == Chickens.PEN:
+		Chickens.stock(self, b)
+		_index_walls()
 
 
 ## Tells the island which squares have a finished wall on them.
@@ -3068,6 +3136,9 @@ func _index_walls() -> void:
 	for b in S.builds:
 		if _is_wall(b.kind) and b.done:
 			map.walls[Vector2i((b.pos / T.WALL_SIZE).floor())] = true
+		elif b.kind == Chickens.PEN and b.done:
+			for c in Chickens.pen_cells(b.pos):
+				map.walls[c] = true
 	if bots != null:
 		bots.walls_changed()
 
@@ -3079,6 +3150,8 @@ func break_target(p: Dictionary) -> Dictionary:
 	for b in S.builds:
 		var may: bool = T.BUILDS[b.kind].breakable and not Graves.falling(self, b) if b.done else b.owner == p.name
 		var d: float = p.pos.distance_to(b.pos)
+		if b.kind == Chickens.PEN and b.done:
+			d = Chickens.pen_dist(b.pos, p.pos) + T.INTERACT_RANGE - T.PEN_REACH
 		if may and d < bd:
 			bd = d
 			best = b
@@ -3109,6 +3182,8 @@ func _break(p: Dictionary, b: Dictionary) -> void:
 	if b.kind == "snare":
 		Animals.empty_snare(self, b)
 	S.builds.erase(b)
+	if b.kind == Chickens.PEN:
+		Chickens.broken(self, b)
 	var used: Array = []
 	for k in b.cost:
 		for n in b.cost[k]:
@@ -3191,6 +3266,9 @@ func _finish(p: Dictionary) -> void:
 	if not _can_pay(p, kind):
 		return
 	var slot := _free_slot(p)
+	if Chickens.ACTS.has(kind):
+		Chickens.finish(self, p, kind, t)
+		return
 	match kind:
 		"gather":
 			var there := spots_near(t.pos, 1.0).filter(func(s): return s.key == t.key and s.ready)
@@ -3745,6 +3823,7 @@ func _begin_step(p: Dictionary) -> void:
 	var sprinting: bool = p.run
 	_enter(p, "step", T.STEP_TIME)
 	p.dash = sprinting
+	Chickens.dashed(self, p)
 
 
 func _resolve_strike(p: Dictionary) -> void:
@@ -4602,6 +4681,9 @@ func _press_e() -> void:
 			or not me.is_empty() and me.act == "" and me.slots[me.sel] != null and me.slots[me.sel].type == "digging_stick" \
 			and not Graves.corpse_near(self, me.pos, my_name).is_empty():
 		e_down = clock   # a tap takes, holding fills it in: decided in _process
+	elif not me.is_empty() and me.act == "" and not Chickens.carrying(me) and not Chickens.pen_of(self, find_target(me.pos, my_name, pointed)).is_empty() \
+			and Chickens.choose(self, me, Chickens.pen_of(self, find_target(me.pos, my_name, pointed))).hold != "":
+		e_down = clock   # a tap does one thing, holding lifts a chicken out
 	elif not me.is_empty() and me.cs == "" and not me.down and not Traps.tied(me) and find_target(me.pos, my_name, pointed).get("kind", "") == "plant":
 		e_hold = {"id": find_target(me.pos, my_name, pointed).id, "t": clock, "sent": false}
 	else:
@@ -5114,10 +5196,12 @@ func _draw() -> void:
 				Art.survivor(self, Vector2.ZERO, p.color, p.face, lying, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied, pose)
 				_local(at)
 				_draw_combat(p, Vector2.ZERO, pose)
+				ChickenView.held(self, self, p, at)
+				_local(at)
 				if p.down and p.get("hand", 0.0) > 0.0:
 					Art.raised_hand(self, Vector2.ZERO, p.color, clock)
 				# a burning torch in the other slot shows too (the selected one is drawn in the hand)
-				if _fight_item(p) != "torch_lit" and p.slots.any(func(it): return it != null and it.type == "torch_lit"):
+				if not Chickens.carrying(p) and _fight_item(p) != "torch_lit" and p.slots.any(func(it): return it != null and it.type == "torch_lit"):
 					Art.item(self, Vector2(-14.0 * p.face, -20), "torch_lit", 1.0)
 				if p.act == "fish" and _held_type(p) != "flint_spear":   # a spear has no line
 					Art.fishing_line(self, Vector2.ZERO, map.thing("fish", p.act_target.id).pos - at, p.act_t / p.act_len, clock)
@@ -5142,6 +5226,7 @@ func _draw_own_hidden() -> void:
 		var tied := Traps.tied(p)
 		var pose := _pose(my_name, p, false, tied)   # eating or working in the grass still moves
 		Art.survivor(hidden_node, Vector2.ZERO, p.color, p.face, p.asleep or tied or p.down and pose.is_empty(), p.hurt, walk.get(my_name, 0.0), false, 0.0, clock, false, p.down or tied, tied, pose)
+		ChickenView.held(self, hidden_node, p, at)
 
 
 ## Is my survivor behind the crown of something tall standing at `at`? Then it is drawn faint.
@@ -5200,7 +5285,7 @@ func _draw_animal(e: Dictionary, ci: CanvasItem = null) -> void:
 		ci = self
 	var d: Dictionary = anims[e.id]
 	var at: Vector2 = d.draw.round()
-	var up := Vector2(0, -34) if e.st == "sleep" else Vector2.ZERO   # roosting: up out of reach
+	var up := Vector2.ZERO
 	if Animals.is_parrot(e.kind):
 		up = Vector2(0, -T.PARROT_PERCH_UP * (1.8 if e.st == "fly" else 1.0))
 	if not Animals.is_parrot(e.kind):
@@ -5214,6 +5299,9 @@ func _draw_animal(e: Dictionary, ci: CanvasItem = null) -> void:
 		tag = idle[0]
 		t = idle[1]
 	Animals.draw_frame(ci, e.kind, tag, t, at + up, e.face)
+	if e.kind == "chicken" and e.st == "sleep":
+		ci.draw_set_transform(Vector2.ZERO)
+		ChickenView.zed(ci, at, clock + e.id)
 
 
 func _build_art(b: Dictionary) -> String:
@@ -5229,6 +5317,8 @@ func _draw_build(b: Dictionary) -> void:
 	_local(b.pos)
 	if b.done and b.kind == "flag":
 		flags.draw(b, clock)
+	elif b.done and b.kind == "chicken_pen":
+		ChickenView.pen(self, b)
 	elif b.done:
 		var under: bool = b.kind == "leaf_shade" and disp.get(my_name, Vector2.INF).distance_to(b.pos) < T.SHADE_REACH
 		Art.build(self, Vector2.ZERO, _build_art(b), Color(1, 1, 1, 0.45) if under else Color.WHITE)
@@ -5347,6 +5437,8 @@ func _draw_ghost() -> void:
 		ok = ok and place_error(me, build_mode, at) == ""
 	_local(at)
 	Art.build(self, Vector2.ZERO, build_mode, Color(0.6, 1.0, 0.6, 0.7) if ok else Color(1.0, 0.4, 0.4, 0.55))
+	if build_mode == "chicken_pen":
+		Art.build_layer(self, Vector2.ZERO, build_mode, "chicken_pen_front", Color(0.6, 1.0, 0.6, 0.7) if ok else Color(1.0, 0.4, 0.4, 0.55))
 	_local(Vector2.ZERO)
 
 
@@ -5390,7 +5482,7 @@ func _draw_glow() -> void:
 	for nm in S.players:
 		var p: Dictionary = S.players[nm]
 		var at: Vector2 = disp.get(nm, p.pos)
-		if near.has_point(at) and p.slots.any(func(it): return it != null and it.type == "torch_lit") and not _hidden_from_me(nm):
+		if near.has_point(at) and not Chickens.carrying(p) and p.slots.any(func(it): return it != null and it.type == "torch_lit") and not _hidden_from_me(nm):
 			_glow(at + Vector2(0, -18), T.TORCH_LIGHT, night, nm.hash() % 100)
 
 
@@ -5576,7 +5668,7 @@ func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 		draw_rect(Rect2(on + Vector2(-6, 0), Vector2(12, 3)), tone)
 		draw_rect(Rect2(on + Vector2(-8 if p.face > 0 else 6, -6), Vector2(2, 7)), tone)
 	_draw_dust(p, at)
-	var held := _fight_item(p)   # everyone sees what you have in your hand
+	var held := "" if Chickens.carrying(p) else _fight_item(p)   # everyone sees what you have in your hand
 	if p.cs == "throw":   # drawn back over the shoulder, further as it gets ready
 		var drawn := clampf(p.cs_t / maxf(p.cs_len, 0.01), 0.0, 1.0)
 		Art.held(self, at + Vector2(0, -34) - p.aim * (6.0 + 12.0 * drawn), held, p.face, 1.1, false)
@@ -5871,6 +5963,12 @@ func _hint(me: Dictionary) -> String:
 
 func _target_hint(me: Dictionary) -> String:
 	var t := _my_target(me)
+	if Chickens.carrying(me):
+		if not t.is_empty():
+			var pen := Chickens.pen_of(self, t)
+			if not pen.is_empty() and Chickens.choose(self, me, pen).tap == "pen_in":
+				return "E: put the chicken in"
+		return "E: put the chicken down"
 	if t.is_empty():
 		var b := break_target(me)
 		if b.is_empty():
@@ -5878,6 +5976,7 @@ func _target_hint(me: Dictionary) -> String:
 		return "X: break %s" % Craft.def(b.kind).label.to_lower() if b.done else "X: remove blueprint"
 	match t.kind:
 		"plant": return Plants.hint(self, me, plants[t.id]) if plants.has(t.id) else ""
+		"hen": return "E: pick up the chicken"
 		"spot": return "E: pick up %s" % T.ITEMS[t.item].label.to_lower()
 		"tree":
 			var kind: String = T.TREE_SIZES[t.size].ap
@@ -5952,6 +6051,15 @@ func _target_hint(me: Dictionary) -> String:
 
 
 func _build_hint(me: Dictionary, b: Dictionary) -> String:
+	if b.done and b.kind == "chicken_pen":
+		var c := Chickens.choose(self, me, b)
+		var lines: Array = []
+		if c.tap != "":
+			lines.append("E: " + Chickens.HINTS[c.tap])
+		if c.hold != "":
+			lines.append("hold E: " + Chickens.HINTS[c.hold])
+		if not lines.is_empty():
+			return "  ·  ".join(lines)
 	var use := build_use(me, b)
 	if b.done and b.kind == "snare" and not use.is_empty():
 		return {"snare_take": "E: take the chicken", "snare_set": "E: set the snare", "snare_bait": "E: bait with berries"}[use.act]

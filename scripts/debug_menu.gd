@@ -278,6 +278,16 @@ func _world_tab(box: VBoxContainer) -> void:
 		speed_buttons[s] = _button(speeds, "x%s" % speed_text(s), world._send_debug.bind("time", s))
 		speed_buttons[s].toggle_mode = true
 	pause_button = _switch(box, "Pause the world clock", func(v): world._send_debug("pause", v))
+	var hens := Label.new()
+	hens.text = "Chickens"
+	box.add_child(hens)
+	var hen_row := _row(box)
+	_button(hen_row, "Sleeping one", world._send_debug.bind("hen_give"))
+	_button(hen_row, "Stocked pen here", world._send_debug.bind("hen_pen"))
+	_button(_row(box), "Next morning now", world._send_debug.bind("hen_morning"))
+	var health_row := _row(box)
+	for pair in [["Nearest pen: sad", 1], ["sick", 2], ["healthy", 0]]:
+		_button(health_row, pair[0], world._send_debug.bind("hen_health", pair[1]))
 	var sky := Label.new()
 	sky.text = "Sky (the light outside)"
 	box.add_child(sky)

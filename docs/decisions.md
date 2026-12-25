@@ -175,3 +175,15 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Trees and rocks take no points at the hit. They are taken when the tree falls or the rock breaks, from whoever swung at it twice or more and from whoever swung last. You still need the points for every hit; a helper who has fewer by then pays what they have. Tool wear goes to the same people, at the same moment.
 - Two pickaxes (flint by hand, stone at the table) and three rock sizes, each with three looks. A big rock takes two people, like a giant tree. Numbers are in materials-and-recipes.md and are guesses to playtest.
 - A harder grade of rock is not made yet; the pickaxe "grade" is there for it.
+
+## Chicken pen, eggs and sleeping chickens (2026-12-25, to be playtested)
+- Wild flocks sleep on the ground at night now (they used to roost out of reach). A sleeping chicken can be picked up with E (0.6 s, no action point) and is held in both hands. Walking, sprinting or dashing upsets it; crouching calms it, and rocking with A and D while crouched calms it faster. At full upset it jumps out.
+- Chicken pen: on the wheel's Animals group, 6 branches, 1 rope, 2 palm leaves, 2 action points, one per survivor. It breaks like a leaf wall and is 3x2 wall squares. It needs open, dry ground in the sun. It holds 3 chickens, 3 eggs, 6 berries and 6 drinks of water.
+- Each morning a chicken in the pen eats 1 berry, drinks 1 drink and needs sun. With all three it is healthy and lays an egg. If one is missing it is sad, then sick, then dead on the third bad morning. The count runs only while the owner is awake in game for 10 minutes or more.
+- Petting by day gives hearts and a peep. A petted hen that lays may leave a white feather.
+- Strangers walking near the pen at night wake it (a cluck).
+- Eggs: egg (10 food, 0 water, keeps 6 game days) and cooked egg (20 food, keeps 2 days). Cooked on a campfire like fish. One slot each.
+- Three new sound marks: cluck, squawk, peep.
+- F1 World tab: buttons to give a sleeping chicken, put a stocked pen, run the next morning, and make pen chickens sad, sick or healthy.
+- Network protocol is now 42.
+- All numbers are first guesses. Dials are in `scripts/tune.gd`. Rules: `scripts/chickens.gd`; drawing: `scripts/chicken_view.gd`.

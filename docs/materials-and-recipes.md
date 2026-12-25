@@ -89,6 +89,7 @@ All are ground blueprints.
 | Can alarm | rope, 2 empty cans | 1 | clanks 4 times (heard 1100 units) |
 | Snare | rope, branch | 1 | catches chickens and feet, 2 per survivor |
 | Leaf shade | 2 branches, 2 leaves | 1 | shade for plants; you walk under it; burns like a leaf wall |
+| Chicken pen | 6 branches, 1 rope, 2 palm leaves | 2 action points | Animals group. 3x2 wall squares; needs open, dry ground in sun; holds 3 chickens, 3 eggs, 6 berries, 6 drinks of water; 1 per survivor; breaks like a leaf wall |
 
 The wheel's groups are Tools, Fire, Camp, Building and Animals.
 
@@ -122,7 +123,7 @@ The wheel's groups are Tools, Fire, Camp, Building and Animals.
 - Fuel: a branch gives 60 s, a log 300 s. A fire holds at most 2,700 s (45 minutes); a piece goes on only if all of it fits. A new fire starts with 2 branches (120 s). Feeding is free.
 - Resin is no longer fuel. It still goes into the torch and is smeared on log walls.
 - Every fire starts LOW: small flames, thin smoke, light 160. From 240 s of fuel it turns BIG: flames about twice as tall and wide, thicker smoke, sparks now and then, light 240. Under 120 s it falls back to low. The change takes about half a second. There is no bar, timer or text; read it from the fire.
-- Cooks raw fish, big fish, raw meat and live crab (5 s) while flames burn. Embers do not cook.
+- Cooks raw fish, big fish, raw meat and live crab (5 s) while flames burn. Eggs cook the same way as fish. Embers do not cook.
 - At 0 fuel the fire gives embers for 120 s: orange glow, light 70, thin smoke, and the far-smoke mark stays. Embers do not light torches. A branch or log put on embers makes it burn again at once, free, with no tinder. Then it is cold: lighting it needs tinder or a lit torch, and 1 point.
 - Charcoal comes only from logs. Each log has its own 120 s clock, which runs only while there are flames. When it ends, the log turns black and breaks, with a dark cough of smoke and sparks, and a pile with glowing edges rolls out. Each log gives 2 pieces; the pile comes in 3 sizes (2, 4 or 6 pieces). A fire holds at most 6 pieces; more is lost.
 - You cannot take charcoal or dip a pen while there are flames or embers.
@@ -150,7 +151,8 @@ Select an axe and swing at the trunk (left mouse). No bar: the tree shakes and t
 
 ## Animals (part 1: chickens, crabs, the snare)
 
-- **Chickens:** two flocks of 4 (South Meadows, Berry Meadow edge). Faster than you, so crouch up on them (Ctrl) or use a snare. A hit kills one: 2 feathers, and raw meat if the food share allows. They roost out of reach during the night look of the sky clock and return after 1 game day.
+- **Chickens:** two flocks of 4 (South Meadows, Berry Meadow edge). Faster than you, so crouch up on them (Ctrl) or use a snare. A hit kills one: 2 feathers, and raw meat if the food share allows.
+- **Wild flocks now sleep on the ground at night** (before, they roosted out of reach). A sleeping chicken can be picked up with E (0.6 s, no action point) and is held in both hands. Walking, sprinting or dashing upsets it; crouching calms it, and rocking with A and D while crouched calms it faster. At full upset it jumps out.
 - **Crabs:** at the crab rocks (Southwest hook, South beach). Press E from behind to catch one alive; from the front it pinches.
 - **Bait:** berries for chickens; berries, fish or meat for crabs.
 - **Snare:** within reach of a flock and with nobody awake nearby, it catches a chicken in 2 game hours (1 with berries). Anyone walking over a set snare is held for 2 s, with a loud snap.
@@ -176,10 +178,13 @@ Boar, parrot and monkey are not built.
 | Carrot | 10 | 0 | 5 |
 | Raw / cooked pumpkin (leaves a seed) | 20 / 40 | 0 | 10 / 2 |
 | Raw / cooked taro (raw costs 5 health) | 4 / 20 | 0 | 10 / 2 |
+| Egg | 10 | 0 | 6 |
+| Cooked egg | 20 | 0 | 2 |
 
 - All food spots share one supply: the island grows **110%** of the food its survivors burn, counting everyone who played in the last 3 game days. Spots hold about a day and a half of it.
 - Water is outside that budget: an empty drinking spot fills in 6 game hours, and a sip gives 25.
 - The wreck holds 8 cans, 8 bottles and 3 pieces of steel, once.
+- Egg and cooked egg take one slot each. Their pictures say "A small meal. Better cooked." and "A good small meal."
 
 ## Weapons
 

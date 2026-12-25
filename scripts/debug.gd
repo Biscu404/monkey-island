@@ -4,6 +4,7 @@ extends RefCounted
 ## island's are S.paused and the test survivor.
 ## Nothing here outlives a restart or a disconnect.
 
+const Chickens = preload("res://scripts/chickens.gd")
 const Washup = preload("res://scripts/washup.gd")
 const T = preload("res://scripts/tune.gd")
 const Sk = preload("res://scripts/skills.gd")
@@ -62,6 +63,15 @@ static func active(S: Dictionary, me: Dictionary) -> bool:
 
 static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 	match what:
+		"hen_give":
+			Chickens.give(w, p)
+		"hen_pen":
+			Chickens.debug_pen(w, p)
+		"hen_morning":
+			Chickens.morning(w)
+		"hen_health":   # 0 healthy, 1 sad, 2 sick
+			if arg is int:
+				Chickens.debug_health(w, p, clampi(arg, 0, Chickens.SICK))
 		"starve":
 			_starve(w, p)
 		"dummy_starve":

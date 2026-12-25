@@ -226,7 +226,7 @@ Every animal faces **right**; mirror it to face left. No ground shadow is drawn 
 
 | Sheet | Frame (px) | Animations (frames) |
 |---|---|---|
-| `chicken` | 20x16 | idle 2, walk 4, peck 5, flap 4 (running away), sleep 2 (in its tree), dead 1, preen 5, shake 6, happy_hop 5 |
+| `chicken` | 20x16 | idle 2, walk 4, peck 5, flap 4 (running away), sleep 2 (in its tree), dead 1, preen 5, shake 6, happy_hop 5, wiggle 4 (eyes shut, head going left and right; being petted) |
 | `crab` | 18x14 | idle 2, walk 4 (sideways, works both ways), eat 2, pinch 3, hide 3 (ends as eyes only; play backwards to come out), held 2, wave 6, dance 4, bubbles 4 |
 | `boar` | 34x24 | idle 2, walk 4, graze 4, mud_roll 4, warn 5 (exactly 1 second), charge 4, stunned 3, dead 1 |
 | `boar_fat` | 38x24 | the same animations, for a boar left alone long enough to fatten |
@@ -248,6 +248,26 @@ While the monkey plays `carry`, draw the stolen item (16x16 picture, at world sc
 | `art/spots/charge_path.png` | 8x8 | tile of the reddish pixels showing where the boar will charge; repeat it over the path |
 
 Like the other item pictures, the drops are drawn at 2 units per pixel.
+
+## Chicken pen, eggs and the petted chicken (tools/chicken_art.py)
+
+`tools/chicken_art.py` draws these and **overwrites** them, and it also rewrites the `wiggle` row in `art/animals/chicken.png` and `.json`. Run it from the project folder: `python tools/chicken_art.py`. The pen and bowls are 1 pixel = 2 units.
+
+| File | Size (px) | What it shows | How it is seen |
+|---|---|---|---|
+| `art/builds/chicken_pen.png` | 50x42 | the pen: fence, straw floor, roof, nest under the roof | the finished pen |
+| `art/builds/chicken_pen_front.png` | 50x42 | the two front branches and the lower rope | drawn in front of what is inside |
+| `art/builds/chicken_pen_outline.png` | 50x42 | a thin pale line where every part goes | while it is being built |
+| `art/builds/chicken_pen_part_branch_1.png` to `_branch_6.png`, `_rope_1.png`, `_palm_leaf_1.png`, `_palm_leaf_2.png` | 50x42 | one part each | while it is being built |
+| `art/builds/pen_bowl_food_0.png` to `_2.png` | 10x7 | the food bowl: empty, half, full of berries | in the pen |
+| `art/builds/pen_bowl_water_0.png` to `_2.png` | 10x7 | the water bowl: empty, half, full | in the pen |
+| `art/builds/pen_nest_1.png` to `_3.png` | 12x7 | the nest with 1, 2 or 3 eggs | in the pen |
+| `art/builds/pen_need_food.png`, `pen_need_water.png`, `pen_need_sun.png` | 14x14 | a berry, a drop of water, a sun | floats over a pen that lacked it |
+| `art/items/egg.png` | 16x16 | a cream egg with specks | in hand and in a slot |
+| `art/items/cooked_egg.png` | 16x16 | a yolk in a half shell | in hand and in a slot |
+| `art/ui/noise_beak.png` | 16x16 | two white beak shapes | the beak sound mark |
+| `art/animals/chicken.png`, `chicken.json` (`wiggle` row, 4 frames) | 20x16 | the chicken with its eyes shut, head going left and right | while a survivor pets it |
+
 ## Item slots (tools/gen_ui_art.py)
 
 | File | Size | What it is | Where |

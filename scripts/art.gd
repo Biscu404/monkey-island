@@ -37,6 +37,7 @@ const ITEM_ART := {
 	"moss": preload("res://art/materials/moss.png"), "dry_grass": preload("res://art/materials/dry_grass.png"),
 	"berries": preload("res://art/items/berries.png"),
 	"digging_stick": preload("res://art/items/digging_stick.png"),
+	"egg": preload("res://art/items/egg.png"), "cooked_egg": preload("res://art/items/cooked_egg.png"),
 	"cooked_fish": preload("res://art/items/cooked_fish.png"), "cooked_big_fish": preload("res://art/items/cooked_big_fish.png"),
 	"flint": preload("res://art/materials/flint.png"), "log": preload("res://art/materials/log.png"),
 	"resin": preload("res://art/materials/resin.png"), "fibre": preload("res://art/materials/fibre.png"),
@@ -142,6 +143,7 @@ const PLANT_ART := {
 # what a material looks like where it grows, when that is not the thing you carry
 const SPOT_ART := {"carrot": preload("res://art/spots/wild_carrot.png"), "pumpkin": preload("res://art/spots/wild_pumpkin.png")}
 const BUILD_ART := {
+	"chicken_pen": preload("res://art/builds/chicken_pen.png"),
 	"leaf_shade": preload("res://art/builds/leaf_shade.png"),
 	"campfire": preload("res://art/builds/campfire_lit.png"), "campfire_out": preload("res://art/builds/campfire_out.png"),
 	"leaf_stash": preload("res://art/builds/leaf_stash.png"), "leaf_wall": preload("res://art/builds/leaf_wall.png"),
@@ -165,6 +167,7 @@ const BUILD_ART := {
 # An unfinished build: a faint outline, plus one picture per material that has been put in. [material, which one],
 # listed back to front. Files: art/builds/<kind>_part_<material>_<n>.png and <kind>_outline.png.
 const BUILD_PARTS := {
+	"chicken_pen": [["branch", 1], ["branch", 2], ["branch", 3], ["branch", 4], ["branch", 5], ["branch", 6], ["rope", 1], ["palm_leaf", 1], ["palm_leaf", 2]],
 	"campfire": [["stone", 1], ["stone", 2], ["branch", 1], ["branch", 2]],
 	"leaf_stash": [["palm_leaf", 1], ["palm_leaf", 2]],
 	"leaf_wall": [["palm_leaf", 1], ["branch", 1], ["branch", 2], ["vine", 1], ["moss", 1]],
@@ -209,7 +212,7 @@ const BUILD_PARTS := {
 	"flint_spear": [["branch", 1], ["branch", 2], ["flint", 1], ["fibre", 1]],
 }
 # how far below its spot the image ends
-const BUILD_FOOT := {"leaf_shade": 8.0, "campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
+const BUILD_FOOT := {"chicken_pen": 34.0, "leaf_shade": 8.0, "campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
 	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0, "sign": 8.0, "flag": 6.0, "grave_marker": 9.0,
 	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0, "digging_stick": 16.0,
 	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,

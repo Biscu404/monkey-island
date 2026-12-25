@@ -148,7 +148,8 @@ func _chickens() -> void:
 	check(Animals.alive(w, a), "and is back after a game day")
 	a.st = "sleep"
 	a.pos = ann.pos + Vector2(20, 0)
-	check(not Animals.strike(w, ann, 40.0, 90.0), "a chicken up in its tree cannot be hit")
+	check(Animals.strike(w, ann, 40.0, 90.0), "a chicken asleep on the ground can be hit")
+	a.back = 0.0
 	w.S.ground.clear()
 	a.st = "rest"
 	a.pos = home.pos

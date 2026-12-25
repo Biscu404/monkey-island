@@ -9,6 +9,7 @@ extends RefCounted
 const T = preload("res://scripts/tune.gd")
 const Traps = preload("res://scripts/traps.gd")
 const Night = preload("res://scripts/night.gd")
+const Chickens = preload("res://scripts/chickens.gd")
 
 const SHEETS := {"chicken": preload("res://art/animals/chicken.png"), "crab": preload("res://art/animals/crab.png"), "parrot_red": preload("res://art/animals/parrot_red.png"), "parrot_blue": preload("res://art/animals/parrot_blue.png")}
 const META := {"chicken": preload("res://art/animals/chicken.json"), "crab": preload("res://art/animals/crab.json"), "parrot_red": preload("res://art/animals/parrot_red.json"), "parrot_blue": preload("res://art/animals/parrot_blue.json")}
@@ -124,6 +125,12 @@ static func _wake(w, home: Dictionary) -> void:
 			_respawn(w, home, a)
 	if is_parrot(home.kind):
 		_feathers(w, home)
+	elif home.kind == "chicken" and night(w):   # nobody was looking: they are asleep already
+		home["up"] = 0.0
+		for a in home.a:
+			if alive(w, a):
+				a.pos = _bed(w, home, a)
+				a.st = "sleep"
 
 
 static func _respawn(w, home: Dictionary, a: Dictionary) -> void:
@@ -143,6 +150,11 @@ static func _tick_home(w, home: Dictionary, people: Array, dt: float) -> void:
 	if is_parrot(home.kind):
 		_parrots(w, home, people, dt)
 		return
+	if home.kind == "chicken":
+		if night(w):
+			_flock_night(w, home, people, dt)
+		else:
+			home["up"] = 0.0
 	# the food lying about that this home could come for, looked up once for all its animals
 	var leash := T.CHICKEN_LEASH if home.kind == "chicken" else T.CRAB_LEASH
 	var eats: Array = T.BAIT[home.kind]
@@ -157,12 +169,48 @@ static func _tick_home(w, home: Dictionary, people: Array, dt: float) -> void:
 
 
 static func _chicken(w, home: Dictionary, a: Dictionary, people: Array, food: Array, dt: float) -> void:
-	if night(w):
-		a.st = "sleep"
+	if night(w) and float(home.get("up", 0.0)) <= 0.0:
+		var bed := _bed(w, home, a)
+		if a.st != "sleep" and a.pos.distance_to(bed) > 4.0:
+			a.st = "walk"
+			var was: Vector2 = a.pos
+			_step(w, a, (bed - a.pos).normalized(), T.CHICKEN_WALK * dt)
+			if a.pos == was:
+				a.st = "sleep"   # something in the way: it sleeps where it is
+		else:
+			a.st = "sleep"
 		return
 	if a.st == "sleep":
 		a.st = "rest"
-		a.pos = w.map.near_walkable(a.pos, 10.0)
+	_chicken_day(w, home, a, people, food, dt)
+
+
+## Where this one sleeps, near its home.
+static func _bed(w, home: Dictionary, a: Dictionary) -> Vector2:
+	var off := Vector2.from_angle(float(a.id) * 2.4) * (12.0 + float(int(a.id) % 3) * 12.0)
+	return w.map.near_walkable(home.pos + off * Vector2(1.0, 0.7), 8.0)
+
+
+## At night a flock wakes together, and sleeps again after a while with nobody about.
+static func _flock_night(w, home: Dictionary, people: Array, dt: float) -> void:
+	var woken: bool = people.any(func(p): return home.a.any(func(a): return alive(w, a) and Chickens._disturbs(p, a.pos.distance_to(p.pos))))
+	if float(home.get("up", 0.0)) <= 0.0:
+		if woken:
+			rouse(w, home)
+		return
+	var about: bool = woken or people.any(func(p): return p.pos.distance_to(home.pos) < T.CHICKEN_CALM_DIST)
+	home["up"] = T.CHICKEN_CALM_SECS if about else float(home.up) - dt
+
+
+static func rouse(w, home: Dictionary) -> void:
+	home["up"] = T.CHICKEN_CALM_SECS
+	for a in home.a:
+		if alive(w, a):
+			a.st = "rest"
+	w.noise("cluck", home.pos)
+
+
+static func _chicken_day(w, home: Dictionary, a: Dictionary, people: Array, food: Array, dt: float) -> void:
 	var away := Vector2.ZERO
 	for p in people:
 		var d: float = a.pos.distance_to(p.pos)
@@ -412,7 +460,7 @@ static func strike(w, p: Dictionary, reach: float, arc: float) -> bool:
 		if home.kind == "crab" or not home.awake:
 			continue
 		for a in home.a:
-			if not alive(w, a) or a.st == "sleep" or a.st == "fly":
+			if not alive(w, a) or a.st == "fly" or a.st == "sleep" and home.kind != "chicken":
 				continue
 			var v: Vector2 = a.pos - p.pos
 			var d := v.length()
@@ -424,8 +472,19 @@ static func strike(w, p: Dictionary, reach: float, arc: float) -> bool:
 				continue
 			w._fx("cluck", a.pos)
 			_drop_chicken(w, a.pos)
+			if night(w):
+				rouse(w, home)
 			a.back = w.S.time + T.CHICKEN_BACK_DAYS * T.DAY
 			hit = true
+	for a in w.S.get("loose", []).duplicate():
+		var v: Vector2 = a.pos - p.pos
+		var d := v.length()
+		if d > reach + T.ANIMAL_BODY or (d > 8.0 and absf(p.aim.angle_to(v)) > deg_to_rad(arc) * 0.5):
+			continue
+		w._fx("cluck", a.pos)
+		_drop_chicken(w, a.pos)
+		w.S.loose.erase(a)
+		hit = true
 	return hit
 
 
@@ -735,6 +794,9 @@ static func view(w, at: Vector2) -> Array:
 			if not alive(w, a):
 				continue
 			out.append([kind, a.id, a.pos.x, a.pos.y, STATES.find(a.st), int(a.face)])
+	for a in w.S.get("loose", []):
+		if at.distance_to(a.pos) <= T.HOME_WAKE:
+			out.append([KINDS.find("chicken"), a.id, a.pos.x, a.pos.y, STATES.find(a.st), int(a.face)])
 	return out
 
 

@@ -183,7 +183,7 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 	match act:
 		"cook":
 			p.slots[i].type = T.COOKS_INTO[item]   # same age: cooking doesn't make it keep longer
-			if item in ["crab", "sweet_potato", "pumpkin", "taro"]:
+			if item in ["crab", "egg", "sweet_potato", "pumpkin", "taro"]:
 				p.slots[i].born = w.S.time   # a crab was alive until now; cooked roots and pumpkin keep two days from the fire
 			w._tell(p, "Cooked!")
 			Sk.earn(w, p, "survival", T.XP_COOK)

@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 41                # 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 42                # 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -152,6 +152,8 @@ const ITEMS := {
 	# animals (see "Animals" below). Meat is worth what fish is, raw and cooked
 	"meat": {"label": "Raw meat", "food": 17.5, "water": 0.0, "spoil_days": 1.0},
 	"cooked_meat": {"label": "Cooked meat", "food": 25.0, "water": 0.0, "spoil_days": 1.0},
+	"egg": {"label": "Egg", "food": 10.0, "water": 0.0, "spoil_days": 6.0},
+	"cooked_egg": {"label": "Cooked egg", "food": 20.0, "water": 0.0, "spoil_days": 2.0},
 	"crab": {"label": "Live crab", "food": 10.5, "water": 0.0, "spoil_days": 2.0},
 	"cooked_crab": {"label": "Cooked crab", "food": 15.0, "water": 0.0, "spoil_days": 1.0},
 	"feather_white": {"label": "White feather", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
@@ -201,6 +203,7 @@ const ITEM_USE := {
 	"flint_pickaxe": "A poor pickaxe: breaks small rocks, and not many.", "stone_pickaxe": "A pickaxe from the crafting table: breaks every rock.",
 	"fishing_rod": "Fishing.", "digging_stick": "{use} on soft ground digs. Buries the dead.",
 	"meat": "Food. Better cooked.", "cooked_meat": "A good meal.",
+	"egg": "A small meal. Better cooked.", "cooked_egg": "A good small meal.",
 	"crab": "Food, or a guard for your stash. Cook it on a campfire.", "cooked_crab": "A small meal. Leaves a claw.",
 	"feather_white": "A quill pen, a rod lure or a head band.", "feather_red": "A red head band.", "feather_blue": "A blue head band.", "head_band": "Press its number again to wear it.", "red_claw": "Snips, a hook rod or red ink.",
 	"snips": "Cuts ties fast, takes traps down silently.", "hook_rod": "Fishing, and it lasts.",
@@ -214,7 +217,8 @@ const ITEM_USE := {
 }
 const POINT_RANGE := 16.0           # the mouse this close to an item on the ground points at it
 const RENAMED_ITEMS := {"stick": "branch", "rock": "stone"}   # old saves are converted when they load
-const COOKS_INTO := {"fish": "cooked_fish", "big_fish": "cooked_big_fish", "meat": "cooked_meat", "crab": "cooked_crab",
+## Eggs, fish and meat cook over a fire.
+const COOKS_INTO := {"egg": "cooked_egg", "fish": "cooked_fish", "big_fish": "cooked_big_fish", "meat": "cooked_meat", "crab": "cooked_crab",
 	"sweet_potato": "cooked_sweet_potato", "pumpkin": "cooked_pumpkin", "taro": "cooked_taro"}
 
 # --- Materials: picked up by hand, free of action points, one per slot ---------
@@ -433,6 +437,45 @@ const BRIDGE_NOISE_RANGE := 1200.0
 # --- Animals (scripts/animals.gd). Every number here is a first guess ------------
 # Where flocks live, in the plan's units (times MAP_SCALE). Crabs live at the crab rocks listed below and at
 # more beaches (CRAB_BEACHES). Animals are outside the food supply.
+## Carrying and keeping chickens (chickens.gd). Times are real seconds, distances world units.
+const CHICKEN_BED := 50.0          # how close to home the flock sleeps
+const CHICKEN_WAKE_WALK := 110.0   # walking this close wakes a sleeping one
+const CHICKEN_WAKE_SPRINT := 200.0
+const CHICKEN_CALM_SECS := 10.0    # quiet this long and the flock goes back to sleep
+const CHICKEN_CALM_DIST := 220.0
+const HEN_PICK_SECS := 0.6
+const HEN_PICK_REACH := 34.0
+const HEN_WALK := 12.5             # upset a second (0..100)
+const HEN_SPRINT := 33.0
+const HEN_DASH := 25.0             # each dash
+const HEN_CALM := 12.5             # calmed a second while crouched
+const HEN_ROCK := 25.0             # ...and while rocking it with A and D
+const HEN_CROUCH_WAIT := 0.4
+const HEN_ROCK_FLIPS := 3
+const HEN_ROCK_SECS := 1.5
+const HEN_DAY_MULT := 2.0          # a pen chicken by day
+const HEN_DAY_FLOOR := 25.0
+const HEN_STIR := 25.0
+const HEN_PANIC := 50.0
+const HEN_HARD := 80.0             # flapping twice as fast
+const HEN_CLUCK_EVERY := 1.5
+const HEN_SIT_SECS := 6.0          # a loose one left alone at night sits down
+const HEN_GONE_DIST := 900.0
+const HEN_GONE_SECS := 60.0
+const PEN_COLS := 3                # wall squares
+const PEN_ROWS := 2
+const PEN_REACH := 34.0            # E from this far off the fence
+const PEN_HOLDS := 3
+const PEN_BERRIES := 6
+const PEN_DRINKS := 6
+const PEN_EGGS := 3
+const PEN_OWNER_SECS := 600.0      # the owner has been in the game this long before a bad morning counts
+const PEN_ACT_SECS := 0.6
+const PEN_PET_SECS := 1.2
+const PEN_FEATHER_CHANCE := 1.0 / 3.0
+const PEN_FEATHERS := 2
+const PEN_ICON_DIST := 200.0
+const PEN_ALARM_SECS := 6.0
 const CHICKEN_HOMES := [["South Meadows", 10700, 12500], ["Berry Meadow edge", 9500, 11900], ["Big Berry Meadow", 8400, 11000],
 	["Grove edge", 8700, 13200], ["Crash Beach inland", 10300, 14100], ["East meadow", 12000, 11200], ["Lake side", 10900, 10200],
 	["Central Plain", 7600, 9700], ["West fields", 5400, 11200], ["Hook inland", 4700, 13500]]
@@ -515,6 +558,7 @@ const TIME_SNIP := 1.0              # cutting ties, or taking a trap down, with 
 const BUILDS := {
 	"campfire": {"label": "Campfire", "use": "Light and cooking.", "points": 2, "cost": {"branch": 2, "stone": 2}, "gap": 44.0, "breakable": true},
 	"leaf_stash": {"label": "Leaf stash", "use": "Keeps a few things. One each.", "points": 1, "cost": {"palm_leaf": 2}, "gap": 70.0, "breakable": false, "stash": LEAF_STASH_SLOTS},
+	"chicken_pen": {"label": "Chicken pen", "use": "Keeps three chickens. Needs sun, berries and water.", "points": 2, "cost": {"branch": 6, "rope": 1, "palm_leaf": 2}, "gap": 30.0, "breakable": true},
 	"leaf_wall": {"label": "Leaf wall", "use": "A weak wall.", "points": 1, "cost": {"branch": 2, "vine": 1, "moss": 1, "palm_leaf": 1}, "gap": 16.0, "breakable": true, "wall": true},
 	"crafting_table": {"label": "Crafting table", "use": "Press {use}: planks and rope.", "points": 2, "cost": {"log": 2, "fibre": 1}, "gap": 44.0, "breakable": true},
 	"log_wall": {"label": "Log wall", "use": "A strong wall.", "points": 2, "cost": {"log": 3, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": TIME_BREAK * 4.0},
@@ -573,7 +617,7 @@ const WHEEL := [
 	{"name": "Fire", "ids": ["campfire", "fire_bow", "tinder_husk", "torch"]},
 	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "flag", "grave_marker", "shell_alarm", "can_alarm", "leaf_shade", "plant"]},
 	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
-	{"name": "Animals", "ids": ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red", "band_white"]},
+	{"name": "Animals", "ids": ["snare", "chicken_pen", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red", "band_white"]},
 	{"name": "Fight", "ids": ["flint_knife", "flint_spear"]},
 ]
 const STARTERS := []                # a new survivor sees these; the rest appear once one part has been held
@@ -1021,6 +1065,9 @@ const NOISE := {
 	"mine": {"range": CHOP_NOISE_RANGE, "prio": 3, "again": 0.3, "per": "place", "loud": true, "shape": "pick", "color": Color("c9c6b8")},
 	"dig": {"range": HOLE_NOISE, "prio": 2, "again": 1.0, "per": "place", "loud": true, "shape": "step", "color": Color("a08060")},
 	"pull": {"range": 700.0, "prio": 4, "again": 0.5, "per": "place", "loud": true, "shape": "plank", "color": Color("9cb06a")},
+	"cluck": {"range": 500.0, "prio": 5, "again": 1.4, "per": "place", "loud": true, "shape": "beak", "color": Color("e6d9b8")},
+	"squawk": {"range": 900.0, "prio": 6, "again": 1.0, "per": "place", "loud": true, "shape": "beak", "color": Color("e8b070")},
+	"peep": {"range": 150.0, "prio": 1, "again": 1.0, "per": "place", "loud": false, "shape": "beak", "color": Color("f0e2a8")},
 	"step": {"range": 250.0, "prio": 1, "again": 1.0, "per": "maker", "loud": false, "shape": "step", "color": Color("c6ab8c")},
 }
 const NOISE_FOOTSTEPS := true       # hidden survivors' steps; false switches them off
