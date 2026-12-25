@@ -254,6 +254,54 @@ local TRUNK_W, TRUNK_H, TRUNK_FOOT = 48, 70, 66
 local POSE_W, POSE_H, POSE_FX, POSE_FY = 214, 188, 66, 138
 local UP = 59                       -- art pixels from the foot to the middle of the leaves (CANOPY_UP)
 
+-- Sets a standing trunk into the ground: the flat foot is broken into uneven root tips, a soft shadow lies round
+-- it, and soil and grass lap over it, so it grows out of the island instead of standing on it.
+local GRASS_BLADES = ramp{"35532f", "56803a", "6c8c3a", "82a54a"}
+local function bed(im, k, fx)
+	local low, left, right = {}, im.width, 0
+	for x = 0, im.width - 1 do
+		for y = TRUNK_FOOT + 3, TRUNK_FOOT - 12, -1 do
+			if pc.rgbaA(get(im, x, y)) == 255 then
+				low[x] = y
+				left, right = math.min(left, x), math.max(right, x)
+				break
+			end
+		end
+	end
+	if right < left then return end
+	for x = left, right do
+		if low[x] then
+			-- the edge: some columns give up a pixel or two, others run one further down
+			local r = hash(x, 3, k.seed)
+			if r < 0.3 then
+				put(im, x, low[x], 0); low[x] = low[x] - 1
+				if r < 0.1 then put(im, x, low[x], 0); low[x] = low[x] - 1 end
+			elseif r > 0.78 then
+				put(im, x, low[x] + 1, BARK[2]); low[x] = low[x] + 1
+			end
+		end
+	end
+	-- shadow where the wood meets the earth
+	local mid, half = (left + right) / 2, (right - left) / 2 + 3
+	for y = TRUNK_FOOT - 3, TRUNK_FOOT + 3 do
+		for x = left - 3, right + 3 do
+			local d = ((x - mid) / half) ^ 2 + ((y - TRUNK_FOOT) / 3.6) ^ 2
+			if d <= 1 and pc.rgbaA(get(im, x, y)) == 0 then put(im, x, y, pc.rgba(16, 24, 14, d < 0.6 and 105 or 60)) end
+		end
+	end
+	-- grass grown up against it
+	for x = left - 2, right + 2, 2 do
+		local base = low[x] or low[x + 1] or low[x - 1]
+		if base and hash(x, 7, k.seed) < 0.6 then
+			local tall = 1 + math.floor(hash(x, 8, k.seed) * 4)
+			local shade = 1 + math.floor(hash(x, 9, k.seed) * 3)
+			for i = 0, tall - 1 do put(im, x, base + 1 - i, GRASS_BLADES[math.min(4, shade + (i == tall - 1 and 1 or 0))]) end
+			put(im, x + 1, base + 1, GRASS_BLADES[shade])
+			if tall > 2 then put(im, x + 1, base, GRASS_BLADES[shade]) end
+		end
+	end
+end
+
 local function leaves_frame(k, list, sway)
 	local im = new(LEAF_W, LEAF_H)
 	draw_crown(im, k, list, LEAF_W / 2, LEAF_H / 2, 0, 1, 1, sway)
@@ -264,6 +312,7 @@ end
 local function trunk_frame(k)
 	local im = new(TRUNK_W, TRUNK_H)
 	draw_trunk(im, k, TRUNK_W / 2, TRUNK_FOOT, 0, TRUNK_LEN, -3, true)
+	bed(im, k, TRUNK_W / 2)
 	return im
 end
 
@@ -390,6 +439,7 @@ local function stump_frame(k)
 		end
 	end
 	for i = -2, 3 do put(im, math.floor(fx + i), cy - 1 + math.floor(i / 2), hex("7a5a38")) end   -- the splinter that held
+	bed(im, k, fx)
 	return im
 end
 

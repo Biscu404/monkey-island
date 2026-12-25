@@ -134,7 +134,7 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 				w._tell(p, "Only a test island you host can be reset.")
 			else:
 				_reset(w)
-		"animal_add", "animal_here", "animal_reset":
+		"animal_add", "animal_here", "animal_reset", "parrots_forget":
 			w.Animals.debug(w, p, what, arg)
 		"regrow":
 			for key in w.S.cut.keys():
@@ -370,6 +370,7 @@ static func _reset(w) -> void:
 	w.S.ap_hours = old.ap_hours
 	w.S.prices = old.get("prices", "A")
 	w.S.together = old.get("together", false)
+	w.S.granted = old.get("granted", [])
 	w.peer_names.clear()
 	w.points.clear()
 	w.points_sent.clear()

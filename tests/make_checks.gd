@@ -152,7 +152,7 @@ func _rule() -> void:
 			on_wheel.append_array(Craft.variants(id))
 	var ground := Craft.all_ids().filter(func(id): return Craft.place_of(id) == "ground")
 	check(ground.all(func(id): return on_wheel.count(id) == 1) and on_wheel.size() == ground.size(), "everything that isn't table work is on the wheel once")
-	check(T.WHEEL.map(func(g): return g.name) == ["Tools", "Fire", "Camp", "Building", "Animals"], "five groups")
+	check(T.WHEEL.map(func(g): return g.name) == ["Tools", "Fire", "Camp", "Building", "Animals", "Fight"], "six groups")
 	for id in ground:
 		var pics: Array = w.Art.BUILD_PARTS.get(id, [])
 		check(w.Art.BUILD_ART.has(id) and w.Art.BUILD_FOOT.has(id) and Craft.parts(w, id).keys().all(func(k): return pics.any(func(p): return p[0] == k)), "%s: a blueprint picture for every part" % id)
@@ -461,7 +461,7 @@ func _sector_sources(s) -> Dictionary:
 		elif th.use == "water":
 			out["_water"] = true
 	for home in m.animal_homes:   # chickens drop feathers, crabs leave claws
-		out["feather_white" if home.kind == "chicken" else "red_claw"] = true
+		out[{"chicken": "feather_white", "crab": "red_claw", "parrot_red": "feather_red", "parrot_blue": "feather_blue"}[home.kind]] = true
 	for k in T.WRECK_LOOT:
 		out[k] = true
 	for k in T.SECTOR_BAGS.values():
