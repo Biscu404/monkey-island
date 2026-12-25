@@ -270,13 +270,18 @@ static func _step(w, a: Dictionary, dir: Vector2, dist: float) -> void:
 	var was: Vector2 = a.pos
 	for turn in [0.0, 0.8, -0.8, 1.6, -1.6, 2.3, -2.3]:
 		var to: Vector2 = w.map.move(was, dir.rotated(turn) * dist)
-		if was.distance_to(to) > dist * 0.6:
+		if was.distance_to(to) > dist * 0.6 and not _into_fire(w, was, to):
 			a.pos = to
 			break
 	if absf(a.pos.x - was.x) > 0.05:
 		a.face = signf(a.pos.x - was.x)
 	if a.pos != was:
 		Traps.walked(w, was, a.pos)   # animals set off rattle alarms
+
+
+## Animals walk round burning fires. (Loaded here: fire.gd preloads this file.)
+static func _into_fire(w, from: Vector2, to: Vector2) -> bool:
+	return load("res://scripts/fire.gd").into_fire(w, from, to)
 
 
 static func _bait(food: Array, at: Vector2) -> Dictionary:

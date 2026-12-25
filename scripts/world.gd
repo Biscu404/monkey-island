@@ -22,6 +22,7 @@ const Ui = preload("res://scripts/ui_art.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Pix = preload("res://scripts/pix.gd")
 const Fire = preload("res://scripts/fire.gd")
+const FireArt = preload("res://scripts/fire_art.gd")
 const TallGrass = preload("res://scripts/tall_grass.gd")
 const Drawing = preload("res://scripts/drawing.gd")
 const Bridge = preload("res://scripts/bridge.gd")
@@ -66,6 +67,7 @@ var line_from := Vector2.INF   # client: the first end of the alarm being strung
 var felled := {}        # client: trees down (the host's are S.cut and S.big). Never in a snapshot
 var felled_big := {}
 var fall_view: Node2D   # trees shaking and falling, above the leaf roof
+var fire_view := FireArt.new()
 var reveal_radius := REVEAL_RADIUS
 var peer_names := {}    # host only: peer id -> player name
 var respawn_at := {}    # host only: player name -> real ms when they may start a new survivor
@@ -833,6 +835,7 @@ func _new_world() -> Dictionary:
 		"stock": {},          # what is at each food and water place (map.stocks), shared by all its spots
 		"granted": [],        # names an owner made admin in the game (debug menu)
 		"wreck": T.WRECK_LOOT.duplicate(),
+		"fire_secs": true,    # campfires are counted in real seconds (older islands are converted once)
 		"stashes": [],
 		"corpses": [],
 		"legacy": {},
@@ -956,6 +959,7 @@ func _load_save() -> void:
 				S[k] = blank[k]
 		S["chips"] = {}   # unfinished cuts don't outlive a restart
 		Shots.settle(self)
+		Fire.convert_old(S)
 		Craft.unmake_old(self)   # half-made things in hands, from the dragging system
 		# blueprints of things that are only made on the table now: what went in comes back, and the points
 		for b in S.builds.duplicate():
@@ -1334,7 +1338,7 @@ func _simulate(dt: float) -> void:
 	S.fx = S.fx.filter(func(f): return f.ttl > 0.0)
 	_grow(gdt)
 	Animals.tick(self, 0.0 if S.get("paused", false) else dt, gdt)
-	_burn(gdt)
+	_burn(0.0 if S.get("paused", false) else dt)
 	Shots.tick(self, 0.0 if S.get("paused", false) else dt)
 	Felling.tick(self, 0.0 if S.get("paused", false) else dt)
 	Fire.tick(self, 0.0 if S.get("paused", false) else dt)
@@ -1418,6 +1422,8 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 	if walking:
 		if p.act != "fish":
 			p.act = ""   # moving cancels whatever you were doing, except fishing: see below
+		if p.peer < 0:   # bots walk round burning fires
+			dir = Fire.round_fires(self, p.pos, dir.normalized())
 		_move(p, dir.normalized() * T.MOVE_SPEED * _move_mult(p) * Debug.walk_mult(p) * dt)
 		if absf(dir.x) > 0.1 and p.cs == "":
 			p.face = signf(dir.x)
@@ -2408,8 +2414,8 @@ func fire_lit(b: Dictionary) -> bool:
 	return b.kind == "campfire" and b.done and not b.out
 
 
-func _fire_has_room(b: Dictionary, wood := 1.0) -> bool:
-	return b.fuel <= (T.FIRE_MAX_BRANCHES - wood) * T.FIRE_BRANCH_HOURS * 3600.0
+func _fire_has_room(b: Dictionary, secs: float = T.FUEL.branch) -> bool:
+	return b.fuel + secs <= T.FIRE_MAX_SECS + 0.001
 
 
 ## What E would do at this blueprint, campfire or wall with what you carry: {act, slot}, or {} for nothing.
@@ -2523,7 +2529,7 @@ func _use_table(p: Dictionary, arg: Dictionary) -> void:
 ## What an unlit campfire is still waiting for.
 func _unlit_text(b: Dictionary) -> String:
 	if b.fuel <= 0.0:
-		return "Needs a branch to burn."
+		return "Needs wood to burn."
 	return "Light it with a fire bow." if b.get("tinder", false) else "Needs tinder or a lit torch."
 
 
@@ -2601,7 +2607,7 @@ func _complete(b: Dictionary) -> void:
 		return
 	_tell_all("%s's %s is finished." % [b.owner, def.label.to_lower()])
 	if b.kind == "campfire":
-		b.fuel = b.cost.branch * T.FIRE_BRANCH_HOURS * 3600.0
+		b.fuel = b.cost.branch * T.FUEL.branch
 		b.out = true   # the wood is laid; lighting it is a job of its own
 	elif def.has("stash"):   # from here on it is a stash like any other
 		S.builds.erase(b)
@@ -2715,15 +2721,9 @@ func _break_subject(t: Dictionary) -> Dictionary:
 	return b if not b.is_empty() else _find_by_id(S.alarms, t.id).merged({"done": true}) if not _find_by_id(S.alarms, t.id).is_empty() else {}
 
 
-## Campfires burn their wood on world time.
+## Campfires burn their wood in real seconds (fire.gd).
 func _burn(secs: float) -> void:
-	for b in S.builds:
-		if fire_lit(b):
-			b.fuel = maxf(0.0, b.fuel - secs)
-			if b.fuel <= 0.0:
-				b.out = true
-				b["tinder"] = false
-				b["char"] = T.CHARCOAL_PER_FIRE
+	Fire.burn(self, secs)
 
 
 func _wreck_left() -> int:
@@ -3279,18 +3279,22 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool, flight := Vect
 
 ## 0 HP in a fight: downed, not dead. Anyone can rob, revive or finish them off; they bleed out if nobody does.
 func _down(t: Dictionary, a: Dictionary) -> void:
-	_knock(t, a.name)
+	var by: String = a.get("name", "")   # nobody: burned by a fire
+	_knock(t, by)
 	t.down_cause = ""
 	t.bleed = T.BLEED_OUT[mini(t.downs, T.BLEED_OUT.size() - 1)]
 	t.downs += 1
 	t.calm_t = 0.0
 	_fx("down", t.pos)
 	_tell(t, "You're down! Bleeding out in %d s unless someone helps you." % int(bleed_time(t)))
-	_tell(a, "You knocked %s down. [E] rob  [C] revive  [X] finish off" % t.name)
-	_tell_near(t, "%s was knocked down by %s." % [t.name, a.name])
-	if bots != null:
-		bots.event("downed", a.name, t.name)
-	print("[mi] down %s by %s" % [t.name, a.name])
+	if by == "":
+		_tell_near(t, "%s collapsed in the flames." % t.name)
+	else:
+		_tell(a, "You knocked %s down. [E] rob  [C] revive  [X] finish off" % t.name)
+		_tell_near(t, "%s was knocked down by %s." % [t.name, by])
+		if bots != null:
+			bots.event("downed", by, t.name)
+	print("[mi] down %s by %s" % [t.name, by if by != "" else "fire"])
 
 
 func _knock(t: Dictionary, by: String) -> void:
@@ -3988,6 +3992,7 @@ func _process(dt: float) -> void:
 					_walk_timer_tick(dt, disp[my_name])
 				_debug_jump()
 	_collect_fx()
+	fire_view.step(dt, S.get("builds", []))
 	fall_view.update(dt)
 	_update_pointing()
 	shake = move_toward(shake, 0.0, dt * 22.0)
@@ -4129,6 +4134,7 @@ func _collect_fx() -> void:
 		if f.kind == "crash" and disp.has(my_name) and disp[my_name].distance_to(f.pos) < 700.0:
 			shake = maxf(shake, 14.0)
 		fall_view.on_fx(f)
+		fire_view.on_fx(f)
 		if text != "":
 			floats.append({"text": text, "pos": f.pos, "color": col, "t0": clock})
 	fx_ready = true
@@ -4430,7 +4436,7 @@ func _draw_animal(e: Dictionary, ci: CanvasItem = null) -> void:
 func _build_art(b: Dictionary) -> String:
 	if b.kind == "snare" and b.done and not b.get("armed", false):
 		return "snare_sprung"
-	return "campfire_out" if b.kind == "campfire" and b.done and b.out else b.kind
+	return "campfire_out" if b.kind == "campfire" and b.done else b.kind   # the flames are drawn over the ring
 
 
 ## A finished campfire or wall, or an outline that fills in as materials go into it.
@@ -4441,8 +4447,8 @@ func _draw_build(b: Dictionary) -> void:
 		if b.kind == "campfire" and b.out and b.get("tinder", false):
 			Art.spot(self, Vector2(0, -2), "tinder")
 		_draw_coating(b, b.kind)
-		if Fire.charcoal_in(b) > 0:
-			Art.charcoal_pile(self)
+		if b.kind == "campfire":
+			fire_view.ground(self, b, clock)
 		if b.kind == "crafting_table":
 			_draw_table_top(b)
 		if b.kind == "snare" and b.get("prey", false):
@@ -4529,11 +4535,14 @@ func _draw_glow() -> void:
 	var night := clampf(0.5 + 0.8 * cos(hour / 24.0 * TAU), 0.0, 1.0)
 	var near := _view_rect().grow(T.FIRE_LIGHT)
 	for b in S.builds:
-		if (fire_lit(b) or Fire.burning(b)) and near.has_point(b.pos):
-			_glow(b.pos + Vector2(0, -8), T.FIRE_LIGHT, night, b.id)
+		var r := Fire.light_radius(b)
+		if r > 0.0 and near.has_point(b.pos):
+			if not b.get("out", true) and not Fire.burning(b):   # it flares and sinks with the flames
+				r = lerpf(T.FIRE_LOW_LIGHT, T.FIRE_BIG_LIGHT, fire_view.size.get(b.id, 0.0))
+			_glow(b.pos + Vector2(0, -8), r, night, b.id)
 	for st in S.stashes:
 		if Fire.burning(st) and near.has_point(st.pos):
-			_glow(st.pos + Vector2(0, -8), T.FIRE_LIGHT, night, st.id)
+			_glow(st.pos + Vector2(0, -8), Fire.light_radius(st), night, st.id)
 	for g in S.ground:
 		if g.item.type == "torch_lit" and near.has_point(g.pos):
 			_glow(g.pos, T.TORCH_LIGHT, night, g.id)
@@ -4782,6 +4791,11 @@ func _draw_overlay() -> void:
 			Art.flames(ci, clock)
 			Art.smoke(ci, Vector2(0, -24), clock + float(e.id))
 			ci.draw_set_transform(Vector2.ZERO)
+	for b in S.builds:
+		if b.kind == "campfire" and b.done:
+			ci.draw_set_transform(b.pos)
+			fire_view.air(ci, b, clock)
+	fire_view.air_shows(ci)
 	_draw_floats(ci)
 	var outline := count_target(disp.get(my_name, me.pos)) if not me.is_empty() else {}
 	if not outline.is_empty():
@@ -5073,7 +5087,7 @@ func _fire_hint(me: Dictionary, e: Dictionary, u: Dictionary) -> String:
 		"add": return "E: add %s" % item
 		"dip": return "E: dip the pen"
 		"cook": return "E: cook %s" % ("fish" if item.ends_with("fish") else item)
-		"feed": return "E: add %s (%d h of wood)" % [item, ceili(e.fuel / 3600.0)]
+		"feed": return "E: add %s" % item
 		"tinder": return "E: lay tinder"
 		"ignite": return "E: light fire%s" % _cost_note("ignite")
 		"torch": return "E: light torch"
@@ -5575,7 +5589,7 @@ func smoke_marks(size: Vector2, centre: Vector2, zoom: float) -> Array:
 	var half := size / 2.0
 	var room := half - Vector2.ONE * T.SMOKE_EDGE
 	for b in S.builds:
-		if b.kind != "campfire" or not b.done or b.out:
+		if b.kind != "campfire" or not b.done or b.out and float(b.get("embers", 0.0)) <= 0.0:
 			continue
 		var d: Vector2 = (b.pos - centre) * zoom
 		if absf(d.x) <= half.x and absf(d.y) <= half.y:

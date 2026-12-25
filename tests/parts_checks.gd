@@ -115,11 +115,11 @@ func _a_day() -> void:
 
 ## A burning fire and filling pools change in every step, but there is nothing to tell.
 func _quiet() -> void:
-	_build("campfire").fuel = 100000.0
+	_build("campfire").fuel = 2001.0
 	_send()
 	sent = 0
 	for i in 60:
-		w._burn(0.5)
+		w._burn(0.05)   # real seconds: 20 updates a second
 		_send()
 	t.check(sent < 400, "parts: a fire burning quietly costs next to nothing (%d bytes in 3 s)" % sent)
 

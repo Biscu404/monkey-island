@@ -326,7 +326,7 @@ func _builds() -> void:
 	check(ann.act == "break" and ann.act_len == 4.0 * T.TIME_BREAK, "and takes four times as long to break")
 	ann.act = ""
 
-	# resin burns as long as two branches
+	# resin is not fuel: it stays for torches and log walls
 	_reset()
 	b = _place("campfire")
 	_fill(b)
@@ -334,7 +334,7 @@ func _builds() -> void:
 	var fuel: float = b.fuel
 	ann.slots = [_item("resin"), null]
 	_interact(ann)
-	check(ann.slots[0] == null and is_equal_approx(b.fuel - fuel, 2.0 * T.FIRE_BRANCH_HOURS * 3600.0), "resin burns as long as 2 branches")
+	check(ann.slots[0] != null and is_equal_approx(b.fuel, fuel), "resin can't be put on a fire")
 
 
 func _saving() -> void:

@@ -220,6 +220,15 @@ func _run() -> void:
 		print("FAIL can't write and read back ", ProjectSettings.globalize_path(TEST_SAVE), " (is the user folder writable?)")
 		quit(1)
 		return
+	# -- --only=fire_checks,campfire_checks runs just those files
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			for file in a.substr(7).split(","):
+				await load("res://tests/%s.gd" % file).new().run(self)
+			print("RESULT: ", "ALL PASS" if fails == 0 else "%d FAILED" % fails)
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
+			quit(fails)
+			return
 	# skills: 8 skills, 20 levels each, XP curve 50 + 25 x level
 	check(Sk.ORDER.size() == 8, "there are 8 skills")
 	var full := true
@@ -679,6 +688,7 @@ func _run() -> void:
 	load("res://tests/debug_checks.gd").new().run(self)
 	load("res://tests/playtest_checks.gd").new().run(self)
 	load("res://tests/fire_checks.gd").new().run(self)
+	load("res://tests/campfire_checks.gd").new().run(self)
 	load("res://tests/draw_checks.gd").new().run(self)
 	await load("res://tests/sector_checks.gd").new().run(self)
 	load("res://tests/trap_checks.gd").new().run(self)

@@ -484,15 +484,6 @@ static func part_files(id: String, cost: Dictionary, need: Dictionary) -> Array:
 	return out
 
 
-const CHARCOAL_PILE := preload("res://art/builds/charcoal_pile.png")
-
-
-## The black pile left in a campfire that burned out, standing on the origin.
-static func charcoal_pile(ci: CanvasItem) -> void:
-	var size := CHARCOAL_PILE.get_size() * 2.0
-	ci.draw_texture_rect(CHARCOAL_PILE, Rect2((Vector2(-size.x / 2.0, 10.0 - size.y)).round(), size), false)
-
-
 static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
 	if ITEM_ART.has(kind):
 		var tex: Texture2D = ITEM_ART[kind]

@@ -99,11 +99,11 @@ func _prompts() -> void:
 	ann.slots = [null, null]
 	check(w._hint(ann) == "X: remove blueprint", "empty-handed at your own outline: " + w._hint(ann))
 	b.done = true
-	b.fuel = 12.0 * 3600.0
+	b.fuel = 600.0
 	ann.slots = [{"type": "fish", "born": w.S.time}, null]
 	check(w._hint(ann) == "E: cook fish", "fire prompt: " + w._hint(ann))
 	ann.slots = [{"type": "branch", "born": 0.0}, null]
-	check(w._hint(ann) == "E: add branch (12 h of wood)", "feeding prompt: " + w._hint(ann))
+	check(w._hint(ann) == "E: add branch", "feeding prompt: " + w._hint(ann))
 	ann.act = "eat"
 	check(w._hint(ann) == "", "no prompt while you are busy")
 	ann.act = ""

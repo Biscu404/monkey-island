@@ -6,12 +6,12 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 34                # 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 35                # 35: campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
 const SAVE_EVERY := 20.0            # real seconds
-const PART_FUEL_STEP := 600.0       # players hear about a fire's wood again when this much world time has burned off
+const PART_FUEL_STEP := 5.0         # players hear about a fire's wood again when this many real seconds have burned off
 const PART_BURN_STEP := 5.0         # ...and about something burning up, or a torch on the ground, every this many seconds
 const LAND_AHEAD := 700.0           # land this far around everyone is worked out in the background (5 s of walking)
 const LAND_CHECK := 0.5             # seconds between looks at who needs new land
@@ -259,7 +259,7 @@ const SIGN_PIXELS := Vector2i(128, 76)
 # (at the end: saved pictures remember colours by their place in this list).
 const DYES := [{"pen": "pen_charcoal", "color": Color("221e1a")}, {"pen": "pen_red", "color": Color("a32929")}]
 const PEN_SAME_INK := {"pen_quill": "pen_charcoal"}   # pens that write in another pen's colour
-const CHARCOAL_PER_FIRE := 2        # pieces in a campfire that burned out
+const OLD_CHARCOAL := 2             # pieces in a campfire that burned out before logs made charcoal
 
 # --- Trees: cut by swinging an axe at them (scripts/felling.gd; where they grow: islands/rules.gd) --
 const SMALL_HITS := 24              # a small tree takes this much cutting
@@ -497,7 +497,7 @@ const PRICE_SETS := {"A": "A: cheap", "B": "B: expensive"}
 const OLD_COSTS := {"rope": {"fibre": 3}}   # blueprints saved before the two price sets, where they differ from A
 const BLUEPRINT_DAYS := 1.0         # a blueprint nothing was ever put into vanishes after this many game days
 const IDLE_BLUEPRINT := 24.0        # E treats a blueprint you have nothing for as this much farther off
-const FUEL := {"branch": 1.0, "resin": 2.0}   # how many branches' worth of fire each one is
+const FUEL := {"branch": 60.0, "log": 300.0}   # real seconds of fire each one is
 const BUILD_REACH := 135.0          # how far from your feet an outline can be placed
 const BUILD_COUNT_RANGE := 110.0    # this close to an outline shows what it still needs
 const PROMPT_HELD_SECS := 7.0       # what you can do with the thing in your hand stays this long
@@ -515,9 +515,25 @@ const TIME_ADD := 0.8               # putting one material into an outline, or a
 const TIME_BREAK := 8.0             # breaking a campfire or a wall by hand
 const BREAK_NOISE_EVERY := 1.5      # a crack everyone nearby sees
 const BREAK_NOISE_RANGE := 700.0
-const FIRE_BRANCH_HOURS := 6.0      # game hours one branch burns
-const FIRE_MAX_BRANCHES := 8        # most that can be waiting on a fire
-const FIRE_LIGHT := 210.0           # radius of the glow
+# A campfire burns in real seconds, which stop while the island is paused. All first guesses.
+const FIRE_MAX_SECS := 2700.0       # most a fire holds (45 minutes)
+const FIRE_BIG_AT := 240.0          # this much fuel makes a low fire big
+const FIRE_SMALL_UNDER := 120.0     # and under this it is low again
+const FIRE_FLARE_SECS := 0.5        # how long the change takes to see
+const EMBER_SECS := 120.0           # embers after the flames, before the fire is cold
+const CHAR_CLOCK := 120.0           # seconds of flames that turn a log into charcoal
+const CHAR_PER_LOG := 2
+const CHAR_MOST := 6                # pieces a fire holds; more is lost
+const FIRE_LOW_LIGHT := 160.0       # radius of the glow
+const FIRE_BIG_LIGHT := 240.0
+const FIRE_EMBER_LIGHT := 70.0
+const BURN_LIGHT := 210.0           # a burning wall or stash
+const FIRE_LIGHT := 240.0           # the biggest radius there is: what is close enough to draw
+const FLAME_HURT := 2.0             # health for standing in flames...
+const FLAME_HURT_EVERY := 1.0       # ...again every this many seconds
+const FLAME_REACH := 20.0           # your feet this close to the middle of a burning campfire are in it
+const FIRE_AVOID := 34.0            # bots and animals stay this far from flames
+const TIME_DOUSE := 0.05            # water on a campfire is at once
 const TIME_COOK := 5.0
 
 # --- Fire, torches, burning and clay --------------------------------------------

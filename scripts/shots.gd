@@ -159,13 +159,10 @@ static func _douse(w, at: Vector2) -> bool:
 	for e in w.S.builds + w.S.stashes:
 		if at.distance_to(e.pos) > T.THROW_DOUSE:
 			continue
-		var lit: bool = e.get("kind", "") == "campfire" and e.get("done", false) and not e.get("out", true)
+		var lit: bool = e.get("kind", "") == "campfire" and e.get("done", false) and (not e.get("out", true) or float(e.get("embers", 0.0)) > 0.0)
 		if not (lit or Fire.burning(e)):
 			continue
-		e.erase("burn")
-		if e.get("kind", "") == "campfire":
-			e.out = true
-			e["tinder"] = false
+		Fire.douse(w, e)
 		return true
 	return false
 

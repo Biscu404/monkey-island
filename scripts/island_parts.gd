@@ -64,10 +64,14 @@ static func all(S: Dictionary) -> Dictionary:
 static func _mark(part: String, e: Variant) -> int:
 	if part == "stock":
 		return int(e + 0.0001)
-	if e is Dictionary and (float(e.get("fuel", 0.0)) > 0.0 or e.has("burn") or e.has("item") and e.item.has("left")):
+	if e is Dictionary and (float(e.get("fuel", 0.0)) > 0.0 or float(e.get("embers", 0.0)) > 0.0 or e.has("burn") or e.has("item") and e.item.has("left")):
 		var rough: Dictionary = e.duplicate(true)
 		if rough.has("fuel"):
 			rough.fuel = ceilf(rough.fuel / T.PART_FUEL_STEP)
+		if rough.has("embers"):
+			rough.embers = ceilf(rough.embers / T.PART_FUEL_STEP)
+		if rough.has("logs"):
+			rough.logs = rough.logs.size()   # their clocks tick in every step; the picture only needs how many
 		if rough.has("burn"):
 			rough.burn = ceilf(rough.burn / T.PART_BURN_STEP)
 		if rough.has("item") and rough.item.has("left"):

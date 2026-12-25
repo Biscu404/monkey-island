@@ -343,7 +343,7 @@ static func unmake_old(w) -> void:
 			if b.need.values().all(func(n): return n <= 0):
 				b.done = true
 				b.erase("parts")
-				b.fuel = b.cost.branch * T.FIRE_BRANCH_HOURS * 3600.0
+				b.fuel = b.cost.branch * T.FUEL.branch
 				b.out = true
 	# batch blueprints: what was put in comes back onto the ground, and the points that were not used up
 	for b in w.S.builds.duplicate():
