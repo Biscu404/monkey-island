@@ -435,7 +435,12 @@ func _free_wood() -> void:
 	var uses: int = ann.slots[0].uses
 	for look in [0, 2]:
 		var tree := _one("fallen", look)
-		check(_until_down(ann, tree) == 4, "with 0 points a flint axe cuts a fallen dry tree in 4 swings")
+		ann["sxp"] = 0   # the first tree's XP must not speed up the second
+		ann.xp = {}
+		var n := _until_down(ann, tree)
+		if n != 4:
+			print("DBG n=", n, " look=", look, " xp=", ann.get("xp"), " sxp=", ann.get("sxp"), " tree=", tree)
+		check(n == 4, "with 0 points a flint axe cuts a fallen dry tree in 4 swings")
 	logs = _on_ground("log").size()
 	check(logs == 2 and logs >= T.BUILDS.crafting_table.cost.log and w.points["Ann"] == 0, "two of them give the logs for a crafting table, for no points")
 	check(_on_ground("palm_leaf").is_empty() and _on_ground("resin").is_empty() and ann.slots[0].uses == uses - 2, "no leaves or resin, and one use of the axe each")
