@@ -1,6 +1,8 @@
 # Island plan: resources, areas, map
 
-> Older proposal (18 December). For what is built now see [game-doc.md](game-doc.md) and [materials-and-recipes.md](materials-and-recipes.md).
+> **Food is plentiful (Biscu, 24 December 2026).** The supply engine, the shared food formula and the seasons on this page were dropped.
+>
+> Older proposal (18 December), kept as history. For what is built now see [game-doc.md](game-doc.md) and [materials-and-recipes.md](materials-and-recipes.md).
 >
 > Proposal page text (version 6, 2026-12-18), converted from the project's HTML page. Items marked Decided/Confirmed are Biscu's decisions; items under "Still open" and "Proposed fixes" are NOT decided. Maps: see docs/maps/ (map-schematic.svg is the base map; map-requested.jpg is the confirmed north-region reading). Site coordinates: docs/maps/island-sites.csv.
 

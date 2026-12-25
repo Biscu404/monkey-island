@@ -1,5 +1,7 @@
 # Island bots
 
+> The test results are from 24 December, before food became plentiful and before there were many more animals. Bots don't sprint, plant or mine.
+
 A bot is a computer-controlled survivor run by the server. Bots are **off by default** and only run on the small
 test island.
 

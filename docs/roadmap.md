@@ -2,26 +2,23 @@
 
 > Source: the roadmap page in the project (last full edit 2026-12-14; statuses may be behind). Status words: done / now / next / later. Step lines: [x] finished, [ ] open. Owners: B=Biscu, C=Claude, F=Friends, A=Art tools, O=Outside help.
 
-## Current state (2026-12-24)
+## Current state (2026-12-25)
 
-The state of every current decision is in [decisions.md](decisions.md) ("Where things stand"). In short:
+The state of every piece of work is in [decisions.md](decisions.md), "Where things stand". In short:
 
-| Work | State |
+| Now | |
 |---|---|
-| Action points, materials, fire, drawing, tying, bridges, Sector 1, debug menu | built, on `main` |
-| B wheel, ground blueprints, table menu, big trees, chicken and crab | built, draft PRs 40 to 43, waiting for Biscu to play |
-| Seeing sounds on screen | built, draft PR 45, on its own branch |
-| Sector 1 plants and tall grass; bots; friendly play | being built |
-| Night; eight skills; boar, then parrot and monkey | planned |
-| Weapons and armour; more items | planned, not approved |
-| Camps that give points, rest bonus, newcomer head start, upkeep, bully penalty | planned |
-| Sound recordings | parked |
+| Biscu plays | the experimental 0.10: campfire, night, sprint, crouch, skills, trees, rocks, planting, flags, graves, washing ashore, settings |
+| Being built | carrying chickens, pen and eggs |
+| Next | palms you can cut, most with coconuts; then berry bushes, living crabs and the bigger map, if Biscu says yes |
+| Waiting for Biscu | plans for forests, landmarks, the sea, homes, machines and more items |
+| Needs a plan | monkeys, pets, proximity voice, the treasure trail |
 
-The older [live roadmap page](https://claude.ai/artifact/3Crne8bpiE4e3Lo4u2AouK) may be behind this. The milestone detail below is from 2026-12-14 and is history: several of its steps have since been built or replaced.
+**Everything below is history** from 14 December. Many steps have since been built, replaced or dropped. In particular food is plentiful (Biscu, 24 December 2026), so scarcity, seasons and supply levels are out, there is no ending, and the game is called Beyond the Reef.
 
 ## Pillars (draft, not yet approved by Biscu)
 
-- **Too little to share**: Food and water never quite cover everyone. Every item matters, and every choice costs someone something.
+- ~~**Too little to share**~~: no longer fits, food is plentiful since 24 December. What replaces it is open.
 - **People are the content**: Alliances, trades, theft and betrayal make the stories. The island is the stage, not the story.
 - **Time is exposure**: Every action takes visible time and can be interrupted. Doing something useful means being vulnerable.
 - **The island lives without you**: The world keeps running for days. You come back to news: hunger, a robbed stash, a new alliance.
@@ -116,7 +113,7 @@ Gate: 3 friends join from home on 3 different days without Biscu's help; The isl
 
 ### M2 Fun check
 
-Goal: Find out if the core loop (scarcity plus other people) is fun before building more on top of it.
+Goal: Find out if the core loop (surviving with and against other people) is fun before building more on top of it.
 
 Gate: At least 4 friends play 2 or more sessions each; Most answer yes or maybe to "would you come back tomorrow"; Every v1 mechanic gets a keep, change or cut decision; Pillars approved by Biscu
 
@@ -221,7 +218,7 @@ Goal: The island changes over days and every core system is in and connected. Pl
 
 Gate: Every core system exists: needs, stash, combat, chat, skills, seasons, live tech, joining late; A full week at x1 with friends finishes with no game-breaking bug; From here on, new features need a reason and a cut elsewhere
 
-- **Seasons** [later] (BC): Food supply changes over time: plenty after the crash, normal later, and short harsh periods that are announced before they hit.
+- ~~**Seasons**~~ [off since 24 December: food is plentiful] (BC): Food supply changes over time: plenty after the crash, normal later, and short harsh periods that are announced before they hit.
   - [ ] Bounty, Normal and Harsh supply levels as dials
   - [ ] Announce season changes in game
   - [ ] Pick the Normal level (70-80% or 80-90%) from playtests
@@ -234,7 +231,7 @@ Gate: Every core system exists: needs, stash, combat, chat, skills, seasons, liv
   - [ ] Plan when to drop each one
 - **Late joiner catch-up** [later] (C): A friend who joins on day 5 gets a small crate of supplies, so they aren't hopeless next to people who have been there from the start.
   - [ ] Supply crate near a new player who joins after day N
-- **How a world ends** [later] (BC): Every island needs an ending (a rescue plane, the last survivor, or a set number of days), then a summary screen and a fresh island. Endings make a run feel like a story.
+- ~~**How a world ends**~~ [dropped 24 December: no ending] (BC): Every island needs an ending (a rescue plane, the last survivor, or a set number of days), then a summary screen and a fresh island. Endings make a run feel like a story.
   - [ ] Choose: rescue plane, last survivor, or fixed season length
   - [ ] End screen with the story of the island, then a fresh island
 - **Day and night (light only)** [later] (C): Nights get darker and you see less, which makes them tenser. It changes only the lighting at first.
@@ -358,8 +355,8 @@ Gate: itch.io page live (private or public, Biscu's choice); Server always on; A
 - Do cans and bottles spoil? | No, only coconuts (3 world days) | M2
 - Do sleeping players count towards daily supply? | No | M2
 - Does hunger drain while the server is off? | Not decided | M1
-- Normal season supply level? | 0.85 in v1 (70-80% vs 80-90% discussed) | M5
-- How does a world end? | Not decided | M5
+- Normal season supply level? | Dropped 24 December: food is plentiful | -
+- How does a world end? | It doesn't (24 December) | -
 - Tile size for real art? | Not decided (16 or 32 px) | M6
 
 ## Risks (risk | likelihood | impact | early sign | answer)

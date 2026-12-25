@@ -1,6 +1,6 @@
 # Skills design
 
-Full plan: [eight skills plan](https://claude.ai/artifact/P9AjGcHkstoM58PokgFwzX). This page describes what is built: seven skills, the Survival level, the XP variety rule and the sneaking rules (without a key yet). The plan's special abilities and its better skill window are not built yet.
+Full plan: [eight skills plan](https://claude.ai/artifact/P9AjGcHkstoM58PokgFwzX). This page describes what is built in the experimental version: seven skills, the Survival level, the XP variety rule and the sneaking rules (without a key yet). The plan's special abilities and its better skill window are not built yet.
 
 The server decides the numbers and clients only show them. Names and effects are in `scripts/skills.gd`, and every number is in `scripts/tune.gd` (search for `XP_`, `SURVIVOR_` and `SURV_`).
 
@@ -13,7 +13,7 @@ Each skill has 20 levels. Going from level L to L+1 costs 50 + 25 × L XP. Each 
 - Building: felling takes 40% less time, breaking other survivors' builds takes 40% less time, and your own builds take 60% longer to break.
 - Crafting: tools last 60% more uses, a part is left over 30% of the time, and torches burn 60% longer.
 - Defence: the shield covers 40 degrees more, is raised again 0.2 s sooner, turns 60% faster, and blocks cost 30% less stamina.
-- Sneaking: sneak speed goes from 50% to 70% of walking speed, you are seen from 40% closer, and taking from a stash takes 40% less time. No key turns sneaking on yet; the crouch update brings it.
+- Sneaking: sneak speed goes from 50% to 70% of walking speed, you are seen from 40% closer, and taking from a stash takes 40% less time. Crouching (Ctrl) exists now, but it doesn't hide you from sight yet; that comes with the Sneaking abilities.
 
 Fighting has two XP bars, melee and ranged, and its level is the higher of the two. Both bars stop at level 10 for now (`COMBAT_BAR_MAX`). At level 10, a hit's roll moves 40% of the way to the top of that hit (never above it), melee recovery is 10% shorter, ranged wind-up is 10% shorter, and strikes, heavy hits, throws and shots cost 15% less stamina. Melee XP comes from strikes (3 for a quick hit, 5 for a heavy one, and 20 more for a knockdown). Ranged XP comes from throws and shots that do damage.
 
@@ -43,7 +43,7 @@ The rule applies per survivor and per real day, and the day starts at midnight U
 
 ## Hiding and sneaking
 
-Sneaking stops when you wind up a swing, when you are hurt, or when you carry a lit torch. It starts again only after you let go of the sneak key and press it again. The key itself is not in this build. A sneaking survivor is hidden from anyone farther away than the seen distance (160 units at level 0, 40% less at level 20) when standing under a tree, under a palm crown, or in tall grass. The rule is `unseen()` in `scripts/skills.gd`. Hiding under trees is done by clients, which do not draw the survivor.
+Sneaking stops when you wind up a swing, when you are hurt, or when you carry a lit torch. It starts again only after you let go of the sneak key and press it again. Crouching with Ctrl doesn't switch this on yet. A sneaking survivor is hidden from anyone farther away than the seen distance (160 units at level 0, 40% less at level 20) when standing under a tree, under a palm crown, or in tall grass. The rule is `unseen()` in `scripts/skills.gd`. Hiding under trees is done by clients, which do not draw the survivor.
 
 ## Where to see it
 
@@ -54,7 +54,7 @@ Press K to open the skill window. It shows each skill's XP bar and the effects a
 # Older notes (history)
 
 
-> Replaced 2026-12-24 by the [eight skills plan](https://claude.ai/artifact/P9AjGcHkstoM58PokgFwzX) (planned, not built); kept as history. Status: DESIGNED; only Fishing levels 1-4 are built (skill tree UI on K, PR 4; fishing PR 5). Full 20 levels per skill are in `scripts/skills.gd`. Rule from Biscu: no new skill until the current one is proven; never show unbuilt skills in the UI. Screenshots: `docs/art/skill-tree-fishing.png`, `docs/art/skill-tree-sneaking.png`.
+> Replaced 2026-12-24 by the [eight skills plan](https://claude.ai/artifact/P9AjGcHkstoM58PokgFwzX); kept as history. The eight skills below, their fading and their milestones are not used. Status: DESIGNED; only Fishing levels 1-4 are built (skill tree UI on K, PR 4; fishing PR 5). Full 20 levels per skill are in `scripts/skills.gd`. Rule from Biscu: no new skill until the current one is proven; never show unbuilt skills in the UI. Screenshots: `docs/art/skill-tree-fishing.png`, `docs/art/skill-tree-sneaking.png`.
 
 Decisions after the first draft (2026-12-16):
 - Perks are D&D-style: many small perks, earlier ones upgraded at later levels plus new abilities. Skill "fade" (skills lose level when unused) was liked.

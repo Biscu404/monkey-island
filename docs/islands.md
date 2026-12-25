@@ -23,7 +23,7 @@ Sector 1 has seven starts (`SECTOR_SPAWNS` in `tune.gd`), Crash Beach first. Eac
 3. Place one on the small island (`small_island.gd`). The self-test fails until every kind is there.
 
 ## Food and water spots
-A kind with `res` in `objects.gd` holds stock. Give the placed object a `cap` (planned palms, bushes, fish or sips) and, if several spots share one stock, a `group`. The supply and water numbers are in `tune.gd`; the rules are `_grow` in `world.gd`.
+A kind with `res` in `objects.gd` holds stock. Give the placed object a `cap` (planned palms, bushes, fish or sips) and, if several spots share one stock, a `group`. The numbers are in `tune.gd` (`FOOD_PLENTY`, `FOOD_REFILL_HOURS`, `WATER_REFILL_HOURS`); every place refills by itself in `_grow` (`world.gd`). Food is plentiful: there is no shared supply.
 
 ## Materials and builds
 - **Material spots** are grown like scenery, from `MAT_RULES` in `scripts/tune.gd`, so both islands get them with no map editing. Nothing is stored except which spots were picked and when.
@@ -35,7 +35,7 @@ A new kind that does something new on E, or that looks like nothing existing, al
 Adding an entry inside a `mix` takes its share from the empty rolls (or from the entries after it), so put it last to leave everything else where it is.
 
 ## Trees that can be cut
-Giant trees and small trees (`scripts/felling.gd`). Which of the three giants grows somewhere comes from its position, so nothing is stored; only felled trees are saved and sent. A hand-placed `giant_tree` can name its kind with `species` (0 kapok, 1 strangler fig, 2 sea almond).
+Fallen, small, medium and big trees (`scripts/felling.gd`, sizes in `T.TREE_SIZES`). Which kind grows somewhere comes from its position, so nothing is stored; only felled trees are saved and sent.
 
 ## Hosting
 

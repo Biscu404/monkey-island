@@ -1,6 +1,9 @@
-# How to play Monkey Island (v1)
+# How to play Beyond the Reef
+
+This describes the experimental version (0.10). `docs/materials-and-recipes.md` has every number.
 
 **Start:** open the game → type your name → **Play**. You land on the shared island with everyone else. Nothing to host or type in.
+In the experimental exe, Play opens your own island instead, because the online server runs an older version.
 **Practice offline:** the small link under Play gives you a private island.
 **Try the server setup on one PC:** double-click `Test server.bat` (a local island server plus two player windows; click a window to control it).
 The real island server is explained in `server/README.md`.
@@ -11,42 +14,46 @@ The real island server is explained in `server/README.md`.
 | E | pick up materials, add a part to a blueprint, open the crafting table, cook on or feed a campfire, pick coconuts or berries, search wreck, drink, take from stash, pick up, fish. Point at an item with the mouse to take exactly that one |
 | 1 / 2 | select that slot; press the number again to eat or drink it, or, for anything else, to select nothing and use your fists |
 | R | store the selected item in the stash you're next to |
-| B | the wheel: everything you can make, in four groups (Tools, Fire, Camp, Building). Pick one, then click the ground to put its blueprint down (right click or Esc cancels). Mouse wheel or the tabs change group |
+| B | the wheel: everything you can make, in six groups (Tools, Fire, Camp, Building, Animals, Fight). Pick one, then click the ground to put its blueprint down (right click or Esc cancels). Mouse wheel or the tabs change group |
 | X | break a campfire or wall you're next to (slow and loud), or remove your own unfinished blueprint (points come back, the parts drop) |
 | Q | drop the selected item |
 | G | give the selected item to the nearest survivor (1.5 s, they see it coming) |
 | Left mouse (or F) | strike where you aim: tap = light; keep holding ~0.75 s (an orange ring fills) and it charges into a heavy (red wedge, "HEAVY!" pop), let go and it swings at once; breaks guard |
 | Right mouse (or V) | guard (hold): you walk slowly; raise it just as a hit lands = parry |
-| Space | step: quick dodge in your move direction (backwards if you stand still), costs stamina |
-| E / C / X | next to a downed survivor: rob / revive (4 s) / finish off (3 s, permanent death) |
+| Space | step: quick dodge in your move direction (backwards if you stand still), costs stamina; while sprinting it is a dash |
+| Shift (hold) | sprint, uses the same stamina bar as fighting |
+| Ctrl | crouch: tap to switch, or hold. Half speed, almost silent |
+| Z (hold) | aim and throw the selected item; right click calls it off |
+| E / C / X | next to a downed survivor: rob / revive (4 s) / finish off (3 s, permanent death). Somebody who collapsed from hunger needs food or water in your hand (C) |
 | Enter | talk (only people nearby see the bubble) |
 | T / Shift+T | time speed x1 / x10 / x60 / x600 (admin mode only) |
 | P / O | testing, admin mode only: +10 action points / points to 0 |
 | F1 | player or admin mode, and the debug menu (host and admins only) |
 | M | your own map (a dipped pen in hand draws on it) |
-| - and = / mouse wheel | admin mode only: zoom out over the island, click to teleport |
-| K | skills: all 8 skills and what every level gives. Fishing levels 1-4 work now; the rest is the plan |
-| H (hold) | show controls, Esc back to menu |
+| - and = / mouse wheel | three views, near to far; in admin mode out over the whole island, click to teleport |
+| K | skills: the seven skills, the Survival level and what they give you now |
+| H | list of keys |
+| Esc | menu and settings (screen, keys, text size) |
 
-**Action points:** whoever hosts picks "Action points" or "Real time" in the menu, and a refill time of 6, 12 or 24 hours. A new player has 40 points and gets 5 at each refill, also while asleep or while the island is closed. Fishing costs 1 point per finished cast. Placing a blueprint costs points too: campfire 2, leaf stash 1, leaf wall 1. They come back if you remove an unfinished one with X, or if nobody touches it for a game day. Fighting and everything else is free. After dying you keep your points, with at least 10. Refills follow the time speed, so at x60 a 6 hour refill takes 6 minutes. Costs are in `AP_COSTS` in `scripts/tune.gd`.
+**Action points:** whoever hosts picks "Action points" or "Real time" in the menu, and a refill time of 6, 12 or 24 hours. A new player has 70 points and gets 5 at each refill, also while asleep or while the island is closed. Fishing costs 1 point per finished cast. Trees and rocks take their points when they come down. Placing a blueprint costs points too: campfire 2, leaf stash 1, leaf wall 1. They come back if you remove an unfinished one with X, or if nobody touches it for a game day. Fighting and everything else is free. After dying you keep your points, with at least 10. Refills follow the time speed, so at x60 a 6 hour refill takes 6 minutes. Costs are in `AP_COSTS` in `scripts/tune.gd`.
 
 **Dragging:** you can also drag an item from a slot onto a blueprint, on the ground or on the crafting table. Items are never dragged onto each other.
 
-**The prompt:** one card above your slots names the nearest thing you can use and its keys. With nothing in reach it says what you can do with the item in your hand, for a few seconds after you pick it up or select it.
+**The marker:** a small arrow shows the nearest thing you can use with E.
 
-**Materials and building:** branches, stones, palm leaves, vines, moss and dry grass lie around the island; picking one up takes a few seconds and is free. One per slot. Anyone can add to a blueprint. Only its owner can remove it, which drops the parts. The blueprint fills in as materials go in, and standing close shows what is still missing. A campfire burns one branch every 6 game hours and, once out, needs a branch and then tinder. A raw fish feeds 70% of what a cooked one does.
+**Materials and building:** branches, stones, palm leaves, vines, moss and dry grass lie around the island; picking one up takes a few seconds and is free. One per slot. Anyone can add to a blueprint. Only its owner can remove it, which drops the parts. The blueprint fills in as materials go in, and standing close shows what is still missing. A raw fish feeds 70% of what a cooked one does.
 
 **Coconuts:** put down the coconut halves blueprint (B, Camp) and add a coconut and a stone. One half goes in your hand, one drops, and you get the stone back. A half gives 10 food and a little water and leaves a shell and some husk. An empty shell held at a drinking spot fills with two drinks; after the second it cracks.
 
-**Fire:** a finished campfire has its wood laid but is not lit. Make tinder (B, Fire: husk, dry grass or a branch, plus a stone you get back) and put it on the fire with E. Then light it with a fire bow (branch and fibre; good for 5 fires) or with flint and a piece of plane steel from the wreck (never wears out). Lighting always works and costs 1 point. Feed it branches or resin, or it goes out.
+**Fire:** a finished campfire has its wood laid but is not lit. Make tinder (B, Fire: husk, dry grass or a branch, plus a stone you get back) and put it on the fire with E. Then light it with a fire bow (branch and fibre; good for 5 fires) or with flint and a piece of plane steel from the wreck (never wears out). Lighting always works and costs 1 point. A branch burns 1 minute and a log 5, in real time. A well fed fire grows big; a hungry one sinks to embers, and a branch on embers brings it back for free. Standing in the flames hurts.
 
 **Torches:** made from branch, resin, dry grass and fibre. Light it at any fire, or at the smoking plane on day 1. It burns for 4 minutes and also lights campfires without tinder. With a lit torch selected, E sets a leaf wall or leaf stash alight; it takes a minute to burn and everyone nearby sees the smoke. Log walls only burn after someone smears resin on them. E with a bottle or a full shell selected puts a fire out.
 
 **Clay:** dig it up at lake and river banks. E on a wall with clay selected makes it fireproof for 3 game days.
 
-**Drawing:** make a pen (B, Tools: branch and flint; you get the flint back), then dip it in charcoal. Charcoal comes from a campfire that burned out: a black pile lies on it. Press E with an empty hand selected to take a piece (two pieces per fire), or press E holding a dry pen to dip it straight in the pile. A pen draws 5000 pixels and then breaks; erasing is free. **M** opens your own map, which takes no slot, is yours alone and stays with you when you die. Without a dipped pen in your selected slot you can only look. A **sign** (B, two planks) is drawn on the same way with E; everyone sees it, one person draws at a time. A hit closes the drawing screen.
+**Drawing:** make a pen (B, Tools: branch and flint; you get the flint back), then dip it in charcoal. Charcoal comes from logs: after 2 minutes in the flames a log breaks into a black pile with glowing edges. Put the fire out with water, then press E with an empty hand to take a piece (two per log), or E holding a dry pen to dip it straight in the pile. A pen draws 5000 pixels and then breaks; erasing is free. **M** opens your own map, which takes no slot, is yours alone and stays with you when you die. Without a dipped pen in your selected slot you can only look. A **sign** (B, two planks) is drawn on the same way with E; everyone sees it, one person draws at a time. A hit closes the drawing screen.
 
-**Food and water:** coconuts (20 food), berries (10, spoil after 2 game days) and fish (25 when cooked, 17.5 raw) share one supply. The island grows 110% of the food its survivors burn, counting everyone who played in the last 3 game days, and the spots together hold about a day and a half of it (in a small group, at least one portion each). A spot can be picked or fished empty and fills again over time. Drinking is free and separate: an empty drinking spot fills in 6 game hours.
+**Food and water:** there is plenty of food. Coconuts give 20, berries 10 (they spoil after 2 game days), fish 25 when cooked and 17.5 raw. A place can be picked or fished empty and is full again after 6 game hours. Drinking is free, and an empty drinking spot also fills in 6 game hours.
 
 **Offline:** while your survivor sleeps, hunger and thirst drop at a third of the speed and stop at 10. Time only passes while the island is running (the server, or whoever hosts).
 
@@ -65,7 +72,7 @@ For testing. It works for the host of an island (and offline practice) and for i
 ## Making things
 Press **B** for the wheel, pick a thing, and click the ground: its yellow blueprint lies there. Stand by it and press **E** to add each part you carry. When the last one goes in, the thing is in your hand. **X** removes your blueprint and gives everything back.
 
-- **What the wheel shows:** a new survivor sees fibre, the flint axe and the fishing rod. Anything else appears once you have held one of its parts. The rest are "?".
+- **What the wheel shows:** a new survivor sees only "?". A thing appears once you have held one of its parts.
 - **The crafting table:** planks (1 log) and rope (2 fibre, 3 at prices B) are made only there. Press **E** at the table for its menu. **E** or a click on a slot puts a part on; click a part to take it back; click what it made (or press E) to pick it up.
 - **Things already in the world:** hold the item and press E: clay on a wall, tinder on a campfire, a shell at water, a pen at charcoal.
 
@@ -73,6 +80,11 @@ Press **B** for the wheel, pick a thing, and click the ground: its yellow bluepr
 |---|---|
 | Fibre | vine + leaf |
 | Flint axe | branch + flint + fibre |
+| Flint pickaxe (small rocks only) | branch + flint + fibre |
+| Stone pickaxe (every rock; made at the crafting table) | branch + 2 stones + rope |
+| Digging stick | branch + stone + fibre |
+| Flint knife | flint + fibre |
+| Flint spear | 2 branches + flint + fibre |
 | Stone axe (cuts twice as fast; made at the crafting table) | branch + 2 stones + rope |
 | Fishing rod | branch + fibre |
 | Torch | branch + resin + dry grass + fibre |
@@ -100,6 +112,13 @@ Small and medium trees fall away from you and hurt nobody. A big one falls to th
 - No cutting for 5 seconds after a fight. A cut left for 10 minutes closes up.
 - **Testing alone (F1):** "Chop" under Test survivor does the second half, "One axe fells" (Player tab), "Regrow trees" and "Falling trees hurt" (World tab).
 - Fishing needs a rod in your selected slot.
+
+## Rocks, planting, flags and graves
+- **Rocks:** swing a pickaxe at them. Small ones break alone, big ones need two people.
+- **Planting:** select a seed, a root, berries or a whole coconut and pick Plant on the wheel (Camp). Look at the plant to see if it likes the light and the soil. Nothing dies if you leave it alone.
+- **Your own flag:** build it (Camp), draw on it with a dipped pen, cut its shape with snips, and smear resin on it to seal it for good.
+- **Graves:** E takes hold of a body. Hold E with a digging stick to bury it on grass or sand, then put a grave marker on the mound and draw on it.
+- **Washed ashore:** circling gulls and junk along the water mean a piece of the plane is near.
 
 ## Tall grass, flat rocks and the wreck trail
 
