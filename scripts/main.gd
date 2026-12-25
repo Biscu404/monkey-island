@@ -12,6 +12,7 @@ extends Node
 
 const T = preload("res://scripts/tune.gd")
 const World = preload("res://scripts/world.gd")
+const Settings = preload("res://scripts/settings.gd")
 const SETTINGS_PATH := "user://settings.cfg"
 
 var menu: Control
@@ -40,6 +41,10 @@ func _ready() -> void:
 		return
 
 	_load_settings()
+	Settings.load_file()
+	if not args.has("--bot"):
+		Settings.apply_all()
+		get_viewport().size_changed.connect(Settings.follow_window)
 	server_addr = _arg(args, "--connect", _configured_server())
 	_build_menu()
 	var nm := _arg(args, "--name", "")

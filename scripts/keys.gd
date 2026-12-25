@@ -1,0 +1,178 @@
+extends RefCounted
+## Which key or mouse button does what. Everything that reacts to a player's key asks here, and every prompt
+## takes its key name from here. A binding is one int: a physical keycode, or minus a mouse button.
+
+const Lang = preload("res://scripts/lang.gd")
+
+const MOUSE_L := -MOUSE_BUTTON_LEFT
+const MOUSE_R := -MOUSE_BUTTON_RIGHT
+
+## [id, group, normal binding, second way that works while nothing else has it]
+const TABLE := [
+	["up", "moving", KEY_W, KEY_UP], ["left", "moving", KEY_A, KEY_LEFT],
+	["down", "moving", KEY_S, KEY_DOWN], ["right", "moving", KEY_D, KEY_RIGHT],
+	["sprint", "moving", KEY_SHIFT, 0], ["step", "moving", KEY_SPACE, 0],
+	["use", "hands", KEY_E, 0], ["store", "hands", KEY_R, 0], ["drop", "hands", KEY_Q, 0],
+	["give", "hands", KEY_G, 0], ["wheel", "hands", KEY_B, 0],
+	["slot1", "hands", KEY_1, 0], ["slot2", "hands", KEY_2, 0], ["slot3", "hands", KEY_3, 0],
+	["slot4", "hands", KEY_4, 0], ["slot5", "hands", KEY_5, 0], ["slot6", "hands", KEY_6, 0],
+	["slot7", "hands", KEY_7, 0], ["slot8", "hands", KEY_8, 0], ["slot9", "hands", KEY_9, 0],
+	["slot10", "hands", KEY_0, 0],
+	["strike", "fighting", MOUSE_L, KEY_F], ["guard", "fighting", MOUSE_R, KEY_V],
+	["throw", "fighting", KEY_Z, 0], ["revive", "fighting", KEY_C, 0], ["finish", "fighting", KEY_X, 0],
+	["skills", "other", KEY_K, 0], ["map", "other", KEY_M, 0], ["help", "other", KEY_H, 0],
+]
+const GROUPS := ["moving", "hands", "fighting", "other"]
+## Keys that always mean what they mean, and can't be given to anything else.
+const RESERVED := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F1, KEY_T, KEY_J, KEY_P, KEY_O,
+	KEY_MINUS, KEY_EQUAL, KEY_KP_SUBTRACT, KEY_KP_ADD,
+	-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN, -MOUSE_BUTTON_WHEEL_LEFT, -MOUSE_BUTTON_WHEEL_RIGHT]
+
+static var changed := {}   # id -> binding, only where it is not the normal one
+static var version := 0    # goes up on every change, for anything that caches a prompt
+
+
+static func row(id: String) -> Array:
+	for r in TABLE:
+		if r[0] == id:
+			return r
+	return []
+
+
+static func normal(id: String) -> int:
+	var r := row(id)
+	return r[2] if not r.is_empty() else 0
+
+
+static func binding(id: String) -> int:
+	return int(changed.get(id, normal(id)))
+
+
+static func code_of(event: InputEvent) -> int:
+	if event is InputEventKey:
+		return event.physical_keycode if event.physical_keycode != 0 else event.keycode
+	if event is InputEventMouseButton:
+		return -event.button_index
+	return 0
+
+
+static func _primary(code: int) -> String:
+	for r in TABLE:
+		if binding(r[0]) == code:
+			return r[0]
+	return ""
+
+
+## The second way for `id` (an arrow, F, V), or 0 if something else has taken it.
+static func second(id: String) -> int:
+	var also: int = row(id)[3]
+	return also if also != 0 and _primary(also) == "" else 0
+
+
+## Which action this key or button does, "" for none.
+static func action_of(code: int) -> String:
+	if code == 0:
+		return ""
+	var id := _primary(code)
+	if id != "":
+		return id
+	for r in TABLE:
+		if r[3] == code:
+			return r[0]
+	return ""
+
+
+static func of_event(event: InputEvent) -> String:
+	return action_of(code_of(event))
+
+
+static func _held(code: int) -> bool:
+	if code == 0:
+		return false
+	return Input.is_mouse_button_pressed(-code) if code < 0 else Input.is_physical_key_pressed(code)
+
+
+static func down(id: String) -> bool:
+	return _held(binding(id)) or _held(second(id))
+
+
+static func may_bind(code: int) -> bool:
+	return code != 0 and not RESERVED.has(code)
+
+
+## Give `id` the key or button `code`. Whoever had it gets the old one: returns that action's id, or "".
+static func bind(id: String, code: int) -> String:
+	if not may_bind(code) or row(id).is_empty():
+		return ""
+	var old := binding(id)
+	var other := _primary(code)
+	if other == id:
+		return ""
+	_set(id, code)
+	if other != "":
+		_set(other, old)
+	version += 1
+	return other
+
+
+static func _set(id: String, code: int) -> void:
+	if code == normal(id):
+		changed.erase(id)
+	else:
+		changed[id] = code
+
+
+static func reset() -> void:
+	changed.clear()
+	version += 1
+
+
+## Take bindings read from the settings file, dropping anything that makes no sense.
+static func restore(saved: Dictionary) -> void:
+	changed.clear()
+	var taken := {}
+	for id in saved:
+		var code: Variant = saved[id]
+		if typeof(code) != TYPE_INT or row(str(id)).is_empty() or not may_bind(code) or taken.has(code):
+			continue
+		taken[code] = true
+		_set(str(id), code)
+	# two actions on one key (a file edited by hand): that file is not believed
+	var seen := {}
+	for r in TABLE:
+		var code := binding(r[0])
+		if seen.has(code):
+			changed.clear()
+			break
+		seen[code] = true
+	version += 1
+
+
+## The name on the key, as this keyboard prints it.
+static func code_name(code: int) -> String:
+	if code < 0:
+		match -code:
+			MOUSE_BUTTON_LEFT: return Lang.t("key.mouse_left")
+			MOUSE_BUTTON_RIGHT: return Lang.t("key.mouse_right")
+			MOUSE_BUTTON_MIDDLE: return Lang.t("key.mouse_middle")
+		return Lang.t("key.mouse_other") % (-code - 4)
+	var label := 0
+	if DisplayServer.get_name() != "headless":
+		label = DisplayServer.keyboard_get_label_from_physical(code)
+	var s := OS.get_keycode_string(label if label != 0 else code)
+	return s if s != "" else "?"
+
+
+static func name_of(id: String) -> String:
+	return code_name(binding(id))
+
+
+## Writes the real keys into a sentence: "Press {use} to cast." -> "Press E to cast."
+static func fill(text: String) -> String:
+	if not "{" in text:
+		return text
+	for r in TABLE:
+		var token := "{%s}" % r[0]
+		if token in text:
+			text = text.replace(token, name_of(r[0]))
+	return text
