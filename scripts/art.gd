@@ -42,6 +42,7 @@ const ITEM_ART := {
 	"resin": preload("res://art/materials/resin.png"), "fibre": preload("res://art/materials/fibre.png"),
 	"rope": preload("res://art/materials/rope.png"), "plank": preload("res://art/materials/plank.png"),
 	"stone_axe": preload("res://art/items/stone_axe.png"), "flint_axe": preload("res://art/items/flint_axe.png"),
+	"flint_pickaxe": preload("res://art/items/flint_pickaxe.png"), "stone_pickaxe": preload("res://art/items/stone_pickaxe.png"),
 	"fishing_rod": preload("res://art/items/fishing_rod.png"),
 	"half_coconut": preload("res://art/items/half_coconut.png"), "shell": preload("res://art/items/shell.png"),
 	"shell_water": preload("res://art/items/shell_water.png"), "husk": preload("res://art/materials/husk.png"),
@@ -150,6 +151,7 @@ const BUILD_ART := {
 	# item recipes: the blueprint ghost is the item itself
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
+	"flint_pickaxe": preload("res://art/items/flint_pickaxe.png"), "stone_pickaxe": preload("res://art/items/stone_pickaxe.png"),
 	"flint_axe": preload("res://art/items/flint_axe.png"), "fishing_rod": preload("res://art/items/fishing_rod.png"),
 	"torch": preload("res://art/items/torch.png"), "digging_stick": preload("res://art/items/digging_stick.png"), "fire_bow": preload("res://art/items/fire_bow.png"),
 	"half_coconut": preload("res://art/items/half_coconut.png"), "tinder_husk": preload("res://art/materials/tinder.png"),
@@ -177,6 +179,8 @@ const BUILD_PARTS := {
 	"rope": [["fibre", 1], ["fibre", 2], ["fibre", 3]],
 	"plank": [["log", 1]],
 	"stone_axe": [["branch", 1], ["stone", 1], ["rope", 1]],
+	"flint_pickaxe": [["branch", 1], ["flint", 1], ["fibre", 1]],
+	"stone_pickaxe": [["branch", 1], ["stone", 1], ["rope", 1]],
 	"flint_axe": [["branch", 1], ["flint", 1], ["fibre", 1]],
 	"fishing_rod": [["branch", 1], ["fibre", 1]],
 	"digging_stick": [["branch", 1], ["stone", 1], ["fibre", 1]],
@@ -211,7 +215,8 @@ const BUILD_FOOT := {"leaf_shade": 8.0, "campfire": 10.0, "campfire_out": 10.0, 
 	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,
 	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0,
 	"snare": 6.0, "snare_sprung": 6.0, "quill_pen": 16.0, "rod_lure": 16.0, "snips": 16.0, "hook_rod": 16.0, "pen_red": 16.0,
-	"band_white": 16.0, "band_red": 16.0, "band_blue": 16.0, "flint_knife": 16.0, "flint_spear": 16.0}
+	"band_white": 16.0, "band_red": 16.0, "band_blue": 16.0, "flint_knife": 16.0, "flint_spear": 16.0,
+	"flint_pickaxe": 16.0, "stone_pickaxe": 16.0}
 
 const SHADOW := Color(0, 0, 0, 0.16)
 const INK := Color("3b2f2f")

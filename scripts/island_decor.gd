@@ -9,6 +9,9 @@ extends RefCounted
 ## small ones and fallen dry trees are in `young`: [foot, kind, which look, mossy (fallen only)].
 
 const A = preload("res://scripts/decor_art.gd")
+const ROCK_PICS := preload("res://art/rocks.png")   # tools/rock_art.py: look across, box down, then rubble
+const ROCK_CELL := Vector2(40, 28)
+const NO_ROCK := Vector2i(-999999, -999999)   # scenery boulders: they block, but are never mined
 const O = preload("res://scripts/objects.gd")
 const Scenery = preload("res://scripts/scenery.gd")
 const TallGrass = preload("res://scripts/tall_grass.gd")
@@ -40,6 +43,8 @@ var gone := {}                      # trees kept away because something of a sur
 var _spawn_logs: Array = []         # [pos, look]: fallen dry trees by every start point, worked out when first needed
 var _logs_lock := Mutex.new()
 var big := {}                       # ...the giants among them: Vector2i(foot) -> true
+var broken := {}                    # rocks mined away: Vector2i(foot) -> world time. Set by the world.
+var cracks := {}                    # drawing only: rock -> [[side, step]], set each frame by the world
 var now := {}                       # drawing only, set each frame by fall_view.gd: foot -> {gone, lean, shake, cuts, small}
 var scenery                         # scenery.gd: ground patches, carpet, groups
 var grass                           # tall_grass.gd: patches to hide in
@@ -384,9 +389,9 @@ func _solid_rocks(d: Dictionary) -> Array:
 	var all: Array = []   # [foot, picture size in art pixels]
 	for b in d.bits:
 		if b[2] == "rock":
-			all.append([b[0], b[1].size])
+			all.append([b[0], b[1].size, Vector2i(b[0])])
 	for e in d.get("big_rocks", []):
-		all.append([e[1], Scenery.regions[e[0]].size])
+		all.append([e[1], Scenery.regions[e[0]].size, NO_ROCK])
 	var out: Array = []
 	for e in all:
 		var foot: Vector2 = e[0]
@@ -399,13 +404,74 @@ func _solid_rocks(d: Dictionary) -> Array:
 			continue
 		if trail_distance(foot - Vector2(0, ry)) < rx + 70.0 or near_crossing(foot - Vector2(0, ry), rx):
 			continue   # a path, bridge or ford stays open
-		out.append([foot - Vector2(0, ry), rx, ry])
+		out.append([foot - Vector2(0, ry), rx, ry, e[2]])
 	return out
 
 
 func _in_rock(p: Vector2, rock: Array) -> bool:
+	if broken.has(rock[3]):
+		return false
 	var off: Vector2 = p - rock[0]
 	return off.x * off.x / (rock[1] * rock[1]) + off.y * off.y / (rock[2] * rock[2]) < 1.0
+
+
+## A grown rock as mining sees it: {key, foot, size, mid, rx, ry}.
+func _rock_of(b: Array) -> Dictionary:
+	var r: Rect2 = b[1]
+	var rx: float = r.size.x * U * T.ROCK_BLOCK_WIDTH
+	var ry: float = r.size.y * U * T.ROCK_BLOCK_HEIGHT
+	var size := "big" if r.size.x >= 36.0 else ("medium" if r.size.x >= 26.0 else "small")
+	return {"key": Vector2i(b[0]), "foot": b[0], "size": size, "mid": b[0] - Vector2(0, ry), "rx": rx, "ry": ry}
+
+
+## The rocks still standing within `radius` of `p`.
+func rocks_near(p: Vector2, radius: float) -> Array:
+	var out: Array = []
+	var c0 := _cell_of(p - Vector2(radius, radius))
+	var c1 := _cell_of(p + Vector2(radius, radius))
+	for y in range(c0.y, c1.y + 1):
+		for x in range(c0.x, c1.x + 1):
+			for b in cell(Vector2i(x, y)).bits:
+				if b[2] == "rock" and p.distance_squared_to(b[0]) < radius * radius and not broken.has(Vector2i(b[0])):
+					out.append(_rock_of(b))
+	return out
+
+
+## The rock whose foot is `key`, broken or not; {} if none grows there.
+func rock_at(key: Vector2i) -> Dictionary:
+	var c := _cell_of(Vector2(key))
+	for y in range(c.y - 1, c.y + 2):
+		for x in range(c.x - 1, c.x + 2):
+			for b in cell(Vector2i(x, y)).bits:
+				if b[2] == "rock" and Vector2i(b[0]) == key:
+					return _rock_of(b)
+	return {}
+
+
+## Which of its size's three looks a rock has: from its place alone.
+func rock_look(foot: Vector2) -> int:
+	return int(_rand(int(foot.x), int(foot.y), 146) * 3.0) % 3
+
+
+func _draw_rock(ci: CanvasItem, b: Array) -> void:
+	var r: Rect2 = b[1]
+	var key := Vector2i(b[0])
+	var box := maxi(0, A.ROCKS.find(r))
+	var look := 3 if broken.has(key) else rock_look(b[0])   # 3: what is left of it
+	var dst := Rect2((b[0] - Vector2(r.size.x * 0.5, r.size.y) * U).round(), r.size * U)
+	ci.draw_texture_rect_region(ROCK_PICS, dst, Rect2(Vector2(look, box) * ROCK_CELL, r.size))
+	if broken.has(key):
+		return
+	for c in cracks.get(key, []):   # they run in from the miner's side, longer each step
+		var side: float = c[0]
+		var at := Vector2(dst.get_center().x + side * dst.size.x * 0.36, dst.position.y + dst.size.y * 0.5).round()
+		var step := Vector2(-side * dst.size.x * 0.13, dst.size.y * 0.1)
+		for i in int(c[1]) * 2:
+			var to := (at + Vector2(step.x, step.y * (1.0 if i % 2 == 0 else -0.6))).round()
+			ci.draw_line(at, to, Color("2b2a28"), U)
+			if i % 2 == 1:
+				ci.draw_line(at, at + Vector2(0, dst.size.y * 0.16).round(), Color("2b2a28"), U)
+			at = to
 
 
 ## Is `p` inside a boulder? (A survivor saved there before boulders blocked is moved out.)
@@ -643,7 +709,10 @@ func _materials(d: Dictionary, rect: Rect2, rule_list: Array, extra := false) ->
 		if rule.get("at", "") == "rock":
 			for b in d.bits:
 				if b[2] == "rock" and _rand(int(b[0].x), int(b[0].y), rule.salt) < rule.chance:
+					var had: int = d.mats.size()
 					_add_spot(d, rule, b[0] + Vector2(0, -6))
+					if d.mats.size() > had:
+						d.mats[-1].append(Vector2i(b[0]))   # it grows on that rock: gone while the rock is
 		elif rule.has("at"):
 			if rule.at == "palm":
 				_coconut_palm_leaves(d, rect, rule, extra)
@@ -918,7 +987,9 @@ func draw_ground(ci: CanvasItem, view: Rect2) -> void:
 			ci.draw_texture_rect_region(Trees.ATLAS, Rect2((at + Vector2(0, -18) - s.size * U * 0.5).round(), s.size * U), s)
 	for d in near:
 		for b in d.bits:
-			if wide.has_point(b[0]) and (b[2] == "rock" or b.size() > 3):
+			if wide.has_point(b[0]) and b[2] == "rock":
+				_draw_rock(ci, b)
+			elif wide.has_point(b[0]) and b.size() > 3:
 				var r: Rect2 = b[1]
 				ci.draw_texture_rect_region(A.ATLAS, Rect2((b[0] - Vector2(r.size.x * 0.5, r.size.y) * U).round(), r.size * U), r)
 
@@ -928,7 +999,7 @@ func mats_in(rect: Rect2) -> Array:
 	var out: Array = []
 	for d in _cells_in(rect.grow(MAT_STRAY)):
 		for m in d.mats:
-			if rect.has_point(m[0]) and not (m.size() > 3 and _off(m[3])):
+			if rect.has_point(m[0]) and not (m.size() > 3 and (_off(m[3]) or broken.has(m[3]))):
 				out.append(m)
 	return out
 

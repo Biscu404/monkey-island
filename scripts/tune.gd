@@ -146,6 +146,8 @@ const ITEMS := {
 	"digging_stick": {"label": "Digging stick", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"stone_axe": {"label": "Stone axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"flint_axe": {"label": "Flint axe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"flint_pickaxe": {"label": "Flint pickaxe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"stone_pickaxe": {"label": "Stone pickaxe", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"fishing_rod": {"label": "Fishing rod", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	# animals (see "Animals" below). Meat is worth what fish is, raw and cooked
 	"meat": {"label": "Raw meat", "food": 17.5, "water": 0.0, "spoil_days": 1.0},
@@ -196,6 +198,7 @@ const ITEM_USE := {
 	"resin": "Chests, torches. Lets a log wall burn.", "fibre": "Tools, the crafting table. Rope, on the table.",
 	"rope": "Stone axe, walls, alarms, bridges. Ties up the knocked down.", "plank": "Chests and plank tiles.",
 	"stone_axe": "The higher axe, made at the crafting table: fells small trees fast.", "flint_axe": "A simple axe: fells small trees.",
+	"flint_pickaxe": "A poor pickaxe: breaks small rocks, and not many.", "stone_pickaxe": "A pickaxe from the crafting table: breaks every rock.",
 	"fishing_rod": "Fishing.", "digging_stick": "{use} on soft ground digs. Buries the dead.",
 	"meat": "Food. Better cooked.", "cooked_meat": "A good meal.",
 	"crab": "Food, or a guard for your stash. Cook it on a campfire.", "cooked_crab": "A small meal. Leaves a claw.",
@@ -247,6 +250,9 @@ const TOOLS := {
 	"stone_axe": {"uses": 60, "cut": 4},         # the strong one; cut = what one swing does to a tree
 	"flint_axe": {"uses": 30, "cut": 3},         # the simple first axe
 	# an axe with "fells_alone": true lets one survivor bring down a giant. None has it yet: a very good axe will
+	# mine = what one swing does to a rock; grade = which rocks it can break (MINE_ROCKS); uses = rocks broken
+	"flint_pickaxe": {"uses": 8, "mine": 1, "grade": 1},
+	"stone_pickaxe": {"uses": 40, "mine": 1, "grade": 2},
 	"fishing_rod": {"uses": 30},
 	"digging_stick": {"uses": 25},        # uses = digs
 	"hook_rod": {"uses": 60},
@@ -259,6 +265,19 @@ const TOOLS := {
 	"flint_knife": {"uses": 40},         # uses = jobs it halved, and throws
 	"flint_spear": {"uses": 25},         # uses = throws and fishing tries
 }
+
+# --- Rocks (scripts/mining.gd): the grey rocks that grow with the island ----------
+# need = swings to break it, most = one survivor's share of them (a second pickaxe does the rest),
+# stones = what falls out, flint = chance of one flint too, grade = the pickaxe it takes,
+# ap = the AP_COSTS name each miner pays when it breaks ("" = free), people = how many it takes.
+const MINE_ROCKS := {
+	"small": {"need": 3, "most": 3, "stones": 2, "flint": 0.0, "grade": 1, "ap": "", "people": 1},
+	"medium": {"need": 6, "most": 6, "stones": 4, "flint": 0.25, "grade": 2, "ap": "mine", "people": 1},
+	"big": {"need": 16, "most": 8, "stones": 10, "flint": 0.5, "grade": 2, "ap": "mine", "people": 2},
+}
+const ROCK_DAYS := 3.0          # game days until a mined rock is back
+const ROCK_BACK_ROOM := 40.0    # ...not with anyone or anything this close to its edge
+const ROCK_UNSEEN := 900.0      # ...nor with a survivor who is awake this close
 
 # --- Drawing: your own map (M) and signs ----------------------------------------
 const PEN_PIXELS := 5000            # a pen draws this many pixels, then breaks. Erasing and drawing over black are free
@@ -520,6 +539,7 @@ const BUILDS := {
 const RECIPES := [
 	{"id": "fibre", "makes": "fibre", "at": "ground", "parts": {"vine": 1, "palm_leaf": 1}},
 	{"id": "flint_axe", "makes": "flint_axe", "at": "ground", "parts": {"branch": 1, "flint": 1, "fibre": 1}, "points": 1},
+	{"id": "flint_pickaxe", "makes": "flint_pickaxe", "at": "ground", "parts": {"branch": 1, "flint": 1, "fibre": 1}, "points": 1},
 	{"id": "digging_stick", "makes": "digging_stick", "at": "ground", "parts": {"branch": 1, "stone": 1, "fibre": 1}, "points": 1},
 	{"id": "fishing_rod", "makes": "fishing_rod", "at": "ground", "parts": {"branch": 1, "fibre": 1}, "points": 1},
 	{"id": "flint_knife", "makes": "flint_knife", "at": "ground", "parts": {"flint": 1, "fibre": 1}, "points": 1},
@@ -544,11 +564,12 @@ const RECIPES := [
 	{"id": "rope", "makes": "rope", "at": "table", "parts": {"fibre": 2}},
 	{"id": "plank", "makes": "plank", "at": "table", "parts": {"log": 1}, "count": 2},
 	{"id": "stone_axe", "makes": "stone_axe", "at": "table", "parts": {"branch": 1, "stone": 2, "rope": 1}, "points": 1},
+	{"id": "stone_pickaxe", "makes": "stone_pickaxe", "at": "table", "parts": {"branch": 1, "stone": 2, "rope": 1}, "points": 1},
 ]
 const KEEP_NOTEBOOK := false        # true: a new survivor of the same player keeps the old one's discoveries
 # The wheel (B): its groups, clockwise from the top. Tinder is one entry: the blueprint takes husk, grass or a branch.
 const WHEEL := [
-	{"name": "Tools", "ids": ["fibre", "flint_axe", "fishing_rod", "digging_stick", "pen", "pen_charcoal"]},
+	{"name": "Tools", "ids": ["fibre", "flint_axe", "flint_pickaxe", "fishing_rod", "digging_stick", "pen", "pen_charcoal"]},
 	{"name": "Fire", "ids": ["campfire", "fire_bow", "tinder_husk", "torch"]},
 	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "flag", "grave_marker", "shell_alarm", "can_alarm", "leaf_shade", "plant"]},
 	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
@@ -662,7 +683,7 @@ const AP_AFTER_DEATH := 10          # a new survivor keeps the player's points, 
 const AP_TEST_GRANT := 10           # the host/admin test key
 # What each action costs, by its name in world.gd. An action not listed here is free.
 # Building and crafting costs are in BUILDS. Fighting never costs.
-const AP_COSTS := {"fish": 1, "chop": 1, "chop_medium": 2, "chop_giant": 3, "ignite": 1, "plant": 1, "pull": 1}   # chop: once per tree for each who cuts
+const AP_COSTS := {"fish": 1, "chop": 1, "chop_medium": 2, "chop_giant": 3, "mine": 1, "ignite": 1, "plant": 1, "pull": 1}   # chop: once per tree for each who cuts
 
 # --- Actions (real seconds) ------------------------------------------------
 const TIME_PICK := 3.0
@@ -793,6 +814,8 @@ const WEAPONS := {
 	"digging_stick": {"label": "Digging stick", "reach": 50.0, "arc": 70.0, "wind": 0.40, "recover": 0.40, "quick": [4, 6], "heavy": [8, 12]},   # as weak as a branch
 	"flint_axe": {"label": "Flint axe", "reach": 54.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [8, 9], "heavy": [15, 19]},
 	"stone_axe": {"label": "Stone axe", "reach": 54.0, "arc": 80.0, "wind": 0.45, "recover": 0.45, "quick": [10, 14], "heavy": [20, 28]},
+	"flint_pickaxe": {"label": "Flint pickaxe", "reach": 60.0, "arc": 60.0, "wind": 0.55, "recover": 0.55, "quick": [4, 6], "heavy": [8, 11]},
+	"stone_pickaxe": {"label": "Stone pickaxe", "reach": 60.0, "arc": 60.0, "wind": 0.55, "recover": 0.55, "quick": [6, 9], "heavy": [12, 17]},
 	"flint_knife": {"label": "Flint knife", "reach": 34.0, "arc": 90.0, "wind": 0.22, "recover": 0.28, "quick": [4, 6], "heavy": [9, 13], "back": 2.0, "cost": 8.0},
 	"flint_spear": {"label": "Flint spear", "reach": 74.0, "arc": 35.0, "wind": 0.50, "recover": 0.50, "quick": [7, 10], "heavy": [13, 18]},
 	# one on the whole island, lying on the islet. The game never speaks of it.
@@ -995,12 +1018,13 @@ const NOISE := {
 	"screech": {"range": SCREECH_RANGE, "prio": 5, "again": 1.0, "per": "place", "loud": true, "shape": "talk", "color": Color("8fd07a")},
 	"talk": {"range": 600.0, "from": CHAT_RANGE, "prio": 4, "again": 0.5, "per": "maker", "loud": false, "shape": "talk", "color": Color("e9e0c6")},
 	"chop": {"range": CHOP_NOISE_RANGE, "prio": 3, "again": 0.3, "per": "place", "loud": true, "shape": "axe", "color": Color("a9bcc4")},
+	"mine": {"range": CHOP_NOISE_RANGE, "prio": 3, "again": 0.3, "per": "place", "loud": true, "shape": "pick", "color": Color("c9c6b8")},
 	"dig": {"range": HOLE_NOISE, "prio": 2, "again": 1.0, "per": "place", "loud": true, "shape": "step", "color": Color("a08060")},
 	"pull": {"range": 700.0, "prio": 4, "again": 0.5, "per": "place", "loud": true, "shape": "plank", "color": Color("9cb06a")},
 	"step": {"range": 250.0, "prio": 1, "again": 1.0, "per": "maker", "loud": false, "shape": "step", "color": Color("c6ab8c")},
 }
 const NOISE_FOOTSTEPS := true       # hidden survivors' steps; false switches them off
-const NOISE_QUIET_WORK := ["chop", "break", "bridge"]   # the Quiet work skill will halve these
+const NOISE_QUIET_WORK := ["chop", "mine", "break", "bridge"]   # the Quiet work skill will halve these
 const NOISE_VIEW := Vector2(427, 240)   # half a screen at the play zoom: inside it you get the spot, outside only a direction
 const NOISE_CROUCH_STEP := 130.0   # how far a crouched step carries under the leaves
 const NOISE_RING_NEAR := 30.0      # biggest ring of a mark right beside you ...
@@ -1022,7 +1046,7 @@ const NOISE_MARKS := 5              # most marks at once
 const NOISE_RIPPLE_SECS := 0.6
 const NOISE_FADE_SECS := 2.5        # an edge mark fades out over this
 const NOISE_EDGE := 24.0            # screen pixels in from the edge
-const LOCAL_FX := ["chop", "bounce", "crack", "rattle", "clank"]   # only sent to those who have the spot on screen
+const LOCAL_FX := ["chop", "mine", "rockfall", "bounce", "crack", "rattle", "clank"]   # only sent to those who have the spot on screen
 
 # --- Digging stick (scripts/holes.gd) and graves (guesses to playtest) -------------
 const DIG_SECS := 3.0          # one dig

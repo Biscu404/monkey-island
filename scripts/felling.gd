@@ -103,22 +103,25 @@ static func strike(w, p: Dictionary, reached: bool) -> bool:
 	w._fx("chop", tree.pos)
 	w.noise("chop", tree.pos, p)
 	if total(chip) >= full(size):
-		_settle(w, chip, p.name)
-		_start(w, key, chip)
+		settle(w, T.TREE_SIZES[size].ap, chip, p.name)
+		_start(w, key, chip, p.name)
 	return true
 
 
-## The tree falls: whoever swung at it twice or more, and whoever swung last, pays the full price (never below 0).
-## One accidental swing costs nothing. `paid` is who already paid at the first hit in an older save.
-static func _settle(w, chip: Dictionary, last: String) -> void:
-	var kind: String = T.TREE_SIZES[chip.size].ap
+## Who a tree or rock that comes down counts for: whoever swung at it twice or more, and whoever swung last.
+## One accidental swing costs nothing.
+static func payers(work: Dictionary, last: String) -> Array:
+	return work.by.keys().filter(func(nm): return nm == last or int(work.get("swings", {}).get(nm, 0)) >= 2)
+
+
+## The one place points are taken, for trees and rocks, when it comes down: each pays the full price of AP_COSTS[kind]
+## (never below 0). `paid` is who already paid at the first hit in an older save.
+static func settle(w, kind: String, work: Dictionary, last: String) -> void:
 	if kind == "":
 		return
-	for nm in chip.by:
-		if nm in chip.get("paid", []) or (nm != last and int(chip.get("swings", {}).get(nm, 0)) < 2):
-			continue
+	for nm in payers(work, last):
 		var p: Dictionary = w.S.players.get(nm, {})
-		if p.is_empty() or Debug.on(p, "ap") or p.get("dummy", false):
+		if nm in work.get("paid", []) or p.is_empty() or Debug.on(p, "ap") or p.get("dummy", false):
 			continue
 		w.points[nm] = maxi(0, int(w.points.get(nm, 0)) - w.ap_cost(kind))
 
@@ -133,24 +136,26 @@ static func _alone(w, p: Dictionary, chip: Dictionary) -> bool:
 	return true
 
 
-static func _start(w, key: Vector2i, chip: Dictionary) -> void:
+static func _start(w, key: Vector2i, chip: Dictionary, last: String) -> void:
 	# a big tree falls to the side of its first cut; a smaller one falls away from whoever cut it
 	var side: float = chip.side if chip.size == "big" else -chip.side
 	var t: Array = w.map.decor.tree_at(key)
 	w.S.falls.append({"key": key, "pos": chip.pos, "size": chip.size, "side": side, "kind": t[2] if not t.is_empty() else 0, "t": 0.0})
 	w.S.chips.erase(key)
+	var worn := payers(chip, last)
 	for nm in chip.axes:
 		var p: Dictionary = w.S.players.get(nm, {})
 		if not p.is_empty():
-			_wear(w, p, chip.axes[nm], T.TREE_SIZES[chip.size].wear)
+			if nm in worn:
+				wear(w, p, chip.axes[nm], T.TREE_SIZES[chip.size].wear)
 			if chip.size != "fallen":
 				Sk.earn(w, p, "building", T.XP_FELL)
 	if chip.size != "fallen":
 		w._fx("fall", chip.pos)
 
 
-## `uses` off the axe of this kind that `p` carries (the one in hand first).
-static func _wear(w, p: Dictionary, axe: String, uses: int) -> void:
+## `uses` off the tool of this kind that `p` carries (the one in hand first).
+static func wear(w, p: Dictionary, axe: String, uses: int) -> void:
 	var order := [w._sel(p)]
 	order.append_array(range(p.slots.size()))
 	for i in order:

@@ -29,6 +29,11 @@ In the hand, in the item slot and on the ground. The wear bar is drawn by the ga
 |---|---|---|---|
 | `art/items/stone_axe.png` | 16x16 | a handle with a grey stone head, tied with fibre | the strong axe: fells faster than the flint axe |
 | `art/items/flint_axe.png` | 16x16 | the same with a dark flint head | the simple first axe: cuts small trees |
+| `art/items/flint_pickaxe.png` | 16x16 | a flint splinter tied to a thin crooked stick | the poor pickaxe (tools/rock_art.py) |
+| `art/items/stone_pickaxe.png` | 16x16 | a two-pointed stone head bound with rope | the good pickaxe (tools/rock_art.py) |
+| `art/rocks.png` | 40x28 cells | three looks and a rubble picture for each rock size, and three stone chips | the minable rocks (tools/rock_art.py) |
+| `art/builds/*_pickaxe_*.png` | 16x16 | parts and outline of the two pickaxe blueprints | half-made pickaxes |
+| `art/ui/noise_pick.png` | 16x16 | a small pick | the mining sound mark |
 | `art/items/fishing_rod.png` | 16x16 | a thin pole with a line and hook | needed to fish |
 
 ## Giant trees

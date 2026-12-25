@@ -170,3 +170,8 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Crouching does not hide you from sight yet (no invisibility, no shorter seeing distance, no XP): that waits for the Sneaking skill. The old "no sneaking with a lit torch" rule now only matters for that later hiding.
 - Sound marks are small: ring 30 beside you to 12 at the edge of the normal view, help and fall keep full size; F1 has a "Sound mark size" slider.
 - Everyone has three views: 1.11, 1.5 (start), 2.0. Admins go on out to the whole island and click to teleport as before. Zoom shows more ground only: hearing range is unchanged.
+
+## Rocks and paying at the end (2026-12-25, to be playtested)
+- Trees and rocks take no points at the hit. They are taken when the tree falls or the rock breaks, from whoever swung at it twice or more and from whoever swung last. You still need the points for every hit; a helper who has fewer by then pays what they have. Tool wear goes to the same people, at the same moment.
+- Two pickaxes (flint by hand, stone at the table) and three rock sizes, each with three looks. A big rock takes two people, like a giant tree. Numbers are in materials-and-recipes.md and are guesses to playtest.
+- A harder grade of rock is not made yet; the pickaxe "grade" is there for it.

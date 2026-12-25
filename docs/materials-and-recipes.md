@@ -64,6 +64,8 @@ Picked up with **E**, free of action points, one per slot.
 | Plank (2) | log | table | 0 | |
 | Rope | 2 fibre | table | 0 | |
 | Stone axe | branch + 2 stones + rope | table | 1 | 60 uses, 6 swings for a small tree, 10 for a medium one |
+| Flint pickaxe | branch + flint + fibre | ground | 1 | breaks small rocks only; breaks itself after 8 rocks |
+| Stone pickaxe | branch + 2 stones + rope | table | 1 | breaks every rock; 40 rocks |
 
 ## Recipes: builds
 
@@ -190,6 +192,8 @@ You fight with the selected item. Anything not listed fights like fists.
 | Stone | 5-7 / 10-14 |
 | Flint axe | 8-9 / 15-19 |
 | Stone axe | 10-14 / 20-28 |
+| Flint pickaxe | 4-6 / 8-11 (slower and narrower than an axe) |
+| Stone pickaxe | 6-9 / 12-17 (the same) |
 | Old fire axe (only one on the island, on the lake islet; the game never mentions it) | 14-18 / 27-35 |
 
 ## Rope uses
@@ -197,3 +201,17 @@ You fight with the selected item. Anything not listed fights like fists.
 - **Tying up:** E on a knocked-down survivor with rope selected. They stop bleeding and are free after 90 s; then they cannot be tied again for 2 minutes. Someone can cut them loose with C (3 s, 1 s with snips). A tied survivor cannot be finished off, but can be robbed.
 - **Alarms:** two clicks, one for each end (40 to 192 units), up to 4 per survivor. Moss muffles one until it is set again.
 - **Bridges:** start from a support on the bank.
+
+## Rocks (2026-12-25, to be playtested)
+
+The grey rocks that grow with the island can be mined with a pickaxe (strike, as with trees). Flat rocks for drawing, rock piles, crab rocks, big boulders and landmarks cannot. Numbers: `scripts/tune.gd` (`MINE_ROCKS`, `ROCK_*`), rules: `scripts/mining.gd`.
+
+| Size | People | Swings | Pickaxe | Gives | Action points |
+|---|---|---|---|---|---|
+| Small | 1 | 3 | any | 2 stones | 0 |
+| Medium | 1 | 6 | stone | 4 stones, 1 in 4 a flint too | 1 |
+| Big | 2 | 16, at most 8 each | stone | 10 stones, 1 in 2 a flint too | 1 each |
+
+- A pickaxe loses 1 use for each broken rock. A rock left half mined closes up.
+- A broken rock leaves rubble you can walk over. It is back after 3 game days, never while something is on the spot or a survivor who is awake is within 900.
+- Mining is heard as far as chopping and has its own sound mark.

@@ -261,7 +261,7 @@ func _debug() -> void:
 	t.root.add_child(menu)
 	menu.filter_items("AXE")
 	var shown: Array = menu.item_rows.keys().filter(func(k): return menu.item_rows[k].visible)
-	check(shown.size() == 3 and "flint_axe" in shown and "stone_axe" in shown and "cutlass" in shown, "the search finds the three axes and nothing else")
+	check(shown.size() == 5 and "flint_axe" in shown and "stone_axe" in shown and "cutlass" in shown and "flint_pickaxe" in shown and "stone_pickaxe" in shown, "the search finds the axes and pickaxes and nothing else")
 	menu.filter_items("")
 	check(menu.item_rows.values().all(func(r): return r.visible), "an empty search shows everything")
 	check(menu.search != null and menu.search.focus_mode != Control.FOCUS_NONE, "the search box can be typed in")

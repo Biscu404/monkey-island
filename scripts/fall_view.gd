@@ -3,6 +3,7 @@ extends Node2D
 ## warns, chips and leaves. Sits above the leaf roof. The host's say is S.chips and S.falls (felling.gd);
 ## what the standing trees should look like this frame goes to island_decor.gd through `decor.now`.
 
+const ROCK_PICS := preload("res://art/rocks.png")
 const T = preload("res://scripts/tune.gd")
 const Trees = preload("res://scripts/tree_art.gd")
 const Felling = preload("res://scripts/felling.gd")
@@ -100,6 +101,10 @@ func _drift_leaves(dt: float) -> void:
 func on_fx(f: Dictionary) -> void:
 	var key := Vector2i(f.pos)
 	match f.kind:
+		"mine":   # stone chips off the rock; a blunt pickaxe only gets one
+			_stone_chips(f.pos, 1 if f.n == 1 else 6, 90.0)
+		"rockfall":
+			_stone_chips(f.pos, 10 + int(f.n), 150.0)
 		"chop", "bounce":
 			shaken[key] = w.clock
 			if f.kind == "chop":
@@ -113,6 +118,14 @@ func _burst_of(at: Vector2, rects: Array, n: int, speed: float, floor_y: float) 
 		bits.append({"pos": at + Vector2(randf_range(-10, 10), randf_range(-8, 8)),
 			"vel": Vector2(randf_range(-speed, speed), randf_range(-speed * 1.3, -10.0)), "fall": 420.0,
 			"rect": rects[randi() % rects.size()], "until": w.clock + randf_range(0.6, 1.1), "floor": floor_y + randf_range(-10, 10)})
+
+
+func _stone_chips(at: Vector2, n: int, speed: float) -> void:
+	var chips := [Rect2(0, 112, 4, 4), Rect2(4, 112, 4, 4), Rect2(8, 112, 4, 4)]   # art/rocks.png
+	var had := bits.size()
+	_burst_of(at, chips, n, speed, at.y + 14.0)
+	for i in range(had, bits.size()):
+		bits[i]["tex"] = ROCK_PICS
 
 
 ## Standing by a part-cut big tree, the circle opens so the cuts in the trunk can be seen.
@@ -160,7 +173,7 @@ func _draw() -> void:
 			_pose(tree, tree.burst[n], a.pos, a.side)
 	for b in bits:
 		var r: Rect2 = b.rect
-		draw_texture_rect_region(Trees.ATLAS, Rect2((b.pos - r.size * U * 0.5).round(), r.size * U), r)
+		draw_texture_rect_region(b.get("tex", Trees.ATLAS), Rect2((b.pos - r.size * U * 0.5).round(), r.size * U), r)
 
 
 ## A lean, fall, burst or shadow picture with its foot on `at`. Drawn falling right; mirrored for left.

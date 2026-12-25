@@ -46,6 +46,7 @@ const Pose = preload("res://scripts/pose.gd")
 const Parts = preload("res://scripts/island_parts.gd")
 const FALL_SECS := 0.4   # the knocked-down animation, drawing only
 const Felling = preload("res://scripts/felling.gd")
+const Mining = preload("res://scripts/mining.gd")
 const FallView = preload("res://scripts/fall_view.gd")
 const Bots = preload("res://scripts/bots/bots.gd")
 const BotPanel = preload("res://scripts/bots/panel.gd")
@@ -85,6 +86,7 @@ var deck := {}          # square -> what is laid there (bridge.gd). Host: S.deck
 var line_from := Vector2.INF   # client: the first end of the alarm being strung
 var felled := {}        # client: trees down (the host's are S.cut and S.big). Never in a snapshot
 var felled_big := {}
+var broken := {}        # client: rocks mined away (the host's are S.broken). Never in a snapshot
 var treeless := {}      # client: trees kept away (the host's are S.treeless)
 var told_big := {}      # host: tree -> who was told it takes two
 var fall_view: Node2D   # trees shaking and falling, above the leaf roof
@@ -462,6 +464,7 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 	cl_deck.rpc_id(id, deck_packed())
 	cl_grass.rpc_id(id, grass_now())
 	cl_felled.rpc_id(id, S.cut, S.big)
+	cl_broken.rpc_id(id, S.broken)
 	cl_plants.rpc_id(id, Plants.all_public(self))
 	cl_treeless.rpc_id(id, S.treeless)
 	points_sent.erase(id)   # tell them their balance with the next snapshot
@@ -547,6 +550,7 @@ func cl_state(packed: PackedByteArray) -> void:
 	S = state
 	map.decor.cut = felled
 	map.decor.big = felled_big
+	map.decor.broken = broken
 	map.decor.gone = treeless
 	map.decor.grass.burnt = grass_view
 	map.deck = deck
@@ -572,6 +576,7 @@ func _use_island(which: String) -> void:
 	map.build_overview()
 	map.decor.cut = felled
 	map.decor.big = felled_big
+	map.decor.broken = broken
 	map.decor.gone = treeless
 
 
@@ -681,6 +686,34 @@ func cl_felled(cut: Dictionary, big: Dictionary) -> void:
 	felled_big.merge(big)
 
 
+## Every mined rock, sent like the felled trees.
+@rpc("authority", "call_remote", "reliable")
+func cl_broken(rocks: Dictionary) -> void:
+	broken.clear()
+	broken.merge(rocks)
+
+
+## One rock mined away (time >= 0) or back (-1).
+@rpc("authority", "call_remote", "reliable")
+func cl_broken_change(key: Vector2i, time: float) -> void:
+	if time < 0.0:
+		broken.erase(key)
+	else:
+		broken[key] = time
+
+
+func set_broken(key: Vector2i, time: float) -> void:
+	S.broken[key] = time
+	if is_inside_tree() and multiplayer.get_peers().size() > 0:
+		cl_broken_change.rpc(key, time)
+
+
+func clear_broken(key: Vector2i) -> void:
+	S.broken.erase(key)
+	if is_inside_tree() and multiplayer.get_peers().size() > 0:
+		cl_broken_change.rpc(key, -1.0)
+
+
 ## Trees kept away because something of a survivor's is where they stand.
 @rpc("authority", "call_remote", "reliable")
 func cl_treeless(keys: Dictionary) -> void:
@@ -745,6 +778,7 @@ func snapshot() -> PackedByteArray:
 	out.erase("homes")   # animals go to each player separately, only the ones near them
 	out.erase("cut")
 	out.erase("big")
+	out.erase("broken")
 	out.erase("burnt")
 	out.erase("wash_last")   # the host's own memory
 	for part in Parts.LISTS + Parts.TABLES:
@@ -964,6 +998,8 @@ func _new_world() -> Dictionary:
 		"tree_layout": T.TREE_LAYOUT,
 		"chips": {},          # trees part cut, and trees on their way down (felling.gd)
 		"falls": [],
+		"broken": {},         # rocks mined away: Vector2i of the foot -> world time
+		"mines": {},          # rocks part mined (mining.gd)
 		"prices": "A",        # which set of building costs (T.PRICES_B)
 		"together": false,    # sector 1: every first survivor on Crash Beach (the host's choice)
 		"died_at": {},        # name -> where they died, until their next survivor starts
@@ -1023,12 +1059,14 @@ func _fresh_island() -> void:
 	map.decor.cut = S.cut
 	map.decor.big = S.big
 	map.decor.gone = S.treeless
+	map.decor.broken = S.broken
 	_index_walls()
 	if int(S.get("tree_layout", 0)) < T.TREE_LAYOUT:
 		_relay_trees()
 	if is_inside_tree() and multiplayer.get_peers().size() > 0:
 		cl_felled.rpc(S.cut, S.big)
 		cl_treeless.rpc(S.treeless)
+		cl_broken.rpc(S.broken)
 	Plants.reset(self)
 	_index_walls()
 
@@ -1133,10 +1171,11 @@ func _load_save() -> void:
 		given = S.get("given", {})
 		S.erase("given")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "together", "died_at", "granted", "shots", "plants", "holes", "earth", "graves", "treeless"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "broken", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "together", "died_at", "granted", "shots", "plants", "holes", "earth", "graves", "treeless"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		S["chips"] = {}   # unfinished cuts don't outlive a restart
+		S["mines"] = {}
 		Shots.settle(self)
 		Fire.convert_old(S)
 		Craft.unmake_old(self)   # half-made things in hands, from the dragging system
@@ -1570,6 +1609,7 @@ func _simulate(dt: float) -> void:
 	_burn(0.0 if S.get("paused", false) else dt)
 	Shots.tick(self, 0.0 if S.get("paused", false) else dt)
 	Felling.tick(self, 0.0 if S.get("paused", false) else dt)
+	Mining.tick(self, 0.0 if S.get("paused", false) else dt)
 	Fire.tick(self, 0.0 if S.get("paused", false) else dt)
 	_grass_tick(0.0 if S.get("paused", false) else dt)
 	drawing.tick()
@@ -1794,6 +1834,7 @@ func _spoil() -> void:
 		var rule: Dictionary = T.TREE_SIZES[size]
 		if S.time - S.cut[k] >= rule.days * T.DAY and _room_to_grow(t, size):
 			clear_cut(k)
+	Mining.grow(self)
 	var back := false
 	for k in S.treeless.keys():
 		var t: Array = map.decor.tree_at(k)
@@ -3735,7 +3776,8 @@ func _resolve_strike(p: Dictionary) -> void:
 	if Animals.strike(self, p, reach, w.arc):
 		any = true
 	var chopped: bool = _is_axe(p.swing_item) and Felling.strike(self, p, any)
-	if not any and not chopped:
+	var mined: bool = T.TOOLS.get(p.swing_item, {}).has("mine") and Mining.strike(self, p, any)
+	if not any and not chopped and not mined:
 		_fx("miss", p.pos + aim * reach * 0.8)
 
 
@@ -4702,6 +4744,7 @@ func _process(dt: float) -> void:
 	_collect_fx()
 	fire_view.step(dt, S.get("builds", []))
 	fall_view.update(dt)
+	map.decor.cracks = Mining.cracks(S)
 	_update_pointing()
 	shake = move_toward(shake, 0.0, dt * 22.0)
 	cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * {"full": 1.0, "half": 0.5, "off": 0.0}[Settings.get_value("access.shake")]
@@ -4827,6 +4870,7 @@ func _collect_fx() -> void:
 			"chop": text = "CHOP!"; col = Color("e0b072")
 			"fall": text = "TIMBER!"; col = Color("e0b072")
 			"bounce": text = "clunk"; col = Color(0.85, 0.85, 0.85)
+			"rockfall": text = "CRUNCH!"; col = Color("c9c6b8")
 			"rattle": text = "rattle!"; col = Color("fff3c4")
 			"clank": text = "CLANK CLANK!"; col = Color("ffd166")
 			"cluck": text = "SQUAWK!"; col = Color("fff3c4")
@@ -4840,7 +4884,8 @@ func _collect_fx() -> void:
 				"hit": shake = maxf(shake, 3.0)
 				"heavy", "back", "guardbreak": shake = maxf(shake, 7.0)
 				"parry": shake = maxf(shake, 4.0)
-				"charge", "crack", "chop": shake = maxf(shake, 2.0)
+				"charge", "crack", "chop", "mine": shake = maxf(shake, 2.0)
+				"rockfall": shake = maxf(shake, 3.0)
 				"fall": shake = maxf(shake, 3.0)
 		if f.kind == "crash" and disp.has(my_name) and disp[my_name].distance_to(f.pos) < 700.0:
 			shake = maxf(shake, 14.0)
