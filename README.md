@@ -1,4 +1,4 @@
-# Monkey Island
+# Beyond the Reef
 
 A small multiplayer survival game made in Godot 4.8. A plane has crashed and the survivors wash up on an island. There isn't enough food and water for everyone, so you scavenge the wreck, build a stash, and decide who to trust. Alliances form, and they break.
 

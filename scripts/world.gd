@@ -397,7 +397,7 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 		return
 	var id := multiplayer.get_remote_sender_id()
 	if protocol != T.PROTOCOL:
-		cl_kick.rpc_id(id, "Your game is a different version from the island server. Download the latest Monkey Island zip and try again.")
+		cl_kick.rpc_id(id, "Your game is a different version from the island server. Download the latest Beyond the Reef zip and try again.")
 		print("[mi] refused peer ", id, ": protocol ", protocol, " (server has ", T.PROTOCOL, ")")
 		get_tree().create_timer(1.0).timeout.connect(func():
 			if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
