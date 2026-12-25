@@ -273,6 +273,9 @@ One PNG per piece in `art/plants`, `art/wood`, `art/rocks`, `art/debris`, `art/s
 ## Every object (third round)
 `tools/every_art.lua` draws the things that code used to draw as plain shapes (`art/things/`: luggage shut and open, the crate from the plane, the coconut in a palm, the grave, the bridge post and its moss, and the planned places of the big island), redraws nine materials and foods, the mud wallow, the boar's tracks, and the rocks and grass tufts inside `art/decor.png`. The pictures from before are in `art/previous/`; copy one back over the new file to undo it. Before and after: `docs/art/every-object-old-vs-new.png`.
 
+## Crouched survivor (drawn in code)
+Not a file. The crouched survivor has four sneaking leg frames and a low pose, `SNEAK_LEGS` in `scripts/pose.gd`, drawn in code in a muted pixel style. Open for better art.
+
 ## Head band (stand-ins)
 
 `tools/gen_band_art.py` wrote these and overwrites them: `art/items/head_band.png` and `art/builds/band_{white,red,blue}*.png`. The band on a survivor's head is drawn in code (`world.gd`, `_draw_combat`).

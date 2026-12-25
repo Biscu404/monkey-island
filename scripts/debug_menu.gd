@@ -4,6 +4,7 @@ extends PanelContainer
 ## player / admin mode switch; in player mode that is all there is.
 
 const T = preload("res://scripts/tune.gd")
+const Sounds = preload("res://scripts/noise.gd")
 const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
 const BotMenu = preload("res://scripts/bots/menu.gd")
@@ -19,6 +20,7 @@ var tabs: TabContainer
 var toggles := {}        # p.dbg key -> switch
 var skill_sliders := {}   # skill bar -> [slider, label]
 var walk_slider: HSlider
+var marks_label: Label
 var walk_label: Label
 var slots_slider: HSlider
 var slots_label: Label
@@ -201,6 +203,12 @@ func _player_tab(box: VBoxContainer) -> void:
 	var slots := _slider(box, "Item slots", T.HAND_SLOTS, T.DEBUG_SLOTS, 1, func(v): world._send_debug("slots", int(v)))
 	slots_slider = slots[0]
 	slots_label = slots[1]
+	var marks := _slider(box, "Sound mark size", 0.5, 2.0, 0.1, func(v):
+		Sounds.size_mult = v
+		marks_label.text = "%.1f" % v)
+	marks[0].set_value_no_signal(Sounds.size_mult)
+	marks_label = marks[1]
+	marks_label.text = "%.1f" % Sounds.size_mult
 	for need in [["Food", "food"], ["Water", "water"], ["Health", "health"]]:
 		var row := _row(box, need[0])
 		_button(row, "Fill", world._send_debug.bind("need", [need[1], true]))

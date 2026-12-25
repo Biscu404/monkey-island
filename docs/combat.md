@@ -12,6 +12,7 @@ Status: BUILT (PR 10, tuned since). Updated 2026-12-24. All numbers are in `scri
 - Back hits do x1.5 damage and ignore guard.
 - Stamina cap shrinks with hunger and thirst (there is no separate "tired" stat).
 - Sprint (2026-12-25, first guesses): 1.35 x walking speed, 10 stamina a second from the same bar fighting uses, no refill while sprinting. After emptying the bar it starts again at 20. Striking, charging, throwing, staggering, guarding, fishing, being down, tied or snared stop it. Bots do not sprint.
+- Crouch (Ctrl, 2026-12-25): fighting stands you up, and crouching wins over sprint. See [decisions.md](decisions.md).
 - Sprint dash: a step taken while sprinting goes the way you run, at least 1.35 x sprint speed, and with Shift held you sprint straight on. No strike, guard or new step for the usual 0.30 s. Step cost and dodge window are unchanged.
 - 0 HP in a fight = downed. You bleed out in 90 s the first time, then 60 s, then 30 s, and 90 s again after 10 minutes without a fight. A revive gives no immunity (changed 2026-12-23). Starvation still kills outright.
 - Death is permanent (see decisions.md): a new survivor starts after a cooldown at a random spawn point and keeps about 25% of skill XP.

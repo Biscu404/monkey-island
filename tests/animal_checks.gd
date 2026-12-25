@@ -132,10 +132,10 @@ func _chickens() -> void:
 	a.pos = home.pos
 	ann.pos = a.pos + Vector2(100, 0)
 	ann.input = Vector2(-1, 0)
-	ann.cs = "guard"
+	ann["sneaking"] = true
 	_run(0.3)
-	check(a.st != "flee", "creeping with the guard held is not noticed at that distance")
-	ann.cs = ""
+	check(a.st != "flee", "creeping crouched is not noticed at that distance")
+	ann.sneaking = false
 	ann.input = Vector2.ZERO
 	a.pos = ann.pos + Vector2(20, 0)
 	ann.aim = Vector2(1, 0)
@@ -282,10 +282,10 @@ func _parrots() -> void:
 	Animals.tick(w, 0.05, 0.0)
 	ann.pos = home.pos + Vector2(200, 0)
 	ann.input = Vector2(-1, 0)
-	ann.cs = "guard"
+	ann["sneaking"] = true
 	_run(0.2)
 	check(home.a[0].st != "fly", "creeping does not disturb parrots")
-	ann.cs = ""
+	ann.sneaking = false
 	_run(0.2)
 	check(home.a[0].st == "fly", "walking in sends them up")
 	ann.input = Vector2.ZERO

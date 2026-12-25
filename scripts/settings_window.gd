@@ -229,8 +229,9 @@ func _controls_tab() -> void:
 	var fixed := ["keys.fixed.also", "keys.fixed.menu", "keys.fixed.talk", "keys.fixed.full"]
 	if may_admin:
 		fixed.append("keys.fixed.f1")
+	fixed.append("keys.fixed.zoom")
 	if admin:
-		fixed.append_array(["keys.fixed.zoom", "keys.fixed.speed", "keys.fixed.points", "keys.fixed.jump"])
+		fixed.append_array(["keys.fixed.speed", "keys.fixed.points", "keys.fixed.jump"])
 	for key in fixed:
 		var l := _label(Lang.t(key))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD

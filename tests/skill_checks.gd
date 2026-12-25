@@ -257,24 +257,15 @@ static func run(World, root: Node, check: Callable) -> void:
 	# --- sneaking
 	_clean(ann)
 	_clean(bob)
-	ann["want_sneak"] = true
-	ann["sneak_broken"] = false
-	Sk.sneak_tick(ann)
-	check.call(ann.sneaking and is_equal_approx(Sk.pace(ann), 0.5), "Ctrl sneaks at half speed")
-	Sk.break_sneak(ann)
-	Sk.sneak_tick(ann)
-	check.call(not ann.sneaking, "being hit ends it, even with Ctrl still down")
-	ann.want_sneak = false
-	Sk.sneak_tick(ann)
-	ann.want_sneak = true
-	ann.slots[1] = {"type": "torch_lit", "born": 0.0, "left": 100.0}
-	Sk.sneak_tick(ann)
-	check.call(not ann.sneaking, "no sneaking with a lit torch")
+	ann["crouch_wait"] = 0.0
+	Sk.crouch_ask(ann, true)
+	check.call(ann.sneaking and is_equal_approx(Sk.pace(ann), 0.5), "crouched is half speed")
+	ann.hurt = 0.2
+	Sk.sneak_tick(ann, 0.1)
+	check.call(not ann.sneaking, "being hit stands you up")
+	ann.hurt = 0.0
 	ann.slots[1] = null
-	ann.want_sneak = false
-	Sk.sneak_tick(ann)
-	ann.want_sneak = true
-	Sk.sneak_tick(ann)
+	ann.sneaking = true
 	var palm: Vector2 = w.map.palms[0]
 	ann.pos = palm
 	check.call(Sk.unseen(w, palm + Vector2(300, 0), ann) and not Sk.unseen(w, palm + Vector2(100, 0), ann), "under a palm you are only seen from close")

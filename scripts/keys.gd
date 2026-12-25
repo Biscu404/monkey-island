@@ -12,6 +12,7 @@ const TABLE := [
 	["up", "moving", KEY_W, KEY_UP], ["left", "moving", KEY_A, KEY_LEFT],
 	["down", "moving", KEY_S, KEY_DOWN], ["right", "moving", KEY_D, KEY_RIGHT],
 	["sprint", "moving", KEY_SHIFT, 0], ["step", "moving", KEY_SPACE, 0],
+	["crouch", "moving", KEY_CTRL, 0],
 	["use", "hands", KEY_E, 0], ["store", "hands", KEY_R, 0], ["drop", "hands", KEY_Q, 0],
 	["give", "hands", KEY_G, 0], ["wheel", "hands", KEY_B, 0],
 	["slot1", "hands", KEY_1, 0], ["slot2", "hands", KEY_2, 0], ["slot3", "hands", KEY_3, 0],

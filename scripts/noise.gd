@@ -23,6 +23,7 @@ var marks: Array = []    # {k, id, s, born, and "at" (a spot) or "d" (a directio
 var own: Array = []      # {k, born}: the faint ripple round yourself
 
 static var _art := {}
+static var size_mult := 1.0   # the F1 slider "Sound mark size", this screen only
 
 var test_every := 0.0    # --noise-test: ten made-up noises a second, for measuring the frame rate
 var test_wait := 0.0
@@ -49,15 +50,17 @@ static func range_of(kind: String, maker: Dictionary) -> float:
 	var far: float = T.NOISE[kind].range
 	if kind == "step" and maker.get("run", false):
 		far = T.NOISE_SPRINT_STEP
+	if kind == "step" and maker.get("sneaking", false):
+		far = T.NOISE_CROUCH_STEP
 	if maker.get("quiet_work", false) and kind in T.NOISE_QUIET_WORK:   # hook for the Quiet work skill
 		far *= 0.5
 	return far
 
 
-## Is `pos` inside what `q` has on screen?
-static func in_view(q: Dictionary, pos: Vector2) -> bool:
+## Is `pos` inside what `q` has on screen at the normal view (or inside `half`)?
+static func in_view(q: Dictionary, pos: Vector2, half: Vector2 = T.NOISE_VIEW) -> bool:
 	var d: Vector2 = pos - q.pos
-	return absf(d.x) <= T.NOISE_VIEW.x and absf(d.y) <= T.NOISE_VIEW.y
+	return absf(d.x) <= half.x and absf(d.y) <= half.y
 
 
 ## What `q` is told about a noise at `pos` that carries `far`, or {} if they can't hear it.
@@ -103,13 +106,13 @@ func make(kind: String, pos: Vector2, maker := {}, skip: Array = []) -> void:
 		var ev := event_for(q, kind, pos, far, id)
 		if not ev.is_empty():
 			send(q, ev)
-	if def.loud and maker.has("peer"):
+	if def.loud and maker.has("peer") and not maker.get("sneaking", false):
 		send(maker, {"k": kind, "own": true})
 
 
 ## Somebody took a step: those close by who can't see them under the leaves hear it.
 func stepped(p: Dictionary) -> void:
-	if not T.NOISE_FOOTSTEPS or p.asleep or p.down or Traps.tied(p) or p.get("sneaking", false):
+	if not T.NOISE_FOOTSTEPS or p.asleep or p.down or Traps.tied(p):
 		return
 	if now < step_next.get(p.name, 0.0) - 0.001:
 		return
@@ -125,7 +128,10 @@ func stepped(p: Dictionary) -> void:
 		# the circle you see through the leaves only opens when you are under them yourself
 		var circle: float = w.REVEAL_RADIUS if w.map.decor.under_canopy(q.pos + Vector2(0, -16)) else 0.0
 		if q.pos.distance_to(p.pos) > circle + 6.0:
-			send(q, event_for(q, "step", p.pos, far, id))
+			var ev := event_for(q, "step", p.pos, far, id)
+			if p.get("sneaking", false):
+				ev["low"] = true
+			send(q, ev)
 
 
 func send(q: Dictionary, ev: Dictionary) -> void:
@@ -143,7 +149,7 @@ func show_fx(f: Dictionary) -> void:
 	if not is_inside_tree():
 		return
 	for q in w.S.players.values():
-		if not q.asleep and q.peer > 1 and q.peer in multiplayer.get_peers() and in_view(q, f.pos):
+		if not q.asleep and q.peer > 1 and q.peer in multiplayer.get_peers() and in_view(q, f.pos, T.FX_VIEW):
 			cl_fx.rpc_id(q.peer, f)
 
 
@@ -209,27 +215,62 @@ static func _ring(ci: CanvasItem, centre: Vector2, r: float, col: Color, px: flo
 		ci.draw_rect(Rect2((at / px).floor() * px, Vector2(px, px)), col)
 
 
+## How near the edge of the normal view a spot `d` from you is: 0 beside you, 1 at the edge.
+static func _far_share(kind: String, d: Vector2) -> float:
+	if kind in T.NOISE_ALWAYS_STRONG:
+		return 0.0
+	return clampf(maxf(absf(d.x) / T.NOISE_VIEW.x, absf(d.y) / T.NOISE_VIEW.y), 0.0, 1.0)
+
+
+## The biggest ring of a mark `d` from you, its strength of colour and how many rings it has.
+static func ring_size(kind: String, d: Vector2) -> float:
+	return lerpf(T.NOISE_RING_NEAR, T.NOISE_RING_FAR, _far_share(kind, d)) * size_mult
+
+
+static func ring_alpha(kind: String, d: Vector2) -> float:
+	return lerpf(T.NOISE_ALPHA_NEAR, T.NOISE_ALPHA_FAR, _far_share(kind, d))
+
+
+static func ring_count(kind: String, d: Vector2) -> int:
+	return 2 if _far_share(kind, d) < 0.5 else 1
+
+
+## The disc of an edge mark.
+static func disc_size(kind: String, strength: int) -> float:
+	var s: int = 3 if kind in T.NOISE_ALWAYS_STRONG else strength
+	return float(T.NOISE_DISC[s - 1]) * size_mult
+
+
 ## Ripples on the island: at the spot of what you can see, and round yourself for your own loud noises.
 ## Drawn over the leaf roof. `centre`, `half` and `zoom` describe the screen.
 func draw_world(ci: CanvasItem, centre: Vector2, half: Vector2, zoom: float) -> void:
+	var me: Vector2 = w.disp.get(w.my_name, Vector2.INF)
 	for m in marks:
 		if not m.has("at") or absf(m.at.x - centre.x) * zoom > half.x or absf(m.at.y - centre.y) * zoom > half.y:
 			continue
 		var age: float = w.clock - m.born
-		var rings := 2 if m.s == 1 else 3
+		if m.get("low", false):   # a crouched step
+			var q := age / T.NOISE_LOW_SECS
+			if q >= 0.0 and q < 1.0:
+				var faint: Color = T.NOISE[m.k].color
+				faint.a = 0.4 * (1.0 - q)
+				_ring(ci, m.at, T.NOISE_LOW_RING * size_mult * (0.4 + 0.6 * q), faint, 1.0)
+			continue
+		var d: Vector2 = m.at - (me if me != Vector2.INF else centre)
+		var far := ring_size(m.k, d)
+		var rings := ring_count(m.k, d)
 		for i in rings:
 			var k := (age - i * 0.1) / (T.NOISE_RIPPLE_SECS - 0.1 * (rings - 1))
 			if k > 0.0 and k < 1.0:
 				var col: Color = T.NOISE[m.k].color
-				col.a = (0.5 + 0.17 * m.s) * (1.0 - k)
-				var r: float = 6.0 + k * (22.0 + 8.0 * m.s)
-				_ring(ci, m.at, r + 2.0, Color(0.1, 0.12, 0.14, col.a * 0.6), 2.0)
-				_ring(ci, m.at, r, col, 2.0)
-	var me: Vector2 = w.disp.get(w.my_name, Vector2.INF)
+				col.a = ring_alpha(m.k, d) * (1.0 - k)
+				var r: float = far * (0.3 + 0.7 * k)
+				_ring(ci, m.at, r + 1.0, Color(0.1, 0.12, 0.14, col.a * 0.6), 1.0)
+				_ring(ci, m.at, r, col, 1.0)
 	for m in own:
 		var k: float = (w.clock - m.born) / T.NOISE_RIPPLE_SECS
-		if k < 1.0 and me != Vector2.INF:
-			_ring(ci, me + Vector2(0, -8), 16.0 + k * 22.0, Color(1, 0.97, 0.88, 0.34 * (1.0 - k)), 2.0)
+		if k < 1.0 and me != Vector2.INF and not w.crouched_now():
+			_ring(ci, me + Vector2(0, -8), lerpf(T.NOISE_OWN_FROM, T.NOISE_OWN_TO, k) * size_mult, Color(1, 0.97, 0.88, 0.34 * (1.0 - k)), 1.0)
 
 
 ## Where the edge marks sit on a screen `size` big, clear of the boxes in `taken`: [{at, to, mark, fade}].
@@ -252,15 +293,15 @@ func edge_marks(size: Vector2, centre: Vector2, zoom: float, taken: Array) -> Ar
 		var at := half + to * minf(room.x / maxf(absf(to.x), 0.001), room.y / maxf(absf(to.y), 0.001))
 		var flat := absf(at.y - half.y) >= room.y - 0.5   # on the top or bottom edge: slide sideways
 		for r in taken:
-			at = _clear(at, r.grow(20.0), size, flat)
+			at = _clear(at, r.grow(14.0), size, flat)
 		# two from the same side stand next to each other, on whichever side has room
 		var axis := 0 if flat else 1
 		for n in 2 * T.NOISE_MARKS + 1:
 			var spot := at
-			spot[axis] += 38.0 * ((n + 1) / 2) * (1 if n % 2 == 1 else -1)
+			spot[axis] += 28.0 * size_mult * ((n + 1) / 2) * (1 if n % 2 == 1 else -1)
 			if spot[axis] >= T.NOISE_EDGE and spot[axis] <= size[axis] - T.NOISE_EDGE \
-					and not taken.any(func(r): return r.grow(20.0).has_point(spot)) \
-					and not out.any(func(o): return spot.distance_to(o.at) < 37.5):
+					and not taken.any(func(r): return r.grow(14.0).has_point(spot)) \
+					and not out.any(func(o): return spot.distance_to(o.at) < 27.5 * size_mult):
 				at = spot
 				break
 		out.append({"at": at, "to": to, "mark": m, "fade": clampf((T.NOISE_FADE_SECS - age) / 1.0, 0.0, 1.0)})
@@ -286,16 +327,19 @@ func draw_edge(ci: CanvasItem, size: Vector2, centre: Vector2, zoom: float, take
 		var alpha: float = [0.6, 0.8, 1.0][m.s - 1] * e.fade
 		var at: Vector2 = e.at.round()
 		var col: Color = T.NOISE[m.k].color
-		ci.draw_circle(at, 20.0, Color(0.1, 0.15, 0.2, 0.72 * alpha))
+		var disc := disc_size(m.k, int(m.s))
+		var u := disc / 20.0   # the arrow and arcs were drawn round a disc of 20
+		ci.draw_circle(at, disc, Color(0.1, 0.15, 0.2, 0.72 * alpha))
 		var to: Vector2 = e.to
-		var side := to.orthogonal() * 6.0
-		ci.draw_colored_polygon(PackedVector2Array([at + to * 30.0, at + to * 21.0 + side, at + to * 21.0 - side]), Color(1.0, 0.95, 0.82, alpha))
-		ci.draw_texture_rect(symbol(m.k), Rect2(at - Vector2(16, 16), Vector2(32, 32)), false, Color(1, 1, 1, alpha))
+		var side := to.orthogonal() * 6.0 * u
+		ci.draw_colored_polygon(PackedVector2Array([at + to * 30.0 * u, at + to * 21.0 * u + side, at + to * 21.0 * u - side]), Color(1.0, 0.95, 0.82, alpha))
+		var pic := Vector2(16, 16) * size_mult
+		ci.draw_texture_rect(symbol(m.k), Rect2((at - pic / 2.0).round(), pic), false, Color(1, 1, 1, alpha))
 		# one arc per step of strength, spreading inwards from the mark
 		var back := (-to).angle()
 		var pulse: float = fmod((w.clock - m.born) * 1.6, 1.0)
 		for i in m.s:
-			_ring(ci, at, 24.0 + i * 6.0 + pulse * 3.0, Color(col.r, col.g, col.b, alpha * (0.9 - i * 0.2)), 2.0, back - 0.6, back + 0.6)
+			_ring(ci, at, (24.0 + i * 6.0 + pulse * 3.0) * u, Color(col.r, col.g, col.b, alpha * (0.9 - i * 0.2)), 1.0, back - 0.6, back + 0.6)
 
 
 # --- the symbols ------------------------------------------------------------------

@@ -132,7 +132,6 @@ var ips := ""
 var send_timer := 0.0
 var last_dir := Vector2.ZERO
 var last_shift := false
-var last_sneak := false
 var last_aim := Vector2.ZERO
 var my_aim := Vector2(1, 0)
 var fx_seen := {}       # snapshot marker id -> true (so each hit/miss shows once on this screen)
@@ -190,9 +189,16 @@ var roof_key: Array = []     # ...and everything else that decides how it looks
 var flyer_node: Node2D
 var hidden_node: Node2D     # your own survivor, faded, while the tall grass hides them
 var reveal := 0.0            # 0..1, how open the see-through circle is
-var zoom_target := ZOOM_PLAY # admins and the host may zoom out to see the island
+var zoom_target := ZOOM_PLAY # one of the three views; admins may go on out to see the island
+var zoom_admin := false      # was admin mode on last frame? Leaving it goes back to the normal view
+# this screen's Ctrl: is it held, were you down when it went down, when, and what you asked for last
+var crouch_held := false
+var crouch_was := false
+var crouch_at := 0.0
+var my_crouch := false
+var my_crouch_until := -1.0
 var zoom_now := ZOOM_PLAY
-const ZOOM_PLAY := 1.5       # the normal view, and as close as it goes
+const ZOOM_PLAY := T.ZOOM_NORMAL   # the view you start with
 const ZOOM_SIMPLE := 0.7     # further out than this, the island is drawn as a plain map
 const ZOOM_STEP := 1.35      # one notch of the wheel
 var hud: Control
@@ -388,6 +394,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not dedicated and not S.is_empty():
 		_release_combat()
 		_drop_toggles()
+		crouch_release()
 	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE) and is_host:
 		_save()
 
@@ -419,7 +426,6 @@ func _on_peer_disconnected(id: int) -> void:
 	p.input = Vector2.ZERO
 	p.shift = false
 	p.run = false
-	p["want_sneak"] = false
 	p.act = ""
 	p.want_strike = false
 	p.want_guard = false
@@ -463,14 +469,13 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func srv_input(dir: Vector2, aim: Vector2, shift := false, sneak := false) -> void:
+func srv_input(dir: Vector2, aim: Vector2, shift := false) -> void:
 	if not is_host:
 		return
 	var p := _player_of(multiplayer.get_remote_sender_id())
 	if not p.is_empty():
 		p.input = dir.limit_length(1.0)
 		p.shift = shift
-		p["want_sneak"] = sneak
 		if aim.length() > 0.1:
 			_set_aim(p, aim.normalized())
 
@@ -1099,7 +1104,6 @@ func _load_save() -> void:
 			p.asleep = true
 			p.peer = 0
 			p.input = Vector2.ZERO
-			p["want_sneak"] = false
 			p.act = ""
 			_combat_init(p)
 			p.cs = ""
@@ -1628,7 +1632,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 	var snared := float(p.get("snared", 0.0))
 	if snared > 0.0:
 		p["snared"] = snared - dt
-	Sk.sneak_tick(p)
+	Sk.sneak_tick(p, dt)
 	var needs: float = Sk.need_mult(level(p, "survival"))
 	if p.asleep:   # offline: hungry and thirsty at a third of the speed, never below the floor, never fatal
 		var k: float = T.OFFLINE_RATE / T.DAY * gdt * needs
@@ -2195,7 +2199,7 @@ func give_target(p: Dictionary) -> Dictionary:
 	var best := {}
 	var bd: float = T.GIVE_RANGE
 	for q in S.players.values():
-		if q.name == p.name or q.asleep or Sk.unseen(self, p.pos, q):
+		if q.name == p.name or q.asleep:
 			continue
 		var d: float = p.pos.distance_to(q.pos)
 		if d < bd:
@@ -2233,7 +2237,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			return
 	if Traps.tied(p):
 		return
-	if p.cs != "" and cmd not in ["strike_down", "strike_up", "guard_down", "guard_up", "step", "slot", "speed", "tp", "ap_give", "ap_zero"]:
+	if p.cs != "" and cmd not in ["strike_down", "strike_up", "guard_down", "guard_up", "step", "crouch", "slot", "speed", "tp", "ap_give", "ap_zero"]:
 		return   # busy fighting
 	match cmd:
 		"tp":
@@ -2251,6 +2255,8 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			p.want_guard = true
 			if p.cs == "" and p.guard_cd <= 0.0:
 				_raise_guard(p)
+		"crouch":
+			Sk.crouch_ask(p, arg == 1)
 		"guard_up":
 			p.want_guard = false
 			if p.cs == "guard":
@@ -3645,6 +3651,7 @@ func _tick_dash(p: Dictionary, dt: float) -> void:
 
 
 func _raise_guard(p: Dictionary) -> void:
+	Sk.break_sneak(p)
 	p.act = ""
 	_enter(p, "guard", 0.0)
 	p.guard_t = 0.0
@@ -3670,6 +3677,7 @@ func _begin_strike(p: Dictionary) -> void:
 	if p.stam < cost:
 		_tell(p, "Out of breath! Wait a moment.")
 		return
+	Sk.break_sneak(p)
 	_spend(p, cost)
 	p.act = ""
 	p.heavy = false
@@ -3689,6 +3697,7 @@ func _begin_step(p: Dictionary) -> void:
 	if p.stam < T.STEP_COST:
 		_tell(p, "Out of breath! Wait a moment.")
 		return
+	Sk.break_sneak(p)
 	_spend(p, T.STEP_COST)
 	p.act = ""
 	p.step_dir = p.input.normalized() if p.input.length() > 0.1 else -p.aim
@@ -3985,7 +3994,6 @@ func _physics_process(dt: float) -> void:
 				and not wheel_open and table_id == 0 and get_window().has_focus()
 		dir.x = float(Keys.down("right")) - float(Keys.down("left"))
 		dir.y = float(Keys.down("down")) - float(Keys.down("up"))
-	var sneak := false   # the crouch series (PR 73 onwards) brings the key; Sk.sneak_tick is ready for it
 	if walk_test and is_host:
 		dir = _walk_test_dir(dt)
 	elif bot:
@@ -3999,13 +4007,11 @@ func _physics_process(dt: float) -> void:
 		if not me.is_empty():
 			me.input = dir
 			me.shift = shift
-			me["want_sneak"] = sneak
 			_set_aim(me, my_aim)
 	elif my_name != "":
 		send_timer -= dt
-		if dir != last_dir or shift != last_shift or sneak != last_sneak or send_timer <= 0 or (my_aim.distance_to(last_aim) > 0.08 and send_timer <= 0.1):
-			srv_input.rpc_id(1, dir, my_aim, shift, sneak)
-			last_sneak = sneak
+		if dir != last_dir or shift != last_shift or send_timer <= 0 or (my_aim.distance_to(last_aim) > 0.08 and send_timer <= 0.1):
+			srv_input.rpc_id(1, dir, my_aim, shift)
 			last_dir = dir
 			last_shift = shift
 			last_aim = my_aim
@@ -4174,8 +4180,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			wheel_group = posmod(wheel_group + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), T.WHEEL.size())
 			get_viewport().set_input_as_handled()
 			return
-		if event.pressed and can_zoom() and not skill_ui.visible and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			_set_zoom(zoom_target * (ZOOM_STEP if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / ZOOM_STEP))
+		if event.pressed and not skill_ui.visible and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			zoom_step(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 			get_viewport().set_input_as_handled()
 			return
 		if zoom_now < ZOOM_SIMPLE and can_zoom() and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -4251,11 +4257,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F1:
 			toggle_debug()
 		KEY_MINUS, KEY_KP_SUBTRACT:
-			if can_zoom():
-				_set_zoom(zoom_target / ZOOM_STEP)
+			zoom_step(-1)
 		KEY_EQUAL, KEY_KP_ADD:
-			if can_zoom():
-				_set_zoom(zoom_target * ZOOM_STEP)
+			zoom_step(1)
 		KEY_P, KEY_O:
 			if can_zoom() and S.get("ap_on", false):
 				_send_cmd("ap_give" if k == KEY_P else "ap_zero")
@@ -4282,6 +4286,7 @@ func _act(id: String, _event: InputEvent) -> void:
 			_send_cmd("slot", slot)
 		return
 	match id:
+		"crouch": crouch_press()
 		"use": _press_e()
 		"store": _send_cmd("store")
 		"drop": _send_cmd("drop")
@@ -4321,6 +4326,7 @@ func _act(id: String, _event: InputEvent) -> void:
 ## The same key or button coming up.
 func _act_up(id: String) -> void:
 	match id:
+		"crouch": crouch_release()
 		"strike": _send_cmd("strike_up")
 		"guard":
 			if not Settings.get_value("access.guard_toggle"):
@@ -4363,6 +4369,38 @@ func close_menu() -> void:
 
 func ui_layer() -> CanvasLayer:
 	return ui_root.get_parent()
+
+
+## Is your survivor crouched, as this screen shows it: what you just asked for, then what the island says.
+func crouched_now() -> bool:
+	if clock < my_crouch_until:
+		return my_crouch
+	return S.get("players", {}).get(my_name, {}).get("sneaking", false)
+
+
+## Ctrl goes down: down at once. Coming up it was either a tap, which switches, or a hold, which ends.
+func crouch_press() -> void:
+	if crouch_held or skill_ui.visible:
+		return
+	crouch_was = crouched_now()
+	crouch_held = true
+	crouch_at = clock
+	if not crouch_was:
+		_ask_crouch(true)
+
+
+func crouch_release() -> void:
+	if not crouch_held:
+		return
+	crouch_held = false
+	if crouch_was or clock - crouch_at >= T.CROUCH_TAP:
+		_ask_crouch(false)
+
+
+func _ask_crouch(down: bool) -> void:
+	my_crouch = down
+	my_crouch_until = clock + 0.3   # until the island has had time to answer
+	_send_cmd("crouch", int(down))
 
 
 ## Let go of whatever "press on/off" is holding down.
@@ -4620,6 +4658,8 @@ func _process(dt: float) -> void:
 		return
 	_fit_ui()
 	_tap_or_hold()
+	if crouch_held and not Keys.down("crouch"):
+		crouch_release()
 	if build_mode == "":
 		line_from = Vector2.INF
 	_tick_e_hold()
@@ -5026,11 +5066,7 @@ func _draw() -> void:
 					continue   # drawn faded over the grass by hidden_node
 				var pose := _pose(th[2], p, moving, tied)
 				var lying: bool = p.asleep or tied or p.down and pose.is_empty()
-				var body: Color = p.color
-				if th[2] == my_name and p.get("sneaking", false):   # only your own screen: crouched and darker
-					draw_set_transform(at, 0.0, Vector2(1.0, T.SNEAK_SQUASH))
-					body = body.darkened(T.SNEAK_DARK)
-				Art.survivor(self, Vector2.ZERO, body, p.face, lying, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied, pose)
+				Art.survivor(self, Vector2.ZERO, p.color, p.face, lying, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied, pose)
 				_local(at)
 				_draw_combat(p, Vector2.ZERO, pose)
 				if p.down and p.get("hand", 0.0) > 0.0:
@@ -5360,9 +5396,26 @@ func admin_on() -> bool:
 	return may_admin() and S.get("players", {}).get(my_name, {}).get("admin_mode", false)
 
 
-## Zooming out (and clicking the map to teleport) is for admin mode.
+## Zooming out past the three views (and clicking the map to teleport) is for admin mode.
 func can_zoom() -> bool:
 	return admin_on()
+
+
+## One notch of the wheel, or - and =: the next of the three views. Admins go on outwards from OUT.
+func zoom_step(dir: int) -> void:
+	var z := zoom_target
+	if dir > 0:
+		if z < T.ZOOM_OUT - 0.001:
+			z *= ZOOM_STEP
+			if z >= T.ZOOM_OUT * 0.97:
+				z = T.ZOOM_OUT
+		else:
+			z = T.ZOOM_NORMAL if z < T.ZOOM_NORMAL - 0.001 else T.ZOOM_IN
+	elif z > T.ZOOM_OUT + 0.001:
+		z = T.ZOOM_NORMAL if z > T.ZOOM_NORMAL + 0.001 else T.ZOOM_OUT
+	elif can_zoom():
+		z /= ZOOM_STEP
+	_set_zoom(z)
 
 
 ## The zoom at which the whole island fits on the screen.
@@ -5372,22 +5425,25 @@ func _zoom_whole() -> float:
 
 
 func _set_zoom(z: float) -> void:
-	zoom_target = clampf(z, _zoom_whole(), ZOOM_PLAY)
+	zoom_target = clampf(z, _zoom_whole() if can_zoom() else T.ZOOM_OUT, T.ZOOM_IN)
 
 
 ## Glide to the wanted zoom. The camera slides from you towards the middle of the island as you zoom out, so the
 ## whole of it fits at the far end while you never leave the screen.
 func _zoom_tick(dt: float, me: Vector2) -> void:
-	if not can_zoom():
-		zoom_target = ZOOM_PLAY
-		zoom_now = ZOOM_PLAY   # no gliding over the island on the way down
+	var admin := can_zoom()
+	if not admin:
 		dbg_info = false
-	zoom_now = exp(lerpf(log(zoom_now), log(zoom_target), 1.0 - exp(-12.0 * dt)))
+		if zoom_admin or zoom_target < T.ZOOM_OUT - 0.001:
+			zoom_target = ZOOM_PLAY
+			zoom_now = ZOOM_PLAY   # no gliding over the island on the way down
+	zoom_admin = admin
+	zoom_now = exp(lerpf(log(zoom_now), log(zoom_target), 1.0 - exp(-22.0 * dt)))
 	if absf(zoom_now - zoom_target) < zoom_target * 0.002:
 		zoom_now = zoom_target
 	cam.zoom = Vector2(zoom_now, zoom_now)
-	var f := clampf((1.0 / zoom_now - 1.0 / ZOOM_PLAY) / (1.0 / _zoom_whole() - 1.0 / ZOOM_PLAY), 0.0, 1.0)
-	cam.position_smoothing_enabled = zoom_now == ZOOM_PLAY
+	var f := clampf((1.0 / zoom_now - 1.0 / T.ZOOM_OUT) / (1.0 / _zoom_whole() - 1.0 / T.ZOOM_OUT), 0.0, 1.0)
+	cam.position_smoothing_enabled = zoom_now >= T.ZOOM_OUT - 0.001
 	cam.position = me.lerp(map.bounds.get_center(), f)
 
 
@@ -5409,8 +5465,6 @@ func _hidden_from_me(nm: String) -> bool:
 	if not _view_rect().grow(T.FIRE_LIGHT).has_point(pos):
 		return true
 	var mine: Vector2 = disp.get(my_name, Vector2.INF)
-	if Sk.unseen(self, mine, S.players[nm], pos):
-		return true
 	if map.decor.grass.hides(nm, pos, clock) and mine.distance_to(pos) > T.GRASS_SEE:
 		return true
 	if not map.decor.under_canopy(pos + Vector2(0, -16)):
@@ -5460,6 +5514,9 @@ func _pose(nm: String, p: Dictionary, moving: bool, tied: bool) -> Dictionary:
 			return {}
 		fall = k
 	var frame := int(fmod(walk.get(nm, 0.0) / 4.0, 4.0)) if moving else 0
+	if nm == my_name and crouched_now() != bool(p.get("sneaking", false)):   # your own pose changes at once
+		p = p.duplicate()
+		p["sneaking"] = crouched_now()
 	return Pose.of(p, moving, frame, clock, _fight_item(p) != "", fall)
 
 
@@ -5626,8 +5683,6 @@ func _draw_overlay() -> void:
 		ci.draw_set_transform(disp.get(nm, p.pos) + Vector2(0, -40))
 		var head := Vector2.ZERO
 		var label: String = nm + (" (asleep)" if p.asleep else "") + (" (DOWN)" if p.down else "") + (" (tied up)" if Traps.tied(p) else "")
-		if nm != my_name and p.get("sneaking", false):
-			label = ""   # no name on a sneaking survivor
 		Art.text(ci, head, label, 10, Color("ff8a80") if p.down else Color.WHITE)
 		if p.get("bot", false):
 			BotPanel.mark(ci, head, label)

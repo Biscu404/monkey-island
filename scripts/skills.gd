@@ -6,6 +6,7 @@ extends RefCounted
 ## the Fighting level is the higher of the two. To go back to one bar, change BARS and fight_level().
 
 const T = preload("res://scripts/tune.gd")
+const Traps = preload("res://scripts/traps.gd")
 
 const ORDER := ["foraging", "fishing", "building", "crafting", "fighting", "defence", "sneaking"]
 const BARS := {"fighting": ["melee", "ranged"]}   # skills whose XP is kept in more than one bar
@@ -32,7 +33,7 @@ const SKILLS := {
 	"crafting": {"name": "Crafting", "color": Color("a88a62"), "blurb": "Things made on the ground or at the table."},
 	"fighting": {"name": "Fighting", "color": Color("a85f52"), "blurb": "Strikes, throws and shots."},
 	"defence": {"name": "Defence", "color": Color("7b8794"), "blurb": "Blocks and parries."},
-	"sneaking": {"name": "Sneaking", "color": Color("77708f"), "blurb": "The sneak key comes with the crouch update."},
+	"sneaking": {"name": "Sneaking", "color": Color("77708f"), "blurb": "Crouch with Ctrl: quiet steps, and hidden under leaves."},
 }
 
 
@@ -185,7 +186,7 @@ static func block_cost(base: float, lv: int) -> float:
 
 # sneaking
 static func sneak_mult(lv: int) -> float:
-	return T.SNEAK_SPEED + T.SNEAK_SPEED_ADD * _f(lv)
+	return T.CROUCH_MULT + T.SNEAK_SPEED_ADD * _f(lv)
 
 static func seen_distance(lv: int) -> float:
 	return T.SNEAK_SEEN * (1.0 - T.SNEAK_SEEN_CUT * _f(lv))
@@ -369,32 +370,71 @@ static func refill_played(w) -> void:
 ## Walking speed of a survivor as a share of the usual (a sprint can go in here too).
 static func pace(p: Dictionary) -> float:
 	if p.get("sneaking", false):
-		return sneak_mult(skill_level(p.get("xp", {}), "sneaking"))
+		return crouch_speed(p)
 	# walking only: guarding, striking and charging are the same speed for everyone (a side step never comes here)
 	return walk_mult(survivor_level(int(p.get("sxp", 0)))) if p.get("cs", "") == "" else 1.0
 
 
-## Sneaking lasts while Ctrl is held. Anything that breaks it needs Ctrl let go and pressed again.
-static func sneak_tick(p: Dictionary) -> void:
-	if not p.get("want_sneak", false) or p.get("asleep", false) or p.get("down", false):
-		p["sneaking"] = false
-		p["sneak_broken"] = false
+## Walking speed while crouched, as a share of walking. The Sneaking skill raises it.
+static func crouch_speed(p: Dictionary) -> float:
+	return sneak_mult(skill_level(p.get("xp", {}), "sneaking"))
+
+
+## Crouching (p.sneaking). The player asks for down or up; every change then stands for CROUCH_SHOW, so other
+## screens see each one. Fighting, being hit, knocked down, tied or snared stand you up.
+static func crouch_ask(p: Dictionary, down: bool) -> void:
+	var q: Array = p.get("crouch_q", [])
+	if down == (q.back() if not q.is_empty() else bool(p.get("sneaking", false))):
 		return
-	if p.get("cs", "") == "wind" or p.get("hurt", 0.0) > 0.0 or p.slots.any(func(it): return it != null and it.type == "torch_lit"):
+	q.append(down)
+	if q.size() > T.CROUCH_QUEUE:
+		q.pop_front()
+		q.pop_front()
+	p["crouch_q"] = q
+	_crouch_next(p)
+
+
+static func _crouch_next(p: Dictionary) -> void:
+	var q: Array = p.get("crouch_q", [])
+	if float(p.get("crouch_wait", 0.0)) > 0.0001 or q.is_empty() or _must_stand(p):
+		return
+	p["sneaking"] = q.pop_front()
+	p["crouch_wait"] = T.CROUCH_SHOW
+	if p.sneaking:
+		var now := float(p.get("crouch_clock", 0.0))
+		var dips: Array = p.get("crouch_dips", []).filter(func(at): return now - at < T.CROUCH_WIGGLE_SECS)
+		dips.append(now)
+		if dips.size() >= T.CROUCH_WIGGLE:
+			p["wiggles"] = int(p.get("wiggles", 0)) + 1   # the event "wiggle"
+			dips.clear()
+		p["crouch_dips"] = dips
+
+
+static func _must_stand(p: Dictionary) -> bool:
+	return p.get("asleep", false) or p.get("down", false) or Traps.tied(p) or float(p.get("snared", 0.0)) > 0.0 \
+		or float(p.get("hurt", 0.0)) > 0.0 or String(p.get("cs", "")) in ["wind", "throw", "guard", "step"]
+
+
+static func sneak_tick(p: Dictionary, dt: float) -> void:
+	p["crouch_clock"] = float(p.get("crouch_clock", 0.0)) + dt
+	p["crouch_wait"] = maxf(0.0, float(p.get("crouch_wait", 0.0)) - dt)
+	if _must_stand(p):
 		break_sneak(p)
-	p["sneaking"] = not p.get("sneak_broken", false)
+	else:
+		_crouch_next(p)
 
 
 static func break_sneak(p: Dictionary) -> void:
-	if p.get("want_sneak", false):
-		p["sneaking"] = false
-		p["sneak_broken"] = true
+	p["sneaking"] = false
+	p["crouch_q"] = []
 
 
 ## Is `q` sneaking where someone at `from` can't see them: under a tree or palm, or in tall grass, far enough off.
 static func unseen(w, from: Vector2, q: Dictionary, at := Vector2.INF) -> bool:
 	if not q.get("sneaking", false):
 		return false
+	if q.slots.any(func(it): return it != null and it.type == "torch_lit"):
+		return false   # a light can be seen
 	var pos: Vector2 = q.pos if at == Vector2.INF else at
 	if from.distance_to(pos) <= seen_distance(skill_level(q.get("xp", {}), "sneaking")):
 		return false

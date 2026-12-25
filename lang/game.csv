@@ -51,6 +51,7 @@ keys.left,Walk left
 keys.down,Walk down
 keys.right,Walk right
 keys.sprint,Sprint (uses stamina)
+keys.crouch,"Crouch (tap to switch, hold to stay down)"
 keys.step,Step aside; a dash out of a sprint
 keys.use,"Use: take, search, drink, fish, build"
 keys.store,Put in the stash
@@ -80,7 +81,7 @@ keys.fixed.menu,"Esc: close what is open, or the menu"
 keys.fixed.talk,Enter: talk to the people nearby
 keys.fixed.full,Alt+Enter: full screen
 keys.fixed.f1,F1: player or admin mode
-keys.fixed.zoom,Mouse wheel or - =: zoom out; click the island to go there (admins)
+keys.fixed.zoom,"Mouse wheel or - =: zoom one step out or in (admins: on out to the whole island, then click to go there)"
 keys.fixed.speed,T: time speed (admins)
 keys.fixed.points,"P: more action points, O: none (testing, admins)"
 keys.fixed.jump,J and Shift+J: jump between landing places (test build)

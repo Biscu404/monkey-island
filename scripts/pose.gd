@@ -33,6 +33,14 @@ const RUN_LEGS := [
 	["..OPPPPpPO..", "OPPPOOOPPpO.", "OFFO....OPpO", "OOO......OFO", "..........O."],
 ]
 
+# four slow sneaking steps, knees bent (legs 9-12)
+const SNEAK_LEGS := [
+	["...OPPpPPO..", "..OPPOOOPpO.", "..OFFO.OFFO."],
+	["...OPPpPPO..", "..OPPOOPPPpO", ".OFFO...OFFO"],
+	["...OPPpPPO..", "...OPpPPpO..", "...OFFOFFO.."],
+	["...OPPpPPO..", "..OPpOOPPPO.", ".OpFFO..OFFO"],
+]
+
 # arms: "back" is the one behind (left, facing right), "front" the one on the side you face
 const BACK := [Vector2i(2, 8), Vector2i(2, 9), Vector2i(2, 10)]
 const FRONT := [Vector2i(10, 8), Vector2i(10, 9), Vector2i(10, 10)]
@@ -60,6 +68,17 @@ static func _v(cells: Array) -> Array:
 ## `fall` = 0..1 while being knocked down (-1 otherwise).
 ## Returns {upper, head: cell offsets, legs: walking frame, low: crouched, back, front: arm paths, wet: the hand is at the mouth}.
 static func of(p: Dictionary, moving: bool, frame: int, t: float, holding: bool, fall := -1.0) -> Dictionary:
+	var o := _standing(p, moving, frame, t, holding, fall)
+	if fall < 0.0 and p.get("sneaking", false):   # crouched: the same arms on bent knees, the back low
+		o["crouch"] = true
+		o.low = false
+		o.legs = 9 + (frame if moving else 0)
+		o.upper = Vector2i(maxi(o.upper.x, 1), 3 if moving and frame % 2 == 1 else 4)
+		o.head = Vector2i(maxi(o.head.x, 1), o.head.y)
+	return o
+
+
+static func _standing(p: Dictionary, moving: bool, frame: int, t: float, holding: bool, fall: float) -> Dictionary:
 	var o := {"upper": Vector2i.ZERO, "head": Vector2i.ZERO, "legs": 0, "low": false, "back": BACK, "front": FRONT}
 	if fall >= 0.0:   # reel back, drop to the knees, then the lying picture takes over
 		o.back = _v([2, 8, 1, 8, 0, 7])
@@ -227,8 +246,9 @@ static func _through(o: Dictionary) -> void:
 static func cells(o: Dictionary, legs: Array) -> Dictionary:
 	var out := {}
 	var up: Vector2i = o.upper
-	var rows: Array = LEGS_LOW if o.low else (RUN_LEGS[o.legs - 4] if o.legs >= 4 else legs[o.legs])
-	_stamp(out, rows, Vector2i(0, 14 if o.low else 12 + mini(up.y, 0)))   # a step's bob lifts the legs too
+	var low: bool = o.low or o.legs >= 9
+	var rows: Array = LEGS_LOW if o.low else (SNEAK_LEGS[o.legs - 9] if o.legs >= 9 else (RUN_LEGS[o.legs - 4] if o.legs >= 4 else legs[o.legs]))
+	_stamp(out, rows, Vector2i(0, 14 if low else 12 + mini(up.y, 0)))   # a step's bob lifts the legs too
 	_stamp(out, TORSO, Vector2i(0, 7) + up)
 	_stamp(out, HEAD, up + o.head)
 	_arm(out, o.back, up)

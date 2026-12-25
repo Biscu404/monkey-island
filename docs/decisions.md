@@ -163,3 +163,10 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - 6 to 8 things inside, 2 or 3 of them cloth (no use until flags). The heavy part costs 3 action points alone, or nothing when a second survivor presses E within 5 seconds.
 - One at a time, stays a game day (longer while somebody awake is near), the next 0.5 to 2 days later, only while somebody is awake.
 - The piece is not solid. The admins' "Near me" button also ignores the spacing from the last three places.
+
+## Crouching, small sound marks and three views (2026-12-25, to be playtested)
+- Ctrl crouches: a tap (under 0.25 s) switches, a hold is down until release. Half walking speed (`T.CROUCH_MULT`). Strike, throw, guard, step, being hit, knocked down, tied or snared stand you up. Each change shows for at least 0.08 s on other screens; four dips in 2 s are a "wiggle" event nothing uses yet.
+- A crouched step under the leaves carries 130 (walking 250, sprint 500) and shows one tiny ring. Animals notice the crouched from 70; walking with the guard up is now ordinary walking.
+- Crouching does not hide you from sight yet (no invisibility, no shorter seeing distance, no XP): that waits for the Sneaking skill. The old "no sneaking with a lit torch" rule now only matters for that later hiding.
+- Sound marks are small: ring 30 beside you to 12 at the edge of the normal view, help and fall keep full size; F1 has a "Sound mark size" slider.
+- Everyone has three views: 1.11, 1.5 (start), 2.0. Admins go on out to the whole island and click to teleport as before. Zoom shows more ground only: hearing range is unchanged.

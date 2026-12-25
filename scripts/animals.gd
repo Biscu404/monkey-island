@@ -86,9 +86,9 @@ static func _nearest_awake(w, at: Vector2) -> float:
 	return best
 
 
-## How close `p` has to be for an animal to notice: walking, standing still, or creeping with guard held.
+## How close `p` has to be for an animal to notice: walking, standing still, or creeping crouched.
 static func notice_range(p: Dictionary) -> float:
-	if p.get("cs", "") == "guard":
+	if p.get("sneaking", false):
 		return T.NOTICE_CREEP
 	if p.get("run", false):
 		return T.NOTICE_SPRINT
