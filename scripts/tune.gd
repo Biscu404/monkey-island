@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 34                # 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 38                # 38: digging stick and graves, 37: flags (35 and 36 are on other branches), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -432,6 +432,8 @@ const BUILDS := {
 	"log_wall": {"label": "Log wall", "use": "A strong wall.", "points": 2, "cost": {"log": 3, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": TIME_BREAK * 4.0},
 	"chest": {"label": "Chest", "use": "Keeps many things. One each.", "points": 3, "cost": {"plank": 4, "rope": 1, "resin": 1}, "gap": 70.0, "breakable": false, "stash": CHEST_SLOTS},
 	"sign": {"label": "Sign", "use": "Draw on it with a dipped pen.", "points": 1, "cost": {"plank": 2}, "gap": 40.0, "breakable": true},
+	# a cloth you cut and draw on (scripts/flag.gd)
+	"flag": {"label": "Flag", "use": "Cut it and draw on it.", "points": 1, "cost": {"log": 1, "palm_leaf": 2, "fibre": 1}, "gap": 30.0, "breakable": true},
 	# deck = laid on a square (scripts/bridge.gd). line = strung between two points (scripts/traps.gd)
 	"plank_tile": {"label": "Plank tile", "use": "A floor on land, a bridge over water.", "points": 1, "cost": {"plank": 2, "rope": 1}, "gap": 0.0, "breakable": true, "deck": 1, "break": TIME_BREAK_PLANK},
 	"bridge_support": {"label": "Bridge support", "use": "Holds a bridge: one on each bank, one in the water.", "points": 2, "cost": {"log": 4, "stone": 4, "rope": 2}, "gap": 0.0, "breakable": true, "deck": 2, "break": TIME_BREAK_SUPPORT},
@@ -477,7 +479,7 @@ const KEEP_NOTEBOOK := false        # true: a new survivor of the same player ke
 const WHEEL := [
 	{"name": "Tools", "ids": ["fibre", "flint_axe", "fishing_rod", "digging_stick", "pen", "pen_charcoal"]},
 	{"name": "Fire", "ids": ["campfire", "fire_bow", "tinder_husk", "torch"]},
-	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "shell_alarm", "can_alarm"]},
+	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "flag", "shell_alarm", "can_alarm"]},
 	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
 	{"name": "Animals", "ids": ["snare", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red", "band_white"]},
 	{"name": "Fight", "ids": ["flint_knife", "flint_spear"]},
@@ -793,3 +795,18 @@ const HOLE_MARK := 200.0       # the owner sees a mark on their hole within this
 const HOLE_CLOSE_SECS := 0.5   # filling one in
 const HOLE_NOISE := 220.0      # how far digging is heard
 const HOLD_TAP := 0.35         # E held longer than this is a hold, not a tap
+
+# --- Flags (scripts/flag.gd) ---------------------------------------------------------
+const FLAG_PIXELS := Vector2i(64, 44)   # the cloth: one pixel is one world unit
+const FLAG_POLE := 108.0            # how tall the pole stands
+const FLAG_MAX := 3                 # standing or blueprinted, for one survivor
+const CLOTH_CUT := 255              # a pixel value: cut away, nothing paints or clears it
+const CUT_MIN_LEFT := 500           # a cut must leave this many pixels...
+const CUT_MIN_POLE := 8             # ...and this many of them on the pole
+const CUT_POINTS := 256             # the most points in one cut line
+const FLAG_REV_EVERY := 2.0         # while someone works on a cloth, others are told at most this often (seconds)
+const FLAG_SEND_PER_SEC := 8        # pictures sent to one player in a second
+const FLAG_SEND_RANGE := 2400.0     # a picture is only sent to someone this near its pole
+const FLAG_ASK_AGAIN := 5.0         # a screen asks again after this long without an answer
+const FLAG_TEXTURES := 128          # cloth pictures one screen keeps
+const CLEAR_DRAWING_RANGE := 600.0  # debug: how near a drawing has to be to be cleared
