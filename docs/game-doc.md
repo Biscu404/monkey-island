@@ -91,7 +91,7 @@ Five systems, one at a time: raidable camps that give points; a rest bonus; newc
 | Carrying chickens home, pen, eggs | **BEING BUILT** |
 | Crabs that stay alive in your hand; a bigger paper for the map | **PROPOSED** |
 | Boar | **APPROVED**, not started |
-| Monkeys | asked for by Biscu, no plan yet |
+| Monkeys | **PROPOSED**: a plan is being written |
 | Planting, seven plants | **EXPERIMENTAL** |
 | Pets, pirate treasure | **APPROVED** as ideas, no plan yet |
 | Bots | **BUILT**, off by default, only on the small test island |

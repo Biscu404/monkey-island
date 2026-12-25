@@ -217,6 +217,6 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 | Forest patches and vines, biome edges, lake; landmarks; sea; cosy bases; houses with floors; machines and ranks; more items | planned, waiting for Biscu |
 | Armour, shields, bow, bolas | approved, one at a time |
 | Friendly play part 2 | waits for a test with a friend |
-| Monkeys, boar, pets, proximity voice, treasure trail | wanted; monkeys, pets, voice and treasure have no plan yet |
+| Monkeys, boar, pets, proximity voice, treasure trail | wanted; a monkey plan is being written, and pets, voice and treasure have no plan yet |
 | Camps that give points, rest bonus, newcomer head start, upkeep, bully penalty | ideas approved, not planned |
 | Sound | first axe sounds picked, nothing in the game |

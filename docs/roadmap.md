@@ -12,7 +12,8 @@ The state of every piece of work is in [decisions.md](decisions.md), "Where thin
 | Being built | carrying chickens, pen and eggs |
 | Next | palms you can cut, most with coconuts; then berry bushes, living crabs and the bigger map, if Biscu says yes |
 | Waiting for Biscu | plans for forests, landmarks, the sea, homes, machines and more items |
-| Needs a plan | monkeys, pets, proximity voice, the treasure trail |
+| Being planned | monkeys |
+| Needs a plan | pets, proximity voice, the treasure trail |
 
 **Everything below is history** from 14 December. Many steps have since been built, replaced or dropped. In particular food is plentiful (Biscu, 24 December 2026), so scarcity, seasons and supply levels are out, there is no ending, and the game is called Beyond the Reef.
 
