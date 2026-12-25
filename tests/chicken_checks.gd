@@ -407,6 +407,40 @@ func _eggs() -> void:
 		for i in 200:
 			w._tick_player(ann, 0.05, 0.0)
 		check(ann.slots[0] == null and ann.hunger > 20.0, kind + " eaten")
+	var finish := func(p):
+		for i in 200:
+			w._tick_player(p, 0.05, 0.0)
+	# given, taken off a downed survivor, stashed, spoiled, cooked
+	bob.pos = ann.pos + Vector2(20, 0)
+	ann.aim = Vector2.RIGHT
+	ann.face = 1.0
+	ann.slots = [w._new_item("egg"), null, null]
+	bob.slots = [null, null, null]
+	w._on_cmd(ann.peer, "give", null)
+	finish.call(ann)
+	check(bob.slots.any(func(it): return it != null and it.type == "egg"), "an egg can be given")
+	ann.slots = [null, null, null]
+	bob.down = true
+	bob.bleed = 60.0
+	w._on_cmd(ann.peer, "interact", null)
+	finish.call(ann)
+	check(ann.slots.any(func(it): return it != null and it.type == "egg"), "and taken off a downed survivor")
+	bob.down = false
+	w.S.stashes.append({"id": 8800, "kind": "leaf_stash", "owner": "Ann", "pos": ann.pos, "items": []})
+	ann.sel = 0
+	ann.act = ""
+	w._start(ann, "store", 0.1, "Storing", {"id": 8800, "slot": 0})
+	finish.call(ann)
+	check(w.S.stashes.back().items.size() == 1, "and stashed")
+	w.S.time += 7.0 * T.DAY
+	w._spoil()
+	check(w.S.stashes.back().items.is_empty(), "and it spoils")
+	w.S.stashes.pop_back()
+	var fire := {"id": 8801, "kind": "campfire", "pos": ann.pos, "owner": "Ann", "done": true, "out": false, "fuel": 1000.0}
+	w.S.builds.append(fire)
+	ann.slots = [w._new_item("egg"), null, null]
+	check(Fire.finish(w, ann, "cook", 8801) and ann.slots[0].type == "cooked_egg", "and cooks over a fire")
+	w.S.builds.erase(fire)
 
 
 func _alarm() -> void:
