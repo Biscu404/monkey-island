@@ -149,9 +149,9 @@ Select an axe and swing at the trunk (left mouse). No bar: the tree shakes and t
 
 ## Animals (chickens, crabs, parrots, the snare)
 
-- **Chickens:** ten flocks of 6 in Sector 1. Faster than you, so crouch up on them (Ctrl) or use a snare. A hit kills one: 2 feathers, and raw meat. They return after 1 game day.
+- **Chickens:** ten flocks of 6, in Gold Plains and Berry Meadow. Faster than you, so crouch up on them (Ctrl) or use a snare. A hit kills one: 2 feathers, and raw meat. They return after 1 game day.
 - **Wild flocks now sleep on the ground at night** (before, they roosted out of reach). A sleeping chicken can be picked up with E (0.6 s, no action point) and is held in both hands. Walking, sprinting or dashing upsets it; crouching calms it, and rocking with A and D while crouched calms it faster. At full upset it jumps out.
-- **Crabs:** at the two crab rocks and on eight beaches, 5 at each place; a caught one is replaced after half a game day. Press E from behind to catch one alive; from the front it pinches.
+- **Crabs:** single crabs live along the coast, about one per six screens, about five times as many in Crab Rocks, none in Broken Wood. A caught one is replaced after half a game day. Press E from behind to catch one alive; from the front it pinches.
 - **Parrots:** six homes of 3, red inland and blue by the sea. They fly up when somebody comes close and repeat bits of what was said near them.
 - **Bait:** berries for chickens; berries, fish or meat for crabs.
 - **Snare:** within reach of a flock and with nobody awake nearby, it catches a chicken in 2 game hours (1 with berries). Anyone walking over a set snare is held for 2 s, with a loud snap.

@@ -19,7 +19,7 @@ Mountains, volcano, lake, sea and rivers block. Fords (320 wide) and bridges (14
 
 ## Trees and undergrowth
 - `scripts/island_decor.gd` works it out from the area rules (see [islands.md](islands.md)) and one fixed seed (`SEED`), one 1,024-unit square at a time, ahead of the screen on background threads. Nothing is stored, so a new `MAP_SCALE` or map needs no extra step.
-- Forests: giant trees plus extra leaves so the roof is closed; your circle fades in it. Beaches: palms in groups. Open land: thick, open and clear patches. Beside the S1 to S4 route: something to look at about every 8 seconds.
+- Forests: patches of four ages (clearing, young, old, grown), 90% of a forest's trees of its own family; none within 800 units of a start point. The leaf roof over a forest is not built yet. Beaches: palms in groups. Open land: thick, open and clear patches. Beside the S1 to S4 route: something to look at about every 8 seconds.
 - Only trunks block (giant trees 22 units, palms 12). Trees keep 96 units apart, and none stand near a trail, ford, bridge, spawn or marked spot. The self-test checks this.
 - Art: `tools/gen_decor_art.py` packs `art/decor.png` from the old island's canopy and trunks and the PR 11 palms. Rocks and grass tufts are placeholders.
 - `--fps-test=S` (test build) prints the frame rate over S seconds.
