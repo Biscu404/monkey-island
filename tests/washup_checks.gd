@@ -161,14 +161,18 @@ func run(t) -> void:
 	# Gulls.
 	var view := Washup.new()
 	var at: Vector2 = st.pos
-	t.check(Washup.gull_count(st, at + Vector2(T.WASH_GULL_RANGE + 100.0, 0)) == 0, "no gull at 5,100 units")
-	t.check(Washup.gull_count(st, at + Vector2(T.WASH_GULL_RANGE - 100.0, 0)) == 1, "one at 4,900")
+	var far_sand := T.WASH_GULL_RANGE_BEACH
+	var far_in := T.WASH_GULL_RANGE_INLAND
+	t.check(Washup.gull_count(st, at + Vector2(far_sand + 100.0, 0)) == 0, "no gull past the beach range")
+	t.check(Washup.gull_count(st, at + Vector2(far_sand - 100.0, 0)) == 1, "one just inside it")
+	t.check(Washup.gull_count(st, at + Vector2(far_in + 100.0, 0), far_in) == 0, "inland the range is shorter")
+	t.check(Washup.gull_count(st, at + Vector2(far_in - 100.0, 0), far_in) == 1, "one just inside the inland range")
 	t.check(Washup.gull_count(st, at + Vector2(100, 0)) == 5, "five close by")
 	view.fly(map, st, at + Vector2(3000, 0), 0.1)
 	t.check(view.gulls > 0.0 and view.gulls < 0.5, "they fade in")
 	for i in 100:
 		view.fly(map, st, at + Vector2(3000, 0), 0.1)
-	t.check(not view.edge_marks(Vector2(1280, 720), at + Vector2(3000, 0), 1.0).is_empty(), "and circle at the edge of the screen")
+	t.check(not view.edge_mark(Vector2(1280, 720), at + Vector2(3000, 0), 1.0, []).is_empty(), "and mark the edge of the screen")
 	t.check(view.junk.size() > 15, "junk lies along the water (%d)" % view.junk.size())
 	var again := Washup.layout(map, st)
 	t.check(again == view.junk and view.junk.all(func(j): return map.decor.ground_at(j[0]) == "sand"), "the same junk on every screen, all on sand")

@@ -6458,8 +6458,11 @@ func _draw_hud_now() -> void:
 		hud.draw_string_outline(ThemeDB.fallback_font, Vector2(size.x - 90, size.y - 10), fps, HORIZONTAL_ALIGNMENT_RIGHT, 80, 14, 4, Color.BLACK)
 		hud.draw_string(ThemeDB.fallback_font, Vector2(size.x - 90, size.y - 10), fps, HORIZONTAL_ALIGNMENT_RIGHT, 80, 14, Color.WHITE)
 	_draw_smoke(size)   # late, so no panel hides it
-	wash_view.draw_edge(hud, size, cam.get_screen_center_position(), cam.zoom.x / ui_layer().scale.x, clock)
-	sounds.draw_edge(hud, size, cam.get_screen_center_position(), cam.zoom.x / ui_layer().scale.x, _hud_boxes(size))
+	var taken := _hud_boxes(size)
+	var gull_box := wash_view.draw_edge(hud, size, cam.get_screen_center_position(), cam.zoom.x / ui_layer().scale.x, taken, clock)
+	if gull_box.has_area():
+		taken.append(gull_box)
+	sounds.draw_edge(hud, size, cam.get_screen_center_position(), cam.zoom.x / ui_layer().scale.x, taken)
 
 
 ## The parts of the screen an edge mark stays out of: the bars, the clock, the area name and the item slots.

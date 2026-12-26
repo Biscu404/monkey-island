@@ -12,6 +12,7 @@ const PIECES := ["engine", "body", "cockpit", "tail", "wing"]
 const JUNK := ["scraps", "scraps", "scraps", "scraps", "suitcase_shut", "suitcase_open", "seats"]
 const GULLS := [preload("res://art/things/gull_up.png"), preload("res://art/things/gull_down.png")]
 const GULL_SHADOW := preload("res://art/things/gull_shadow.png")
+const SoundMarks = preload("res://scripts/noise.gd")
 
 static var _coasts := {}   # island id -> [{poly, lengths, total}] : the sea coast, by length
 static var _spots := {}    # island id -> [Vector2i(land polygon, step along it)]: beach a piece may land on
@@ -350,6 +351,7 @@ var junk: Array = []       # [[pos, name, flip, angle]]
 var _junk_key := []
 var gulls := 0.0           # how many gulls show, easing towards gull_count: they never pop
 var _at := Vector2.ZERO    # the last piece, for the gulls still flying off it
+var reach := -1.0          # how far this screen notices gulls now, easing between beach and inland
 
 
 ## The junk along the waterline, the same on every screen: it comes from one number the host sends.
@@ -368,13 +370,23 @@ static func layout(map, st: Dictionary) -> Array:
 
 
 ## How many gulls a screen centred on `centre` should see: one far off, five close by.
-static func gull_count(st: Dictionary, centre: Vector2) -> int:
+static func gull_count(st: Dictionary, centre: Vector2, far := T.WASH_GULL_RANGE_BEACH) -> int:
 	if not st.has("pos") or left(st) <= 0:
 		return 0
 	var d: float = centre.distance_to(st.pos)
-	if d >= T.WASH_GULL_RANGE:
+	if d >= far:
 		return 0
-	return clampi(1 + int((T.WASH_GULL_RANGE - d) / (T.WASH_GULL_RANGE / 5.0)), 1, 5)
+	return clampi(1 + int((far - d) / (far / 5.0)), 1, 5)
+
+
+## Moves `reach` towards the range for the ground under `centre`. Water and bridges keep the last one.
+func _ease_reach(map, centre: Vector2, dt: float) -> void:
+	var ground: String = map.decor.ground_at(centre)
+	if reach < 0.0:
+		reach = T.WASH_GULL_RANGE_BEACH if ground == "sand" or ground == "" else T.WASH_GULL_RANGE_INLAND
+	elif ground != "":
+		reach = move_toward(reach, T.WASH_GULL_RANGE_BEACH if ground == "sand" else T.WASH_GULL_RANGE_INLAND,
+				dt * T.WASH_GULL_RANGE_EASE)
 
 
 func fly(map, st: Dictionary, centre: Vector2, dt: float) -> void:
@@ -385,7 +397,8 @@ func fly(map, st: Dictionary, centre: Vector2, dt: float) -> void:
 	if st.has("pos"):
 		_at = st.pos
 	# GULL SOUND: play it here when `gulls` leaves 0, once the sound system is in.
-	var want := gull_count(st, centre)
+	_ease_reach(map, centre, dt)
+	var want := gull_count(st, centre, reach)
 	var rate := T.WASH_GULL_FADE if want > 0 else T.WASH_GULL_LEAVE
 	gulls = move_toward(gulls, float(want), dt * rate)
 
@@ -425,22 +438,35 @@ func draw_above(ci: CanvasItem, screen: Rect2, t: float) -> void:
 				_gull(ci, _circle(i, t), i, minf(1.0, gulls - i), 2.0, t)
 
 
-## Where the gulls of a piece too far off to see show at the screen's edge (like the campfire smoke), in HUD pixels.
-func edge_marks(size: Vector2, centre: Vector2, zoom: float) -> Array:
+## Where the gull mark of a piece too far off to see sits at the screen's edge, clear of the boxes in `taken`,
+## in HUD pixels: {at, to, radius, alpha}, or {} for none. It looks like a sound mark (noise.gd).
+func edge_mark(size: Vector2, centre: Vector2, zoom: float, taken: Array) -> Dictionary:
 	var half := size / 2.0
-	var room := half - Vector2.ONE * T.SMOKE_EDGE
 	var d := (_at - centre) * zoom
-	var out := []
 	if gulls <= 0.0 or (absf(d.x) <= half.x and absf(d.y) <= half.y):
-		return out
-	var at := half + d * minf(room.x / maxf(absf(d.x), 0.001), room.y / maxf(absf(d.y), 0.001))
-	for i in 5:
-		if gulls > i:
-			out.append({"at": at, "i": i, "alpha": minf(1.0, gulls - i)})
-	return out
+		return {}
+	var room := half - Vector2.ONE * T.NOISE_EDGE
+	var to := d.normalized()
+	var at := half + to * minf(room.x / maxf(absf(to.x), 0.001), room.y / maxf(absf(to.y), 0.001))
+	var flat := absf(at.y - half.y) >= room.y - 0.5
+	for r in taken:
+		at = SoundMarks._clear(at, r.grow(14.0), size, flat)
+	# the more gulls (the closer the piece), the bigger the disc: the same three sizes as sounds
+	var strength := clampi(int((gulls + 1.0) / 2.0), 1, 3)
+	return {"at": at, "to": to, "radius": float(T.NOISE_DISC[strength - 1]) * SoundMarks.size_mult, "alpha": minf(1.0, gulls)}
 
 
-func draw_edge(ci: CanvasItem, size: Vector2, centre: Vector2, zoom: float, t: float) -> void:
-	for m in edge_marks(size, centre, zoom):
-		var a: float = t * 1.4 * (1.0 if m.i % 2 == 0 else -1.0) + m.i * 1.9
-		_gull(ci, m.at + Vector2(cos(a), sin(a) * 0.6) * (10.0 + m.i * 5.0), m.i, m.alpha, 1.3, t)
+## Draws the mark and returns the room it takes, so sound marks can stand beside it (empty for no mark).
+func draw_edge(ci: CanvasItem, size: Vector2, centre: Vector2, zoom: float, taken: Array, t: float) -> Rect2:
+	var m := edge_mark(size, centre, zoom, taken)
+	if m.is_empty():
+		return Rect2()
+	var at: Vector2 = m.at.round()
+	var to: Vector2 = m.to
+	var u: float = m.radius / 20.0
+	ci.draw_circle(at, m.radius, Color(0.1, 0.15, 0.2, 0.72 * m.alpha))
+	var side := to.orthogonal() * 6.0 * u
+	ci.draw_colored_polygon(PackedVector2Array([at + to * 30.0 * u, at + to * 21.0 * u + side, at + to * 21.0 * u - side]),
+			Color(1.0, 0.95, 0.82, m.alpha))
+	_gull(ci, at, 0, m.alpha, 1.1 * SoundMarks.size_mult, t)
+	return Rect2(at - Vector2.ONE * m.radius, Vector2.ONE * m.radius * 2.0)

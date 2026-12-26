@@ -147,7 +147,7 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 
 ## Washing ashore (2026-12-25, to be playtested)
 - Now and then a broken-off piece of the plane lands on a random stretch of sector 1's sea beach. There is no list of beaches, so places can't be learned by heart: every metre of usable beach has the same chance. Rules and numbers: `scripts/washup.gd`, `scripts/tune.gd` (WASH_*).
-- Nobody is told. Gulls (screen edge from 5,000 units, then circling above) and junk along the waterline lead people there.
+- Nobody is told. Gulls (a mark at the screen edge from 10,000 units on the beach and 8,000 inland, then circling above) and junk along the waterline lead people there.
 - 6 to 8 things inside, 2 or 3 of them cloth (no use until flags). The heavy part costs 3 action points alone, or nothing when a second survivor presses E within 5 seconds.
 - One at a time, stays a game day (longer while somebody awake is near), the next 0.5 to 2 days later, only while somebody is awake.
 - The piece is not solid. The admins' "Near me" button also ignores the spacing from the last three places.
