@@ -12,6 +12,7 @@ const GROUPS := {
 	"logs": {"large": "big_leaf_1", "mids": ["fern_1", "fern_2"], "smalls": ["leaf_litter_1", "ground_leaf_2", "leaf_litter_2", "grass_low_3", "ground_leaf_1", "leaf_litter_1"]},
 	"grove": {"large": "big_leaf_2", "mids": ["fern_2", "fern_1"], "smalls": ["leaf_litter_2", "ground_leaf_2", "leaf_litter_1", "grass_low_3", "ground_leaf_2"]},
 	"shore": {"large": "driftwood_2", "mids": ["rock_group_2", "beach_shrub_1"], "smalls": ["pebbles", "shells", "seaweed_1", "pebbles", "beach_vine_1", "shells"]},
+	"beach_rocks": {"large": "rock_group_1", "mids": ["rock_group_2", "rock_group_2"], "smalls": ["pebbles", "seaweed_1", "pebbles", "shells", "seaweed_1", "pebbles"]},
 	"beach_green": {"large": "beach_shrub_2", "mids": ["beach_shrub_1", "beach_vine_2"], "smalls": ["beach_vine_1", "shells", "pebbles", "beach_vine_2", "pebbles"]},
 }
 

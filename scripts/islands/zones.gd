@@ -30,7 +30,7 @@ const AREAS := {
 	"White Sands": {"ground": Color8(234, 223, 180), "trees": {"big": 0.0, "medium": 0.0, "small": 0.0, "fallen": 0.0}, "palms": 0.0, "tall": 0.0,
 		"low": ["sand_ripples", "sand_ripples", "pebbles", "shells"], "groups": ["shore"], "mats": {}},
 	"Crab Rocks": {"ground": Color8(187, 167, 114), "trees": {"big": 0.0, "medium": 0.0, "small": 0.0, "fallen": 0.0}, "palms": 0.0, "tall": 0.0,
-		"low": ["pebbles", "seaweed_1", "shells", "pebbles", "grass_low_4"], "groups": ["rocks"], "mats": {"stone": 1.5, "flint": 1.5}},
+		"low": ["pebbles", "seaweed_1", "seaweed_1", "pebbles", "grass_low_4"], "groups": ["beach_rocks"], "cover": 0.8, "mats": {"stone": 1.5, "flint": 1.5}},
 }
 
 ## Each area's parts, a few hundred steps across: light = ground lighter or darker (at most 8%), trees and tall
@@ -46,7 +46,7 @@ const PARTS := {
 	"Boulder Fields": [{"light": 0.95, "groups": ["rocks"]}, {"light": 1.07, "low": ["pebbles"]}],
 	"Palm Coast": [{"light": 0.97, "trees": 1.0}, {"light": 1.05, "trees": 0.2, "low": ["shells", "pebbles", "sand_ripples"]}, {"light": 0.93, "groups": ["beach_green"]}],
 	"White Sands": [{"light": 1.0, "low": ["sand_ripples"]}, {"light": 0.95, "low": ["pebbles", "shells"], "groups": ["shore"]}, {"light": 1.05, "low": ["sand_ripples", "pebbles"]}],
-	"Crab Rocks": [{"light": 0.94, "groups": ["rocks"]}, {"light": 1.0, "low": ["seaweed_1", "shells", "pebbles"]}, {"light": 1.06, "low": ["pebbles"]}],
+	"Crab Rocks": [{"light": 0.94, "groups": ["beach_rocks"]}, {"light": 1.0, "low": ["seaweed_1", "shells", "pebbles"]}, {"light": 1.06, "low": ["pebbles"]}],
 }
 
 const WOODED := ["The Pines", "Old Forest", "Pale Wood", "Lakeside", "Berry Meadow"]

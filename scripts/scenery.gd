@@ -258,7 +258,10 @@ func _carpet(list: Array, rect: Rect2, tall: Array) -> void:
 				continue
 			var thick: float = decor._noise.group.get_noise_2dv(p * 1.6)
 			var roll := _rand(x, y, 322)
-			if g == "sand" and roll > T.SCENERY_SAND_CHANCE:
+			var cover := T.SCENERY_SAND_CHANCE
+			if decor.zones != null and decor.zones.sector:
+				cover = decor.zones.table(p).get("cover", cover)   # Crab Rocks' beach is littered
+			if g == "sand" and roll > cover:
 				continue
 			if g != "sand" and roll < 0.08 - thick * 0.25:
 				continue

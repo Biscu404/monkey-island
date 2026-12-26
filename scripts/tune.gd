@@ -227,7 +227,7 @@ const COOKS_INTO := {"egg": "cooked_egg", "fish": "cooked_fish", "big_fish": "co
 # regrow = game days until a picked spot has something again (MAT_REGROW_DAYS if not given).
 const MATERIALS := {
 	"branch": {"secs": 2.0}, "stone": {"secs": 3.0}, "palm_leaf": {"secs": 3.0, "regrow": 0.25},
-	"vine": {"secs": 4.0, "regrow": 0.25}, "moss": {"secs": 2.5}, "dry_grass": {"secs": 2.0}, "flint": {"secs": 3.0}, "clay": {"secs": 4.0},
+	"vine": {"secs": 4.0, "regrow": 0.25}, "moss": {"secs": 2.5}, "resin": {"secs": 2.0}, "dry_grass": {"secs": 2.0}, "flint": {"secs": 3.0}, "clay": {"secs": 4.0},
 	"carrot": {"secs": 2.0, "regrow": 3.0}, "pumpkin": {"secs": 3.0, "regrow": 3.0},   # wild ones, rare
 }
 const FLINT_SHARE := 1.0 / 3.0      # of the stone spots on beach sand: this share is flint instead
