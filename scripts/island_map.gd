@@ -22,6 +22,7 @@ const O = preload("res://scripts/objects.gd")
 const T = preload("res://scripts/tune.gd")
 const ISLANDS := {"big": preload("res://scripts/islands/big_island.gd"), "small": preload("res://scripts/islands/small_island.gd"), "sector1": preload("res://scripts/islands/sector1_island.gd")}
 const Decor = preload("res://scripts/island_decor.gd")
+const Zones = preload("res://scripts/islands/zones.gd")
 const DecorArt = preload("res://scripts/decor_art.gd")
 const STONE := preload("res://art/ground/stepping_stone.png")
 
@@ -74,6 +75,9 @@ var mark_cells := {}                # planned-spot markers by square
 var bounds := Rect2()
 var chunks := {}                    # Vector2i -> ArrayMesh (built when first needed)
 var _overview: ArrayMesh = null    # the whole island in one mesh, for zoomed-out views
+var zones                           # islands/zones.gd: the areas and burnt ground, null where there are none
+var _ground_item := RID()
+var _ground_material: ShaderMaterial
 var decor                           # island_decor.gd: trees, palms, bushes, rocks, grass
 var stocks := {}                    # "res:group" -> {res, portions}: what each food or water place holds when full
 var border := PackedVector2Array()  # sector 1: the line nobody crosses
@@ -159,6 +163,8 @@ func _init(which := "big") -> void:
 	for a in D.AREA_POINTS:
 		area_points.append({"name": a[0], "pos": Vector2(a[1], a[2]) * scale})
 	bounds = Rect2(D.BOUNDS.position * scale, D.BOUNDS.size * scale)
+	if D.get("zones", false) or D.has("burnt"):
+		zones = Zones.new(self)
 	decor = Decor.new(self)
 	_place_animals()   # last: it looks for open ground, which needs the scenery
 
@@ -467,6 +473,8 @@ func near_walkable(p: Vector2, step := 40.0) -> Vector2:
 
 
 func area_at(p: Vector2) -> String:
+	if zones != null and zones.sector:
+		return zones.area(p)
 	var best := ""
 	var best_size := INF
 	for a in areas:
@@ -507,6 +515,10 @@ func _build_layers() -> void:
 	var forest := []
 	for p in D.FORESTS:
 		forest.append(_poly(p))
+	if zones != null and zones.sector:   # the area plan's patches, cut to the land
+		for e in zones.forests:
+			for land in sand:
+				forest.append_array(Geometry2D.intersect_polygons(e[1], land))
 	var ridge := []
 	for p in D.RIDGES:
 		ridge.append(_poly(p))
@@ -547,9 +559,9 @@ func _build_layers() -> void:
 	_layers = [
 		{"polys": halo, "color": C_HALO, "edge": Color(0, 0, 0, 0)},
 		{"polys": sand, "color": C_SAND, "edge": C_EDGE},
-		{"polys": grass, "color": C_GRASS, "edge": Color(0, 0, 0, 0)},
-		{"polys": meadow, "color": C_MEADOW, "edge": Color(0, 0, 0, 0)},
-		{"polys": forest, "color": C_FOREST, "edge": Color(0, 0, 0, 0)},
+		{"polys": grass, "color": _marked(C_GRASS, 254), "edge": Color(0, 0, 0, 0)},
+		{"polys": meadow, "color": _marked(C_MEADOW, 254), "edge": Color(0, 0, 0, 0)},
+		{"polys": forest, "color": _marked(C_FOREST, 252), "edge": Color(0, 0, 0, 0)},
 		{"polys": trails, "color": C_TRAIL, "edge": Color(0, 0, 0, 0)},
 		{"polys": ridge, "color": C_RIDGE, "edge": Color8(78, 76, 68)},
 		{"polys": volcano, "color": C_VOLCANO, "edge": Color8(90, 62, 50)},
@@ -572,8 +584,42 @@ func ground_colour(p: Vector2) -> Color:
 		for poly in _layers[i].polys:
 			if _in(_entry(poly), p):
 				var c: Color = _layers[i].color
+				if c.a < 1.0:
+					c = zones.ground(p) * (0.8 if c.a < 0.992 else 1.0)
 				return Color(c.r * GRAIN_MEAN, c.g * GRAIN_MEAN, c.b * GRAIN_MEAN)
 	return SEA
+
+
+## On the sector, grass and forest floor are coloured by area (ground.gdshader reads the mark in the alpha).
+func _marked(c: Color, mark: int) -> Color:
+	return Color(c.r, c.g, c.b, mark / 255.0) if zones != null and zones.sector else c
+
+
+## The item the terrain is drawn into: behind the world, with the areas' colours. Elsewhere, the world itself.
+func _terrain(ci: CanvasItem) -> RID:
+	if zones == null or not zones.sector:
+		return ci.get_canvas_item()
+	if not _ground_item.is_valid():
+		var pic: Array = zones.picture()
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://scripts/ground.gdshader")
+		mat.set_shader_parameter("zones", pic[0])
+		mat.set_shader_parameter("origin", pic[1])
+		mat.set_shader_parameter("size", pic[2])
+		_ground_material = mat
+		_ground_item = RenderingServer.canvas_item_create()
+		RenderingServer.canvas_item_set_material(_ground_item, mat.get_rid())
+		RenderingServer.canvas_item_set_draw_behind_parent(_ground_item, true)
+		RenderingServer.canvas_item_set_default_texture_repeat(_ground_item, RenderingServer.CANVAS_ITEM_TEXTURE_REPEAT_ENABLED)
+		RenderingServer.canvas_item_set_default_texture_filter(_ground_item, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_NEAREST)
+	RenderingServer.canvas_item_set_parent(_ground_item, ci.get_canvas_item())
+	RenderingServer.canvas_item_clear(_ground_item)
+	return _ground_item
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _ground_item.is_valid():
+		RenderingServer.free_rid(_ground_item)
 
 
 ## A shape the island may not have: [] or [it].
@@ -591,8 +637,9 @@ func build_overview() -> void:
 ## lines and text keep the same size on screen however far out you are.
 func draw_overview(ci: CanvasItem, view: Rect2, zoom: float) -> void:
 	build_overview()
-	ci.draw_rect(view.grow(64.0), SEA)
-	ci.draw_mesh(_overview, null)
+	var item := _terrain(ci)
+	RenderingServer.canvas_item_add_rect(item, view.grow(64.0), SEA)
+	RenderingServer.canvas_item_add_mesh(item, _overview.get_rid())
 	for t in D.TRAILS:
 		var pts := PackedVector2Array()
 		for i in range(0, t.size(), 2):
@@ -682,9 +729,10 @@ func draw(ci: CanvasItem, view: Rect2, t: float, sea := Rect2()) -> void:
 	var w := view.grow(64.0)
 	var wet := (sea if sea.has_area() else view).grow(64.0)
 	var from := (wet.position / WATER_TILE).floor() * WATER_TILE
-	ci.draw_set_transform(from, 0.0, Vector2(2, 2))     # one art pixel = 2 world units
-	ci.draw_texture_rect(DecorArt.WATER, Rect2(Vector2.ZERO, ((wet.end - from) / WATER_TILE).ceil() * WATER_TILE * 0.5), true)
-	ci.draw_set_transform(Vector2.ZERO)
+	var item := _terrain(ci)
+	RenderingServer.canvas_item_add_set_transform(item, Transform2D(Vector2(2, 0), Vector2(0, 2), from))     # one art pixel = 2 world units
+	RenderingServer.canvas_item_add_texture_rect(item, Rect2(Vector2.ZERO, ((wet.end - from) / WATER_TILE).ceil() * WATER_TILE * 0.5), DecorArt.WATER.get_rid(), true)
+	RenderingServer.canvas_item_add_set_transform(item, Transform2D())
 	var c0 := Vector2i((view.position / CHUNK).floor())
 	var c1 := Vector2i((view.end / CHUNK).floor())
 	for cy in range(c0.y, c1.y + 1):
@@ -694,7 +742,7 @@ func draw(ci: CanvasItem, view: Rect2, t: float, sea := Rect2()) -> void:
 				continue
 			if not chunks.has(k):
 				chunks[k] = _chunk_mesh(k)
-			ci.draw_mesh(chunks[k], DecorArt.GRAIN)
+			RenderingServer.canvas_item_add_mesh(item, chunks[k].get_rid(), Transform2D(), Color.WHITE, DecorArt.GRAIN.get_rid())
 	decor.draw_ground(ci, view)
 	for at in _stones:
 		if w.has_point(at):

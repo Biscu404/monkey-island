@@ -167,6 +167,15 @@ func _draw() -> void:
 	for key in anims:
 		var a: Dictionary = anims[key]
 		var t: float = w.clock - a.start
+		if w.map.decor.is_burnt(a.pos) and not a.size.ends_with("_palm"):
+			# the charred picture tips over about its foot (no frames of its own yet)
+			var art = w.map.decor.burnt_art
+			var whole: float = T.LEAN_SECS + T.FALL_SECS if a.size == "big" else 0.45
+			if t < whole:
+				draw_set_transform(a.pos, a.side * PI * 0.5 * pow(clampf(t / whole, 0.0, 1.0), 2.0))
+				art.draw_tree(self, Vector2.ZERO, a.size, false, Vector2.INF)
+				draw_set_transform(Vector2.ZERO)
+			continue
 		var palm: bool = a.size.ends_with("_palm")
 		var tree: Dictionary = PalmArt.PALMS[PalmArt.picture(a.kind, a.pos)] if palm else Trees.TREES[a.size][a.kind]
 		if a.size != "big":   # a short fall: a jolt, three steps over, the landing

@@ -25,6 +25,7 @@ const TreeGrass = preload("res://scripts/tree_grass.gd")
 const SEED := 20261222
 const CELL := 1024.0
 const SHADE := 0.24                  # how dark the ground is under a big crown
+const PLANT_ITEMS := ["vine", "moss", "palm_leaf", "dry_grass", "carrot", "pumpkin"]   # never on burnt ground
 const U := 2.0                      # world units per art pixel
 
 const BIG_UP := Vector2(0, -222)    # about the middle of a big tree's leaves, from the foot of its trunk
@@ -85,6 +86,12 @@ var _mat_spots: Array = []          # [item, pos] material spots this island pla
 var _flint_spots: Array = []         # flint by the spawns, worked out when first needed
 
 
+const BurntArt := preload("res://scripts/burnt_art.gd")
+static var _shade: Texture2D
+var burnt_art   # burnt_art.gd, null without zones
+var zones   # map.zones: areas, forest patches, ages and burnt ground (null on islands without)
+
+
 func _init(m) -> void:
 	map = m
 	rules = map.D.rules
@@ -92,8 +99,12 @@ func _init(m) -> void:
 	_noise.mood.frequency = 1.0 / 1500.0
 	_noise.group.seed = SEED + 1
 	_noise.group.frequency = 1.0 / 520.0
+	zones = map.zones
 	for p in map.D.FORESTS:
 		_forest.append(map._entry(map._poly(p)))
+	if zones != null:
+		for e in zones.forests:
+			_forest.append(map._entry(e[1]))
 	for set_of in [map.D.GRASS, map.D.MEADOW]:
 		for p in set_of:
 			_grass.append(map._entry(map._poly(p)))
@@ -138,6 +149,8 @@ func _init(m) -> void:
 	grass = TallGrass.new(self)
 	scenery = Scenery.new(self)
 	TreeGrass.build()
+	if zones != null:
+		burnt_art = BurntArt.new(self)
 
 
 func _add_trail(flat: PackedFloat32Array) -> void:
@@ -232,6 +245,8 @@ func _trunk_ok(p: Vector2) -> bool:
 			return false
 	if near_crossing(p, 130.0):
 		return false
+	if zones != null and (zones.reserved(p) or zones.mid_clearing(p)):
+		return false
 	for off in [Vector2.ZERO, Vector2(52, 0), Vector2(-52, 0), Vector2(0, 52), Vector2(0, -52)]:
 		if not map.natural_ground(p + off):
 			return false
@@ -304,13 +319,33 @@ func _candidate(x: int, y: int, rule: Dictionary, memo: Dictionary) -> Array:
 		memo[key] = had
 		return had
 	var p: Vector2 = (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * rule.grid
-	var chance: float = _pick(rule.chance.get(ground_at(p), []), rule.noise, p, 0.0)
+	var g := ground_at(p)
+	var chance: float = _pick(rule.chance.get(g, []), rule.noise, p, 0.0)
+	if zones != null and zones.sector:
+		chance = _area_chance(rule.kind, p, g, chance)
 	var out := [chance > 0.0 and _rand(x, y, salt + 2) < chance, p, _rand(x, y, salt + 3)]
 	memo[key] = out
 	_cands_lock.lock()
 	_cands[key] = out
 	_cands_lock.unlock()
 	return out
+
+
+## A tree rule's chance as the area, its part and the patch's age have it. Palms stay by every start.
+func _area_chance(kind: String, p: Vector2, g: String, chance: float) -> float:
+	if O.KINDS[kind].look == "palm":
+		if zones.burnt(p):
+			return 0.0
+		if zones.in_grove(p):
+			return 0.0 if zones.age(p) == "clearing" else T.GROVE_PALMS
+		if g != "sand":
+			return chance
+		for s in map.spawns:
+			if p.distance_squared_to(s) < 700.0 * 700.0:
+				return chance
+		return chance * zones.table(p).palms * T.PALM_ELSEWHERE
+	var size: String = TREE_SIZE[kind]
+	return minf(0.95, chance * zones.tree_share(p, size, g == "forest"))
 
 
 ## Spread without rows or clumps: a candidate stays only if no wanted one within `gap` has a higher priority.
@@ -325,12 +360,15 @@ func _spread(rect: Rect2, rule: Dictionary, memo: Dictionary) -> Array:
 			if not c[0] or not rect.has_point(c[1]):
 				continue
 			var keep := true
+			var room := gap
+			if zones != null and rule.has("margin") and zones.heart(c[1]):
+				room = maxf(gap * T.HEART_GAP, 90.0)
 			for j in range(-reach, reach + 1):
 				for i in range(-reach, reach + 1):
 					if i == 0 and j == 0:
 						continue
 					var o := _candidate(x + i, y + j, rule, memo)
-					if o[0] and o[2] > c[2] and c[1].distance_squared_to(o[1]) < gap * gap:
+					if o[0] and o[2] > c[2] and c[1].distance_squared_to(o[1]) < room * room:
 						keep = false
 			if keep:
 				out.append(c[1])
@@ -579,6 +617,8 @@ func _solid_rocks(d: Dictionary) -> Array:
 		var room := rx + T.ROCK_ROOM
 		if _keep_clear.any(func(k): return foot.distance_squared_to(k[0]) < pow(rx + T.ROCK_ROOM * 2.0, 2)):
 			continue
+		if zones != null and (zones.reserved(foot) or zones.mid_clearing(foot)):
+			continue
 		if d.solids.any(func(t): return foot.distance_squared_to(t[0]) < room * room):
 			continue
 		if trail_distance(foot - Vector2(0, ry)) < rx + 70.0 or near_crossing(foot - Vector2(0, ry), rx):
@@ -727,7 +767,15 @@ func _tree_field(rect: Rect2, memo: Dictionary) -> Array:
 			p = p.round()
 			if not _trunk_ok(p) or _is_bare(p) or (size == "fallen" and not _log_room(p, _species(size, p))):
 				continue
-			if not _near_tree(out, p, apart):
+			var here := apart
+			if zones != null:
+				if size == "big" and zones.depth(p) < T.FOREST_RIM:
+					continue   # a forest's outer rim is small and medium trees only
+				if zones.heart(p):
+					here = {}
+					for k in apart:
+						here[k] = apart[k] * T.HEART_GAP
+			if not _near_tree(out, p, here):
 				out.append([p, rule.kind])
 	return out
 
@@ -811,12 +859,46 @@ func _fill_roof(d: Dictionary, rect: Rect2, rule: Dictionary) -> void:
 			var p := (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * grid
 			if not rect.has_point(p) or ground_at(p) != rule.ground or near_crossing(p, 90.0) or _is_bare(p):
 				continue
+			if zones != null and (zones.burnt(p) or family_of(p) == "pine" or zones.age(p) in ["clearing", "young"] or zones.depth(p) < T.FOREST_RIM):
+				continue
 			var clear := false
 			for k in _keep_clear:
 				if p.distance_squared_to(k[0]) < pow(k[1] + 40.0, 2):
 					clear = true
-			if not clear:
+			if not clear and _covered(p, rule, 2):
 				d.roof.append([p, rule.kind, _roof_look(p, _rand(x, y, salt + 2))])
+
+
+## Is the lower edge of a loose crown at `p` hidden by crowns in front of it? If not it would hang in the air
+## with no tree under it, so it is left out. Trunked trees count, and other loose crowns that are covered too.
+func _covered(p: Vector2, rule: Dictionary, deep: int) -> bool:
+	var half: float = Trees.TREES.big[0].crowns[0][0].size.x * U * 0.45
+	var hidden := 0
+	for side in [-0.5, 0.0, 0.5]:
+		var at: Vector2 = p + ROOF_UP + Vector2(side * half, half * 0.62)
+		if _hides(at, p, rule, deep):
+			hidden += 1
+	return hidden >= 2
+
+
+func _hides(at: Vector2, above: Vector2, rule: Dictionary, deep: int) -> bool:
+	var half: float = Trees.TREES.big[0].crowns[0][0].size.x * U * 0.45
+	var c := _cell_of(at)
+	for j in range(0, 2):   # trunked big trees stand below their crowns
+		for t in _standing(c + Vector2i(0, j)).solids:
+			if t[0].y > above.y - 20.0 and O.KINDS[t[1]].look == "tree" and at.distance_squared_to(t[0] + BIG_UP) < half * half:
+				return true
+	var grid: float = rule.grid
+	var salt: int = rule.salt
+	var from := ((at - ROOF_UP) / grid).floor()
+	for y in range(int(from.y) - 1, int(from.y) + 2):
+		for x in range(int(from.x) - 1, int(from.x) + 2):
+			var q := (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * grid
+			if q.y <= above.y + 20.0 or at.distance_squared_to(q + ROOF_UP) >= half * half or ground_at(q) != rule.ground:
+				continue
+			if deep == 0 or _covered(q, rule, deep - 1):
+				return true
+	return false
 
 
 func _add_feature(d: Dictionary, field: Array, f: Array) -> void:
@@ -863,9 +945,16 @@ func _scatter(d: Dictionary, rect: Rect2) -> void:
 				continue
 			if g != "ridge" and not map.natural_ground(p):
 				continue
+			var area := ""
+			if zones != null:
+				if zones.burnt(p):
+					continue   # nothing grows on the burnt ground
+				area = zones.area(p)
 			var here: Dictionary = rule.ground[g]
 			for m in _pick(here.mix, here.noise, p * here.zoom, []):
 				if roll < m[1]:
+					if area == "White Sands" and m[0] != "rock":
+						break
 					var list: Array = O.KINDS[m[0]].sprites
 					d.bits.append([p, list[int(_rand(x, y, salt + 3) * list.size())], m[0]])
 					break
@@ -935,7 +1024,7 @@ func _materials(d: Dictionary, rect: Rect2, rule_list: Array, extra := false) ->
 	for rule in rule_list:
 		if rule.get("at", "") == "rock":
 			for b in d.bits:
-				if b[2] == "rock" and _rand(int(b[0].x), int(b[0].y), rule.salt) < rule.chance:
+				if b[2] == "rock" and _rand(int(b[0].x), int(b[0].y), rule.salt) < rule.chance * _mat_share(b[0], rule.item):
 					var had: int = d.mats.size()
 					_add_spot(d, rule, b[0] + Vector2(0, -6))
 					if d.mats.size() > had:
@@ -946,7 +1035,7 @@ func _materials(d: Dictionary, rect: Rect2, rule_list: Array, extra := false) ->
 				if not at_it:
 					continue
 				var h := Vector2i(t[0])
-				if _rand(h.x, h.y, rule.salt) >= rule.chance:
+				if _rand(h.x, h.y, rule.salt) >= rule.chance * _mat_share(t[0], rule.item):
 					continue
 				var far: float = lerpf(rule.ring[0], rule.ring[1], _rand(h.x, h.y, rule.salt + 100))
 				if rule.at == "tree":   # further out from a fatter trunk, nearer a thin one
@@ -962,7 +1051,7 @@ func _materials(d: Dictionary, rect: Rect2, rule_list: Array, extra := false) ->
 			var salt: int = rule.salt
 			for y in range(floori(rect.position.y / grid), ceili(rect.end.y / grid)):
 				for x in range(floori(rect.position.x / grid), ceili(rect.end.x / grid)):
-					if _rand(x, y, salt + 2) >= rule.chance:
+					if _rand(x, y, salt + 2) >= rule.chance * (_mat_share((Vector2(x, y) + Vector2(0.5, 0.5)) * grid, rule.item) if zones != null else 1.0):
 						continue
 					var p := (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * grid
 					if rect.has_point(p):
@@ -1033,6 +1122,8 @@ func _add_spot(d: Dictionary, rule: Dictionary, p: Vector2) -> void:
 		return
 	if near_crossing(p, 40.0) or _is_bare(p) or not map.wild_ground(p):
 		return
+	if zones != null and rule.item in PLANT_ITEMS and zones.burnt(p):
+		return
 	for at in _use_at:
 		if p.distance_squared_to(at) < T.MAT_CLEAR * T.MAT_CLEAR:
 			return
@@ -1046,6 +1137,10 @@ func _add_spot(d: Dictionary, rule: Dictionary, p: Vector2) -> void:
 	if item == "stone" and ground_at(p) == "sand" and _rand(h.x, h.y, 81) < T.FLINT_SHARE:
 		item = "flint"   # found among the beach stones
 	d.mats.append([p, item, _rand(h.x, h.y, 80)])
+
+
+func _mat_share(p: Vector2, item: String) -> float:
+	return zones.material(p, item) if zones != null else 1.0
 
 
 ## Is there `what` within `r` of `p`?
@@ -1212,12 +1307,18 @@ func draw_ground(ci: CanvasItem, view: Rect2) -> void:
 	var wide := view.grow(160.0)
 	var shade := Color(0, 0, 0, SHADE)
 	scenery.draw(ci, near)
+	if burnt_art != null:
+		burnt_art.draw_ground(ci, view)
+	for d in near:   # a flat leafy shadow at the foot of the smaller trees
+		for t in d.young:
+			if wide.has_point(t[0]) and not _off(Vector2i(t[0])):
+				_draw_small_shade(ci, t)
 	for d in near:
 		for list in [d.solids, d.roof]:
 			for t in list:
 				var look: String = O.KINDS[t[1]].look
 				if wide.has_point(t[0]) and look in ["tree", "roof"] and not _off(Vector2i(t[0])) \
-						and not in_hole(t[0] + (BIG_UP if look == "tree" else ROOF_UP)):
+						and not in_hole(t[0] + (BIG_UP if look == "tree" else ROOF_UP)) and not (look == "tree" and is_burnt(t[0])):
 					var r: Rect2 = Trees.TREES.big[t[2]].crowns[_crown_of(t[0])][0]
 					ci.draw_texture_rect_region(Trees.ATLAS, Rect2(t[0] - r.size * U * 0.5 + Vector2(14, -22), r.size * U), r, shade)
 	for key in big:    # sunlight reaches the ground through the hole in the roof
@@ -1232,6 +1333,42 @@ func draw_ground(ci: CanvasItem, view: Rect2) -> void:
 			elif wide.has_point(b[0]) and b.size() > 3:
 				var r: Rect2 = b[1]
 				ci.draw_texture_rect_region(A.ATLAS, Rect2((b[0] - Vector2(r.size.x * 0.5, r.size.y) * U).round(), r.size * U), r)
+
+
+func is_burnt(p: Vector2) -> bool:
+	return zones != null and zones.burnt(p)
+
+
+## The shade at the foot of a small or medium tree: [middle, width, height], [] for what casts none.
+func _small_shade(t: Array) -> Array:
+	if t[1] == "fallen_tree" or is_burnt(t[0]):
+		return []
+	var w: float = Trees.TREES[TREE_SIZE[t[1]]][t[2]].crowns[_crown_of(t[0])][0].size.x * U
+	return [t[0] + Vector2(w * 0.09, 0.0), w, roundf(w * 0.56)]
+
+
+func _draw_small_shade(ci: CanvasItem, t: Array) -> void:
+	var s := _small_shade(t)
+	if not s.is_empty():
+		var half := Vector2(s[1], s[2]) * 0.5
+		ci.draw_texture_rect(shade_picture(), Rect2((s[0] - half).round(), half * 2.0), false, Color(0, 0, 0, SHADE))
+
+
+## A ragged ellipse, the same shape _leafy tells _light_at about.
+static func shade_picture() -> Texture2D:
+	if _shade == null:
+		var img := Image.create(48, 28, false, Image.FORMAT_RGBA8)
+		for y in 28:
+			for x in 48:
+				if _leafy(Vector2((x + 0.5) / 24.0 - 1.0, (y + 0.5) / 14.0 - 1.0)):
+					img.set_pixel(x, y, Color.WHITE)
+		_shade = ImageTexture.create_from_image(img)
+	return _shade
+
+
+static func _leafy(v: Vector2) -> bool:
+	var a := v.angle()
+	return v.length() < 0.88 + 0.06 * sin(5.0 * a) + 0.05 * sin(9.0 * a + 1.0)
 
 
 ## The material spots inside `rect`: [pos, item, rank].
@@ -1275,10 +1412,14 @@ func grass_tint(t: Array, half: float) -> Color:
 func _light_at(p: Vector2) -> float:
 	var light := 1.0
 	for d in _cells_in(Rect2(p, Vector2.ZERO).grow(200.0)):
+		for t in d.young:
+			var s := _small_shade(t)
+			if not s.is_empty() and not _off(Vector2i(t[0])) and _leafy((p - s[0]) / (Vector2(s[1], s[2]) * 0.5)):
+				light *= 1.0 - SHADE
 		for list in [d.solids, d.roof]:
 			for t in list:
 				var look: String = O.KINDS[t[1]].look
-				if not look in ["tree", "roof"] or _off(Vector2i(t[0])) or in_hole(t[0] + (BIG_UP if look == "tree" else ROOF_UP)):
+				if not look in ["tree", "roof"] or _off(Vector2i(t[0])) or (look == "tree" and is_burnt(t[0])) or in_hole(t[0] + (BIG_UP if look == "tree" else ROOF_UP)):
 					continue
 				var r: Rect2 = Trees.TREES.big[t[2]].crowns[_crown_of(t[0])][0]
 				var corner: Vector2 = t[0] - r.size * U * 0.5 + Vector2(14, -22)
@@ -1298,6 +1439,9 @@ func _draw_foot(ci: CanvasItem, dst: Rect2, r: Rect2, ground: Color, tint: Color
 func draw_trunk(ci: CanvasItem, t: Array, me: Vector2) -> void:
 	var key := Vector2i(t[0])
 	var state: Dictionary = now.get(key, {})
+	if is_burnt(t[0]):
+		burnt_art.draw_tree(ci, t[0], "big", cut.has(key) or state.get("gone", false), me)
+		return
 	var down: bool = cut.has(key) or state.get("gone", false)   # falling: fall_view.gd draws what broke off
 	var tree: Dictionary = Trees.TREES.big[t[2]]
 	var r: Rect2 = tree.stump if down else tree.trunk
@@ -1325,7 +1469,14 @@ func draw_young(ci: CanvasItem, t: Array, me: Vector2) -> void:
 			var rec: Dictionary = Trees.FALLEN[t[2]]
 			var r: Rect2 = (rec.moss if t[3] else rec.dry)[state.get("stage", 0)]
 			var jolt := Vector2(state.get("shake", 0) * 2 - 3 if state.has("shake") else 0, 0)
-			ci.draw_texture_rect_region(Trees.ATLAS, Rect2((t[0] - rec.foot * U + jolt).round(), r.size * U), r)
+			if is_burnt(t[0]):
+				burnt_art.draw_log(ci, t[0])
+			else:   # its shadow lies beside it
+				ci.draw_texture_rect_region(Trees.ATLAS, Rect2((t[0] - rec.foot * U + Vector2(4, 6)).round(), r.size * U), r, Color(0, 0, 0, SHADE))
+				ci.draw_texture_rect_region(Trees.ATLAS, Rect2((t[0] - rec.foot * U + jolt).round(), r.size * U), r)
+		return
+	if is_burnt(t[0]):
+		burnt_art.draw_tree(ci, t[0], TREE_SIZE[t[1]], down, me)
 		return
 	var tree: Dictionary = Trees.TREES[TREE_SIZE[t[1]]][t[2]]
 	var r: Rect2 = tree.stump if down else tree.trunk
@@ -1384,7 +1535,7 @@ func draw_canopy(ci: CanvasItem, view: Rect2) -> void:
 			if view.has_point(t[0]) and O.KINDS[t[1]].look == "tree":
 				var key := Vector2i(t[0])
 				var state: Dictionary = now.get(key, {})
-				if _off(key) or state.get("gone", false):
+				if _off(key) or state.get("gone", false) or is_burnt(t[0]):
 					continue
 				var tree: Dictionary = Trees.TREES.big[t[2]]
 				var shift := Vector2(state.get("lean", 0.0) * LEAN_SHIFT, 0.0)
@@ -1419,7 +1570,7 @@ func _under(list: Array, p: Vector2) -> bool:
 		if absf(from.x) >= CROWN_REACH or from.y > CROWN_REACH or from.y < -390.0:
 			continue
 		var look: String = O.KINDS[t[1]].look
-		if (look != "tree" and look != "roof") or _off(Vector2i(t[0])):
+		if (look != "tree" and look != "roof") or _off(Vector2i(t[0])) or (look == "tree" and is_burnt(t[0])):
 			continue
 		var tree: Dictionary = Trees.TREES.big[t[2]]
 		var up: float = tree.up * U if look == "tree" else -ROOF_UP.y

@@ -41,6 +41,14 @@ static func data() -> Dictionary:
 	d["starts_apart"] = true   # first survivors are spread over them (world.gd)
 	d["ROUTE"] = PackedFloat32Array()
 	d["spawn_spread"] = T.SECTOR_SPAWN_SPREAD
+	d["zones"] = true   # the eleven areas (islands/zones.gd)
+	d["FORESTS"] = [d.FORESTS[2]]   # Small Grove stays; the area plan's patches are the rest
+	var points := []
+	for e in AREA_LABELS:
+		points.append([e[0], e[1], e[2]])
+	d["AREA_POINTS"] = points
+	d["AREA_POLYS"] = []
+	d["AREA_POLY_NAMES"] = []
 
 	var objects: Array = []
 	var first := Vector2(all[0], all[1])
@@ -72,6 +80,12 @@ static func data() -> Dictionary:
 	d.objects.append({"kind": "fallen_tree", "pos": d.old_camp_log, "species": 0})   # someone's fallen tree at the old camp
 	d.erase("old_camp_log")
 	return d
+
+
+## Where each area's name stands on the whole-island view (plan units).
+const AREA_LABELS := [["Broken Wood", 11850, 14660], ["The Pines", 12130, 12610], ["Gold Plains", 10380, 12770], ["Berry Meadow", 8400, 10840],
+	["Old Forest", 8000, 12790], ["Pale Wood", 7230, 9400], ["Lakeside", 11360, 10010], ["Boulder Fields", 5760, 11630],
+	["Palm Coast", 7740, 14470], ["White Sands", 3870, 12330], ["Crab Rocks", 3850, 14110]]
 
 
 ## Each area's own mix of plants ([x, y, radius, mix in groups.gd], plan units) and the small scenes placed by hand.

@@ -196,7 +196,8 @@ func fill(d: Dictionary, rect: Rect2) -> void:
 	for at in decor._use_at:
 		if rect.grow(200.0).has_point(at):
 			keep.append(at)
-	_patches(list, rect)
+	if decor.zones == null or not decor.zones.sector:
+		_patches(list, rect)
 	var tall: Array = decor.grass.patches_in(rect)
 	for g in tall:   # darker ground under tall grass
 		if rect.has_point(g.pos):
@@ -253,7 +254,7 @@ func _carpet(list: Array, rect: Rect2, tall: Array) -> void:
 			if not rect.has_point(p):
 				continue
 			var g: String = decor.ground_at(p)
-			if g == "" or g == "ridge":
+			if g == "" or g == "ridge" or decor.is_burnt(p):
 				continue
 			var thick: float = decor._noise.group.get_noise_2dv(p * 1.6)
 			var roll := _rand(x, y, 322)
@@ -263,6 +264,12 @@ func _carpet(list: Array, rect: Rect2, tall: Array) -> void:
 				continue
 			var mix := _mix_at(p)
 			var low: Array = G.FOREST_LOW if g == "forest" else (G.SAND_LOW if g == "sand" else mix.low)
+			if decor.zones != null and decor.zones.sector:
+				if thick < -0.18:
+					continue   # plants grow in clumps, with bare gaps between
+				var own: Array = decor.zones.part(p).get("low", decor.zones.table(p).low)
+				if not own.is_empty():
+					low = own
 			var count := 1
 			if g != "sand":
 				count += int(_rand(x, y, 323) < 0.25 + thick) + int(_rand(x, y, 324) < thick - 0.2)
@@ -283,10 +290,15 @@ func _groups(list: Array, rect: Rect2, keep: Array) -> void:
 			if not rect.has_point(p) or _rand(x, y, 332) > T.SCENERY_GROUP_CHANCE:
 				continue
 			var g: String = decor.ground_at(p)
-			if g == "" or g == "ridge" or not _dry(p) or decor.trail_distance(p) < 90.0:
+			if g == "" or g == "ridge" or not _dry(p) or decor.trail_distance(p) < 90.0 or decor.is_burnt(p):
 				continue
 			var names: Array = ["grove", "logs"] if g == "forest" else (["shore", "beach_green"] if g == "sand" else _mix_at(p).grass)
-			_group(list, names[int(_rand(x, y, 333) * names.size())], p, x * 31 + y, keep)
+			if decor.zones != null and decor.zones.sector:
+				names = decor.zones.part(p).get("groups", decor.zones.table(p).groups)
+			var name: String = names[int(_rand(x, y, 333) * names.size())]
+			if decor.zones != null and decor.zones.sector and _rand(x, y, 334) < 0.35:   # ground under it, only here
+				list.append([1, p.y, "bare_earth_1" if name in ["rocks", "dry"] else "dark_grass_1", p + Vector2(0, 30), false])
+			_group(list, name, p, x * 31 + y, keep)
 
 
 ## One group around `p`. Large and medium pieces keep clear of anything you can use.
@@ -451,11 +463,17 @@ func _flyer(x: int, y: int) -> Array:
 	var home := (Vector2(x, y) + Vector2(_rand(x, y, 371), _rand(x, y, 372))) * FLYER_GRID
 	var g: String = decor.ground_at(home)
 	var kind := ""
+	if decor.zones != null and decor.zones.sector:
+		var area: String = decor.zones.area(home)
+		if area == "Broken Wood":
+			g = ""
+		elif g == "grass" and area in ["Berry Meadow", "Lakeside"] and roll < 0.25:
+			kind = "butterfly" if area == "Berry Meadow" else "dragonfly"
 	if g == "forest" and roll < 0.5:
 		kind = "leaf"
-	elif g == "grass" and roll < (0.2 if _mix_at(home) == G.MIXES.berry_meadow else 0.06):
+	elif kind == "" and g == "grass" and roll < (0.2 if _mix_at(home) == G.MIXES.berry_meadow else 0.06):
 		kind = "butterfly"
-	elif g == "grass" and roll < 0.35 and _mix_at(home) == G.MIXES.lake_shore:
+	elif kind == "" and g == "grass" and roll < 0.35 and _mix_at(home) == G.MIXES.lake_shore:
 		kind = "dragonfly"
 	_homes[key] = [kind, home]
 	return _homes[key]
