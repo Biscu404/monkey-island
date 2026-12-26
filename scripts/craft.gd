@@ -5,6 +5,7 @@ extends RefCounted
 ## The host decides; clients use the same checks to draw menus and hints. Recipes are in tune.gd.
 
 const T = preload("res://scripts/tune.gd")
+const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
 
 
@@ -20,6 +21,8 @@ static func recipe(id: String) -> Dictionary:
 
 ## Everything that goes into `id` (a recipe or a building) at this island's prices.
 static func parts(w, id: String) -> Dictionary:
+	if id == "plant":   # on the wheel, but not a thing: it takes what you hold (plants.gd)
+		return {}
 	if w.S.get("prices", "A") == "B" and T.PRICES_B.has(id):
 		return T.PRICES_B[id]
 	if T.BUILDS.has(id):
@@ -33,6 +36,8 @@ static func makes(id: String) -> String:
 
 
 static func label(id: String) -> String:
+	if id == "plant":
+		return "Plant"
 	if T.BUILDS.has(id):
 		return T.BUILDS[id].label
 	var r := recipe(id)
@@ -56,12 +61,14 @@ static func def(id: String) -> Dictionary:
 static func points(w, id: String) -> int:
 	if not w.S.ap_on:
 		return 0
+	if id == "plant":
+		return int(T.AP_COSTS.plant)
 	return int(T.BUILDS[id].points) if T.BUILDS.has(id) else int(recipe(id).get("points", 0))
 
 
 ## Every id that makes the same thing as `id` (the three kinds of tinder), `id` included.
 static func variants(id: String) -> Array:
-	if T.BUILDS.has(id):
+	if T.BUILDS.has(id) or id == "plant":
 		return [id]
 	var out: Array = []
 	for r in T.RECIPES:
@@ -94,7 +101,7 @@ static func need_text(need: Dictionary) -> String:
 
 ## Does this survivor see `id` on the wheel? The starters always; anything else once one of its parts has been held.
 static func discovered(w, p: Dictionary, id: String) -> bool:
-	if Debug.on(p, "free") or T.STARTERS.has(id):
+	if Debug.on(p, "free") or T.STARTERS.has(id) or id == "plant":
 		return true
 	var made: Dictionary = p.get("made", {})
 	var known: Dictionary = p.get("known", {})
@@ -117,6 +124,7 @@ static func notice(w, p: Dictionary, quiet := false) -> void:
 		p.known[k] = true
 	if quiet:
 		return
+	Sk.earn(w, p, "foraging", T.XP_NEW_ITEM * fresh.reduce(func(a, k): return a if k in a else a + [k], []).size(), "", true)
 	var new_names: Array = []
 	for id in all_ids():
 		var word: String = label(id).to_lower()
@@ -126,9 +134,9 @@ static func notice(w, p: Dictionary, quiet := false) -> void:
 	var on_table := new_names.filter(func(word): return at_table.has(word))
 	var on_wheel := new_names.filter(func(word): return not at_table.has(word))
 	if on_wheel.size() > 3:
-		w._tell(p, "%d new things on your wheel (B)." % on_wheel.size())
+		w._tell(p, "%d new things on your wheel." % on_wheel.size())
 	elif not on_wheel.is_empty():
-		w._tell(p, "New on your wheel (B): %s." % ", ".join(on_wheel))
+		w._tell(p, "New on your wheel: %s." % ", ".join(on_wheel))
 	if not on_table.is_empty():
 		w._tell(p, "New at the crafting table: %s." % ", ".join(on_table))
 
@@ -148,18 +156,49 @@ static func fits(w, b: Dictionary, item: String) -> String:
 		return b.kind
 	if b.done or T.BUILDS.has(b.kind):
 		return ""
+	var as_item := item
+	var have: Dictionary = b.cost
+	var left: Dictionary = b.need
+	if takes_knife(b.kind):   # think of the knife as the stone it stands for
+		have = _renamed(b.cost, KNIFE, "stone")
+		left = _renamed(b.need, KNIFE, "stone")
+		if item == KNIFE:
+			as_item = "stone"
+		if left.get(as_item, 0) > 0:
+			return b.kind
 	for id in variants(b.kind):
 		var cost := parts(w, id)
-		if cost.get(item, 0) > b.cost.get(item, 0) - b.need.get(item, 0) and b.cost.keys().all(func(k): return cost.get(k, 0) >= b.cost[k] - b.need.get(k, 0)):
+		if cost.get(as_item, 0) > have.get(as_item, 0) - left.get(as_item, 0) and have.keys().all(func(k): return cost.get(k, 0) >= have[k] - left.get(k, 0)):
 			return id
 	return ""
+
+
+const KNIFE := "flint_knife"
+
+
+## Tinder: a knife does for the stone, and comes back the same.
+static func takes_knife(id: String) -> bool:
+	return not T.BUILDS.has(id) and recipe(id).get("knife", false)
+
+
+static func _renamed(d: Dictionary, from: String, to: String) -> Dictionary:
+	if not d.has(from):
+		return d
+	var out := d.duplicate()
+	out[to] = out[from]
+	out.erase(from)
+	return out
 
 
 ## Makes `b` ready to take `item`, switching to the sibling recipe if that is what `item` belongs to.
 static func adapt(w, b: Dictionary, item: String) -> void:
 	var id := fits(w, b, item)
-	if id == "" or id == b.kind:
+	if id == "":
 		return
+	var knife: bool = takes_knife(b.kind) and (item == KNIFE or b.cost.has(KNIFE))
+	if knife:
+		b.cost = _renamed(b.cost, KNIFE, "stone")
+		b.need = _renamed(b.need, KNIFE, "stone")
 	var cost: Dictionary = parts(w, id).duplicate()
 	var need: Dictionary = cost.duplicate()
 	for k in b.cost:
@@ -167,8 +206,8 @@ static func adapt(w, b: Dictionary, item: String) -> void:
 		if put_in > 0:
 			need[k] -= put_in
 	b.kind = id
-	b.cost = cost
-	b.need = need
+	b.cost = _renamed(cost, "stone", KNIFE) if knife else cost
+	b.need = _renamed(need, "stone", KNIFE) if knife else need
 
 
 ## The last part went in: the thing is made. It goes into `p`'s hands, and so does the tool that was only used.
@@ -185,12 +224,17 @@ static func finish(w, p: Dictionary, b: Dictionary) -> void:
 	var out: Array = []
 	for n in int(r.get("count", 1)):
 		var it: Dictionary = w._new_item(r.makes)
+		if r.has("color"):
+			it["color"] = r.color
 		if T.ITEMS[r.makes].spoil_days > 0.0:
 			it.born = born   # cracking a coconut doesn't make it keep longer
 		out.append(it)
-	for it in b.get("parts", []):
-		if it.type == r.get("keep", ""):
-			out.insert(1, it)   # your stone or flint comes back, ahead of a second half
+	var tools: Array = b.get("parts", []).filter(func(it): return it.type == r.get("keep", "") or it.type == KNIFE and r.get("knife", false))
+	var spare: Dictionary = Sk.crafted(w, b.get("owner", p.name), r, out, b.get("parts", []).filter(func(it): return not tools.has(it)))
+	for it in tools:
+		out.insert(1, it)   # your stone, knife or flint comes back, ahead of a second half
+	if not spare.is_empty():
+		out.append(spare)
 	for it in out:
 		var slot: int = w._free_slot(p)
 		if slot < 0:
@@ -218,6 +262,9 @@ static func _tie_on(w, p: Dictionary, b: Dictionary, r: Dictionary) -> void:
 			p.slots[slot] = it
 			p.sel = slot
 	made(w, p, b.kind)
+	var spare: Dictionary = Sk.crafted(w, b.get("owner", p.name), r, [], b.get("parts", []))
+	if not spare.is_empty():
+		w._drop_at(p.pos, spare)
 	w._tell(p, "Made: %s." % label(b.kind).to_lower())
 
 
@@ -309,8 +356,13 @@ static func table_finish(w, p: Dictionary, b: Dictionary, act: String, arg: Dict
 		w.points[p.name] -= cost
 	b["on"] = []
 	var r := recipe(id)
+	var out: Array = []
 	for n in int(r.get("count", 1)):
-		ready.append(w._new_item(r.makes))
+		out.append(w._new_item(r.makes))
+	var spare: Dictionary = Sk.crafted(w, p.name, r, out, all)
+	ready.append_array(out)
+	if not spare.is_empty():
+		ready.append(spare)
 	b["ready"] = ready
 	made(w, p, id)
 
@@ -341,7 +393,7 @@ static func unmake_old(w) -> void:
 			if b.need.values().all(func(n): return n <= 0):
 				b.done = true
 				b.erase("parts")
-				b.fuel = b.cost.branch * T.FIRE_BRANCH_HOURS * 3600.0
+				b.fuel = b.cost.branch * T.FUEL.branch
 				b.out = true
 	# batch blueprints: what was put in comes back onto the ground, and the points that were not used up
 	for b in w.S.builds.duplicate():

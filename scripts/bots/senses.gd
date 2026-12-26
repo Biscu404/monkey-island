@@ -36,13 +36,14 @@ static func look(b, p: Dictionary) -> void:
 		r.cs = q.cs
 		r.held = "" if q.asleep or q.down else w._held_type(q)
 
+	for palm in w.map.decor.palms_near(p.pos, T.BOT_SIGHT):
+		if w.map.decor.coconut_cap([palm.pos, "palm", palm.look]) > 0:
+			b.mem.see_place("palm:%d,%d" % [palm.key.x, palm.key.y], "coconut", palm.pos + Vector2(0, 20), w.coconuts(palm.key) > 0, now)
 	for th in w.map.usable:
-		if not (th.use in ["palm", "water", "berries", "wreck"]) or p.pos.distance_to(th.stand) > T.BOT_SIGHT:
+		if not (th.use in ["water", "berries", "wreck"]) or p.pos.distance_to(th.stand) > T.BOT_SIGHT:
 			continue
 		var key := "%s:%d" % [th.use, th.id]
 		match th.use:
-			"palm":
-				b.mem.see_place(key, "coconut", th.stand, w.stock_left(th.key) > 0, now)
 			"berries":
 				b.mem.see_place(key, "berries", th.stand, w.stock_left(th.key) > 0, now)
 			"water":
@@ -67,6 +68,11 @@ static func look(b, p: Dictionary) -> void:
 			b.stones_seen.append({"pos": g.pos, "point": {"kind": "ground", "id": g.id}})
 		elif it.food > 0.0:
 			b.food_seen.append({"pos": g.pos, "point": {"kind": "ground", "id": g.id}, "type": g.item.type})
+	for r in w.plants.values():   # planted food that is ripe is picked like a wild spot (bots never plant)
+		if r.stage == 3 and r.kind != "strange" and r.kind != "taro" and p.pos.distance_to(r.pos) <= T.BOT_SIGHT:
+			var gives: String = T.PLANTS[r.kind].gives
+			if T.ITEMS[gives].food > 0.0:
+				b.food_seen.append({"pos": r.pos, "point": {"kind": "plant", "id": r.id}, "type": gives})
 	var share: float = w._mat_share()
 	for s in b.mgr.stone_spots(p.pos, T.BOT_SIGHT):
 		if w._spot_ready(s.key, s.rank, share, "stone"):

@@ -4,6 +4,8 @@ extends PanelContainer
 ## player / admin mode switch; in player mode that is all there is.
 
 const T = preload("res://scripts/tune.gd")
+const Sounds = preload("res://scripts/noise.gd")
+const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
 const BotMenu = preload("res://scripts/bots/menu.gd")
 
@@ -16,18 +18,24 @@ var mode_buttons := {}   # admin mode on? -> Button
 var foot: HBoxContainer
 var tabs: TabContainer
 var toggles := {}        # p.dbg key -> switch
+var skill_sliders := {}   # skill bar -> [slider, label]
 var walk_slider: HSlider
+var marks_label: Label
 var walk_label: Label
 var slots_slider: HSlider
 var slots_label: Label
 var speed_buttons := {}  # speed -> Button
 var pause_button: Button
+var sky_fast_button: Button
 var hurt_button: Button
 var price_buttons := {}   # price set -> Button
 var dummy_buttons := {}   # test survivor mode -> Button
 var item_rows := {}       # item -> its row in the Items tab
 var search: LineEdit
 var info_button: Button
+var boxes_button: Button
+var admins_box: VBoxContainer
+var admins_of := []       # what the admin rows were made for
 var points_buttons: Array = []
 var places_box: VBoxContainer
 var places_of := ""      # which island the list of places was made for
@@ -81,10 +89,12 @@ func _ready() -> void:
 	_world_tab(_tab("World"))
 	places_box = _tab("Places")
 	_sounds_tab(_tab("Sounds"))
+	_skills_tab(_tab("Skills"))
 	foot = HBoxContainer.new()
 	box.add_child(foot)
 	_button(foot, "Turn all cheats off", func():
 		world.dbg_info = false
+		world.hide_boxes = false
 		world._send_debug("all_off"))
 	_button(foot, "Close (F1)", func(): visible = false)
 	_show_mode()
@@ -176,6 +186,8 @@ func _slider(parent: Control, text: String, lo: float, hi: float, step: float, c
 
 
 func _player_tab(box: VBoxContainer) -> void:
+	# only this screen changes, so the host is not asked
+	boxes_button = _switch(box, "Hide the wooden boards (food, clock...)", func(v): world.hide_boxes = v)
 	var cheats := GridContainer.new()
 	cheats.columns = 2
 	box.add_child(cheats)
@@ -191,6 +203,12 @@ func _player_tab(box: VBoxContainer) -> void:
 	var slots := _slider(box, "Item slots", T.HAND_SLOTS, T.DEBUG_SLOTS, 1, func(v): world._send_debug("slots", int(v)))
 	slots_slider = slots[0]
 	slots_label = slots[1]
+	var marks := _slider(box, "Sound mark size", 0.5, 2.0, 0.1, func(v):
+		Sounds.size_mult = v
+		marks_label.text = "%.1f" % v)
+	marks[0].set_value_no_signal(Sounds.size_mult)
+	marks_label = marks[1]
+	marks_label.text = "%.1f" % Sounds.size_mult
 	for need in [["Food", "food"], ["Water", "water"], ["Health", "health"]]:
 		var row := _row(box, need[0])
 		_button(row, "Fill", world._send_debug.bind("need", [need[1], true]))
@@ -208,9 +226,22 @@ func _player_tab(box: VBoxContainer) -> void:
 	_button(box, "Give held item to the nearest (G)", world._send_cmd.bind("give", 0))
 
 
+func _skills_tab(box: VBoxContainer) -> void:
+	for id in Sk.ORDER:
+		for bar in Sk.BARS.get(id, [id]):
+			skill_sliders[bar] = _slider(box, Sk.title(bar), 0, Sk.bar_max(bar), 1, func(v): world._send_debug("skill", [bar, int(v)]))
+	skill_sliders["survival"] = _slider(box, Sk.title("survival"), 0, T.SURVIVOR_MAX, 1, func(v): world._send_debug("skill", ["survival", int(v)]))
+
+
 func _items_tab(box: VBoxContainer) -> void:
 	_cheat(box, "free", "Free building (done when placed)")
 	_button(box, "Remove the build closest to me", world._send_debug.bind("remove_build", null))
+	_button(box, "Place finished flag (with snips, pens, resin)", world._send_debug.bind("flag_kit", null))
+	_button(box, "Clear nearest drawing", world._send_debug.bind("clear_drawing", null))
+	_button(box, "Place a body", world._send_debug.bind("grave_body", null))
+	_button(box, "Place a marked grave", world._send_debug.bind("grave_marked", null))
+	_button(box, "Make nearest grave 20 days older", world._send_debug.bind("grave_age", null))
+	_button(box, "Let nearest grave fall now", world._send_debug.bind("grave_fall", null))
 	search = LineEdit.new()
 	search.placeholder_text = "Search items..."
 	search.clear_button_enabled = true
@@ -247,6 +278,26 @@ func _world_tab(box: VBoxContainer) -> void:
 		speed_buttons[s] = _button(speeds, "x%s" % speed_text(s), world._send_debug.bind("time", s))
 		speed_buttons[s].toggle_mode = true
 	pause_button = _switch(box, "Pause the world clock", func(v): world._send_debug("pause", v))
+	var hens := Label.new()
+	hens.text = "Chickens"
+	box.add_child(hens)
+	var hen_row := _row(box)
+	_button(hen_row, "Sleeping one", world._send_debug.bind("hen_give"))
+	_button(hen_row, "Stocked pen here", world._send_debug.bind("hen_pen"))
+	_button(_row(box), "Next morning now", world._send_debug.bind("hen_morning"))
+	var health_row := _row(box)
+	for pair in [["Nearest pen: sad", 1], ["sick", 2], ["healthy", 0]]:
+		_button(health_row, pair[0], world._send_debug.bind("hen_health", pair[1]))
+	var sky := Label.new()
+	sky.text = "Sky (the light outside)"
+	box.add_child(sky)
+	var looks := _row(box)
+	for entry in T.SKY_LOOKS:
+		_button(looks, entry[0].capitalize(), world._send_debug.bind("sky", entry[0]))
+	sky_fast_button = _switch(box, "Fast sky (%d times)" % int(T.SKY_FAST), func(v): world._send_debug("sky_fast", v))
+	var clock_label := Label.new()
+	clock_label.text = "World time (food, regrowth)"
+	box.add_child(clock_label)
 	var hours := _row(box)
 	for h in T.DEBUG_HOURS:
 		_button(hours, h[0], world._send_debug.bind("hour", h[1]))
@@ -254,6 +305,12 @@ func _world_tab(box: VBoxContainer) -> void:
 	for key in T.PRICE_SETS:
 		price_buttons[key] = _button(prices, T.PRICE_SETS[key], world._send_debug.bind("prices", key))
 		price_buttons[key].toggle_mode = true
+	var wash_row := _row(box, "Wash ashore")
+	var wash := HFlowContainer.new()   # four buttons don't fit on one line: they wrap
+	wash.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wash_row.add_child(wash)
+	for b in [["Random", "random"], ["Near me", "near"], ["Go there", "goto"], ["Take it away", "away"]]:
+		_button(wash, b[0], world._send_debug.bind("wash", b[1]))
 	var spots := _row(box, "All spots")
 	_button(spots, "Refill", world._send_debug.bind("spots", true))
 	_button(spots, "Empty", world._send_debug.bind("spots", false))
@@ -274,6 +331,8 @@ func _world_tab(box: VBoxContainer) -> void:
 	_button(regrow, "Grass", world._send_debug.bind("grass", true))
 	hurt_button = _switch(box, "Falling trees hurt", func(v): world._send_debug("tree_hurt", v))
 	_animal_rows(box)
+	admins_box = VBoxContainer.new()
+	box.add_child(admins_box)
 	info_button = _switch(box, "Show frame rate, position, spots, animals", func(v): world.dbg_info = v)
 	info_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not world.is_host:
@@ -290,12 +349,29 @@ func _world_tab(box: VBoxContainer) -> void:
 
 
 ## The animals' buttons, on their own so they can move to another tab.
+## One row per survivor, for the island's owner: give admin, or take it back.
+func _fill_admins() -> void:
+	var granted: Array = world.S.get("granted", [])
+	var names: Array = world.S.players.values().filter(func(p): return not p.get("bot", false) and not p.get("dummy", false) and p.name != world.my_name).map(func(p): return p.name)
+	var made := [names, granted.duplicate()]
+	if made == admins_of:
+		return
+	admins_of = made
+	for c in admins_box.get_children():
+		c.queue_free()
+	for nm in names:
+		var has: bool = nm in granted
+		var row := _row(admins_box, nm)
+		_button(row, "Take admin" if has else "Make admin", world._send_debug.bind("grant", [nm, not has]))
+
+
 func _animal_rows(box: VBoxContainer) -> void:
 	for kind in world.Animals.KINDS:
 		var row := _row(box, kind.capitalize())
 		_button(row, "Spawn", world._send_debug.bind("animal_add", kind))
 		_button(row, "Bring here", world._send_debug.bind("animal_here", kind))
 	_button(box, "Put all animals back home", world._send_debug.bind("animal_reset", null))
+	_button(box, "Parrots forget what they heard", world._send_debug.bind("parrots_forget", null))
 
 
 func _sounds_tab(box: VBoxContainer) -> void:
@@ -322,8 +398,8 @@ func _fill_places() -> void:
 		world.toggle_map())
 	if world.map.spawns.size() > 1:
 		var beach := _row(places_box)
-		_button(beach, "Previous beach (Shift+J)", world.jump_beach.bind(-1))
-		_button(beach, "Next beach (J)", world.jump_beach.bind(1))
+		_button(beach, "Previous start (Shift+J)", world.jump_beach.bind(-1))
+		_button(beach, "Next start (J)", world.jump_beach.bind(1))
 	for place in Debug.places(world.map):
 		_button(places_box, place.name, world.go_to.bind(place.pos))
 
@@ -354,9 +430,18 @@ func _process(_dt: float) -> void:
 	for s in speed_buttons:
 		speed_buttons[s].set_pressed_no_signal(world.S.speed == s)
 	_show(pause_button, world.S.get("paused", false))
+	_show(sky_fast_button, world.S.get("sky_fast", false))
 	for key in price_buttons:
 		price_buttons[key].set_pressed_no_signal(world.S.get("prices", "A") == key)
+	for bar in skill_sliders:
+		var lv: int = world.level(me, bar)
+		skill_sliders[bar][0].set_value_no_signal(lv)
+		skill_sliders[bar][1].text = str(lv)
 	_show(info_button, world.dbg_info)
+	_show(boxes_button, world.hide_boxes)
+	admins_box.visible = world.is_host or world.is_owner
+	if admins_box.visible:
+		_fill_admins()
 	_show(hurt_button, not world.S.get("trees_safe", false))
 	var doing: String = world.S.players.get(Debug.DUMMY, {}).get("dummy_mode", "")
 	for mode in dummy_buttons:

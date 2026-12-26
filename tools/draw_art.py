@@ -690,24 +690,6 @@ for f in range(4):
 save("spots/fish", strip)
 save("spots/fish_empty", fish_spot(0, False))
 
-# young tree: its own crown, rounder and yellower than the giants
-p = P(32, 40)
-p.rect(14, 24, 17, 38, "2").line([(14, 24), (14, 38)], "3").line([(17, 26), (17, 38)], "1").line([(12, 38), (19, 38)], "1")
-t = outline(p.im)
-q = P(32, 40)
-rng = random.Random(6)
-for x, y, r in ((10, 19, 6), (22, 19, 6), (16, 11, 8), (16, 20, 8), (11, 13, 5), (21, 12, 5)):
-    q.oval(x - r, y - r, x + r, y + r, "r")
-for i in range(190):
-    lx, ly = rng.randint(5, 26), rng.randint(4, 26)
-    if q.im.getpixel((lx, ly))[3]:
-        c = "h" if (lx + ly < 24 and i % 5 == 0) else ("y" if lx + ly < 31 else ("t" if lx + ly < 41 else "r"))
-        q.line([(lx - 1, ly + 1), (lx, ly), (lx + 1, ly + 1)], c)
-save("spots/small_tree", P(32, 40).add(t).add(outline(q.im, 0.6)).im)
-p = P(16, 14)
-p.rect(4, 6, 11, 11, "2").line([(4, 6), (4, 11)], "3").line([(11, 6), (11, 11)], "1").line([(2, 12), (13, 12)], "1")
-p.oval(4, 3, 11, 8, "e").oval(6, 4, 9, 6, "w").dot(8, 5, "q")
-save("spots/small_tree_stump", outline(p.im))
 
 
 # ---------------------------------------------------------------- landmarks

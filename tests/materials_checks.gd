@@ -3,6 +3,7 @@ extends RefCounted
 
 const World = preload("res://scripts/world.gd")
 const T = preload("res://scripts/tune.gd")
+const Plants = preload("res://scripts/plants.gd")
 
 const SAVE := "user://selftest_materials.save"
 const MATS := ["branch", "stone", "palm_leaf", "vine", "moss", "dry_grass"]
@@ -132,7 +133,9 @@ func _picking() -> void:
 		check(ann.act == "gather" and ann.act_len >= 2.0 and ann.act_len <= 4.0, "picking up %s takes 2 to 4 s, with a bar (%s)" % [k, ann.act])
 		if ann.act != "gather":
 			continue
+		Plants.roll_override = 0.99   # no strange seed, which would fill the second slot
 		w._finish(ann)
+		Plants.roll_override = -1.0
 		check(ann.slots[0] != null and ann.slots[0].type == k and ann.slots[1] == null, "one %s in one slot" % k)
 		check(w.points["Ann"] == 40, "picking up %s costs no action points" % k)
 		check(w.spots_near(s.pos, 5.0).all(func(x): return not x.ready), "a picked %s spot is empty" % k)
@@ -287,17 +290,18 @@ func _fire() -> void:
 	_reset()
 	var b := _place("campfire")
 	_fill(b)
-	var branch: float = T.FIRE_BRANCH_HOURS * 3600.0
-	check(is_equal_approx(T.FIRE_BRANCH_HOURS, 6.0), "a branch burns 6 game hours")
+	var branch: float = T.FUEL.branch
+	check(is_equal_approx(branch, 60.0), "a branch burns 60 seconds")
 	check(b.out and is_equal_approx(b.fuel, 2.0 * branch), "a new fire has its two branches laid and is not lit yet")
 	b.out = false   # lighting is checked in fire_checks.gd
 	w._burn(branch)
-	check(w.fire_lit(b) and is_equal_approx(b.fuel, branch), "one branch burned in 6 hours")
+	check(w.fire_lit(b) and is_equal_approx(b.fuel, branch), "one branch burned in 60 seconds")
 	bob.pos = b.pos + Vector2(30, 0)
 	bob.slots = [_item("branch"), null]
 	_interact(61, bob)
 	check(bob.slots[0] == null and is_equal_approx(b.fuel, 2.0 * branch), "anyone can add a branch")
 	w._burn(2.0 * branch + 1.0)
+	w._burn(T.EMBER_SECS)   # past the embers, where a branch would bring it back
 	check(not w.fire_lit(b), "no wood left: the fire goes out")
 	bob.slots = [_item("dry_grass"), null]
 	_interact(61, bob)
@@ -312,7 +316,7 @@ func _fire() -> void:
 	w.S.speed = 60.0
 	var fuel: float = b.fuel
 	w._simulate(1.0)
-	check(is_equal_approx(fuel - b.fuel, 60.0), "fires follow the island's time")
+	check(is_equal_approx(fuel - b.fuel, 1.0), "fires burn in real seconds, whatever the island's time speed")
 
 
 func _cooking() -> void:

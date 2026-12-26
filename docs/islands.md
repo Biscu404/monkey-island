@@ -10,13 +10,20 @@ Both islands are built from the same pieces.
 | `scripts/islands/small_island.gd` | the small test island (about 30 s across), one of every kind near the spawn |
 | `scripts/islands/sector1_island.gd` | sector 1: the big island closed along the red line; border, start, bags and places are numbers in `tune.gd` |
 
+## Where survivors start
+Sector 1 has seven starts (`SECTOR_SPAWNS` in `tune.gd`), Crash Beach first. Each has a loose branch and stone, and nothing can be built within 700 units of one. A small rain pool at South Beach gives that start water. Grove spring, Ford 1 and the Crash Beach rain pool are moved a little in sector 1 (`SECTOR_WATER`), nearer to Hook Bay, West Bay and South Meadows.
+
+- **First start:** the start where the fewest awake survivors started, a tie by chance. The host can pick "All together" in the menu, which puts every first survivor on Crash Beach.
+- **After a death:** a random start at least 12,000 units (`RESPAWN_FROM_BODY`) in a straight line from the body, else the farthest one. This also holds on the other islands.
+- J / Shift+J jumps between the starts in admin mode.
+
 ## Adding a new kind of object
 1. Define it in `objects.gd`.
 2. Scenery: add it to an area rule in `rules.gd` (a new `salt` for a new solid rule; a new entry in a `mix` for a small thing). No map editing.
 3. Place one on the small island (`small_island.gd`). The self-test fails until every kind is there.
 
 ## Food and water spots
-A kind with `res` in `objects.gd` holds stock. Give the placed object a `cap` (planned palms, bushes, fish or sips) and, if several spots share one stock, a `group`. The supply and water numbers are in `tune.gd`; the rules are `_grow` in `world.gd`.
+A kind with `res` in `objects.gd` holds stock. Give the placed object a `cap` (planned palms, bushes, fish or sips) and, if several spots share one stock, a `group`. The numbers are in `tune.gd` (`FOOD_PLENTY`, `FOOD_REFILL_HOURS`, `WATER_REFILL_HOURS`); every place refills by itself in `_grow` (`world.gd`). Food is plentiful: there is no shared supply.
 
 ## Materials and builds
 - **Material spots** are grown like scenery, from `MAT_RULES` in `scripts/tune.gd`, so both islands get them with no map editing. Nothing is stored except which spots were picked and when.
@@ -28,7 +35,7 @@ A new kind that does something new on E, or that looks like nothing existing, al
 Adding an entry inside a `mix` takes its share from the empty rolls (or from the entries after it), so put it last to leave everything else where it is.
 
 ## Trees that can be cut
-Giant trees and small trees (`scripts/felling.gd`). Which of the three giants grows somewhere comes from its position, so nothing is stored; only felled trees are saved and sent. A hand-placed `giant_tree` can name its kind with `species` (0 kapok, 1 strangler fig, 2 sea almond).
+Fallen, small, medium and big trees (`scripts/felling.gd`, sizes in `T.TREE_SIZES`). Which kind grows somewhere comes from its position, so nothing is stored; only felled trees are saved and sent.
 
 ## Hosting
 

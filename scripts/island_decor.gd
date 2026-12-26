@@ -2,27 +2,38 @@ extends RefCounted
 ## Trees, palms, bushes, rocks and grass on an island. Nothing is stored: each CELL square is worked out from the
 ## island's area rules (islands/rules.gd) and one fixed seed when it is first needed, plus the pieces the island
 ## places by hand, so the server and every player get the same island, and a new T.MAP_SCALE still works.
-## Giant tree trunks and palm trunks block walking (`blocked`); everything else is only looks. Trunks keep their
-## rule's `gap` apart, so two can never close a passage and you can always walk round them.
+## Trunks, fallen logs, palm trunks, boulders and rock groups block walking (`blocked`); everything else is only looks. Trunks keep their
+## distance from each other (T.TREE_APART), across square edges too, so you can always walk round them.
+##
+## Trees come in four sizes (T.TREE_SIZES). Big ones are in `solids` with their crowns in the leaf roof; medium and
+## small ones and fallen dry trees are in `young`: [foot, kind, which look, mossy (fallen only)].
 
 const A = preload("res://scripts/decor_art.gd")
+const ROCK_PICS := preload("res://art/rocks.png")   # tools/rock_art.py: look across, box down, then rubble
+const ROCK_CELL := Vector2(40, 28)
+const NO_ROCK := Vector2i(-999999, -999999)   # scenery boulders: they block, but are never mined
 const O = preload("res://scripts/objects.gd")
 const Scenery = preload("res://scripts/scenery.gd")
 const TallGrass = preload("res://scripts/tall_grass.gd")
 const T = preload("res://scripts/tune.gd")
 const Trees = preload("res://scripts/tree_art.gd")
+const Areas := preload("res://scripts/islands/areas.gd")
+const FAMILIES := ["leafy", "pale", "pine"]
+const TreeGrass = preload("res://scripts/tree_grass.gd")
 
-const SMALL_TREE := preload("res://art/spots/small_tree.png")
-const STUMP := preload("res://art/spots/small_tree_stump.png")
 
 const SEED := 20261222
 const CELL := 1024.0
+const SHADE := 0.24                  # how dark the ground is under a big crown
 const U := 2.0                      # world units per art pixel
 
-const CANOPY_UP := Vector2(0, -118) # centre of a giant tree's leaves, from the foot of its trunk
-const CROWNS := [Vector2(122, 110), Vector2(118, 106), Vector2(114, 104)]   # art pixels of leaves: kapok, fig, almond
-const CROWN_REACH := 110.0          # further than this from the middle of any crown, sideways or up, is not under it
+const BIG_UP := Vector2(0, -222)    # about the middle of a big tree's leaves, from the foot of its trunk
+const ROOF_UP := Vector2(0, -118)   # ...and of the extra leaves that have no trunk
+const CROWN_REACH := 160.0          # further than this from the middle of any crown, sideways or up, is not under it
 const LEAN_SHIFT := 8.0             # how far the leaves of a leaning tree hang over
+const BLOCK_REACH := 100.0           # no trunk or log reaches further than this from its foot
+const PalmArt := preload("res://scripts/palm_art.gd")
+const TREE_SIZE := {"giant_tree": "big", "medium_tree": "medium", "small_tree": "small", "fallen_tree": "fallen"}
 
 const TRAIL_CLEAR := 110.0          # no trunk or palm closer than this to the middle of a trail
 const SPAWN_CLEAR := 230.0
@@ -31,14 +42,28 @@ const MAT_STRAY := 96.0               # a material spot can lie this far outside
 var map                             # island_map.gd
 var rules: Dictionary               # islands/rules.gd, or the island's own
 var solid := true                   # off only in the self-test, to time walking in a straight line
+var _grass_tints := {}               # Vector2i(foot) -> the colour of the ground there
+var _tints_at := Vector2i.ZERO       # how many trees were down or away when the colours were read
+const STANDING := ["tree", "palm", "young", "fallen"]
+var _cands := {}                     # Vector3i -> _candidate()
+var _cands_lock := Mutex.new()
+var _standing_kept := {}             # Vector2i -> _standing(), for the neighbours
+var _standing_lock := Mutex.new()
+var _spawn_shapes_kept: Array = []
 var cells := {}                     # Vector2i -> {solids, roof, bits, mats, young, scenery}
 var cut := {}                       # trees felled: Vector2i(foot) -> world time. Set by the world.
+var gone := {}                      # trees kept away because something of a survivor's is there: Vector2i(foot) -> true
+var _spawn_logs: Array = []         # [pos, look]: fallen dry trees by every start point, worked out when first needed
+var _logs_lock := Mutex.new()
 var big := {}                       # ...the giants among them: Vector2i(foot) -> true
+var broken := {}                    # rocks mined away: Vector2i(foot) -> world time. Set by the world.
+var cracks := {}                    # drawing only: rock -> [[side, step]], set each frame by the world
 var now := {}                       # drawing only, set each frame by fall_view.gd: foot -> {gone, lean, shake, cuts, small}
 var scenery                         # scenery.gd: ground patches, carpet, groups
 var grass                           # tall_grass.gd: patches to hide in
 var _tasks := {}                    # Vector2i -> task id: squares being worked out in the background
 var _done := {}                     # their results, until the game takes them
+var waited := 0                     # squares the game had to stand still for: each one is a visible hitch
 var _lock := Mutex.new()
 var _flint_lock := Mutex.new()
 var _trail_segs := {}               # Vector2i -> [[a, b]]
@@ -55,7 +80,6 @@ var _grass: Array = []
 var _ridge: Array = []
 var _land: Array = []
 var _noise := {"mood": FastNoiseLite.new(), "group": FastNoiseLite.new()}   # mood: thick / open / clear; group: palms in groups
-var _gap := 0.0                     # the widest gap among the rules' trees, for the route features
 var _scatter_most := {}             # ground -> highest roll that grows anything
 var _mat_spots: Array = []          # [item, pos] material spots this island places by hand
 var _flint_spots: Array = []         # flint by the spawns, worked out when first needed
@@ -101,8 +125,6 @@ func _init(m) -> void:
 			if not _placed.has(k):
 				_placed[k] = []
 			_placed[k].append(th)
-	for r in rules.spread:
-		_gap = maxf(_gap, r.gap)
 	for g in rules.scatter.ground:
 		var most := 0.0
 		for row in rules.scatter.ground[g].mix:
@@ -115,6 +137,7 @@ func _init(m) -> void:
 	_plan_features()
 	grass = TallGrass.new(self)
 	scenery = Scenery.new(self)
+	TreeGrass.build()
 
 
 func _add_trail(flat: PackedFloat32Array) -> void:
@@ -215,13 +238,47 @@ func _trunk_ok(p: Vector2) -> bool:
 	return true
 
 
-## Which giant grows here: 0 kapok, 1 strangler fig, 2 sea almond. Deep forest is darker, open land lighter.
-func _species(p: Vector2) -> int:
+## Which look grows here: big 0 kapok, 1 strangler fig, 2 great pale, 3 great pine; medium 0 sea almond,
+## 1 island pine, 2 pale; small 0 twin stem, 1 young round, 2 tall narrow (pale), 3 young pine. Fallen logs have no
+## family. Deep forest has darker big trees. It comes from the place alone, so server and game agree.
+func _species(size: String, p: Vector2) -> int:
 	var h := Vector2i(p)
 	var r := _rand(h.x, h.y, 140)
-	if ground_at(p) == "forest":
-		return 0 if r < 0.45 else (1 if r < 0.85 else 2)
-	return 0 if r < 0.45 else (1 if r < 0.55 else 2)
+	if size == "fallen":
+		return mini(int(r * Trees.FALLEN.size()), Trees.FALLEN.size() - 1)
+	var family := family_of(p)
+	if _rand(h.x, h.y, 141) >= T.TREE_OWN_FAMILY:
+		var others := FAMILIES.duplicate()
+		others.erase(family)
+		family = others[0 if _rand(h.x, h.y, 142) < 0.5 else 1]
+	match [size, family]:
+		["big", "pale"]:
+			return 2
+		["big", "pine"]:
+			return 3
+		["big", _]:
+			return 0 if r < (0.45 if ground_at(p) == "forest" else 0.65) else 1
+		["medium", "pale"]:
+			return 2
+		["medium", "pine"]:
+			return 1
+		["small", "pale"]:
+			return 2
+		["small", "pine"]:
+			return 3
+		["small", _]:
+			return 0 if r < 0.5 else 1
+	return 0
+
+
+## The tree family of the area a place is in (world units).
+func family_of(p: Vector2) -> String:
+	return Areas.family_at(p / map.scale)
+
+
+## Which of its three crowns a standing tree has.
+func _crown_of(p: Vector2) -> int:
+	return int(_rand(int(p.x), int(p.y), 145) * 3.0) % 3
 
 
 # --- building one square -------------------------------------------------------
@@ -240,10 +297,19 @@ func _candidate(x: int, y: int, rule: Dictionary, memo: Dictionary) -> Array:
 	var key := Vector3i(x, y, salt)
 	if memo.has(key):
 		return memo[key]
+	_cands_lock.lock()   # kept for the whole game: neighbouring squares ask for the same ones over and over
+	var had: Variant = _cands.get(key)
+	_cands_lock.unlock()
+	if had != null:
+		memo[key] = had
+		return had
 	var p: Vector2 = (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * rule.grid
 	var chance: float = _pick(rule.chance.get(ground_at(p), []), rule.noise, p, 0.0)
 	var out := [chance > 0.0 and _rand(x, y, salt + 2) < chance, p, _rand(x, y, salt + 3)]
 	memo[key] = out
+	_cands_lock.lock()
+	_cands[key] = out
+	_cands_lock.unlock()
 	return out
 
 
@@ -275,20 +341,32 @@ func _spread(rect: Rect2, rule: Dictionary, memo: Dictionary) -> Array:
 func cell(k: Vector2i) -> Dictionary:
 	if cells.has(k):
 		return cells[k]
-	if _tasks.has(k):
-		_take(k)
-	else:
+	if not _tasks.has(k):
+		waited += 1
 		cells[k] = _build(k)
+	else:
+		waited += int(not WorkerThreadPool.is_task_completed(_tasks[k]))
+		_take(k)
 	return cells[k]
 
 
 ## Work out the squares just beyond the screen on other threads, so walking never waits for them.
 func prefetch(view: Rect2) -> void:
+	collect()
+	ask(view.grow(CELL))
+
+
+## Take in the squares the other threads have finished.
+func collect() -> void:
 	for k in _tasks.keys():
 		if WorkerThreadPool.is_task_completed(_tasks[k]):
 			_take(k)
-	var c0 := _cell_of(view.position - Vector2(CELL, CELL))
-	var c1 := _cell_of(view.end + Vector2(CELL, CELL))
+
+
+## Have the squares `area` touches worked out on other threads, if they aren't yet.
+func ask(area: Rect2) -> void:
+	var c0 := _cell_of(area.position)
+	var c1 := _cell_of(area.end)
 	for y in range(c0.y, c1.y + 1):
 		for x in range(c0.x, c1.x + 1):
 			var k := Vector2i(x, y)
@@ -318,31 +396,273 @@ func _build_task(k: Vector2i) -> void:
 	_lock.unlock()
 
 
+## The trunks, palms and fallen trees of a square as the rules grow them, before anything gives way: {solids, young,
+## bits (what grows round them)}. Kept, because every square looks at its neighbours'.
+func _standing(k: Vector2i) -> Dictionary:
+	_standing_lock.lock()
+	var had: Variant = _standing_kept.get(k)
+	_standing_lock.unlock()
+	if had != null:
+		return had
+	var rect := Rect2(Vector2(k) * CELL, Vector2(CELL, CELL))
+	var d := {"solids": [], "roof": [], "bits": [], "mats": [], "young": []}
+	if rect.intersects(map.bounds):
+		var memo := {}
+		var field := _tree_field(rect, memo)
+		for e in field:
+			if rect.has_point(e[0]):
+				_add_tree(d, e[1], e[0])
+		for rule in rules.spread:
+			for p in _spread(rect, rule, memo):
+				if _trunk_ok(p) and not _is_bare(p) and not _near_tree(field, p, rule.get("avoid", {})) and _stays(rule.kind, p):
+					_add_solid(d, rule.kind, p)
+		for f in _features.get(k, []):
+			_add_feature(d, field, f)
+		for th in _placed.get(k, []):
+			if th.def.look in STANDING:
+				_add_placed(d, th)
+	d["shapes"] = (d.solids + d.young).map(trunk_shape)
+	_standing_lock.lock()
+	_standing_kept[k] = d
+	_standing_lock.unlock()
+	return d
+
+
+func _spawn_log_record(e: Array) -> Array:
+	return [e[0], "fallen_tree", e[1], ground_at(e[0]) != "sand"]
+
+
+## The trunk and log footprints that could reach into `box`, a list per square: only the squares near it are grown.
+func _trunks_reaching(box: Rect2) -> Array:
+	var out: Array = []
+	var from := _cell_of(box.position - Vector2(80, 40))
+	var to := _cell_of(box.end + Vector2(80, TRUNK_UP + 40.0))
+	for y in range(from.y, to.y + 1):
+		for x in range(from.x, to.x + 1):
+			out.append(_standing(Vector2i(x, y)).shapes)
+	return out
+
+
+func _spawn_shapes() -> Array:
+	if _spawn_shapes_kept.is_empty():
+		_spawn_shapes_kept = spawn_logs().map(func(e): return trunk_shape(_spawn_log_record(e)))
+	return _spawn_shapes_kept
+
+
+## Does a trunk or a log lie across this footprint?
+func crosses_trunk(mine: Dictionary) -> bool:
+	for shapes in _trunks_reaching(mine.box):
+		for o in shapes:
+			if conflict(mine, o):
+				return true
+	return _spawn_shapes().any(func(o): return conflict(mine, o))
+
+
+## What would lie across something gives way: a fallen tree to any trunk (and to a log that comes first), a boulder
+## to a trunk or a log. The big bushes and leaves do the same in scenery.gd. What an island places by hand stays.
+func _unclutter(d: Dictionary, k: Vector2i) -> void:
+	var spawn := spawn_logs().map(func(e): return e[0])
+	var hand: Array = _placed.get(k, []).map(func(th): return th.pos.round())
+	d.young = d.young.filter(func(t):
+		if t[1] != "fallen_tree" or t[0] in spawn or t[0] in hand:
+			return true
+		var mine := trunk_shape(t)
+		if _spawn_shapes().any(func(o): return conflict(mine, o)):
+			return false
+		for shapes in _trunks_reaching(mine.box):
+			for o in shapes:
+				if o.kind == "log" and (o.a == mine.a or o.a.y > mine.a.y or (o.a.y == mine.a.y and o.a.x > mine.a.x)):
+					continue   # of two logs, the one further up the island stays
+				if conflict(mine, o):
+					return false
+		return true)
+	d.bits = d.bits.filter(func(b):
+		if b[2] != "rock" or b.size() > 3:
+			return true
+		var mine := piece_shape("rock", b[0], b[1].size)
+		return not crosses_trunk(mine))
+
+
 ## Reads the map and nothing that changes, so it is safe on any thread.
 func _build(k: Vector2i) -> Dictionary:
 	var rect := Rect2(Vector2(k) * CELL, Vector2(CELL, CELL))
 	var d := {"solids": [], "roof": [], "bits": [], "mats": [], "young": []}
 	if not rect.intersects(map.bounds):
 		return d
-	var memo := {}
-	for rule in rules.spread:
-		for p in _spread(rect, rule, memo):
-			if _trunk_ok(p) and not _is_bare(p) and not _crowds(d, p, rule.get("avoid", {})):
-				_add_solid(d, rule.kind, p)
+	var st := _standing(k)
+	for key in ["solids", "young", "bits"]:
+		d[key] = st[key].duplicate()
 	for rule in rules.roof:
 		_fill_roof(d, rect, rule)
-	for f in _features.get(k, []):
-		_add_feature(d, f)
+	for e in spawn_logs():
+		if rect.has_point(e[0]):
+			d.young.append(_spawn_log_record(e))
 	_scatter(d, rect)
 	for th in _placed.get(k, []):
-		_add_placed(d, th)
+		if not th.def.look in STANDING:
+			_add_placed(d, th)
+	_unclutter(d, k)
 	_materials(d, rect, T.MAT_RULES)
-	_young(d, rect, memo)
 	_materials(d, rect, T.MAT_EXTRA_RULES, true)
 	_spawn_flint_in(d, rect)
 	d.bits.sort_custom(func(a, b): return a[0].y < b[0].y)
 	scenery.fill(d, rect)
+	d["rocks"] = _solid_rocks(d)
 	return d
+
+
+# --- what may not lie across what ---------------------------------------------
+# Every prop's footprint is a thick line: a trunk up its lower part, a log end to end, a rock or bush across.
+
+const TRUNK_UP := 60.0              # how much of a standing trunk counts
+
+
+func _shape(kind: String, a: Vector2, b: Vector2, r: float) -> Dictionary:
+	return {"kind": kind, "a": a, "b": b, "r": r, "box": Rect2(a, Vector2.ZERO).expand(b).grow(r)}
+
+
+func trunk_shape(t: Array) -> Dictionary:
+	if t[1] == "fallen_tree":
+		var rec: Dictionary = Trees.FALLEN[t[2]]
+		return _shape("log", t[0] + rec.a * U, t[0] + rec.b * U, rec.thick)
+	var r := float(O.KINDS[t[1]].block)
+	return _shape("tree" if O.KINDS[t[1]].look != "palm" else "palm", t[0], t[0] - Vector2(0, TRUNK_UP), r)
+
+
+## A rock or a big piece of scenery whose picture is `size` art pixels, standing at `foot`.
+func piece_shape(kind: String, foot: Vector2, size: Vector2) -> Dictionary:
+	var half := size.x * U * 0.35
+	var up := Vector2(0, -size.y * U * 0.3)
+	return _shape(kind, foot + Vector2(-half * 0.6, 0) + up, foot + Vector2(half * 0.6, 0) + up, minf(half * 0.7, size.y * U * 0.3))
+
+
+func conflict(a: Dictionary, b: Dictionary) -> bool:
+	if not a.box.intersects(b.box):
+		return false
+	var soft := ["plant", "rock"]      # boulders and bushes may lie against each other
+	if a.kind in soft and b.kind in soft:
+		return false
+	var upright := ["tree", "palm"]    # one trunk behind another is only depth: the feet must not share ground
+	if a.kind in upright and b.kind in upright:
+		return a.a.distance_to(b.a) < a.r + b.r
+	var near := Geometry2D.get_closest_points_between_segments(a.a, a.b, b.a, b.b)
+	return near[0].distance_to(near[1]) < a.r + b.r
+
+
+## The footprints of everything solid or big in a square.
+func shapes_in(d: Dictionary) -> Array:
+	var out: Array = []
+	for t in d.solids + d.young:
+		out.append(trunk_shape(t))
+	for b in d.bits:
+		if b[2] == "rock":
+			out.append(piece_shape("rock", b[0], b[1].size))
+	for e in d.get("big_pieces", []):
+		out.append(piece_shape("rock" if e[0].begins_with("rock_group") else "plant", e[1], Scenery.regions[e[0]].size))
+	return out
+
+
+## What of the boulders and rock groups in a square blocks walking: [middle, half width, half height], the lower
+## part of each picture. One beside a trunk, a spawn or a place you use stays walk-through, so nothing is shut in.
+func _solid_rocks(d: Dictionary) -> Array:
+	var all: Array = []   # [foot, picture size in art pixels]
+	for b in d.bits:
+		if b[2] == "rock":
+			all.append([b[0], b[1].size, Vector2i(b[0])])
+	for e in d.get("big_rocks", []):
+		all.append([e[1], Scenery.regions[e[0]].size, NO_ROCK])
+	var out: Array = []
+	for e in all:
+		var foot: Vector2 = e[0]
+		var rx: float = e[1].x * U * T.ROCK_BLOCK_WIDTH
+		var ry: float = e[1].y * U * T.ROCK_BLOCK_HEIGHT
+		var room := rx + T.ROCK_ROOM
+		if _keep_clear.any(func(k): return foot.distance_squared_to(k[0]) < pow(rx + T.ROCK_ROOM * 2.0, 2)):
+			continue
+		if d.solids.any(func(t): return foot.distance_squared_to(t[0]) < room * room):
+			continue
+		if trail_distance(foot - Vector2(0, ry)) < rx + 70.0 or near_crossing(foot - Vector2(0, ry), rx):
+			continue   # a path, bridge or ford stays open
+		out.append([foot - Vector2(0, ry), rx, ry, e[2]])
+	return out
+
+
+func _in_rock(p: Vector2, rock: Array) -> bool:
+	if broken.has(rock[3]):
+		return false
+	var off: Vector2 = p - rock[0]
+	return off.x * off.x / (rock[1] * rock[1]) + off.y * off.y / (rock[2] * rock[2]) < 1.0
+
+
+## A grown rock as mining sees it: {key, foot, size, mid, rx, ry}.
+func _rock_of(b: Array) -> Dictionary:
+	var r: Rect2 = b[1]
+	var rx: float = r.size.x * U * T.ROCK_BLOCK_WIDTH
+	var ry: float = r.size.y * U * T.ROCK_BLOCK_HEIGHT
+	var size := "big" if r.size.x >= 36.0 else ("medium" if r.size.x >= 26.0 else "small")
+	return {"key": Vector2i(b[0]), "foot": b[0], "size": size, "mid": b[0] - Vector2(0, ry), "rx": rx, "ry": ry}
+
+
+## The rocks still standing within `radius` of `p`.
+func rocks_near(p: Vector2, radius: float) -> Array:
+	var out: Array = []
+	var c0 := _cell_of(p - Vector2(radius, radius))
+	var c1 := _cell_of(p + Vector2(radius, radius))
+	for y in range(c0.y, c1.y + 1):
+		for x in range(c0.x, c1.x + 1):
+			for b in cell(Vector2i(x, y)).bits:
+				if b[2] == "rock" and p.distance_squared_to(b[0]) < radius * radius and not broken.has(Vector2i(b[0])):
+					out.append(_rock_of(b))
+	return out
+
+
+## The rock whose foot is `key`, broken or not; {} if none grows there.
+func rock_at(key: Vector2i) -> Dictionary:
+	var c := _cell_of(Vector2(key))
+	for y in range(c.y - 1, c.y + 2):
+		for x in range(c.x - 1, c.x + 2):
+			for b in cell(Vector2i(x, y)).bits:
+				if b[2] == "rock" and Vector2i(b[0]) == key:
+					return _rock_of(b)
+	return {}
+
+
+## Which of its size's three looks a rock has: from its place alone.
+func rock_look(foot: Vector2) -> int:
+	return int(_rand(int(foot.x), int(foot.y), 146) * 3.0) % 3
+
+
+func _draw_rock(ci: CanvasItem, b: Array) -> void:
+	var r: Rect2 = b[1]
+	var key := Vector2i(b[0])
+	var box := maxi(0, A.ROCKS.find(r))
+	var look := 3 if broken.has(key) else rock_look(b[0])   # 3: what is left of it
+	var dst := Rect2((b[0] - Vector2(r.size.x * 0.5, r.size.y) * U).round(), r.size * U)
+	ci.draw_texture_rect_region(ROCK_PICS, dst, Rect2(Vector2(look, box) * ROCK_CELL, r.size))
+	if broken.has(key):
+		return
+	for c in cracks.get(key, []):   # they run in from the miner's side, longer each step
+		var side: float = c[0]
+		var at := Vector2(dst.get_center().x + side * dst.size.x * 0.36, dst.position.y + dst.size.y * 0.5).round()
+		var step := Vector2(-side * dst.size.x * 0.13, dst.size.y * 0.1)
+		for i in int(c[1]) * 2:
+			var to := (at + Vector2(step.x, step.y * (1.0 if i % 2 == 0 else -0.6))).round()
+			ci.draw_line(at, to, Color("2b2a28"), U)
+			if i % 2 == 1:
+				ci.draw_line(at, at + Vector2(0, dst.size.y * 0.16).round(), Color("2b2a28"), U)
+			at = to
+
+
+## Is `p` inside a boulder? (A survivor saved there before boulders blocked is moved out.)
+func in_rock(p: Vector2) -> bool:
+	var reach := Vector2(T.ROCK_REACH, T.ROCK_REACH)
+	var c0 := _cell_of(p - reach)
+	var c1 := _cell_of(p + reach)
+	for y in range(c0.y, c1.y + 1):
+		for x in range(c0.x, c1.x + 1):
+			if cell(Vector2i(x, y)).get("rocks", []).any(func(r): return _in_rock(p, r)):
+				return true
+	return false
 
 
 func _is_bare(p: Vector2) -> bool:
@@ -360,19 +680,126 @@ func _crowds(d: Dictionary, p: Vector2, avoid: Dictionary) -> bool:
 	return false
 
 
-## A tree or palm: [foot, kind, which of the three giants] or [foot, kind, palm sprite, gust phase].
+## A tree or palm in `solids`: [foot, kind, which big tree] or [foot, kind, palm sprite, gust phase].
 func _add_solid(d: Dictionary, kind: String, p: Vector2, species := -1) -> void:
 	var def: Dictionary = O.KINDS[kind]
 	var h := Vector2i(p)
 	if def.look == "tree":
-		d.solids.append([p, kind, species if species >= 0 else _species(p)])
+		d.solids.append([p, kind, species if species >= 0 else _species("big", p)])
 		return
 	var r := _rand(h.x, h.y, 42)
+	if species >= 0:   # an island that says which picture
+		d.solids.append([p, kind, species, _rand(h.x, h.y, 44) * TAU])
+		return
 	var size := 0
 	while size < def.sizes.size() - 1 and r >= def.sizes[size][0]:
 		size += 1
 	var sprites: Array = def.sizes[size][1]
 	d.solids.append([p, kind, sprites[int(_rand(h.x, h.y, 43) * sprites.size())], _rand(h.x, h.y, 44) * TAU])
+
+
+## Most palms the rules would grow are left out (T.PALM_THINNED); which ones stay is fixed by the spot.
+func _stays(kind: String, p: Vector2) -> bool:
+	return O.KINDS[kind].look != "palm" or _rand(int(p.x), int(p.y), 45) >= T.PALM_THINNED
+
+
+## Any tree, into the list its kind belongs to.
+func _add_tree(d: Dictionary, kind: String, p: Vector2, species := -1) -> void:
+	if kind == "giant_tree":
+		_add_solid(d, kind, p, species)
+		return
+	var size: String = TREE_SIZE[kind]
+	var look := species if species >= 0 else _species(size, p)
+	if size == "fallen":
+		d.young.append([p.round(), kind, look, ground_at(p) != "sand"])   # beach wood is bleached bare
+	else:
+		d.young.append([p.round(), kind, look])
+
+
+## Every tree the rules grow in `rect` and a little beyond: [pos, kind]. Bigger sizes go first and smaller ones keep
+## away from them, and each size is worked out further out than the next needs, so the distances hold across squares.
+func _tree_field(rect: Rect2, memo: Dictionary) -> Array:
+	var out: Array = []
+	for rule in rules.get("trees", []):
+		var size: String = TREE_SIZE[rule.kind]
+		var apart: Dictionary = T.TREE_APART[size]
+		for p in _spread(rect.grow(rule.margin), rule, memo):
+			p = p.round()
+			if not _trunk_ok(p) or _is_bare(p) or (size == "fallen" and not _log_room(p, _species(size, p))):
+				continue
+			if not _near_tree(out, p, apart):
+				out.append([p, rule.kind])
+	return out
+
+
+## Is a tree of `apart` {size: distance} closer than that to `p`?
+func _near_tree(field: Array, p: Vector2, apart: Dictionary) -> bool:
+	for e in field:
+		var d: float = apart.get(TREE_SIZE[e[1]], 0.0)
+		if d > 0.0 and p.distance_squared_to(e[0]) < d * d:
+			return true
+	return false
+
+
+## Both ends of a log of this look on dry, open ground.
+func _log_room(p: Vector2, look: int) -> bool:
+	var rec: Dictionary = Trees.FALLEN[look]
+	if not (map.natural_ground(p + rec.a * U) and map.natural_ground(p + rec.b * U)):
+		return false
+	var mine := _shape("log", p + rec.a * U, p + rec.b * U, rec.thick)
+	for y in range(-1, 2):   # nor across a palm or tree the island puts by hand
+		for x in range(-1, 2):
+			for th in _placed.get(_cell_of(p) + Vector2i(x, y), []):
+				if th.def.look in ["tree", "palm"] and conflict(mine, trunk_shape([th.pos, th.kind, maxi(th.get("species", 0), 0)])):
+					return false
+	return true
+
+
+## Three fallen dry trees near every start point, so a new survivor always has wood that costs nothing.
+func spawn_logs() -> Array:
+	_logs_lock.lock()   # squares are built on several threads at once: only one may fill the list
+	if _spawn_logs.is_empty():
+		for spawn in map.spawns:
+			var h := Vector2i(spawn)
+			var made := 0
+			for n in 600:
+				if made >= T.SPAWN_LOGS:
+					break
+				var p: Vector2 = (spawn + Vector2.from_angle(TAU * _rand(h.x, n, 84)) * lerpf(T.SPAWN_LOG_RING[0], T.SPAWN_LOG_RING[1], _rand(h.y, n, 85))).round()
+				var look := _species("fallen", p)
+				if ground_at(p) != "" and trail_distance(p) >= TRAIL_CLEAR and not near_crossing(p, 130.0) and not _is_bare(p) \
+						and _log_room(p, look) and not _spawn_logs.any(func(e): return p.distance_squared_to(e[0]) < 260.0 * 260.0) \
+						and not _tree_field(Rect2(p, Vector2.ONE), {}).any(func(e): return p.distance_squared_to(e[0]) < 110.0 * 110.0) and _log_clear(p, look):
+					_spawn_logs.append([p, look])
+					made += 1
+	_logs_lock.unlock()
+	return _spawn_logs
+
+
+## Would a log of this look lie across no trunk or palm?
+func _log_clear(p: Vector2, look: int) -> bool:
+	var mine := trunk_shape([p, "fallen_tree", look])
+	# only the ground a trunk could reach it from, not whole squares: this runs while the island loads
+	var near: Rect2 = mine.box.grow_individual(30.0, 20.0, 30.0, TRUNK_UP + 20.0)
+	var memo := {}
+	for e in _tree_field(near, memo):
+		if TREE_SIZE[e[1]] != "fallen" and conflict(mine, trunk_shape([e[0], e[1], _species(TREE_SIZE[e[1]], e[0])])):
+			return false
+	for rule in rules.spread:
+		for q in _spread(near, rule, memo):
+			if _trunk_ok(q) and not _is_bare(q) and conflict(mine, trunk_shape([q, rule.kind, 0])):
+				return false
+	return true
+
+
+## The leaves of the forest roof: those of the big tree of the place's family.
+func _roof_look(p: Vector2, r: float) -> int:
+	match family_of(p):
+		"pale":
+			return 2
+		"pine":
+			return 3
+	return 0 if r < 0.53 else 1   # kapok or fig
 
 
 ## Extra leaves (no trunk) over forests, so the roof is closed.
@@ -389,10 +816,10 @@ func _fill_roof(d: Dictionary, rect: Rect2, rule: Dictionary) -> void:
 				if p.distance_squared_to(k[0]) < pow(k[1] + 40.0, 2):
 					clear = true
 			if not clear:
-				d.roof.append([p, rule.kind, 0 if _rand(x, y, salt + 2) < 0.53 else 1])   # kapok and fig leaves only
+				d.roof.append([p, rule.kind, _roof_look(p, _rand(x, y, salt + 2))])
 
 
-func _add_feature(d: Dictionary, f: Array) -> void:
+func _add_feature(d: Dictionary, field: Array, f: Array) -> void:
 	var p: Vector2 = f[1]
 	var n: int = f[2]
 	var g := ground_at(p)
@@ -407,18 +834,12 @@ func _add_feature(d: Dictionary, f: Array) -> void:
 		var list: Array = O.KINDS[kind].sprites
 		d.bits.append([q, list[int(_rand(n, i, 93) * list.size())], kind])
 	if f[0] >= 2 and _trunk_ok(p) and not _is_bare(p):    # and a tree to see from further off
-		var near := false
-		for t in d.solids:
-			near = near or p.distance_to(t[0]) < _rule_gap(t[1])
-		if not near:
-			_add_solid(d, fr.beach_tree if g == "sand" or f[0] == 3 else fr.tree, p)
-
-
-func _rule_gap(kind: String) -> float:
-	for r in rules.spread:
-		if r.kind == kind:
-			return r.gap
-	return _gap
+		if g == "sand" or f[0] == 3:
+			if not _near_tree(field, p, {"big": 96.0, "medium": 96.0, "small": 70.0}):
+				if _stays(fr.beach_tree, p):
+					_add_solid(d, fr.beach_tree, p)
+		elif not _near_tree(field, p, T.TREE_APART[TREE_SIZE[fr.tree]]):
+			_add_tree(d, fr.tree, p)
 
 
 ## The small things that never block: bushes, rocks, grass tufts. Uneven on purpose.
@@ -458,33 +879,15 @@ func _add_placed(d: Dictionary, th: Dictionary) -> void:
 	match def.look:
 		"tree", "palm":
 			_add_solid(d, th.kind, p, th.get("species", -1))
+		"young", "fallen":
+			_add_tree(d, th.kind, p, th.get("species", -1))
 		"roof":
 			d.roof.append([p, th.kind, 0 if _rand(h.x, h.y, 141) < 0.53 else 1])
-		"young":
-			d.young.append([p.round(), th.kind])
 		"flat":
 			d.bits.append([p, def.sprites[int(_rand(h.x, h.y, 40) * def.sprites.size())], th.kind, true])   # true: placed by hand, always drawn
 
 
-## Small trees: [foot, kind]. They keep well away from every trunk and material spot already there.
-func _young(d: Dictionary, rect: Rect2, memo: Dictionary) -> void:
-	for rule in rules.get("young", []):
-		for p in _spread(rect, rule, memo):
-			p = p.round()
-			if not _trunk_ok(p) or _is_bare(p):
-				continue
-			var room := true
-			for t in d.solids:
-				room = room and p.distance_to(t[0]) >= 56.0
-			for m in d.mats:
-				room = room and p.distance_to(m[0]) >= 36.0
-			for t in d.young:
-				room = room and p.distance_to(t[0]) >= 56.0
-			if room:
-				d.young.append([p, rule.kind])
-
-
-## The standing small trees within `radius` of `p`: [foot, kind].
+## The standing small and medium trees within `radius` of `p`: their young records.
 func young_near(p: Vector2, radius: float) -> Array:
 	var out: Array = []
 	var c0 := _cell_of(p - Vector2(radius, radius))
@@ -492,9 +895,34 @@ func young_near(p: Vector2, radius: float) -> Array:
 	for y in range(c0.y, c1.y + 1):
 		for x in range(c0.x, c1.x + 1):
 			for t in cell(Vector2i(x, y)).young:
-				if p.distance_squared_to(t[0]) < radius * radius and not cut.has(Vector2i(t[0])):
+				if t[1] != "fallen_tree" and p.distance_squared_to(t[0]) < radius * radius and not _off(Vector2i(t[0])):
 					out.append(t)
 	return out
+
+
+## Felled, or kept away.
+func _off(key: Vector2i) -> bool:
+	return cut.has(key) or gone.has(key)
+
+
+## The circles a tree record blocks with: [[middle, radius]]. A fallen log has a row of them, end to end.
+func circles(t: Array) -> Array:
+	if t[1] == "fallen_tree":
+		var rec: Dictionary = Trees.FALLEN[t[2]]
+		var r: float = rec.thick
+		var steps := ceili(rec.a.distance_to(rec.b) * U / (r * 0.7))
+		steps += steps % 2   # an odd count of circles, so the middle one is the middle of the log
+		var row: Array = []
+		for i in steps + 1:
+			row.append([t[0] + rec.a.lerp(rec.b, float(i) / steps) * U, r])
+		return row
+	return [[t[0], float(O.KINDS[t[1]].block)]]
+
+
+## Is a standing trunk or a log within `room` of `p`?
+func near_trunk(p: Vector2, room: float) -> bool:
+	return not trees_near(p, room + BLOCK_REACH).filter(func(tree):
+		return not tree.size.ends_with("_palm") and tree.circles.any(func(c): return p.distance_to(c[0]) < c[1] + room)).is_empty()
 
 
 # --- material spots: [pos, item, rank]. Which are picked is the world's business. ---
@@ -508,22 +936,26 @@ func _materials(d: Dictionary, rect: Rect2, rule_list: Array, extra := false) ->
 		if rule.get("at", "") == "rock":
 			for b in d.bits:
 				if b[2] == "rock" and _rand(int(b[0].x), int(b[0].y), rule.salt) < rule.chance:
+					var had: int = d.mats.size()
 					_add_spot(d, rule, b[0] + Vector2(0, -6))
+					if d.mats.size() > had:
+						d.mats[-1].append(Vector2i(b[0]))   # it grows on that rock: gone while the rock is
 		elif rule.has("at"):
-			if rule.at == "palm":
-				_coconut_palm_leaves(d, rect, rule, extra)
-			for t in d.solids:
-				if O.KINDS[t[1]].look != rule.at:
+			for t in d.solids + d.young:
+				var at_it: bool = t[1] in ["giant_tree", "medium_tree"] if rule.at == "tree" else O.KINDS[t[1]].look == rule.at
+				if not at_it:
 					continue
 				var h := Vector2i(t[0])
 				if _rand(h.x, h.y, rule.salt) >= rule.chance:
 					continue
 				var far: float = lerpf(rule.ring[0], rule.ring[1], _rand(h.x, h.y, rule.salt + 100))
+				if rule.at == "tree":   # further out from a fatter trunk, nearer a thin one
+					far += O.KINDS[t[1]].block - 22.0
 				# to the front of the trunk, where it can be seen and reached
 				var at: Vector2 = t[0] + Vector2.from_angle(PI * (0.08 + 0.84 * _rand(h.x, h.y, rule.salt + 200))) * far
 				var before: int = d.mats.size()
 				_add_spot(d, rule, at)
-				if rule.at == "tree" and rule.item in ["vine", "moss"] and d.mats.size() > before:
+				if (rule.at == "palm" or (rule.at == "tree" and rule.item in ["vine", "moss"])) and d.mats.size() > before:
 					d.mats[-1].append(h)    # it hangs on that tree: gone while the tree is
 		else:
 			var grid: float = rule.grid
@@ -535,22 +967,6 @@ func _materials(d: Dictionary, rect: Rect2, rule_list: Array, extra := false) ->
 					var p := (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * grid
 					if rect.has_point(p):
 						_add_spot(d, rule, p)
-
-
-## Every coconut palm has a frond to pull to each side of its trunk, so E at the trunk still climbs.
-func _coconut_palm_leaves(d: Dictionary, rect: Rect2, rule: Dictionary, second: bool) -> void:
-	for th in map.usable:
-		if th.use != "palm":
-			continue
-		var side := 1.0 if _rand(int(th.pos.x), int(th.pos.y), 65) < 0.5 else -1.0   # 65: the first frond stays put
-		if second:
-			side = -side
-		for at in [th.pos + Vector2(46.0 * side, 12.0), th.pos + Vector2(-46.0 * side, 12.0)]:
-			at = at.round()
-			if map.wild_ground(at):
-				if rect.has_point(at):
-					d.mats.append([at, rule.item, _rand(int(at.x), int(at.y), 80)])
-				break
 
 
 ## Flint on the beach nearest every spawn: rank 0, so there is always something on these spots.
@@ -596,13 +1012,17 @@ func _flint_can_lie(p: Vector2) -> bool:
 	return not _use_at.any(func(at): return p.distance_squared_to(at) < T.MAT_CLEAR * T.MAT_CLEAR)
 
 
-## Is there a trunk, a small tree or another material at `p`?
+## Is there a trunk, a log or another material at `p`?
 func _taken(d: Dictionary, p: Vector2) -> bool:
+	return _in_tree(d, p, 12.0) or d.mats.any(func(m): return p.distance_squared_to(m[0]) < 24.0 * 24.0)
+
+
+func _in_tree(d: Dictionary, p: Vector2, more: float) -> bool:
 	for t in d.solids + d.young:
-		var block: float = O.KINDS[t[1]].block + 12.0
-		if p.distance_squared_to(t[0]) < block * block:
-			return true
-	return d.mats.any(func(m): return p.distance_squared_to(m[0]) < 24.0 * 24.0)
+		for c in circles(t):
+			if p.distance_squared_to(c[0]) < (c[1] + more) * (c[1] + more):
+				return true
+	return false
 
 
 func _add_spot(d: Dictionary, rule: Dictionary, p: Vector2) -> void:
@@ -616,15 +1036,10 @@ func _add_spot(d: Dictionary, rule: Dictionary, p: Vector2) -> void:
 	for at in _use_at:
 		if p.distance_squared_to(at) < T.MAT_CLEAR * T.MAT_CLEAR:
 			return
-	for t in d.solids:
-		var block: float = O.KINDS[t[1]].block + 3.0
-		if p.distance_squared_to(t[0]) < block * block:
-			return
+	if _in_tree(d, p, 3.0):
+		return
 	for m in d.mats:
 		if p.distance_squared_to(m[0]) < 24.0 * 24.0:
-			return
-	for t in d.young:   # only the extra rules run after the small trees
-		if p.distance_squared_to(t[0]) < 36.0 * 36.0:
 			return
 	var h := Vector2i(p)
 	var item: String = rule.item
@@ -660,19 +1075,50 @@ func describe(k: Vector2i) -> PackedStringArray:
 		if def.look == "tree":
 			out.append("tree %s %d" % [t[0], t[2]])
 		else:
-			out.append("palm %s %s %.4f" % [t[0], A.PALMS[t[2]][0], t[3]])
+			out.append("palm %s %d %.4f" % [t[0], PalmArt.picture(t[2], t[0]), t[3]])
 	for t in d.roof:
 		out.append("roof %s %d" % [t[0], t[2]])
 	for t in d.bits:
 		out.append("bit %s %s" % [t[0], t[1]])
 	for t in d.young:
-		out.append("young %s" % t[0])
+		out.append("young %s %s %d" % [t[0], t[1], t[2]])
 	return out
 
 
 # --- trees that can be cut ---------------------------------------------------
 
-## The standing trees within `radius` of `p`, small and giant: {pos, key, giant, block}.
+## A palm record: [foot, kind, picture, gust phase]. Pictures 0..5 go young, young, middle, middle, big, big.
+func is_palm(t: Array) -> bool:
+	return O.KINDS[t[1]].look == "palm"
+
+
+## Its line in T.TREE_SIZES, "" for what can't be cut.
+func size_of(t: Array) -> String:
+	if is_palm(t):
+		return "thick_palm" if t[2] >= 4 else "thin_palm"
+	return TREE_SIZE.get(t[1], "")
+
+
+## Coconuts a full palm holds: fixed by where it stands, so every screen knows it.
+func coconut_cap(t: Array) -> int:
+	var h := Vector2i(t[0])
+	var row: Array = T.PALM_COCONUTS[t[2] >> 1]
+	if _rand(h.x, h.y, 150) >= row[0]:
+		return 0
+	return row[1] + mini(int(_rand(h.x, h.y, 151) * (row[2] - row[1] + 1)), row[2] - row[1])
+
+
+## The standing palms within `radius` of `p`, as trees_near gives them.
+func palms_near(p: Vector2, radius: float) -> Array:
+	return trees_near(p, radius).filter(func(tree): return tree.size.ends_with("_palm"))
+
+
+## Is `p` within `reach` of a middle-sized or big palm that stands?
+func under_palm(p: Vector2, reach: float) -> bool:
+	return palms_near(p, reach).any(func(tree): return tree.look >= 2)
+
+
+## The standing trees within `radius` of `p`, fallen ones too: {pos, key, size, look, block, circles}.
 func trees_near(p: Vector2, radius: float) -> Array:
 	var out: Array = []
 	var c0 := _cell_of(p - Vector2(radius, radius))
@@ -682,23 +1128,25 @@ func trees_near(p: Vector2, radius: float) -> Array:
 			var d := cell(Vector2i(x, y))
 			for list in [d.solids, d.young]:
 				for t in list:
-					var look: String = O.KINDS[t[1]].look
-					if look in ["tree", "young"] and p.distance_squared_to(t[0]) < radius * radius and not cut.has(Vector2i(t[0])):
-						out.append({"pos": t[0], "key": Vector2i(t[0]), "giant": look == "tree", "block": float(O.KINDS[t[1]].block)})
+					if p.distance_squared_to(t[0]) < radius * radius and size_of(t) != "" and not _off(Vector2i(t[0])):
+						out.append({"pos": t[0], "key": Vector2i(t[0]), "size": size_of(t), "look": t[2],
+							"block": float(O.KINDS[t[1]].block), "circles": circles(t)})
 	return out
 
 
-## Which of the three the giant with its foot at `key` is.
-func species_at(key: Vector2i) -> int:
-	for t in cell(_cell_of(Vector2(key))).solids:
-		if Vector2i(t[0]) == key and O.KINDS[t[1]].look == "tree":
-			return t[2]
-	return 0
+## The record of the tree (standing or not) with its foot at `key`, [] if there is none.
+func tree_at(key: Vector2i) -> Array:
+	var d := cell(_cell_of(Vector2(key)))
+	for list in [d.solids, d.young]:
+		for t in list:
+			if Vector2i(t[0]) == key and size_of(t) != "":
+				return t
+	return []
 
 
-## The middle of the hole a felled giant leaves in the leaf roof.
+## The middle of the hole a felled big tree leaves in the leaf roof.
 static func hole_of(key: Vector2i) -> Vector2:
-	return Vector2(key) + CANOPY_UP
+	return Vector2(key) + BIG_UP
 
 
 func in_hole(p: Vector2) -> bool:
@@ -721,24 +1169,29 @@ func holes_in(view: Rect2, most := 48) -> PackedVector2Array:
 
 # --- what the game asks -----------------------------------------------------
 
-## Is there a trunk (or a giant's stump) here? One that `from` is already inside doesn't count.
+## Is there a trunk, a log (or a big tree's stump) here? One that `from` is already inside doesn't count.
 func blocked(p: Vector2, from := Vector2.INF) -> bool:
 	if not solid:
 		return false
-	var r := 23.0    # the fattest trunk, and a little
-	var c0 := _cell_of(p - Vector2(r, r))
-	var c1 := _cell_of(p + Vector2(r, r))
+	var c0 := _cell_of(p - Vector2(BLOCK_REACH, BLOCK_REACH))
+	var c1 := _cell_of(p + Vector2(BLOCK_REACH, BLOCK_REACH))
 	for y in range(c0.y, c1.y + 1):
 		for x in range(c0.x, c1.x + 1):
 			var d := cell(Vector2i(x, y))
 			for t in d.solids:
 				var block: float = O.KINDS[t[1]].block
-				if p.distance_squared_to(t[0]) < block * block and not from.distance_squared_to(t[0]) < block * block:
+				if p.distance_squared_to(t[0]) < block * block and not from.distance_squared_to(t[0]) < block * block \
+						and not gone.has(Vector2i(t[0])) and not (cut.has(Vector2i(t[0])) and is_palm(t)):
 					return true
 			for t in d.young:
-				var block: float = O.KINDS[t[1]].block
-				if p.distance_squared_to(t[0]) < block * block and not cut.has(Vector2i(t[0])) \
-						and not from.distance_squared_to(t[0]) < block * block:
+				if absf(p.x - t[0].x) > BLOCK_REACH or absf(p.y - t[0].y) > BLOCK_REACH or _off(Vector2i(t[0])):
+					continue
+				var parts := circles(t)
+				var hit := func(q: Vector2) -> bool: return parts.any(func(c): return q.distance_squared_to(c[0]) < c[1] * c[1])
+				if hit.call(p) and not hit.call(from):   # already in it (an old save): walk out freely
+					return true
+			for rock in d.get("rocks", []):
+				if absf(p.x - rock[0].x) < rock[1] and _in_rock(p, rock) and not _in_rock(from, rock):
 					return true
 	return false
 
@@ -757,14 +1210,15 @@ func _cells_in(view: Rect2) -> Array:
 func draw_ground(ci: CanvasItem, view: Rect2) -> void:
 	var near := _cells_in(view)
 	var wide := view.grow(160.0)
-	var shade := Color(0, 0, 0, 0.24)
+	var shade := Color(0, 0, 0, SHADE)
 	scenery.draw(ci, near)
 	for d in near:
 		for list in [d.solids, d.roof]:
 			for t in list:
-				if wide.has_point(t[0]) and O.KINDS[t[1]].look in ["tree", "roof"] and not cut.has(Vector2i(t[0])) \
-						and not in_hole(t[0] + CANOPY_UP):
-					var r: Rect2 = Trees.TREES[t[2]].leaves[0]
+				var look: String = O.KINDS[t[1]].look
+				if wide.has_point(t[0]) and look in ["tree", "roof"] and not _off(Vector2i(t[0])) \
+						and not in_hole(t[0] + (BIG_UP if look == "tree" else ROOF_UP)):
+					var r: Rect2 = Trees.TREES.big[t[2]].crowns[_crown_of(t[0])][0]
 					ci.draw_texture_rect_region(Trees.ATLAS, Rect2(t[0] - r.size * U * 0.5 + Vector2(14, -22), r.size * U), r, shade)
 	for key in big:    # sunlight reaches the ground through the hole in the roof
 		var at := Vector2(key)
@@ -773,7 +1227,9 @@ func draw_ground(ci: CanvasItem, view: Rect2) -> void:
 			ci.draw_texture_rect_region(Trees.ATLAS, Rect2((at + Vector2(0, -18) - s.size * U * 0.5).round(), s.size * U), s)
 	for d in near:
 		for b in d.bits:
-			if wide.has_point(b[0]) and (b[2] == "rock" or b.size() > 3):
+			if wide.has_point(b[0]) and b[2] == "rock":
+				_draw_rock(ci, b)
+			elif wide.has_point(b[0]) and b.size() > 3:
 				var r: Rect2 = b[1]
 				ci.draw_texture_rect_region(A.ATLAS, Rect2((b[0] - Vector2(r.size.x * 0.5, r.size.y) * U).round(), r.size * U), r)
 
@@ -783,74 +1239,141 @@ func mats_in(rect: Rect2) -> Array:
 	var out: Array = []
 	for d in _cells_in(rect.grow(MAT_STRAY)):
 		for m in d.mats:
-			if rect.has_point(m[0]) and not (m.size() > 3 and cut.has(m[3])):
+			if rect.has_point(m[0]) and not (m.size() > 3 and (_off(m[3]) or broken.has(m[3]))):
 				out.append(m)
 	return out
 
 
-## Trunks and palms, to be sorted with the survivors: adds [y, "trunk" or "decor_palm", record].
+## Trunks, whole trees, logs and palms, to be sorted with the survivors: adds [y, what, record].
 func gather(view: Rect2, things: Array) -> void:
 	for d in _cells_in(view):
 		for t in d.solids:
-			if view.has_point(t[0]):
+			if view.has_point(t[0]) and not gone.has(Vector2i(t[0])):
 				things.append([t[0].y, "trunk" if O.KINDS[t[1]].look == "tree" else "decor_palm", t])
 		for t in d.young:
-			if view.has_point(t[0]):
+			if view.has_point(t[0]) and not gone.has(Vector2i(t[0])):
 				things.append([t[0].y, "young", t])
 
 
-## see_through: you're standing behind it, so draw it faint.
+## The colour of the ground under the grass at a tree's foot, with the patches on it and the leaves' shade.
+func grass_tint(t: Array, half: float) -> Color:
+	var key := Vector2i(t[0])
+	if _tints_at != Vector2i(cut.size(), gone.size()):   # a crown went, so its shade did
+		_tints_at = Vector2i(cut.size(), gone.size())
+		_grass_tints.clear()
+	if not _grass_tints.has(key):
+		var sum := Color(0, 0, 0, 0)
+		for x in [-half, 0.0, half]:
+			var p: Vector2 = t[0] + Vector2(x * U, 4.0)
+			var c: Color = scenery.colour_at(cell(_cell_of(p)), p, map.ground_colour(p))
+			sum += c.darkened(1.0 - _light_at(p))
+		_grass_tints[key] = TreeGrass.tint(sum / 3.0)
+	return _grass_tints[key]
+
+
+## How much light the crowns over `p` leave: each one's shade on the ground, as draw_ground lays it.
+func _light_at(p: Vector2) -> float:
+	var light := 1.0
+	for d in _cells_in(Rect2(p, Vector2.ZERO).grow(200.0)):
+		for list in [d.solids, d.roof]:
+			for t in list:
+				var look: String = O.KINDS[t[1]].look
+				if not look in ["tree", "roof"] or _off(Vector2i(t[0])) or in_hole(t[0] + (BIG_UP if look == "tree" else ROOF_UP)):
+					continue
+				var r: Rect2 = Trees.TREES.big[t[2]].crowns[_crown_of(t[0])][0]
+				var corner: Vector2 = t[0] - r.size * U * 0.5 + Vector2(14, -22)
+				var at: Vector2 = ((p - corner) / U).floor()
+				if Rect2(Vector2.ZERO, r.size).has_point(at):
+					light *= 1.0 - SHADE * TreeGrass.pixels.get_pixelv(Vector2i(r.position + at)).a
+	return light
+
+
+## A trunk or stump picture with its grass in the ground's colour.
+func _draw_foot(ci: CanvasItem, dst: Rect2, r: Rect2, ground: Color, tint: Color) -> void:
+	ci.draw_texture_rect_region(TreeGrass.bare, dst, r, tint)
+	ci.draw_texture_rect_region(TreeGrass.blades, dst, r, ground * tint)
+
+
+## A big tree's trunk or stump. see_through: you're standing behind it, so draw it faint.
 func draw_trunk(ci: CanvasItem, t: Array, me: Vector2) -> void:
 	var key := Vector2i(t[0])
 	var state: Dictionary = now.get(key, {})
 	var down: bool = cut.has(key) or state.get("gone", false)   # falling: fall_view.gd draws what broke off
-	var tree: Dictionary = Trees.TREES[t[2]]
+	var tree: Dictionary = Trees.TREES.big[t[2]]
 	var r: Rect2 = tree.stump if down else tree.trunk
-	var dst := Rect2((t[0] - Trees.TRUNK_FOOT * U).round(), r.size * U)
-	var behind: bool = not down and me.y < t[0].y and dst.grow_individual(-24.0, 0.0, -24.0, 0.0).has_point(me + Vector2(0, -16))
+	var dst := Rect2((t[0] - tree.foot * U).round(), r.size * U)
+	var behind: bool = not down and me.y < t[0].y and dst.grow_individual(-48.0, 0.0, -48.0, 0.0).has_point(me + Vector2(0, -16))
 	var tint := Color(1, 1, 1, 0.45 if behind else 1.0)
-	ci.draw_texture_rect_region(Trees.ATLAS, dst, r, tint)
+	_draw_foot(ci, dst, r, grass_tint(t, tree.half), tint)
+	_draw_cuts(ci, tree, dst, state, tint)
+
+
+func _draw_cuts(ci: CanvasItem, tree: Dictionary, dst: Rect2, state: Dictionary, tint: Color) -> void:
 	for c in state.get("cuts", []):    # [side, depth 1..3]: the cut pictures face right
 		var flip: bool = c[0] < 0.0
 		var cr: Rect2 = tree.cuts[c[1] - 1]
 		ci.draw_texture_rect_region(Trees.ATLAS, Rect2(dst.position, Vector2(-dst.size.x if flip else dst.size.x, dst.size.y)), cr, tint)
 
 
-## A small tree, or its stump. Faint while you stand behind it.
+## A small or medium tree or its stump, or a fallen dry tree. Faint while you stand behind a standing one.
 func draw_young(ci: CanvasItem, t: Array, me: Vector2) -> void:
-	var state: Dictionary = now.get(Vector2i(t[0]), {})
-	if state.has("small"):     # shaking or falling: [picture, towards which side]
-		var r: Rect2 = Trees.SMALL[state.small[0]]
-		var flip: bool = state.small[1] < 0.0
-		var foot: Vector2 = Trees.SMALL_FOOT
-		if flip:
-			foot.x = r.size.x - foot.x
-		var at := Rect2((t[0] - foot * U).round(), r.size * U)
-		if flip:
-			at.size.x = -at.size.x
-		if state.small[0] > 0:     # broken off and going over: the stump stays
-			var s := STUMP.get_size() * U
-			ci.draw_texture_rect(STUMP, Rect2((t[0] - Vector2(s.x * 0.5, s.y - 4.0)).round(), s), false)
-		ci.draw_texture_rect_region(Trees.ATLAS, at, r)
+	var key := Vector2i(t[0])
+	var state: Dictionary = now.get(key, {})
+	var down: bool = cut.has(key) or state.get("gone", false)
+	if t[1] == "fallen_tree":
+		if not down:
+			var rec: Dictionary = Trees.FALLEN[t[2]]
+			var r: Rect2 = (rec.moss if t[3] else rec.dry)[state.get("stage", 0)]
+			var jolt := Vector2(state.get("shake", 0) * 2 - 3 if state.has("shake") else 0, 0)
+			ci.draw_texture_rect_region(Trees.ATLAS, Rect2((t[0] - rec.foot * U + jolt).round(), r.size * U), r)
 		return
-	var down := cut.has(Vector2i(t[0]))
-	var tex: Texture2D = STUMP if down else SMALL_TREE
-	var size := tex.get_size() * U
-	var dst := Rect2((t[0] - Vector2(size.x * 0.5, size.y - 4.0)).round(), size)
-	var behind: bool = not down and me.y < t[0].y and dst.has_point(me + Vector2(0, -16))
-	ci.draw_texture_rect(tex, dst, false, Color(1, 1, 1, 0.45 if behind else 1.0))
+	var tree: Dictionary = Trees.TREES[TREE_SIZE[t[1]]][t[2]]
+	var r: Rect2 = tree.stump if down else tree.trunk
+	var dst := Rect2((t[0] - tree.foot * U).round(), r.size * U)
+	var ground := grass_tint(t, tree.half)
+	if down:
+		_draw_foot(ci, dst, r, ground, Color.WHITE)
+		return
+	var crown: Rect2 = tree.crowns[_crown_of(t[0])][state.get("shake", 0)]
+	var at := Rect2((t[0] + Vector2(0, -tree.up * U) - crown.size * U * 0.5).round(), crown.size * U)
+	var behind: bool = me.y < t[0].y and (at.grow(-12.0).has_point(me + Vector2(0, -16)) or dst.grow_individual(-dst.size.x * 0.3, 0.0, -dst.size.x * 0.3, 0.0).has_point(me + Vector2(0, -16)))
+	var tint := Color(1, 1, 1, 0.45 if behind else 1.0)
+	_draw_foot(ci, dst, r, ground, tint)
+	_draw_cuts(ci, tree, dst, state, tint)
+	ci.draw_texture_rect_region(Trees.ATLAS, at, crown, tint)
 
 
-## `kind` picks the palm; `phase` sets when its gust comes. Mostly at rest.
-func draw_palm(ci: CanvasItem, p: Vector2, kind: int, phase: float, clock: float, me := Vector2.INF) -> void:
-	var rec: Array = A.PALMS[kind]
-	var r: Rect2 = rec[0]
-	var gust := sin(clock * 0.5 + phase) + 0.35 * sin(clock * 2.6 + phase * 3.0)
-	var frame := clampi(2 + roundi(maxf(0.0, gust - 0.7) * 3.0), 0, A.FRAMES - 1)
-	r.position.x += r.size.x * frame
-	var dst := Rect2(p - rec[1] * U, r.size * U)
+## `kind` picks the palm's look; `phase` sets when its gust comes. Mostly at rest. `spot` is where it grows, when
+## that is not `p`: it picks which of the look's pictures it wears.
+func draw_palm(ci: CanvasItem, p: Vector2, kind: int, phase: float, clock: float, me := Vector2.INF, tint := Color.WHITE, jolt := 0.0, spot := Vector2.INF) -> void:
+	var art: Dictionary = PalmArt.PALMS[PalmArt.picture(kind, p if spot == Vector2.INF else spot)]
+	var r: Rect2 = art.frame
+	r.position.x += r.size.x * palm_frame(phase, clock)
+	var dst := Rect2(p - art.foot * U + Vector2(jolt, 0), r.size * U)
 	var behind := me.y < p.y and dst.grow(-r.size.x * 0.4).has_point(me + Vector2(0, -16))
-	ci.draw_texture_rect_region(A.ATLAS, dst, r, Color(1, 1, 1, 0.5 if behind else 1.0))
+	ci.draw_texture_rect_region(PalmArt.ATLAS, dst, r, Color(tint, tint.a * (0.5 if behind else 1.0)))
+
+
+## The wind frame of a palm at `clock`. Mostly at rest.
+static func palm_frame(phase: float, clock: float) -> int:
+	var gust := sin(clock * 0.5 + phase) + 0.35 * sin(clock * 2.6 + phase * 3.0)
+	return clampi(2 + roundi(maxf(0.0, gust - 0.7) * 3.0), 0, A.FRAMES - 1)
+
+
+## A palm that grows here: standing with its cuts, or its stump.
+func draw_wild_palm(ci: CanvasItem, t: Array, clock: float, me := Vector2.INF) -> void:
+	var key := Vector2i(t[0])
+	var state: Dictionary = now.get(key, {})
+	var art: Dictionary = PalmArt.PALMS[PalmArt.picture(t[2], t[0])]
+	var dst := Rect2(t[0] - art.foot * U, (art.frame as Rect2).size * U)
+	if cut.has(key) or state.get("gone", false):
+		ci.draw_texture_rect_region(PalmArt.ATLAS, dst, art.stump)
+		return
+	var jolt := 0.0 if not state.has("shake") else (U if state.shake == 1 else -U)
+	draw_palm(ci, t[0], t[2], t[3], clock, me, Color.WHITE, jolt)
+	dst.position.x += jolt
+	for c in state.get("cuts", []):
+		ci.draw_texture_rect_region(PalmArt.ATLAS, dst, (art.cuts_left if c[0] < 0.0 else art.cuts)[c[1] - 1])
 
 
 ## The leaf roof (drawn on its own node above everyone, with the see-through shader).
@@ -861,13 +1384,14 @@ func draw_canopy(ci: CanvasItem, view: Rect2) -> void:
 			if view.has_point(t[0]) and O.KINDS[t[1]].look == "tree":
 				var key := Vector2i(t[0])
 				var state: Dictionary = now.get(key, {})
-				if cut.has(key) or state.get("gone", false):
+				if _off(key) or state.get("gone", false):
 					continue
+				var tree: Dictionary = Trees.TREES.big[t[2]]
 				var shift := Vector2(state.get("lean", 0.0) * LEAN_SHIFT, 0.0)
-				list.append([t[0].y + 0.5, t[0] + CANOPY_UP + shift, Trees.TREES[t[2]].leaves[state.get("shake", 0)]])
+				list.append([t[0].y + 0.5, t[0] + Vector2(0, -tree.up * U) + shift, tree.crowns[_crown_of(t[0])][state.get("shake", 0)]])
 		for t in d.roof:
 			if view.has_point(t[0]):
-				list.append([t[0].y, t[0] + CANOPY_UP, Trees.TREES[t[2]].leaves[0]])
+				list.append([t[0].y, t[0] + ROOF_UP, Trees.TREES.big[t[2]].crowns[_crown_of(t[0])][0]])
 	list.sort_custom(func(a, b): return a[0] < b[0])
 	for e in list:
 		var r: Rect2 = e[2]
@@ -878,8 +1402,8 @@ func draw_canopy(ci: CanvasItem, view: Rect2) -> void:
 func under_canopy(p: Vector2) -> bool:
 	if in_hole(p):
 		return false
-	var c0 := _cell_of(p + Vector2(-140, 0))
-	var c1 := _cell_of(p + Vector2(140, 230))
+	var c0 := _cell_of(p + Vector2(-CROWN_REACH, 0))
+	var c1 := _cell_of(p + Vector2(CROWN_REACH, 390))
 	for y in range(c0.y, c1.y + 1):
 		for x in range(c0.x, c1.x + 1):
 			var d := cell(Vector2i(x, y))
@@ -890,14 +1414,15 @@ func under_canopy(p: Vector2) -> bool:
 
 ## Asked for every person and loose thing in every frame, and nearly every trunk is nowhere near: that is checked first.
 func _under(list: Array, p: Vector2) -> bool:
-	var at := p - CANOPY_UP
 	for t in list:
-		var from: Vector2 = at - t[0]
-		if absf(from.x) >= CROWN_REACH or absf(from.y) >= CROWN_REACH:
+		var from: Vector2 = p - t[0]
+		if absf(from.x) >= CROWN_REACH or from.y > CROWN_REACH or from.y < -390.0:
 			continue
 		var look: String = O.KINDS[t[1]].look
-		if (look != "tree" and look != "roof") or cut.has(Vector2i(t[0])):
+		if (look != "tree" and look != "roof") or _off(Vector2i(t[0])):
 			continue
-		if (from / (CROWNS[t[2]] * U * 0.45)).length_squared() < 1.0:
+		var tree: Dictionary = Trees.TREES.big[t[2]]
+		var up: float = tree.up * U if look == "tree" else -ROOF_UP.y
+		if ((from + Vector2(0, up)) / (tree.crown * U * 0.45)).length_squared() < 1.0:
 			return true
 	return false

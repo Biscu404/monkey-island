@@ -4,6 +4,7 @@ extends RefCounted
 ## a click on a part takes it back; what the table made waits on it until somebody picks it up.
 ## The host decides (craft.gd); this only draws it and says what was clicked.
 
+const Keys = preload("res://scripts/keys.gd")
 const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
 const Craft = preload("res://scripts/craft.gd")
@@ -142,7 +143,7 @@ static func draw(w, hud: CanvasItem, me: Dictionary, b: Dictionary, size: Vector
 		hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(me.act_t / me.act_len, 0.0, 1.0), bar.size.y)), Ui.GOLD)
 	elif made.is_empty():
 		var cost := Craft.points(w, id)
-		line = "Drag or click a slot, or press E, to put a part on" + ("" if cost == 0 else "  ·  %d point%s" % [cost, "" if cost == 1 else "s"])
+		line = Keys.fill("Drag or click a slot, or press {use}, to put a part on") + ("" if cost == 0 else "  ·  %d point%s" % [cost, "" if cost == 1 else "s"])
 	Art.text(hud, Vector2(panel.get_center().x, board.end.y + 20), line, 12, Ui.LIGHT)
 
 	Ui.tray(hud, l.slots)
@@ -151,4 +152,4 @@ static func draw(w, hud: CanvasItem, me: Dictionary, b: Dictionary, size: Vector
 		Ui.slot(hud, r, i + 1, i == w._sel(me) or r.has_point(mouse))
 		if me.slots[i] != null and w.drag_slot != i:
 			Ui.item(hud, r.get_center(), me.slots[i].type, 3 if r.size.x >= 60 else 2)
-	Art.text(hud, Vector2(panel.get_center().x, panel.end.y - 13), "E: add or take     Esc or B: close", 11, Ui.LIGHT_SOFT)
+	Art.text(hud, Vector2(panel.get_center().x, panel.end.y - 13), Keys.fill("{use}: add or take     Esc or {wheel}: close"), 11, Ui.LIGHT_SOFT)

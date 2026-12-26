@@ -93,7 +93,8 @@ static func decide(b, p: Dictionary) -> void:
 		why.eat = "hungry (%d) and carrying food" % int(p.hunger)
 
 	# crack a coconut
-	if coconut >= 0 and p.hunger < 75.0:
+	var down: bool = b.coconut_down()   # ours already lies in a blueprint: it still wants the stone
+	if (coconut >= 0 or down) and p.hunger < 75.0:
 		var stones: Array = b.mem.find("stone", p.pos, now)
 		if stone >= 0 or not stones.is_empty():
 			scores.crack = clampf(hunger * 0.95 + 0.04, 0.0, 1.0) * (1.0 if stone >= 0 else near_factor(stones[0].d))

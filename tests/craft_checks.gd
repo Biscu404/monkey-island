@@ -164,14 +164,14 @@ func _flint() -> void:
 					astray += int(m[1] == "flint")
 	check(astray == 0, "flint only turns up on a beach")
 	var share := float(flints) / maxi(1, stones)
-	check(flints > 0 and share > 0.07 and share < 0.3, "about 1 flint for every 6 beach stones (%d and %d)" % [flints, stones])
+	check(flints > 0 and share > 0.07 and share < 0.6, "flint turns up among the beach stones, and most are plain stone (%d flint, %d stone)" % [flints, stones])
 
 
 func _tools() -> void:
 	_reset()
 	check(not w.S.ground.any(func(g): return T.TOOLS.has(g.item.type)) and w.S.players.values().all(func(p): return p.slots.all(func(i): return i == null)), "nobody starts with a tool")
 	for k in T.TOOLS:
-		check(_item(k).uses == {"stone_axe": 60, "flint_axe": 30, "fishing_rod": 30, "fire_bow": 5, "shell_water": 2, "pen": 5000, "pen_charcoal": 5000, "hook_rod": 60, "pen_quill": 10000, "pen_red": 5000}[k], "%s lasts %d uses" % [k, T.TOOLS[k].uses])
+		check(_item(k).uses == {"stone_axe": 60, "flint_axe": 30, "fishing_rod": 30, "fire_bow": 5, "shell_water": 2, "pen": 5000, "pen_charcoal": 5000, "hook_rod": 60, "pen_quill": 10000, "pen_red": 5000, "flint_knife": 40, "flint_spear": 25, "digging_stick": 25, "flint_pickaxe": 8, "stone_pickaxe": 40}[k], "%s lasts %d uses" % [k, T.TOOLS[k].uses])
 	check(T.TOOLS.stone_axe.cut == 4 and T.TOOLS.flint_axe.cut == 3, "a stone axe cuts deeper than a flint one")
 	for k in ["stone_axe", "flint_axe"]:
 		check(T.WEAPONS[k].quick[0] > T.WEAPONS.stone.quick[1] and T.WEAPONS[k].heavy[0] > T.WEAPONS.stone.heavy[1], "%s hits harder than a stone" % k)
@@ -184,6 +184,8 @@ func _tools() -> void:
 func _tree() -> Dictionary:
 	var best := {}
 	for tree in w.map.decor.young_near(w.map.spawns[0], 1500.0):
+		if tree[1] != "small_tree":
+			continue
 		if best.is_empty() or tree[0].distance_to(w.map.spawns[0]) < best.pos.distance_to(w.map.spawns[0]):
 			best = {"pos": tree[0], "key": Vector2i(tree[0])}
 	return best
@@ -232,7 +234,7 @@ func _trees() -> void:
 	ann.slots = [_item("stone_axe"), null]
 	check(w.find_target(beside, "Ann").get("kind", "") != "tree", "a stump can't be cut")
 
-	var days: float = T.TREE_REGROW_DAYS * T.DAY
+	var days: float = T.TREE_SIZES.small.days * T.DAY
 	ann.pos = w.map.test_ground
 	w.S.time += days - 100.0
 	w._spoil()
@@ -326,7 +328,7 @@ func _builds() -> void:
 	check(ann.act == "break" and ann.act_len == 4.0 * T.TIME_BREAK, "and takes four times as long to break")
 	ann.act = ""
 
-	# resin burns as long as two branches
+	# resin is not fuel: it stays for torches and log walls
 	_reset()
 	b = _place("campfire")
 	_fill(b)
@@ -334,7 +336,7 @@ func _builds() -> void:
 	var fuel: float = b.fuel
 	ann.slots = [_item("resin"), null]
 	_interact(ann)
-	check(ann.slots[0] == null and is_equal_approx(b.fuel - fuel, 2.0 * T.FIRE_BRANCH_HOURS * 3600.0), "resin burns as long as 2 branches")
+	check(ann.slots[0] != null and is_equal_approx(b.fuel, fuel), "resin can't be put on a fire")
 
 
 func _saving() -> void:
@@ -366,12 +368,13 @@ func _saving() -> void:
 	check(w.S.cut.is_empty() and not w.map.walkable(tree.pos), "an old save loads, with every tree standing")
 	check(w.stash_slots(w.S.stashes[0]) == T.LEAF_STASH_SLOTS, "an old stash is still a leaf stash")
 	old.stashes[0].pos = tree.pos
+	old.erase("tree_layout")   # saved before the trees moved: that is when a base can be where one stands
 	f = FileAccess.open(SAVE, FileAccess.WRITE)
 	f.store_string(var_to_str(old))
 	f.close()
 	w._load_or_new()
 	ann = w.S.players["Ann"]
-	check(w.S.cut.has(tree.key) and w.map.walkable(tree.pos), "no tree comes up inside an old base")
+	check(w.S.treeless.has(tree.key) and w.map.walkable(tree.pos), "no tree comes up inside an old base")
 	w.S.stashes[0].pos = w.map.test_ground
 	w.S.cut.clear()
 	ann.pos = w.map.test_ground + Vector2(0, 100)

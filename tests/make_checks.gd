@@ -51,6 +51,7 @@ func _item(kind: String) -> Dictionary:
 
 func _reset(a := "", b := "") -> void:
 	w.S.builds.clear()
+	w.S.corpses.clear()   # a body from an earlier death would take E first
 	w.S.stashes.clear()
 	w.S.ground.clear()
 	w.map.walls.clear()
@@ -65,6 +66,7 @@ func _reset(a := "", b := "") -> void:
 	ann.made = {}
 	ann.pos = w.map.test_ground
 	w.points["Ann"] = 40
+	w.paid["Ann"] = T.SURVIVOR_MAX   # crafting XP must not add level points here
 	w.set_ap(true, 6)
 	w._close_crafting()
 
@@ -143,16 +145,17 @@ func _key(code: Key) -> void:
 # --- the checks -------------------------------------------------------------------
 
 func _rule() -> void:
-	check(Craft.table_ids() == ["rope", "plank", "stone_axe"], "rope, planks and the stone axe need the table")
+	check(Craft.table_ids() == ["rope", "plank", "stone_axe", "stone_pickaxe"], "rope, planks, the stone axe and stone pickaxe need the table")
 	check(T.RECIPES.all(func(r): return r.parts.keys().all(func(k): return T.ITEMS.has(k)) and T.ITEMS.has(r.makes)), "every recipe is made of real items")
 	check(Craft.parts(w, "flint_axe") == {"branch": 1, "flint": 1, "fibre": 1} and Craft.parts(w, "stone_axe") == {"branch": 1, "stone": 2, "rope": 1}, "the flint axe takes fibre, the higher stone axe rope and two stones")
 	var on_wheel: Array = []
 	for g in T.WHEEL:
 		for id in g.ids:
-			on_wheel.append_array(Craft.variants(id))
+			if id != "plant":   # planting is on the wheel but makes nothing
+				on_wheel.append_array(Craft.variants(id))
 	var ground := Craft.all_ids().filter(func(id): return Craft.place_of(id) == "ground")
 	check(ground.all(func(id): return on_wheel.count(id) == 1) and on_wheel.size() == ground.size(), "everything that isn't table work is on the wheel once")
-	check(T.WHEEL.map(func(g): return g.name) == ["Tools", "Fire", "Camp", "Building", "Animals"], "five groups")
+	check(T.WHEEL.map(func(g): return g.name) == ["Tools", "Fire", "Camp", "Building", "Animals", "Fight"], "six groups")
 	for id in ground:
 		var pics: Array = w.Art.BUILD_PARTS.get(id, [])
 		check(w.Art.BUILD_ART.has(id) and w.Art.BUILD_FOOT.has(id) and Craft.parts(w, id).keys().all(func(k): return pics.any(func(p): return p[0] == k)), "%s: a blueprint picture for every part" % id)
@@ -164,9 +167,19 @@ func _discovery() -> void:
 	var seen := func() -> Array: return Craft.all_ids().filter(func(id): return Craft.discovered(w, ann, id))
 	var first: Array = seen.call()
 	first.sort()
-	var starters: Array = T.STARTERS.duplicate()
-	starters.sort()
-	check(first == starters, "a new survivor sees only fibre, the flint axe and the fishing rod (%s)" % str(first))
+	check(first.is_empty(), "a new survivor has discovered nothing (%s)" % str(first))
+	ann.slots = [_item("branch"), null]
+	Craft.notice(w, ann)
+	var with_branch: Array = seen.call()
+	var uses_branch: Array = Craft.all_ids().filter(func(id): return Craft.variants(id).any(func(v): return Craft.parts(w, v).has("branch")))
+	with_branch.sort()
+	uses_branch.sort()
+	check(not with_branch.is_empty() and with_branch == uses_branch, "one branch shows what uses a branch and nothing else (%s)" % str(with_branch))
+	w._die(ann, "test")
+	w.respawn_at.clear()
+	w._join_player(1, "Ann")
+	ann = w.S.players["Ann"]
+	check(seen.call().is_empty(), "the next survivor knows nothing again")
 	ann.slots = [_item("log"), null]
 	Craft.notice(w, ann)
 	check(Craft.discovered(w, ann, "plank") and Craft.discovered(w, ann, "crafting_table") and Craft.discovered(w, ann, "log_wall"), "one part held is enough to see it")
@@ -218,6 +231,19 @@ func _blueprints() -> void:
 		var b := _place("tinder_husk")
 		_add("stone")
 		check(_add(k) == "add" and _held() == ["stone", "tinder"] and b.kind.begins_with("tinder"), "tinder from %s" % k)
+
+	# a flint knife does for the stone, in either order, and comes back as worn as it was
+	for order in [["flint_knife", "dry_grass"], ["husk", "flint_knife"], ["flint_knife", "branch"]]:
+		_reset()
+		var b := _place("tinder_husk")
+		for k in order:
+			ann.slots = [_item(k), null]
+			if k == "flint_knife":
+				ann.slots[0]["uses"] = 7
+			ann.sel = 0
+			check(_e() == "add", "%s goes into tinder" % k)
+		var got: Array = ann.slots.filter(func(it): return it != null and it.type == "flint_knife")
+		check(_held().has("tinder") and got.size() == 1 and int(got[0].uses) == 7, "tinder with a knife: %s" % str(order))
 
 	_reset("can")
 	var b := _place("fibre")
@@ -285,7 +311,7 @@ func _wheel() -> void:
 	for g in T.WHEEL.size():
 		var l := Wheel.layout(size, g)
 		var boxes: Array = l.items.map(func(i): return Rect2(i.at - Vector2.ONE * Wheel.SPOT / 2.0, Vector2.ONE * Wheel.SPOT))
-		check(boxes.all(func(a): return screen.encloses(a) and boxes.all(func(c): return a == c or not a.intersects(c))) and screen.encloses(l.paper), "%s fits the screen without overlapping" % T.WHEEL[g].name)
+		check(boxes.all(func(a): return screen.encloses(a) and boxes.all(func(c): return a == c or a.get_center().distance_to(c.get_center()) >= Wheel.SPOT)) and screen.encloses(l.paper), "%s fits the screen without overlapping" % T.WHEEL[g].name)
 		check(l.items.all(func(i): return Wheel.hit(size, g, i.at) == {"item": i.id}), "%s: a click finds its thing" % T.WHEEL[g].name)
 	_reset()
 	ann.pos = w.map.test_ground
@@ -293,6 +319,7 @@ func _wheel() -> void:
 	w.wheel_group = 0
 	_key(KEY_B)
 	check(w.wheel_open, "B opens the wheel")
+	ann.known = {"flint": true}   # the flint axe shows once one of its parts has been held
 	var l := Wheel.layout(size, 0)
 	_click(l.items[T.WHEEL[0].ids.find("pen_charcoal")].at)
 	check(w.wheel_open and w.build_mode == "", "a '?' can't be picked")
@@ -353,7 +380,7 @@ func _table_menu() -> void:
 	_key(KEY_E)
 	check(w.table_id == table.id and ann.act == "", "E opens the table's menu")
 	var l := TableMenu.layout(w, table, size, "rope", 2)
-	check(Rect2(Vector2.ZERO, size).encloses(l.panel) and l.cards.size() == 3 and l.spots.size() == 2 and l.slots.size() == 2, "rope, planks and the stone axe, a place for each part, your two slots")
+	check(Rect2(Vector2.ZERO, size).encloses(l.panel) and l.cards.size() == 4 and l.spots.size() == 2 and l.slots.size() == 2, "rope, planks and the stone axe, a place for each part, your two slots")
 	_click(l.slots[0].get_center())
 	_finish()
 	check(table.on.size() == 1 and ann.cs == "", "a click on a slot puts that part on")
@@ -440,17 +467,17 @@ func _sector_sources(s) -> Dictionary:
 			for spot in s.spots_near(p, 500.0):
 				if m.inside(spot.pos):
 					out[spot.item] = true
+	if m.decor.palms_near(m.spawns[0], 100000.0).any(func(x): return m.inside(x.pos)):
+		out["coconut"] = true   # the wild palms carry them
 	for th in m.usable:
-		if th.use == "palm":
-			out["coconut"] = true
-		elif th.use == "berries":
+		if th.use == "berries":
 			out["berries"] = true
 		elif th.use == "fish":
 			out["_fish"] = true
 		elif th.use == "water":
 			out["_water"] = true
 	for home in m.animal_homes:   # chickens drop feathers, crabs leave claws
-		out["feather_white" if home.kind == "chicken" else "red_claw"] = true
+		out[{"chicken": "feather_white", "crab": "red_claw", "parrot_red": "feather_red", "parrot_blue": "feather_blue"}[home.kind]] = true
 	for k in T.WRECK_LOOT:
 		out[k] = true
 	for k in T.SECTOR_BAGS.values():

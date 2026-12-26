@@ -111,8 +111,11 @@ func _charcoal() -> void:
 	var fire := _built("campfire")
 	check(Fire.charcoal_in(fire) == 0, "a newly laid campfire has no charcoal")
 	fire.out = false
+	Fire.feed(fire, "log")
+	w._burn(T.CHAR_CLOCK)
 	w._burn(fire.fuel + 1.0)
-	check(fire.out and Fire.charcoal_in(fire) == T.CHARCOAL_PER_FIRE, "a campfire that burns out leaves charcoal")
+	w._burn(T.EMBER_SECS)
+	check(fire.out and Fire.charcoal_in(fire) == T.CHAR_PER_LOG, "a log on a campfire leaves charcoal")
 	check(w.build_use(ann, fire).get("act", "") == "charcoal", "with an empty hand selected, E takes charcoal")
 	check(Fire.finish(w, ann, "charcoal", fire.id) and _kind(0) == "charcoal" and _kind(1) == "branch", "the charcoal lands in the free slot")
 	ann.slots[0] = null

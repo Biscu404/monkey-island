@@ -4,7 +4,10 @@ extends RefCounted
 ## island's are S.paused and the test survivor.
 ## Nothing here outlives a restart or a disconnect.
 
+const Chickens = preload("res://scripts/chickens.gd")
+const Washup = preload("res://scripts/washup.gd")
 const T = preload("res://scripts/tune.gd")
+const Sk = preload("res://scripts/skills.gd")
 
 const DUMMY := "Test survivor"
 const DUMMY_COLOR := Color("9aa0a6")
@@ -28,7 +31,7 @@ static func places(map) -> Array:
 	for th in map.usable:
 		add.call("%s (%s)" % [th.get("name", th.use), String(th.use)], th.stand)
 	for i in map.spawns.size():
-		add.call("Beach %d" % (i + 1), map.spawns[i])
+		add.call("Start %d" % (i + 1), map.spawns[i])
 	for a in map.area_points:
 		add.call(a.name, a.pos)
 	for a in map.areas:
@@ -60,6 +63,15 @@ static func active(S: Dictionary, me: Dictionary) -> bool:
 
 static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 	match what:
+		"hen_give":
+			Chickens.give(w, p)
+		"hen_pen":
+			Chickens.debug_pen(w, p)
+		"hen_morning":
+			Chickens.morning(w)
+		"hen_health":   # 0 healthy, 1 sad, 2 sick
+			if arg is int:
+				Chickens.debug_health(w, p, clampi(arg, 0, Chickens.SICK))
 		"starve":
 			_starve(w, p)
 		"dummy_starve":
@@ -67,6 +79,13 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 				_dummy(w, p)
 			if w.S.players.get(DUMMY, {}).get("dummy", false):
 				_starve(w, w.S.players[DUMMY])
+		"skill":   # [bar, level]: set one skill bar, or the Survival level (no action points for it)
+			if arg is Array and arg.size() == 2 and arg[1] is int and str(arg[0]) == "survival":
+				p["sxp"] = Sk.survivor_xp_for(clampi(arg[1], 0, T.SURVIVOR_MAX))
+			if arg is Array and arg.size() == 2 and arg[1] is int and (Sk.SKILLS.has(str(arg[0])) and not Sk.BARS.has(str(arg[0])) or str(arg[0]) in Sk.BARS.fighting):
+				if not p.has("xp"):
+					p["xp"] = {}
+				p.xp[str(arg[0])] = Sk.xp_for_level(clampi(arg[1], 0, Sk.bar_max(str(arg[0]))))
 		"noise":
 			if arg is Array and arg.size() == 2 and arg[1] is int:
 				_noise(w, p, str(arg[0]), arg[1])
@@ -82,6 +101,9 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 		"slots":
 			if arg is int and arg >= T.HAND_SLOTS and arg <= T.DEBUG_SLOTS:
 				_slots(w, p, arg)
+		"wash":
+			if arg is String:
+				Washup.debug(w, p, arg)
 		"need":
 			if arg is Array and arg.size() == 2 and arg[1] is bool:
 				_need(p, str(arg[0]), arg[1])
@@ -96,6 +118,12 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 						p.slots[slot] = it
 		"remove_build":
 			_remove_build(w, p)
+		"clear_drawing":
+			_clear_drawing(w, p)
+		"flag_kit":
+			_flag_kit(w, p)
+		"grave_body", "grave_marked", "grave_age", "grave_fall":
+			_grave(w, p, what)
 		"time":
 			if arg is float and arg in T.DEBUG_SPEEDS:
 				w.S.speed = arg
@@ -109,6 +137,15 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 			if arg is int and arg >= 0 and arg < 24:
 				var at: float = floorf(w.S.time / T.DAY) * T.DAY + arg * 3600.0
 				w.S.time = at if at > w.S.time else at + T.DAY
+		"sky":
+			if arg is String:
+				w.Night.jump(w.S, arg)
+		"sky_fast":
+			if arg is bool:
+				if arg:
+					w.S["sky_fast"] = true
+				else:
+					w.S.erase("sky_fast")
 		"prices":
 			if arg is String and T.PRICE_SETS.has(arg):
 				w.S["prices"] = arg
@@ -134,7 +171,7 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 				w._tell(p, "Only a test island you host can be reset.")
 			else:
 				_reset(w)
-		"animal_add", "animal_here", "animal_reset":
+		"animal_add", "animal_here", "animal_reset", "parrots_forget":
 			w.Animals.debug(w, p, what, arg)
 		"regrow":
 			for key in w.S.cut.keys():
@@ -167,6 +204,7 @@ static func set_mode(w, p: Dictionary, admin: bool) -> void:
 static func _clear_island(w) -> void:
 	w.S.erase("paused")
 	w.S.erase("trees_safe")
+	w.S.erase("sky_fast")
 	remove_dummies(w)
 
 
@@ -247,6 +285,79 @@ static func _noise(w, p: Dictionary, kind: String, dir: int) -> void:
 	w.sounds.send(p, ev)
 
 
+## Wipes the ink off the nearest flag or sign, sealed or not. A flag keeps its shape.
+static func _clear_drawing(w, p: Dictionary) -> void:
+	var best := {}
+	var far: float = T.CLEAR_DRAWING_RANGE
+	for b in w.S.builds:
+		if b.done and b.kind in ["flag", "sign", "grave_marker"] and p.pos.distance_to(b.pos) < far:
+			far = p.pos.distance_to(b.pos)
+			best = b
+	if best.is_empty():
+		w._tell(p, "No flag, sign or grave near you.")
+		return
+	var key: String = ("sign:%d" % best.id) if best.kind == "sign" else w.drawing.pic_key(best)
+	w.drawing._picture(key).wipe()
+	best.erase("by")
+	if best.kind != "sign":
+		w.drawing.changed_cloth(best)
+	for peer in w.drawing._viewers(key):
+		w.drawing._show(peer)
+
+
+## Trying graves alone: a body, a finished grave, and making the nearest one older or fall.
+static func _grave(w, p: Dictionary, what: String) -> void:
+	var at: Vector2 = (p.pos + Vector2(46, 0)).round()
+	if what == "grave_body":
+		w.S.corpses.append({"id": w.S.next_id, "name": "Maya", "pos": at, "color": p.color, "died": w.S.time, "bot": false, "days": 9})
+		w.S.next_id += 1
+		return
+	if what == "grave_marked":
+		var why: String = w.Graves.ground_error(w, at)
+		if why != "":
+			w._tell(p, why)
+			return
+		var made: Dictionary = w.Graves.add(w, w.S.next_id, at, "Maya", 9)
+		var cost: Dictionary = w.cost_of("grave_marker")
+		w.S.builds.append({"id": w.S.next_id + 1, "kind": "grave_marker", "pos": at, "owner": p.name, "cost": cost.duplicate(), "need": {},
+			"parts": [], "paid": 0, "placed": w.S.time, "done": true, "fuel": 0.0, "out": false, "cloth": w.S.next_id + 2, "rev": 0, "grave": made.id})
+		w.S.next_id += 3
+		return
+	var best := {}
+	for g in w.S.graves:
+		if best.is_empty() or p.pos.distance_to(g.pos) < p.pos.distance_to(best.pos):
+			best = g
+	if best.is_empty() or best.has("fall"):
+		w._tell(p, "No grave near you.")
+	elif what == "grave_fall":
+		if w.Graves.marker_of(w, best).is_empty():
+			w._tell(p, "That grave has no marker.")
+		else:
+			best["fall"] = w.S.time
+	else:
+		var by: float = 20.0 * T.DAY
+		best.since -= by
+		if best.has("visit"):
+			best.visit -= by
+		w._tell(p, "That grave is 20 days older.")
+
+
+## A finished flag beside you, with snips, both pens and resin, to try it alone.
+static func _flag_kit(w, p: Dictionary) -> void:
+	var cost: Dictionary = w.cost_of("flag")
+	var b := {"id": w.S.next_id, "kind": "flag", "pos": (p.pos + Vector2(46, 0)).round(), "owner": p.name, "cost": cost.duplicate(), "need": {},
+		"parts": [], "paid": 0, "placed": w.S.time, "done": true, "fuel": 0.0, "out": false, "cloth": w.S.next_id + 1, "rev": 0}
+	w.S.next_id += 2
+	w.S.builds.append(b)
+	for kind in ["snips", "pen_charcoal", "pen_red", "resin"]:
+		var it: Dictionary = w._new_item(kind)
+		var slot: int = w._free_slot(p)
+		if slot < 0:
+			w._drop_at(p.pos, it)
+		else:
+			p.slots[slot] = it
+
+
 static func _remove_build(w, p: Dictionary) -> void:
 	var best := {}
 	var bd: float = T.DEBUG_REMOVE_RANGE
@@ -325,7 +436,7 @@ static func dummy_tick(w, d: Dictionary, dt: float) -> void:
 		if d.cs == "" and d.guard_cd <= 0.0:
 			w._raise_guard(d)
 	elif d.cs == "" and d.dummy_t <= 0.0 and best <= w._weapon(d).reach:
-		d.stam = T.STAM_MAX
+		d.stam = w.stam_max(d)
 		d.dummy_t = T.DUMMY_STRIKE_EVERY
 		w._press_strike(d)
 		if mode == "quick":
@@ -369,10 +480,16 @@ static func _reset(w) -> void:
 	w.S.ap_on = old.ap_on
 	w.S.ap_hours = old.ap_hours
 	w.S.prices = old.get("prices", "A")
+	w.S.together = old.get("together", false)
+	w.S.granted = old.get("granted", [])
 	w.peer_names.clear()
 	w.points.clear()
+	w.paid.clear()
+	w.variety.clear()
+	w.given.clear()
 	w.points_sent.clear()
 	w.respawn_at.clear()
+	w.back_at = 0   # a host waiting to come back washes up on the new island at once
 	w.map.walls.clear()
 	w.drawing.clear()
 	w._fresh_island()

@@ -1,4 +1,6 @@
-# Monkey Island game design playbook
+# Beyond the Reef game design playbook
+
+> **Food is plentiful (Biscu, 24 December 2026).** The sources below still hold, but the "For Monkey Island" notes were written on 16 December, when food was scarce. Don't use them to limit food. "Monkey Island" is the game's old name.
 
 Every rule below comes from a source that was opened and read on 2026-12-16, and each one links to it. Two labels keep facts and judgement apart:
 
@@ -39,7 +41,7 @@ Where a source couldn't be read in full, the "Limits" section at the end says so
 **Start from the experience, not the features.**
 - Source says: MDA splits a game into Mechanics (rules), Dynamics (what happens when people play them) and Aesthetics (what players feel). Designers build mechanics, but players meet aesthetics first, so start the analysis from the intended feeling. Its eight kinds of fun are Sensation, Fantasy, Narrative, Challenge, Fellowship, Discovery, Expression and Submission. [Hunicke, LeBlanc & Zubek 2004](https://users.cs.northwestern.edu/~hunicke/MDA.pdf)
 - Source says: Fullerton's playcentric method begins by writing *player experience goals*, the situations players should find themselves in, then tests every feature against them. [Fullerton, Game Design Workshop excerpt](https://gamedeveloper.com/design/book-excerpt-game-design-workshop)
-- For Monkey Island: the experience goals are Fellowship and Challenge under scarcity: deals, betrayal and survival. Every new feature must state which one it serves.
+- For Monkey Island: the experience goals are Fellowship and Challenge: deals, betrayal and survival (food scarcity was removed on 24 December). Every new feature must state which one it serves.
 
 **Iterate with ugly prototypes.**
 - Source says: games are a "second-order design problem": you design rules, and play only emerges from them, so you must test. The cycle is prototype, test, analyse, refine. "Initial prototypes are usually quite ugly." "Just be sure not to let your design get ahead of your iterative research." [Zimmerman, Play as Research](https://static1.squarespace.com/static/579b8aa26b8f5b8f49605c96/t/59921253cd39c3da5bd27a6f/1502745178453/Iterative_Design.pdf)

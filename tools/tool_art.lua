@@ -198,17 +198,6 @@ local stone_head = lined({
 	"....ssa.....aaa.",
 	".....a..........",
 })
-local flint_head = lined({
-	".........c......",
-	".......ccx......",
-	".....cccxx......",
-	"....ccxxxxx.....",
-	"...cccxxxxxxxx..",
-	"....cxxxz..xxxz.",
-	"...ccxz.....zzz.",
-	"....xz..........",
-	".....z..........",
-})
 local function wrap(a, b, c)
 	local img = blank(16, 16)
 	line(img, 9, 4, 11, 6, a)
@@ -217,8 +206,7 @@ local function wrap(a, b, c)
 	return img
 end
 local fibre_wrap, rope_wrap = wrap("g", "f", "h"), wrap("e", "q", "w")
-local flint_axe = blueprint("flint_axe", { { "branch_1", handle }, { "flint_1", flint_head }, { "fibre_1", fibre_wrap } })
-save("items/flint_axe", flint_axe)
+-- the flint axe has its own rougher picture: tools/flint_axe_art.lua
 save("items/stone_axe", over(handle, stone_head, fibre_wrap))
 blueprint("stone_axe", { { "branch_1", handle }, { "stone_1", stone_head }, { "rope_1", rope_wrap } })
 

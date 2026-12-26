@@ -28,12 +28,13 @@ func run(selftest) -> void:
 	await _debug_menu_fits()
 	_close()
 	_unreadable_save()
+	await _host_dies()
 	_wipe()
 
 
-func _open() -> void:
+func _open(networked := false) -> void:
 	w = World.new()
-	w.setup(true, "Ann", false)
+	w.setup(true, "Ann", networked)
 	w.island_id = "small"
 	w.save_path = SAVE
 	t.root.add_child(w)
@@ -106,3 +107,27 @@ func _unreadable_save() -> void:
 	_close()
 	var kept := FileAccess.get_file_as_string(SAVE + ".unreadable")
 	check(kept.begins_with("{ \"half\""), "a save that can't be read is kept aside before a new island is written")
+
+
+## Dying as the host of a game others can join must not take the island down with you.
+func _host_dies() -> void:
+	for networked in [true, false]:
+		_wipe()
+		_open(networked)
+		var left: Array = []
+		w.leave.connect(func(why): left.append(why))
+		w._join_player(61, "Bob")
+		w.S.players["Bob"].peer = 0
+		w._die(w.S.players["Ann"], "bled out")
+		await t.process_frame
+		if not networked:
+			check(left.size() == 1, "practising alone, dying still takes you back to the menu")
+			_close()
+			continue
+		check(left.is_empty(), "the host dying doesn't close the island")
+		_sim(1.0)
+		check(not w.S.players.has("Ann") and w.S.players.has("Bob"), "the host stays dead for the wait, others carry on")
+		w.set("back_at", 0)   # the wait is over
+		_sim(0.1)
+		check(w.S.players.has("Ann") and w._player_of(1) == w.S.players.get("Ann"), "then the host washes up again and can play")
+		_close()

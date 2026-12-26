@@ -1,5 +1,7 @@
 # The full-size walkable island (test build)
 
+> History of 22 December. Since then walking speed went from 130 to 173 units a second, so the route takes about 9 minutes; **M** opens your own map and the admin's zoom-out is on the mouse wheel; trees come in four sizes; food is plentiful and there is no food supply setting. See [game-doc.md](game-doc.md) and [islands.md](islands.md).
+
 Built from Biscu's Reef Gulf level design, `maps/map-reef-gulf.png` (16 x 13 grid, rows -1 to 11), which is the authoritative layout. `maps/map-schematic.svg` and the files in the map pack's "Earlier layout" folder are older drafts and are not used for the shape. Site coordinates are in `maps/island-sites.csv` (the 18 December updated list, which matches the picture). Ground colours are muted to match the game's art; ridges, volcano, rocks and bridges are still placeholders.
 
 ## The one number
@@ -24,7 +26,7 @@ Mountains, volcano, lake, sea and rivers block. Fords (320 wide) and bridges (14
 
 ## Spawns, features
 - 8 beach spawns (S1..S8) from the plan; new survivors and respawns pick a random one.
-- 5 coconut groves, the cockpit (wreck, Crash Beach), the Great Forest spring and the Central Lake fishing spot (south shore, no pier) replace the old island's palms, wreck, spring and jetty.
+- Coconuts grow on the wild palms (no coconut groves), the cockpit (wreck, Crash Beach), the Great Forest spring and the Central Lake fishing spot (south shore, no pier) replace the old island's palms, wreck, spring and jetty.
 - Every planned berry patch, fishing spot and drinking spot works (see the settings under "Food supply" in `scripts/tune.gd`). A planned spot out on the water is used from the nearest shore: the Reef Gulf, West river mouth and Hook Bay fishing spots and the North spring are 13 to 34 s of walking from their planned points.
 - Crab rocks, volcano, plane parts and the pirate camp are placeholder markers only.
 

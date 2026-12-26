@@ -53,7 +53,7 @@ func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 
 	# fighting: branch selected, branch carried but not selected, something that is no weapon, empty slot
 	fresh(ann, bob)
-	ann.pos = bob.pos + Vector2(-55, 0)
+	ann.pos = bob.pos + Vector2(-46, 0)
 	bob.aim = Vector2(-1, 0)
 	bob.slots = [{"type": "coconut", "born": w.S.time}, {"type": "branch", "born": 0.0}]
 	check(w._weapon(bob).label == "Fists", "a branch in the other slot doesn't count")
@@ -80,7 +80,7 @@ func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 	sim(1.0)
 	check(w._fight_item(bob) == "" and w._weapon(bob).label == "Fists", "afterwards you are bare handed")
 	ann.hp = 100.0
-	ann.pos = bob.pos + Vector2(-55, 0)
+	ann.pos = bob.pos + Vector2(-46, 0)
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
 	sim(0.1)
@@ -111,22 +111,24 @@ func _timing_checks(ann: Dictionary, bob: Dictionary) -> void:
 	sim(0.08)
 	check(ann.hp < 100.0, "a quick punch has landed by 0.34 s")
 
-	fresh(ann, bob)   # a heavy is charged at 0.75 s and swings as soon as you let go
+	fresh(ann, bob)   # a heavy takes HEAVY_HOLD to charge, then swings shortly after you let go
 	w._on_cmd(99, "strike_down", 0)
-	sim(0.70)
-	check(not bob.heavy, "not charged yet at 0.70 s")
+	sim(T.HEAVY_HOLD - 0.05)
+	check(not bob.heavy, "not charged just before HEAVY_HOLD")
 	sim(0.1)
-	check(bob.heavy and ann.hp == 100.0, "charged by 0.80 s, and waiting for you")
+	check(bob.heavy and ann.hp == 100.0, "charged at HEAVY_HOLD, and waiting for you")
 	w._on_cmd(99, "strike_up", 0)
-	sim(0.16)
-	check(ann.hp < 100.0, "a heavy has landed 0.16 s after letting go")
+	sim(T.HEAVY_RELEASE_WIND - 0.05)
+	check(ann.hp == 100.0, "a released heavy can be seen coming")
+	sim(0.1)
+	check(ann.hp < 100.0, "a heavy lands HEAVY_RELEASE_WIND after letting go")
 
-	fresh(ann, bob)   # a heavy you keep holding swings by itself at 2.45 s
+	fresh(ann, bob)   # a heavy you keep holding swings by itself at HEAVY_MAX_HOLD
 	w._on_cmd(99, "strike_down", 0)
-	sim(2.38)
-	check(ann.hp == 100.0, "a held heavy has not swung at 2.38 s")
+	sim(T.HEAVY_MAX_HOLD + T.HEAVY_RELEASE_WIND - 0.07)
+	check(ann.hp == 100.0, "a held heavy has not swung before HEAVY_MAX_HOLD")
 	sim(0.12)
-	check(ann.hp < 100.0, "a held heavy has swung by 2.50 s")
+	check(ann.hp < 100.0, "a held heavy swings by itself")
 	w._on_cmd(99, "strike_up", 0)
 
 	fresh(ann, bob)   # the shield stays yellow (parry) for 0.45 s
@@ -157,7 +159,7 @@ func _timing_checks(ann: Dictionary, bob: Dictionary) -> void:
 	sim(1.0)
 
 
-## Both fighters ready: side by side 30 units apart (a faces b), full health and stamina, empty hands, nothing pending.
+## Both fighters ready: side by side 26 units apart (a faces b), full health and stamina, empty hands, nothing pending.
 func fresh(a: Dictionary, b: Dictionary, keep_pos := false) -> void:
 	for p in [a, b]:
 		p.hp = 100.0
@@ -185,7 +187,7 @@ func fresh(a: Dictionary, b: Dictionary, keep_pos := false) -> void:
 	w.S.fx.clear()
 	if not keep_pos:
 		a.pos = w.map.test_ground
-		b.pos = w.map.test_ground + Vector2(30, 0)
+		b.pos = w.map.test_ground + Vector2(26, 0)
 	a.aim = (b.pos - a.pos).normalized()
 	b.aim = (a.pos - b.pos).normalized()
 
@@ -220,14 +222,15 @@ func _run() -> void:
 		print("FAIL can't write and read back ", ProjectSettings.globalize_path(TEST_SAVE), " (is the user folder writable?)")
 		quit(1)
 		return
-	# skills: 8 skills, 20 levels each, XP curve 50 + 25 x level
-	check(Sk.ORDER.size() == 8, "there are 8 skills")
-	var full := true
-	for id in Sk.ORDER:
-		full = full and Sk.SKILLS[id].levels.size() == Sk.MAX_LEVEL
-	check(full, "every skill has 20 levels")
-	check(Sk.xp_for_level(10) == 1625 and Sk.xp_for_level(20) == 5750, "XP to reach 10 and 20")
-	check(Sk.level_of(0) == 0 and Sk.level_of(49) == 0 and Sk.level_of(50) == 1 and Sk.level_of(99999) == 20, "level from XP")
+	# -- --only=fire_checks,campfire_checks runs just those files
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			for file in a.substr(7).split(","):
+				await load("res://tests/%s.gd" % file).new().run(self)
+			print("RESULT: ", "ALL PASS" if fails == 0 else "%d FAILED" % fails)
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
+			quit(fails)
+			return
 	var ann: Dictionary = w.S.players["Ann"]
 	check(ann.xp is Dictionary and ann.xp.is_empty(), "new survivors start with no skill XP")
 	# a second (local, fake) survivor to fight and steal
@@ -235,7 +238,8 @@ func _run() -> void:
 	var bob: Dictionary = w.S.players["Bob"]
 	bob.peer = 0   # a fake survivor: nobody to send toasts to
 
-	ann.pos = w.map.palms[0] + Vector2(0, 10)
+	var nut_palms: Array = w.map.decor.palms_near(w.map.spawns[0], 4000.0).filter(func(x): return w.coconuts(x.key) > 0)
+	ann.pos = nut_palms[0].pos + Vector2(0, 10)
 	w._on_cmd(1, "interact", 0)
 	check(ann.act == "palm", "pressing E at a palm starts climbing")
 	await wait(T.TIME_PICK + 0.3)
@@ -346,6 +350,29 @@ func _run() -> void:
 	sim(T.HEAVY_RELEASE_WIND + 0.05)
 	check(ann.cs == "stagger" and ann.hp == 100.0 and ann.stam < T.STAM_MAX - T.GUARD_BREAK_STAM + 1.0, "heavy breaks the guard")
 
+	fresh(ann, bob)   # a guard raised just in time parries a heavy too; a swing leaves no instant guard
+	w._on_cmd(99, "strike_down", 0)
+	sim(T.HEAVY_HOLD + 0.05)
+	w._on_cmd(99, "strike_up", 0)
+	sim(0.1)
+	w._on_cmd(1, "guard_down", 0)
+	sim(T.HEAVY_RELEASE_WIND)
+	check(ann.hp == 100.0 and bob.cs == "stagger" and w.S.fx.back().kind == "parry", "a timed guard parries a heavy")
+
+	fresh(ann, bob)
+	w._on_cmd(99, "strike_down", 0)
+	w._on_cmd(99, "strike_up", 0)
+	sim(T.FIST.wind * 0.5)
+	w._set_aim(bob, Vector2(0, 1))
+	sim(0.05)
+	check(absf(bob.aim.angle_to(Vector2(-1, 0))) < deg_to_rad(T.STRIKE_TURN * 0.1), "mid-swing the aim turns slowly: %s" % bob.aim)
+	sim(T.FIST.wind * 0.5 + T.FIST.recover)
+	w._on_cmd(99, "guard_down", 0)
+	check(bob.cs != "guard", "no guard straight after your own swing")
+	sim(T.STRIKE_GUARD_DELAY + 0.05)
+	check(bob.cs == "guard", "the guard comes up after the short pause")
+	w._on_cmd(99, "guard_up", 0)
+
 	fresh(ann, bob)   # a hold shorter than the heavy time is a light strike, fired on release
 	w._on_cmd(99, "strike_down", 0)
 	sim(T.FIST.wind + 0.05)
@@ -380,7 +407,7 @@ func _run() -> void:
 	check(ann.hp < 100.0, "guarding doesn't stop a hit from behind")
 
 	fresh(ann, bob)   # weapons: reach differs, fists are the fallback
-	ann.pos = bob.pos + Vector2(-55, 0)
+	ann.pos = bob.pos + Vector2(-46, 0)
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
 	sim(T.FIST.wind + 0.05)
@@ -406,7 +433,7 @@ func _run() -> void:
 	fresh(ann, bob)   # stamina: a hungry fighter has less of it, and an empty one can't strike
 	ann.hunger = 0.0
 	w._tick_player(ann, 0.02, 0.0)
-	check(ann.stam <= T.STAM_MAX * T.STAM_HUNGRY_FLOOR + 0.01, "hungry: smaller stamina pool")
+	check(ann.stam <= w.stam_max(ann) * T.STAM_HUNGRY_FLOOR + 0.01, "hungry: smaller stamina pool")
 	ann.hunger = 70.0
 	bob.stam = 3.0
 	w._on_cmd(99, "strike_down", 0)
@@ -423,7 +450,7 @@ func _run() -> void:
 	sim(T.FIST.wind + 0.05)
 	check(w.S.players.has("Ann") and ann.down and ann.hp == 0.0, "0 HP in a fight = downed, not dead")
 	sim(1.0)
-	ann.pos = bob.pos + Vector2(-30, 0)   # (the hit pushed them back: step close again)
+	ann.pos = bob.pos + Vector2(-26, 0)   # (the hit pushed them back: step close again)
 	check(w.find_target(bob.pos, "Bob").get("kind", "") == "downed", "a downed survivor can be interacted with")
 	w._on_cmd(99, "interact", 0)
 	check(bob.act == "rob", "E on a downed survivor starts robbing")
@@ -434,7 +461,7 @@ func _run() -> void:
 	sim(T.REVIVE_TIME + 0.1)
 	check(not ann.down and near(ann.hp, T.REVIVE_HP), "revived: back up with some health")
 	bob.stam = 100.0
-	ann.pos = bob.pos + Vector2(-30, 0)
+	ann.pos = bob.pos + Vector2(-26, 0)
 	bob.aim = Vector2(-1, 0)
 	w._on_cmd(99, "strike_down", 0)
 	w._on_cmd(99, "strike_up", 0)
@@ -449,7 +476,7 @@ func _run() -> void:
 	w._on_cmd(99, "strike_up", 0)
 	sim(T.FIST.wind + 0.05)
 	check(ann.down and w.S.players.has("Ann"), "downed again")
-	ann.pos = bob.pos + Vector2(-30, 0)
+	ann.pos = bob.pos + Vector2(-26, 0)
 	sim(1.0)
 	w._on_cmd(99, "finish", 0)
 	check(bob.act == "finish", "X starts finishing them off")
@@ -510,15 +537,15 @@ func _run() -> void:
 		casts += 1
 		await wait(0.12)
 	check(ann.slots[1] != null and ann.slots[1].type == "fish", "a cast lands a raw fish (after %d casts)" % casts)
-	check(int(ann.xp.get("fishing", 0)) == T.FISH_XP, "a fish gives 10 Fishing XP")
+	check(int(ann.xp.get("fishing", 0)) >= T.XP_CATCH, "a fish gives Fishing XP")
 	ann.slots[1].born = w.S.time - T.DAY * 1.01
 	check(w._rotten(ann.slots[1]), "raw fish rots after a day")
-	check(Sk.fish_time(T.FISH_TIME, 1) < T.FISH_TIME and Sk.fish_chance(T.FISH_CHANCE, 2) > T.FISH_CHANCE and Sk.big_fish_chance(3) > 0.0 and Sk.big_fish_chance(2) == 0.0, "levels 1-3: faster, more reliable, big fish")
-	ann.xp["fishing"] = Sk.xp_for_level(4)
+	ann.xp["fishing"] = Sk.xp_for_level(5)
 	ann.slots = [{"type": "fishing_rod", "born": w.S.time, "uses": 999}, null]
 	ann.act = ""
+	ann["sxp"] = 0   # the Survival level speeds hands up too: leave only Fishing
 	w._on_cmd(1, "interact", 0)
-	check(is_equal_approx(ann.act_len, T.FISH_TIME * 0.9), "Fishing 4 casts 10% faster")
+	check(is_equal_approx(ann.act_len, T.FISH_TIME * 0.9), "Fishing 5 casts 10% faster")
 	casts = 0
 	while ann.slots[1] == null and casts < 60:
 		if ann.act == "":
@@ -526,10 +553,8 @@ func _run() -> void:
 		ann.act_len = 0.05
 		casts += 1
 		await wait(0.12)
-	check(ann.slots[1] != null and float(ann.slots[1].get("keep", 1.0)) == 1.25, "Fishing 4 fish stay fresh 25% longer")
-	var lv_xp := {}
-	Sk.add_xp(lv_xp, "fishing", 999999)
-	check(lv_xp.fishing == Sk.xp_for_level(Sk.MAX_LEVEL), "XP stops at level 20")
+	check(ann.slots[1] != null and is_equal_approx(float(ann.slots[1].get("keep", 1.0)), 1.25), "Fishing 5 fish stay fresh 25% longer")
+	ann.xp = {}
 
 	# give: hand the held item to the nearest survivor
 	w.S.players["Bob"].asleep = false
@@ -537,7 +562,7 @@ func _run() -> void:
 	bob.act = ""
 	ann.act = ""
 	ann.slots = [{"type": "coconut", "born": w.S.time}, null]
-	bob.pos = ann.pos + Vector2(30, 0)
+	bob.pos = ann.pos + Vector2(26, 0)
 	w._on_cmd(1, "give", 0)
 	check(ann.act == "give" and ann.act_label == "Giving to Bob", "G starts a visible give to Bob")
 	await wait(T.TIME_GIVE + 0.3)
@@ -546,7 +571,7 @@ func _run() -> void:
 	ann.slots[0] = {"type": "can", "born": 0.0}
 	w._on_cmd(1, "give", 0)
 	check(ann.act == "", "can't give to someone far away")
-	bob.pos = ann.pos + Vector2(30, 0)
+	bob.pos = ann.pos + Vector2(26, 0)
 	bob.slots = [{"type": "can", "born": 0.0}, {"type": "can", "born": 0.0}]
 	w._on_cmd(1, "give", 0)
 	check(ann.act == "", "can't give to someone with full hands")
@@ -598,7 +623,7 @@ func _run() -> void:
 	# --- the full-size island: scale, speed, passability, test build
 	var m = w.map
 	check(absf(T.MAP_SCALE / m.D.RECOMMENDED_SCALE - 1.0) < 0.001, "map scale matches the plan route (93,600 units for S1 to S4)")
-	check(T.MOVE_SPEED == 130.0, "normal walk speed is 130 units per second")
+	check(T.MOVE_SPEED == 173.0, "normal walk speed is 173 units per second")
 	check(m.spawns.size() == 8, "8 beach spawns")
 	var all_walk := true
 	for sp_pos in m.spawns:
@@ -611,7 +636,7 @@ func _run() -> void:
 		if i > 0:
 			rl += m.route[i].distance_to(m.route[i - 1])
 	check(route_ok and absf(rl - 93600.0) < 936.0, "S1 to S4 route is walkable and 93,600 units long (+-1%%): %d" % int(rl))
-	# 60 s of walking on clear ground: 7,800 units straight and diagonal, at speed x1
+	# 45 s of walking on clear ground: 7,785 units straight and diagonal, at speed x1
 	w.S.speed = 1.0
 	ann = w.S.players["Ann"]
 	m.decor.solid = false   # a straight line across the island meets trees: this times the speed only
@@ -622,14 +647,14 @@ func _run() -> void:
 		ann.thirst = 100.0
 		var p0: Vector2 = ann.pos
 		var t := 0.0
-		while t < 60.0:
+		while t < 45.0:
 			ann.hunger = 100.0
 			ann.thirst = 100.0
 			ann.stam = T.STAM_MAX
 			w._simulate(0.02)
 			t += 0.02
 		var d: float = ann.pos.distance_to(p0)
-		check(absf(d - 7800.0) < 80.0, "60 s of walking covers about 7,800 units (%s): %d" % ["straight" if dir.y == 0.0 else "diagonal", int(d)])
+		check(absf(d - 7785.0) < 80.0, "45 s of walking covers about 7,785 units (%s): %d" % ["straight" if dir.y == 0.0 else "diagonal", int(d)])
 	ann.input = Vector2.ZERO
 	m.decor.solid = true
 	# solid things stop you
@@ -673,20 +698,39 @@ func _run() -> void:
 	load("res://tests/food_checks.gd").new().run(self)
 	load("res://tests/craft_checks.gd").new().run(self)
 	load("res://tests/tree_checks.gd").new().run(self)
+	load("res://tests/rock_checks.gd").new().run(self)
 	load("res://tests/scenery_checks.gd").run(World, check)
 	load("res://tests/make_checks.gd").new().run(self)
 	await load("res://tests/feedback_checks.gd").new().run(self)
 	load("res://tests/debug_checks.gd").new().run(self)
 	load("res://tests/playtest_checks.gd").new().run(self)
 	load("res://tests/fire_checks.gd").new().run(self)
+	load("res://tests/campfire_checks.gd").new().run(self)
+	load("res://tests/sprint_checks.gd").new().run(self)
+	load("res://tests/crouch_checks.gd").new().run(self)
 	load("res://tests/draw_checks.gd").new().run(self)
+	load("res://tests/overlap_checks.gd").new().run(self)
+	load("res://tests/flag_checks.gd").new().run(self)
 	await load("res://tests/sector_checks.gd").new().run(self)
 	load("res://tests/trap_checks.gd").new().run(self)
 	load("res://tests/animal_checks.gd").new().run(self)
+	load("res://tests/chicken_checks.gd").new().run(self)
+	load("res://tests/hole_checks.gd").new().run(self)
+	load("res://tests/grave_checks.gd").new().run(self)
 	await load("res://tests/bughunt_checks.gd").new().run(self)
 	load("res://tests/noise_checks.gd").new().run(self)
+	load("res://tests/parts_checks.gd").new().run(self)
+	await load("res://tests/land_checks.gd").new().run(self)
 	load("res://tests/friendly_checks.gd").new().run(self)
 	load("res://tests/pose_checks.gd").new().run(self)
+	load("res://tests/ui_checks.gd").new().run(self)
+	load("res://tests/settings_checks.gd").new().run(self)
+	load("res://tests/sound_checks.gd").new().run(self)
+	load("res://tests/skill_checks.gd").run(World, root, check)
+	load("res://tests/plant_checks.gd").new().run(self)
+	load("res://tests/night_checks.gd").new().run(self)
+	load("res://tests/combat_checks.gd").new().run(self)
+	load("res://tests/washup_checks.gd").new().run(self)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	quit(fails)
 
@@ -852,7 +896,7 @@ func _check_islands() -> void:
 			print("  cannot stand at ", th.kind, " ", th.stand)
 	check(blocked == 0, "you can stand at every object on the small island")
 	var across: float = maxf(m.bounds.size.x, m.bounds.size.y) / T.MOVE_SPEED
-	check(across > 25.0 and across < 36.0, "the small island is about 30 s across (%d s)" % roundi(across))
+	check(across > 18.0 and across < 27.0, "the small island is about 23 s across (%d s)" % roundi(across))
 	check(m.walkable(m.test_ground) and m.decor.cell(Vector2i((m.test_ground / m.decor.CELL).floor())).solids.all(func(t): return t[0].distance_to(m.test_ground) > 300.0), "the building ground is flat and empty")
 	# a route from the spawn to the lake, over the ford and the log, and to the far shore of the stream
 	for c in m.crossings:
@@ -864,11 +908,11 @@ func _check_islands() -> void:
 	w2.save_path = "user://selftest_small.save"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(w2.save_path))
 	root.add_child(w2)
-	check(w2.S.island == "small" and w2.map.palms.size() == 3 and w2.S.ground.size() == 3, "hosting the small island: its palms, loose weapons and the one on the islet")
+	check(w2.S.island == "small" and w2.map.decor.palms_near(w2.map.wreck, 100000.0).size() >= 3 and w2.S.ground.size() == 5, "hosting the small island: its palms, loose weapons and the one on the islet")
 	var uses := {}
 	for th in m.usable:
 		uses[w2.find_target(th.stand).get("kind", "")] = true
-	check(uses.has("palm") and uses.has("wreck") and uses.has("water") and uses.has("fish"), "palm, wreck, spring and fishing spot can all be used")
+	check(uses.has("wreck") and uses.has("water") and uses.has("fish"), "wreck, spring and fishing spot can all be used")
 	check(World.SAVE_PATHS.big != World.SAVE_PATHS.small, "each island keeps its own save")
 	w2.queue_free()
 	load("res://tests/scenery_checks.gd").grass(World, w2, check)
@@ -890,8 +934,8 @@ func _check_decor(m) -> void:
 			var a: Dictionary = m.decor.cell(k + Vector2i(x, y))
 			var b: Dictionary = again.cell(k + Vector2i(x, y))
 			same = same and str(a) == str(b)
-			for t in a.solids:
-				if t[1] == "giant_tree":
+			for t in a.solids + a.young:
+				if t[1] in ["giant_tree", "medium_tree", "small_tree"]:
 					near.append(t[0])
 	trees = near.size()
 	for i in near.size():
@@ -899,7 +943,7 @@ func _check_decor(m) -> void:
 			gap = minf(gap, near[i].distance_to(near[j]))
 	check(same, "trees come out the same every time (map data and a fixed seed)")
 	check(trees > 150, "the Great Forest is dense: %d trunks in 9 squares" % trees)
-	check(gap >= again.rules.spread[0].gap - 0.5, "trunks keep their distance, so you can walk round each: closest %d" % int(gap))
+	check(gap >= T.TREE_APART.small.medium - 1.5, "trunks keep their distance, so you can walk round each: closest %d" % int(gap))
 	var blocked_at := Vector2.INF
 	for flat in m.D.TRAILS + [m.D.ROUTE, m.D.CRASH_PATH]:
 		for i in range(0, flat.size() - 2, 2):

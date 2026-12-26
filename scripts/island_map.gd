@@ -35,6 +35,7 @@ const WATER_TILE := 256.0
 
 # muted colours taken from the game's own ground art
 const SEA := Color8(42, 74, 88)
+const GRAIN_MEAN := 0.924   # the average of art/grain.png
 const C_HALO := Color8(121, 174, 162)
 const C_SAND := Color8(224, 200, 146)
 const C_EDGE := Color8(196, 230, 214)
@@ -59,8 +60,6 @@ var crossings: Array = []           # [{kind, name, pos, t, n, hw, hl, poly}]
 var spawns: Array = []              # Vector2, S1..S8
 var things: Array = []              # every placed object: [{kind, def, pos, stand, name, ...}]
 var usable: Array = []              # those E works on, each with `use` and `id` (which one of its use)
-var palms: Array = []
-var palm_names: Array = []
 var wreck := Vector2.ZERO
 var spring := Vector2.ZERO
 var fish_stand := Vector2.ZERO
@@ -137,14 +136,14 @@ func _init(which := "big") -> void:
 	for i in range(0, D.SPAWNS.size(), 2):
 		spawns.append(Vector2(D.SPAWNS[i], D.SPAWNS[i + 1]) * scale)
 	_place(D.objects)
-	_place_animals()
 	if D.has("lake_water"):
 		lake_key = "water:%s" % D.lake_water.name
 		stocks[lake_key] = {"res": "water", "portions": float(D.lake_water.sips) * T.PORTIONS.water}
-	if D.has("no_build_names"):
-		no_build.append([spawns[0], T.NO_BUILD_BEACH])
+	if D.has("no_build_keys"):
+		for s in spawns:
+			no_build.append([s, T.NO_BUILD_START])
 		for th in usable:
-			if th.name in D.no_build_names:
+			if th.get("key", "") in D.no_build_keys:
 				no_build.append([th.pos, T.NO_BUILD_SPOT])
 	for i in range(0, D.ROUTE.size(), 2):
 		route.append(Vector2(D.ROUTE[i], D.ROUTE[i + 1]) * scale)
@@ -161,6 +160,7 @@ func _init(which := "big") -> void:
 		area_points.append({"name": a[0], "pos": Vector2(a[1], a[2]) * scale})
 	bounds = Rect2(D.BOUNDS.position * scale, D.BOUNDS.size * scale)
 	decor = Decor.new(self)
+	_place_animals()   # last: it looks for open ground, which needs the scenery
 
 
 ## Turns the island's object list into what the game looks things up in.
@@ -195,9 +195,6 @@ func _place(objects: Array) -> void:
 			counts[def.use] = th.id + 1
 			usable.append(th)
 		match def.look:
-			"grove_palm":
-				palms.append(th.pos)
-				palm_names.append(th.name)
 			"wreck": wreck = th.pos
 			"spring": spring = th.pos
 			"fishing":
@@ -219,13 +216,16 @@ func _place_animals() -> void:
 		for th in things:
 			if th.kind == "crab_rocks" and T.CRAB_HOMES.has(th.name):
 				homes.append(["crab", th.name, th.pos])
+		for i in T.CRAB_BEACHES.size():
+			homes.append(["crab", "Beach %d" % (i + 1), near_walkable(T.CRAB_BEACHES[i] * scale, 10.0)])
+		for h in T.PARROT_HOMES:
+			homes.append(["parrot_" + h[0], h[1], Vector2(h[2], h[3]) * scale])
 	for h in homes:
 		if not inside(h[2]):
 			continue
-		var most := T.FLOCK_SIZE if h[0] == "chicken" else T.CRABS_AT_HOME
+		var most: int = T.FLOCK_SIZE if h[0] == "chicken" else (T.CRABS_AT_HOME if h[0] == "crab" else T.PARROTS_AT_HOME)
 		var key := "%s:%s" % [h[0], h[1]]
 		animal_homes.append({"key": key, "kind": h[0], "pos": h[2], "max": most})
-		stocks[key] = {"res": h[0], "portions": float(most * T.PORTIONS[h[0]])}
 
 
 ## Gives a food or water spot its stock key, and puts it where a survivor can use it.
@@ -234,7 +234,8 @@ func _stock(th: Dictionary, res: String) -> void:
 	th["key"] = key
 	if not stocks.has(key):
 		stocks[key] = {"res": res, "portions": 0.0}
-	stocks[key].portions = maxf(stocks[key].portions, float(th.get("cap", "0")) * T.PORTIONS[res])
+	var plenty := T.FOOD_PLENTY if res in ["coconut", "berries", "fish"] else 1.0   # animals are counted as planned
+	stocks[key].portions = maxf(stocks[key].portions, float(th.get("cap", "0")) * T.PORTIONS[res] * plenty)
 	if open_ground(th.stand):
 		return
 	# A planned spot out on the water: you stand on the nearest shore, and the bubbles or the pool are just off it.
@@ -286,7 +287,7 @@ func at_lake(p: Vector2) -> bool:
 	return lake_key != "" and inside(p) and p.distance_to(lake_edge(p)) <= T.LAKE_REACH
 
 
-## The `n`th usable thing of a use ("palm", "wreck" ...), or {}.
+## The `n`th usable thing of a use ("wreck", "berries" ...), or {}.
 func thing(use: String, n: int) -> Dictionary:
 	for th in usable:
 		if th.use == use and th.id == n:
@@ -561,6 +562,18 @@ func _build_layers() -> void:
 		{"polys": shallow, "color": Color8(112, 150, 140), "edge": Color(0, 0, 0, 0)},
 		{"polys": deck, "color": Color8(112, 88, 60), "edge": Color8(66, 48, 32)},
 	]
+
+
+## The flat colour of the ground at `p` as it is drawn: the top layer there, under the grain.
+func ground_colour(p: Vector2) -> Color:
+	if _layers.is_empty():
+		_build_layers()
+	for i in range(_layers.size() - 1, -1, -1):
+		for poly in _layers[i].polys:
+			if _in(_entry(poly), p):
+				var c: Color = _layers[i].color
+				return Color(c.r * GRAIN_MEAN, c.g * GRAIN_MEAN, c.b * GRAIN_MEAN)
+	return SEA
 
 
 ## A shape the island may not have: [] or [it].

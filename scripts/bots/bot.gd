@@ -414,7 +414,8 @@ func _do_find_food(p: Dictionary) -> void:
 	doing = "walking to " + {"item": "food on the ground", "coconut": "a palm", "berries": "berries", "wreck": "the wreck"}[kind]
 	if kind == "item":
 		if _go(p, target.pos, T.INTERACT_RANGE - 20.0, target.key):
-			if w._find_by_id(w.S.ground, target.point.id).is_empty():
+			var there: bool = w.plants.get(target.point.id, {}).get("stage", 0) == 3 if target.point.kind == "plant" else not w._find_by_id(w.S.ground, target.point.id).is_empty()
+			if not there:
 				_give_up(target.key, "gone")
 				return
 			w._on_cmd(peer, "interact", target.point)
@@ -423,8 +424,14 @@ func _do_find_food(p: Dictionary) -> void:
 		return
 	if _go(p, target.pos, 16.0, target.key):
 		var use := {"coconut": "palm", "berries": "berries", "wreck": "wreck"}
-		var th: Dictionary = w.map.thing(use[kind], int(target.key.get_slice(":", 1)))
-		var empty: bool = w._wreck_left() <= 0 if kind == "wreck" else w.stock_left(th.key) <= 0
+		var empty := false
+		if kind == "coconut":
+			var at: PackedStringArray = target.key.get_slice(":", 1).split(",")
+			empty = w.coconuts(Vector2i(int(at[0]), int(at[1]))) <= 0
+		elif kind == "wreck":
+			empty = w._wreck_left() <= 0
+		else:
+			empty = w.stock_left(w.map.thing(use[kind], int(target.key.get_slice(":", 1))).key) <= 0
 		if empty:
 			mem.see_place(target.key, kind, target.pos, false, w.S.time)
 			_give_up(target.key, "bare")
@@ -437,6 +444,12 @@ func _my_blueprint() -> Dictionary:
 		if b.owner == name and b.kind == "half_coconut" and not b.done:
 			return b
 	return {}
+
+
+## Is my coconut already in its blueprint on the ground?
+func coconut_down() -> bool:
+	var bp := _my_blueprint()
+	return not bp.is_empty() and bp.need.get("coconut", 0) == 0
 
 
 func _do_crack(p: Dictionary) -> void:

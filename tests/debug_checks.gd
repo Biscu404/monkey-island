@@ -61,6 +61,9 @@ func run(selftest) -> void:
 	bob.peer = 0
 	_not_for_players()
 	_player_mode()
+	_grey_boxes()
+	_granting()
+	_boulders()
 	_player()
 	_items()
 	_world()
@@ -74,7 +77,7 @@ func run(selftest) -> void:
 
 const EVERY := [["mode", true], ["god", true], ["ap", true], ["walk", 10], ["slots", 10], ["nohunger", true], ["nothirst", true], ["noclip", true], ["free", true],
 	["need", ["food", false]], ["give", ["log", 10]], ["remove_build", null], ["time", 600.0], ["pause", true],
-	["hour", 23], ["spots", false], ["dummy", true], ["reset", null], ["all_off", null]]
+	["hour", 23], ["spots", false], ["dummy", true], ["reset", null], ["all_off", null], ["grant", ["Ann", true]]]
 
 
 func _not_for_players() -> void:
@@ -125,6 +128,43 @@ func _player_mode() -> void:
 	check(not Debug.active(w.S, ann) and not ann.has("dbg") and not w.S.has("paused") and not w.S.players.has(Debug.DUMMY) and ann.slots.size() == T.HAND_SLOTS, "mode: player mode switches running cheats off")
 	check(ann.slots[0] != null and ann.slots[0].type == "log", "mode: what you gave yourself stays")
 	dbg("mode", true)
+
+
+## The F1 switch for the grey boxes: off to begin with; on, the edge marks may use the room they took.
+func _grey_boxes() -> void:
+	var size := Vector2(1280, 720)
+	var with: int = w._hud_boxes(size).size()
+	check(not w.hide_boxes and with >= 3, "boxes: they are there to begin with")
+	w.hide_boxes = true
+	check(w._hud_boxes(size).size() == 2 and w._debug_y() < 100.0, "boxes: hidden, only the slots and your admin sign are kept clear")
+	w.hide_boxes = false
+
+
+## An owner makes others admins and takes it back; a made admin can't pass it on.
+func _granting() -> void:
+	dbg("grant", ["Bob", true])
+	check(not w._is_admin("Bob", 62), "grant: not to a name with no key to tie it to")
+	w.keys["Bob"] = "bobs-key"
+	dbg("grant", ["Bob", true])
+	check(w._is_admin("Bob", 62) and not w._is_owner("Bob", 62), "grant: the owner makes Bob an admin, not an owner")
+	w._on_debug(62, "mode", true)
+	w._on_debug(62, "grant", ["Ann", false])
+	w._on_debug(62, "grant", ["Cara", true])
+	check(bob.admin_mode and w.S.granted == ["Bob"], "grant: an admin can switch admin mode on but can't make admins")
+	dbg("grant", ["Bob", false])
+	check(not w._is_admin("Bob", 62) and not bob.get("admin_mode", false), "grant: taken back, and admin mode goes off")
+	w.keys.erase("Bob")
+
+
+## Boulders stop you; one you are already inside lets you walk out.
+func _boulders() -> void:
+	var rock := []
+	for y in 4:
+		for x in 4:
+			var found: Array = w.map.decor.cell(Vector2i((w.map.test_ground / w.map.decor.CELL).floor()) + Vector2i(x - 2, y - 2)).get("rocks", [])
+			if rock.is_empty() and not found.is_empty():
+				rock = found[0]
+	check(not rock.is_empty() and not w.map.walkable(rock[0]) and w.map.walkable(rock[0], rock[0]) and w.map.decor.in_rock(rock[0]), "boulders: you can't walk in, and can walk out")
 
 
 func _player() -> void:
@@ -261,11 +301,9 @@ func _world() -> void:
 
 	_reset_people()
 	bob.asleep = true
-	var people: int = w.supply_people()
 	dbg("dummy", true)
 	var d: Dictionary = w.S.players.get(Debug.DUMMY, {})
 	check(not d.is_empty() and not d.asleep and w.map.walkable(d.pos), "debug: a test survivor stands by you")
-	check(w.supply_people() == people, "debug: it doesn't count towards the island's food")
 	var stood: Vector2 = d.pos
 	sim(2.0)
 	check(d.pos == stood and d.hunger == 70.0, "debug: it stands still and never starves")

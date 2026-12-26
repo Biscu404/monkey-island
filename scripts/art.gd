@@ -12,7 +12,8 @@ const PALM = preload("res://art/palm.png")
 const BAG := preload("res://art/things/bag.png")
 const BAG_OPEN := preload("res://art/things/bag_open.png")
 const CRATE := preload("res://art/things/crate.png")
-const GRAVE := preload("res://art/things/grave.png")
+const HOLE := preload("res://art/things/hole.png")
+const EARTH := preload("res://art/things/fresh_earth.png")
 const COCONUT_HANG := preload("res://art/things/coconut_hang.png")
 const SEA := Color8(42, 74, 86)
 const MAP_SIZE := Vector2(1600, 1600)
@@ -21,15 +22,28 @@ static var _canopy_img: Image
 
 # One image file per thing, so new art only means replacing the file (docs/art-list.md). 1 art pixel = 2 world units.
 const ITEM_ART := {
+	"sweet_potato": preload("res://art/items/sweet_potato.png"),
+	"cooked_sweet_potato": preload("res://art/items/cooked_sweet_potato.png"),
+	"carrot": preload("res://art/items/carrot.png"),
+	"pumpkin": preload("res://art/items/pumpkin.png"),
+	"cooked_pumpkin": preload("res://art/items/cooked_pumpkin.png"),
+	"pumpkin_seed": preload("res://art/items/pumpkin_seed.png"),
+	"taro": preload("res://art/items/taro.png"),
+	"cooked_taro": preload("res://art/items/cooked_taro.png"),
+	"rope_cutting": preload("res://art/items/rope_cutting.png"),
+	"strange_seed": preload("res://art/items/strange_seed.png"),
 	"branch": preload("res://art/materials/branch.png"), "stone": preload("res://art/materials/stone.png"),
 	"palm_leaf": preload("res://art/materials/palm_leaf.png"), "vine": preload("res://art/materials/vine.png"),
 	"moss": preload("res://art/materials/moss.png"), "dry_grass": preload("res://art/materials/dry_grass.png"),
 	"berries": preload("res://art/items/berries.png"),
+	"digging_stick": preload("res://art/items/digging_stick.png"),
+	"egg": preload("res://art/items/egg.png"), "cooked_egg": preload("res://art/items/cooked_egg.png"),
 	"cooked_fish": preload("res://art/items/cooked_fish.png"), "cooked_big_fish": preload("res://art/items/cooked_big_fish.png"),
 	"flint": preload("res://art/materials/flint.png"), "log": preload("res://art/materials/log.png"),
 	"resin": preload("res://art/materials/resin.png"), "fibre": preload("res://art/materials/fibre.png"),
 	"rope": preload("res://art/materials/rope.png"), "plank": preload("res://art/materials/plank.png"),
 	"stone_axe": preload("res://art/items/stone_axe.png"), "flint_axe": preload("res://art/items/flint_axe.png"),
+	"flint_pickaxe": preload("res://art/items/flint_pickaxe.png"), "stone_pickaxe": preload("res://art/items/stone_pickaxe.png"),
 	"fishing_rod": preload("res://art/items/fishing_rod.png"),
 	"half_coconut": preload("res://art/items/half_coconut.png"), "shell": preload("res://art/items/shell.png"),
 	"shell_water": preload("res://art/items/shell_water.png"), "husk": preload("res://art/materials/husk.png"),
@@ -41,9 +55,13 @@ const ITEM_ART := {
 	"coconut": preload("res://art/items/coconut.png"), "can": preload("res://art/items/can.png"),
 	"bottle": preload("res://art/items/bottle.png"), "fish": preload("res://art/items/fish.png"),
 	"big_fish": preload("res://art/items/big_fish.png"),
-	"empty_can": preload("res://art/items/empty_can.png"), "cutlass": preload("res://art/items/fire_axe.png"),
-	"meat": preload("res://art/items/meat.png"), "cooked_meat": preload("res://art/items/cooked_meat.png"), "crab": preload("res://art/items/crab.png"), "cooked_crab": preload("res://art/items/cooked_crab.png"), "feather_white": preload("res://art/materials/feather_white.png"), "red_claw": preload("res://art/materials/red_claw.png"), "snips": preload("res://art/items/snips.png"), "hook_rod": preload("res://art/items/hook_rod.png"), "pen_quill": preload("res://art/items/pen_quill.png"), "pen_red": preload("res://art/items/pen_red.png"),
+	"empty_can": preload("res://art/items/empty_can.png"), "empty_bottle": preload("res://art/items/empty_bottle.png"), "cutlass": preload("res://art/items/fire_axe.png"),
+	"flint_knife": preload("res://art/items/flint_knife.png"), "flint_spear": preload("res://art/items/flint_spear.png"),
+	"meat": preload("res://art/items/meat.png"), "cooked_meat": preload("res://art/items/cooked_meat.png"), "crab": preload("res://art/items/crab.png"), "cooked_crab": preload("res://art/items/cooked_crab.png"), "feather_white": preload("res://art/materials/feather_white.png"), "feather_red": preload("res://art/materials/feather_red.png"), "feather_blue": preload("res://art/materials/feather_blue.png"), "cloth": preload("res://art/materials/cloth.png"), "head_band": preload("res://art/items/head_band.png"), "red_claw": preload("res://art/materials/red_claw.png"), "snips": preload("res://art/items/snips.png"), "hook_rod": preload("res://art/items/hook_rod.png"), "pen_quill": preload("res://art/items/pen_quill.png"), "pen_red": preload("res://art/items/pen_red.png"),
 }
+const DEBRIS := {"scraps": preload("res://art/debris/scraps.png"), "seats": preload("res://art/debris/seats.png"),
+	"suitcase_open": preload("res://art/debris/suitcase_open.png"), "suitcase_shut": preload("res://art/debris/suitcase_shut.png"),
+	"wing_sheet": preload("res://art/debris/wing_sheet.png")}
 const LANDMARK_ART := {
 	"whale_bones": preload("res://art/landmarks/whale_skeleton.png"),
 	"lone_tree": preload("res://art/landmarks/lone_tree.png"), "old_camp": preload("res://art/landmarks/old_camp.png"),
@@ -76,26 +94,80 @@ const PLACE_ART := {
 	"water_pool": preload("res://art/spots/water_pool.png"), "water_pool_empty": preload("res://art/spots/water_pool_empty.png"),
 	"fish_empty": preload("res://art/spots/fish_empty.png"),
 }
+# planted things, drawn standing on their spot (plants.gd); all made by tools/plant_art.lua
+const PLANT_ART := {
+	"sprout": preload("res://art/plants/sprout.png"),
+	"berry_young": preload("res://art/plants/berry_young.png"),
+	"berry_young_sad": preload("res://art/plants/berry_young_sad.png"),
+	"berry_full": preload("res://art/plants/berry_full.png"),
+	"berry_full_sad": preload("res://art/plants/berry_full_sad.png"),
+	"berry_ripe": preload("res://art/plants/berry_ripe.png"),
+	"berry_ripe_sad": preload("res://art/plants/berry_ripe_sad.png"),
+	"palm_young": preload("res://art/plants/palm_young.png"),
+	"palm_young_sad": preload("res://art/plants/palm_young_sad.png"),
+	"palm_full": preload("res://art/plants/palm_full.png"),
+	"palm_full_sad": preload("res://art/plants/palm_full_sad.png"),
+	"palm_ripe": preload("res://art/plants/palm_ripe.png"),
+	"palm_ripe_sad": preload("res://art/plants/palm_ripe_sad.png"),
+	"sweet_potato_young": preload("res://art/plants/sweet_potato_young.png"),
+	"sweet_potato_young_sad": preload("res://art/plants/sweet_potato_young_sad.png"),
+	"sweet_potato_full": preload("res://art/plants/sweet_potato_full.png"),
+	"sweet_potato_full_sad": preload("res://art/plants/sweet_potato_full_sad.png"),
+	"sweet_potato_ripe": preload("res://art/plants/sweet_potato_ripe.png"),
+	"sweet_potato_ripe_sad": preload("res://art/plants/sweet_potato_ripe_sad.png"),
+	"carrot_young": preload("res://art/plants/carrot_young.png"),
+	"carrot_young_sad": preload("res://art/plants/carrot_young_sad.png"),
+	"carrot_full": preload("res://art/plants/carrot_full.png"),
+	"carrot_full_sad": preload("res://art/plants/carrot_full_sad.png"),
+	"carrot_ripe": preload("res://art/plants/carrot_ripe.png"),
+	"carrot_ripe_sad": preload("res://art/plants/carrot_ripe_sad.png"),
+	"pumpkin_young": preload("res://art/plants/pumpkin_young.png"),
+	"pumpkin_young_sad": preload("res://art/plants/pumpkin_young_sad.png"),
+	"pumpkin_full": preload("res://art/plants/pumpkin_full.png"),
+	"pumpkin_full_sad": preload("res://art/plants/pumpkin_full_sad.png"),
+	"pumpkin_ripe": preload("res://art/plants/pumpkin_ripe.png"),
+	"pumpkin_ripe_sad": preload("res://art/plants/pumpkin_ripe_sad.png"),
+	"taro_young": preload("res://art/plants/taro_young.png"),
+	"taro_young_sad": preload("res://art/plants/taro_young_sad.png"),
+	"taro_full": preload("res://art/plants/taro_full.png"),
+	"taro_full_sad": preload("res://art/plants/taro_full_sad.png"),
+	"taro_ripe": preload("res://art/plants/taro_ripe.png"),
+	"taro_ripe_sad": preload("res://art/plants/taro_ripe_sad.png"),
+	"rope_bush_young": preload("res://art/plants/rope_bush_young.png"),
+	"rope_bush_young_sad": preload("res://art/plants/rope_bush_young_sad.png"),
+	"rope_bush_full": preload("res://art/plants/rope_bush_full.png"),
+	"rope_bush_full_sad": preload("res://art/plants/rope_bush_full_sad.png"),
+	"rope_bush_ripe": preload("res://art/plants/rope_bush_ripe.png"),
+	"rope_bush_ripe_sad": preload("res://art/plants/rope_bush_ripe_sad.png"),
+}
+# what a material looks like where it grows, when that is not the thing you carry
+const SPOT_ART := {"carrot": preload("res://art/spots/wild_carrot.png"), "pumpkin": preload("res://art/spots/wild_pumpkin.png")}
 const BUILD_ART := {
+	"chicken_pen": preload("res://art/builds/chicken_pen.png"),
+	"leaf_shade": preload("res://art/builds/leaf_shade.png"),
 	"campfire": preload("res://art/builds/campfire_lit.png"), "campfire_out": preload("res://art/builds/campfire_out.png"),
 	"leaf_stash": preload("res://art/builds/leaf_stash.png"), "leaf_wall": preload("res://art/builds/leaf_wall.png"),
 	"crafting_table": preload("res://art/builds/crafting_table.png"), "log_wall": preload("res://art/builds/log_wall.png"),
-	"chest": preload("res://art/builds/chest.png"), "sign": preload("res://art/builds/sign.png"),
+	"chest": preload("res://art/builds/chest.png"), "sign": preload("res://art/builds/sign.png"), "flag": preload("res://art/builds/flag.png"),
+	"grave_marker": preload("res://art/builds/grave_marker.png"),
 	# item recipes: the blueprint ghost is the item itself
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
+	"flint_pickaxe": preload("res://art/items/flint_pickaxe.png"), "stone_pickaxe": preload("res://art/items/stone_pickaxe.png"),
 	"flint_axe": preload("res://art/items/flint_axe.png"), "fishing_rod": preload("res://art/items/fishing_rod.png"),
-	"torch": preload("res://art/items/torch.png"), "fire_bow": preload("res://art/items/fire_bow.png"),
+	"torch": preload("res://art/items/torch.png"), "digging_stick": preload("res://art/items/digging_stick.png"), "fire_bow": preload("res://art/items/fire_bow.png"),
 	"half_coconut": preload("res://art/items/half_coconut.png"), "tinder_husk": preload("res://art/materials/tinder.png"),
 	"tinder_grass": preload("res://art/materials/tinder.png"), "tinder_branch": preload("res://art/materials/tinder.png"),
 	"pen": preload("res://art/items/pen.png"), "pen_charcoal": preload("res://art/items/pen_charcoal.png"),
 	"plank_tile": preload("res://art/builds/plank_tile.png"), "bridge_support": preload("res://art/builds/bridge_support.png"),
 	"shell_alarm": preload("res://art/builds/rattle_shells.png"), "can_alarm": preload("res://art/builds/rattle_cans.png"),
-	"snare": preload("res://art/builds/snare.png"), "snare_sprung": preload("res://art/builds/snare_sprung.png"), "quill_pen": preload("res://art/items/pen_quill.png"), "rod_lure": preload("res://art/items/fishing_rod.png"), "snips": preload("res://art/items/snips.png"), "hook_rod": preload("res://art/items/hook_rod.png"), "pen_red": preload("res://art/items/pen_red.png"),
+	"snare": preload("res://art/builds/snare.png"), "snare_sprung": preload("res://art/builds/snare_sprung.png"), "band_white": preload("res://art/builds/band_white.png"), "band_red": preload("res://art/builds/band_red.png"), "band_blue": preload("res://art/builds/band_blue.png"), "quill_pen": preload("res://art/items/pen_quill.png"), "rod_lure": preload("res://art/items/fishing_rod.png"), "snips": preload("res://art/items/snips.png"), "hook_rod": preload("res://art/items/hook_rod.png"), "pen_red": preload("res://art/items/pen_red.png"),
+	"flint_knife": preload("res://art/items/flint_knife.png"), "flint_spear": preload("res://art/items/flint_spear.png"),
 }
 # An unfinished build: a faint outline, plus one picture per material that has been put in. [material, which one],
 # listed back to front. Files: art/builds/<kind>_part_<material>_<n>.png and <kind>_outline.png.
 const BUILD_PARTS := {
+	"chicken_pen": [["branch", 1], ["branch", 2], ["branch", 3], ["branch", 4], ["branch", 5], ["branch", 6], ["rope", 1], ["palm_leaf", 1], ["palm_leaf", 2]],
 	"campfire": [["stone", 1], ["stone", 2], ["branch", 1], ["branch", 2]],
 	"leaf_stash": [["palm_leaf", 1], ["palm_leaf", 2]],
 	"leaf_wall": [["palm_leaf", 1], ["branch", 1], ["branch", 2], ["vine", 1], ["moss", 1]],
@@ -103,12 +175,18 @@ const BUILD_PARTS := {
 	"log_wall": [["log", 1], ["log", 2], ["log", 3], ["rope", 1]],
 	"chest": [["plank", 1], ["plank", 2], ["plank", 3], ["plank", 4], ["rope", 1], ["resin", 1]],
 	"sign": [["plank", 1], ["plank", 2]],
+	"grave_marker": [["plank", 1], ["branch", 1]],
+	"flag": [["log", 1], ["palm_leaf", 1], ["palm_leaf", 2], ["fibre", 1]],
+	"leaf_shade": [["palm_leaf", 1], ["palm_leaf", 2], ["branch", 1], ["branch", 2]],
 	"fibre": [["vine", 1], ["palm_leaf", 1]],
 	"rope": [["fibre", 1], ["fibre", 2], ["fibre", 3]],
 	"plank": [["log", 1]],
 	"stone_axe": [["branch", 1], ["stone", 1], ["rope", 1]],
+	"flint_pickaxe": [["branch", 1], ["flint", 1], ["fibre", 1]],
+	"stone_pickaxe": [["branch", 1], ["stone", 1], ["rope", 1]],
 	"flint_axe": [["branch", 1], ["flint", 1], ["fibre", 1]],
 	"fishing_rod": [["branch", 1], ["fibre", 1]],
+	"digging_stick": [["branch", 1], ["stone", 1], ["fibre", 1]],
 	"torch": [["branch", 1], ["resin", 1], ["dry_grass", 1], ["fibre", 1]],
 	"fire_bow": [["branch", 1], ["fibre", 1]],
 	"half_coconut": [["coconut", 1], ["stone", 1]],
@@ -127,14 +205,21 @@ const BUILD_PARTS := {
 	"snips": [["red_claw", 1], ["fibre", 1]],
 	"hook_rod": [["fishing_rod", 1], ["red_claw", 1]],
 	"pen_red": [["pen", 1], ["red_claw", 1]],
+	"band_white": [["fibre", 1], ["feather_white", 1]],
+	"band_red": [["fibre", 1], ["feather_red", 1]],
+	"band_blue": [["fibre", 1], ["feather_blue", 1]],
+	"flint_knife": [["flint", 1], ["fibre", 1]],
+	"flint_spear": [["branch", 1], ["branch", 2], ["flint", 1], ["fibre", 1]],
 }
 # how far below its spot the image ends
-const BUILD_FOOT := {"campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
-	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0, "sign": 8.0,
-	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0,
+const BUILD_FOOT := {"chicken_pen": 34.0, "leaf_shade": 8.0, "campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
+	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0, "sign": 8.0, "flag": 6.0, "grave_marker": 9.0,
+	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0, "digging_stick": 16.0,
 	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,
 	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0,
-	"snare": 6.0, "snare_sprung": 6.0, "quill_pen": 16.0, "rod_lure": 16.0, "snips": 16.0, "hook_rod": 16.0, "pen_red": 16.0}
+	"snare": 6.0, "snare_sprung": 6.0, "quill_pen": 16.0, "rod_lure": 16.0, "snips": 16.0, "hook_rod": 16.0, "pen_red": 16.0,
+	"band_white": 16.0, "band_red": 16.0, "band_blue": 16.0, "flint_knife": 16.0, "flint_spear": 16.0,
+	"flint_pickaxe": 16.0, "stone_pickaxe": 16.0}
 
 const SHADOW := Color(0, 0, 0, 0.16)
 const INK := Color("3b2f2f")
@@ -177,6 +262,7 @@ static func _colour_mesh(pts: PackedVector2Array, cols: PackedColorArray, idx: P
 
 
 static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, col := Color.WHITE, outline := Color(0, 0, 0, 0.55)) -> void:
+	size = maxi(size, 12)   # nothing smaller than 12 at 1280x720
 	var f := ThemeDB.fallback_font
 	var w := 1200.0
 	var at := pos - Vector2(w / 2.0, 0)
@@ -186,6 +272,7 @@ static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, col := Colo
 
 
 static func text_width(s: String, size: int) -> float:
+	size = maxi(size, 12)
 	return ThemeDB.fallback_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
@@ -304,6 +391,17 @@ static func plane_piece(ci: CanvasItem, p: Vector2, piece: Array, fresh: bool, t
 			ci.draw_circle(p + PLANE_SMOKE[name] + Vector2(sin(k * 6.0 + i) * 6.0, -k * 60.0), 7 + k * 13, Color(0.33, 0.32, 0.35, 0.6 * (1.0 - k)))
 
 
+## The broken-off piece that washed ashore, its bottom a little below `p`, lying its own way.
+static func washed_piece(ci: CanvasItem, p: Vector2, name: String, flip: bool, angle: float) -> void:
+	if not _plane_art.has(name):
+		_plane_art[name] = load(PLANE_DIR + name + ".png")
+	var tex: Texture2D = _plane_art[name]
+	var size := Vector2(tex.get_size()) * PLANE_UNIT
+	ci.draw_set_transform(p, angle, Vector2(-1.0 if flip else 1.0, 1.0))
+	ci.draw_texture_rect(tex, Rect2(Vector2(-size.x / 2.0, -size.y + 16.0), size), false)
+	ci.draw_set_transform(Vector2.ZERO)
+
+
 ## Crates spilled out of the plane = loot left.
 static func wreck_crates(ci: CanvasItem, p: Vector2, remaining: int) -> void:
 	for i in mini(remaining, 5):
@@ -390,7 +488,7 @@ static func place(ci: CanvasItem, p: Vector2, art: String) -> void:
 
 ## A material lying (or growing) at its spot.
 static func spot(ci: CanvasItem, p: Vector2, kind: String) -> void:
-	var tex: Texture2D = ITEM_ART[kind]
+	var tex: Texture2D = SPOT_ART.get(kind, ITEM_ART[kind])
 	var size := tex.get_size() * 2.0
 	if kind == "branch":
 		size = Vector2.ONE * T.BRANCH_GROUND_SIZE
@@ -485,12 +583,35 @@ static func charcoal_pile(ci: CanvasItem) -> void:
 	ci.draw_texture_rect(CHARCOAL_PILE, Rect2((Vector2(-size.x / 2.0, 10.0 - size.y)).round(), size), false)
 
 
+## A picture on the ground, centred: 1 art pixel = 2 world units.
+static func thing(ci: CanvasItem, p: Vector2, tex: Texture2D) -> void:
+	var size := tex.get_size() * 2.0
+	ci.draw_texture_rect(tex, Rect2(p - size / 2.0, size), false)
+
+
 static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
 	if ITEM_ART.has(kind):
 		var tex: Texture2D = ITEM_ART[kind]
 		var size := tex.get_size() * 1.15 * s
 		ci.draw_texture_rect(tex, Rect2(p - size / 2.0, size), false)
 		return
+
+
+## The same picture in somebody's hand: the knife is small and held by its grip, the spear is a
+## longer drawing of its own, and both point the way you face. Only looks, not how far they hit.
+const SPEAR_HELD := preload("res://art/items/flint_spear_held.png")
+
+
+static func held(ci: CanvasItem, hand: Vector2, kind: String, face: int, s := 1.0, grip := true) -> void:
+	var tex: Texture2D = SPEAR_HELD if kind == "flint_spear" else (ITEM_ART.get(kind) if kind == "flint_knife" else null)
+	if tex == null:
+		item(ci, hand, kind, s)
+		return
+	var size := tex.get_size() * 1.15 * s * (0.7 if kind == "flint_knife" else 1.0)
+	var at := hand
+	if grip:   # the hand sits toward the butt, so the blade reaches out from it
+		at += Vector2(face, -1) * size.x * (0.25 if kind == "flint_knife" else 0.15)
+	ci.draw_texture_rect(tex, Rect2(at - size / 2.0, Vector2(size.x * face, size.y)), false)
 
 
 # --- Survivors -------------------------------------------------------------------
@@ -614,8 +735,6 @@ static func survivor(ci: CanvasItem, p: Vector2, col: Color, face: float, asleep
 		else:
 			_sprite_rows(BODY + LEGS[0], ci, Vector2(-12, -17 * 2 + 12), pal, false, tint, c)
 		if dead:
-			var g := p + Vector2(22, -4)
-			ci.draw_texture_rect(GRAVE, Rect2(g - Vector2(12, 22), Vector2(28, 24)), false)
 			return
 		if downed:   # knocked out in a fight: a red cross, not a sleeping "z"
 			var g := p + Vector2(0, -26)

@@ -90,24 +90,16 @@ func _empty_food() -> void:
 			w.S.stock[k] = 0.0
 
 
-## Food grown in a tenth of a day from empty spots.
-func _grown(n: int, asleep := false) -> float:
-	_people(n, asleep)
-	_empty_food()
-	for i in 144:
-		w._grow(60.0)
-	return w.food_held()
-
-
 # --- checks ---------------------------------------------------------------------
 
 func _big_places() -> void:
-	check(_keys("coconut").size() == 5 and _keys("berries").size() == 5 and _keys("fish").size() == 5, "big island: 5 coconut groves, 5 berry patches and 5 fishing places hold stock")
+	check(_keys("coconut").is_empty() and _keys("berries").size() == 21 and _keys("fish").size() == 5, "big island: the planned food places, two berry patches by each of the 8 starts, and no coconut stocks")
+	check(w.map.spawns.all(func(s): return not w.map.decor.palms_near(s, 2500.0).is_empty()), "there are palms near every start")
 	check(_keys("water").size() == 11, "big island: all 11 planned drinking spots work (%d)" % _keys("water").size())
 	var bushes := 0.0
 	for k in _keys("berries"):
 		bushes += w.map.stocks[k].portions
-	check(bushes == 28 * T.PORTIONS.berries, "berry patches are sized by their planned bushes")
+	check(bushes == (28 + 8 * 7) * T.PORTIONS.berries * T.FOOD_PLENTY, "berry patches are sized by their planned bushes, times the plenty dial")
 	check(w.map.usable.filter(func(th): return th.use == "fish").size() == 10, "all 10 planned fishing spots can be fished")
 	var stuck: Array = []
 	for th in w.map.usable:
@@ -123,45 +115,31 @@ func _big_places() -> void:
 
 func _supply() -> void:
 	var saved: Dictionary = w.S.players.duplicate()
-	var five := _grown(5)
-	var thirty := _grown(30)
-	check(absf(five / 5.0 - T.SUPPLY_SHARE * T.HUNGER_PER_DAY * 0.1) < 0.2, "5 survivors: food grows %d%% of what they burn (%.1f each)" % [roundi(T.SUPPLY_SHARE * 100), five / 5.0])
-	check(absf(thirty / 30.0 - five / 5.0) < 0.2, "30 survivors get the same share each (%.1f)" % (thirty / 30.0))
-	var sleeping := _grown(30, true)
-	check(absf(sleeping - thirty * T.OFFLINE_RATE) < 1.0, "a sleeping survivor burns, and grows, a third as much")
-	for n in [5, 30]:
+	for n in [1, 30]:
 		_people(n)
 		_empty_food()
-		for i in 24 * 6:
+		for i in 3:
 			w._grow(3600.0)
-		var hold: float = T.SUPPLY_HOLD_DAYS * T.SUPPLY_SHARE * n * T.HUNGER_PER_DAY * (T.SUPPLY_PLAY_SHARE + (1.0 - T.SUPPLY_PLAY_SHARE) * T.OFFLINE_RATE)
-		check(w.food_held() <= w.food_limit() + 0.5 and w.food_held() > w.food_limit() * 0.9, "%d survivors: the spots fill up to their limit and stop (%d of %d food)" % [n, w.food_held(), w.food_limit()])
-		check(w.food_limit() >= hold - 0.5 and w.food_limit() <= maxf(hold, _floor()), "%d survivors: the limit is about a day and a half of food (%d)" % [n, w.food_limit()])
-	# someone who hasn't played for more than 3 days stops counting
-	_people(2, true)
-	w.S.players.P1.seen = w.S.time - (T.SUPPLY_FORGET_DAYS + 0.1) * T.DAY
-	check(w.supply_people() == 1, "a survivor gone for over 3 days stops counting")
+		var half: float = w.food_held()
+		for i in 3:
+			w._grow(3600.0)
+		var all := 0.0
+		for k in w.map.stocks:
+			if w.map.stocks[k].res != "water":
+				all += w.stock_cap(k) * w.portion_food(k)
+		check(absf(half - all * 0.5) < 1.0 and absf(w.food_held() - all) < 1.0, "%d survivors: empty food spots are half full after 3 hours and full after 6 (%d food)" % [n, w.food_held()])
 	w.S.players = saved
 
 
-## One portion at every spot (two crabs at their rocks): the least the island can hold.
-func _floor() -> float:
-	var out := 0.0
-	for k in w.map.stocks:
-		if w.map.stocks[k].res != "water":
-			out += w.portion_food(k) * w._least(k)
-	return out
-
-
 func _small_places() -> void:
-	for res in ["coconut", "berries", "fish", "water"]:
+	for res in ["berries", "fish", "water"]:
 		check(not _keys(res).is_empty(), "the small test island has a %s spot" % res)
 	for k in w.map.stocks:
 		check(w.S.stock.get(k, 0.0) >= 1.0, "a new island starts with something at %s" % k)
 
 
 func _picking() -> void:
-	for res in [["palm", "coconut", "coconut"], ["berries", "berries", "berries"]]:
+	for res in [["berries", "berries", "berries"]]:
 		var th := _thing(res[0])
 		w.S.stock[th.key] = 2.0
 		w.points["Ann"] = 7

@@ -3,12 +3,14 @@ extends RefCounted
 ## paper label saying what the thing under the mouse takes. Picking one gives you its blueprint to put down.
 ## What you have not discovered yet is a "?". The groups are in tune.gd (WHEEL).
 
+const Keys = preload("res://scripts/keys.gd")
 const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
 const Craft = preload("res://scripts/craft.gd")
 const Ui = preload("res://scripts/ui_art.gd")
 
 const RING := 140.0       # from the middle of the wheel to the middle of each thing
+const WIDE_RING := 154.0  # the same for a group of more than eight, so the plaques stay apart
 const SPOT := 80.0        # a thing's round plaque, across
 const DISC := 392.0       # the whole wooden disc, across
 const TAB := Vector2(112, 36)
@@ -22,7 +24,7 @@ static func layout(size: Vector2, group: int) -> Dictionary:
 	var items: Array = []
 	for i in ids.size():
 		var a := -PI / 2.0 + TAU * i / ids.size()
-		items.append({"id": ids[i], "at": (centre + Vector2(cos(a), sin(a)) * RING).round()})
+		items.append({"id": ids[i], "at": (centre + Vector2(cos(a), sin(a)) * (RING if ids.size() <= 8 else WIDE_RING)).round()})
 	var tabs: Array = []
 	var y := centre.y + DISC / 2.0 + 4.0
 	var left := centre.x - (T.WHEEL.size() * (TAB.x + 6.0) - 6.0) / 2.0
@@ -82,18 +84,30 @@ static func draw(w, hud: CanvasItem, me: Dictionary, size: Vector2, group: int, 
 static func _draw_paper(w, hud: CanvasItem, me: Dictionary, r: Rect2, id: String) -> void:
 	Ui.paper(hud, r)
 	var mid := r.get_center()
+	if not Craft.all_ids().any(func(i): return Craft.discovered(w, me, i)):
+		Art.text(hud, mid + Vector2(0, -6), "You know nothing yet.", 15, Ui.INK, Color(0, 0, 0, 0))
+		Art.text(hud, mid + Vector2(0, 16), "Pick something up: a branch, a stone, a leaf.", 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
+		return
 	if id == "":
 		Art.text(hud, mid + Vector2(0, -6), "Point at something to see what it takes.", 13, Ui.INK, Color(0, 0, 0, 0))
-		Art.text(hud, mid + Vector2(0, 16), "Mouse wheel: next group.   B or Esc: close.", 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
+		Art.text(hud, mid + Vector2(0, 16), Keys.fill("Mouse wheel: next group.   {wheel} or Esc: close."), 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
 		return
 	if not Craft.discovered(w, me, id):
 		Art.text(hud, mid + Vector2(0, -6), "Not discovered yet", 15, Ui.INK, Color(0, 0, 0, 0))
 		Art.text(hud, mid + Vector2(0, 16), "Pick up new things and see what turns up.", 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
 		return
+	if id == "plant":
+		var points: int = Craft.points(w, id)
+		Art.text(hud, mid + Vector2(0, -6), "Plant" + ("  ·  %d point" % points if points > 0 else ""), 15, Ui.INK, Color(0, 0, 0, 0))
+		Art.text(hud, mid + Vector2(0, 16), "Hold something that grows.", 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
+		return
 	var recipe: Dictionary = {} if T.BUILDS.has(id) else Craft.recipe(id)
 	var name_s := Craft.label(id)
 	if int(recipe.get("count", 1)) > 1:
 		name_s += " x%d" % int(recipe.count)
+	var variants := Craft.variants(id)
+	if Craft.takes_knife(id):
+		name_s += "  ·  one of these + a stone or knife you keep"
 	var cost := Craft.points(w, id)
 	if cost > 0:
 		name_s += "  ·  %d point%s" % [cost, "" if cost == 1 else "s"]
@@ -103,7 +117,6 @@ static func _draw_paper(w, hud: CanvasItem, me: Dictionary, r: Rect2, id: String
 	var cells: Array = []   # [kind, text after it]
 	var any: Array = []
 	var parts := Craft.parts(w, id)
-	var variants := Craft.variants(id)
 	for k in parts:
 		if variants.size() > 1 and k != keep:
 			for v in variants:
@@ -112,9 +125,15 @@ static func _draw_paper(w, hud: CanvasItem, me: Dictionary, r: Rect2, id: String
 						any.append(alt)
 		else:
 			cells.append([k, "back after" if k == keep else "x%d" % parts[k]])
-	for n in any.size():
-		cells.insert(n, [any[n], "or" if n < any.size() - 1 else "x1"])
-	var widths: Array = cells.map(func(c): return 36.0 + Art.text_width(c[1], 12) + 14.0)
+	if Craft.takes_knife(id):   # with names: the pictures alone did not say what they were
+		cells = []
+		for n in any.size():
+			cells.append([any[n], T.ITEMS[any[n]].label + (" or" if n < any.size() - 1 else "  +")])
+		cells.append_array([["stone", "Stone or"], [Craft.KNIFE, "Knife"]])
+	else:
+		for n in any.size():
+			cells.insert(n, [any[n], "or" if n < any.size() - 1 else "x1"])
+	var widths: Array = cells.map(func(c): return 36.0 + Art.text_width(c[1], 12) + 6.0)
 	var x: float = mid.x - widths.reduce(func(a, b): return a + b, 0.0) / 2.0
 	for n in cells.size():
 		Ui.item(hud, Vector2(x + 18.0, r.position.y + 50), cells[n][0], 2)

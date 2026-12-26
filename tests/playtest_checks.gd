@@ -76,7 +76,7 @@ func _reset() -> void:
 	w.set_ap(true, 6)
 	w.S.speed = 1.0
 	ann.pos = w.map.test_ground
-	bob.pos = w.map.test_ground + Vector2(30, 0)
+	bob.pos = w.map.test_ground + Vector2(26, 0)
 	ann.aim = Vector2(1, 0)
 	bob.aim = Vector2(-1, 0)
 
@@ -212,7 +212,8 @@ func _world() -> void:
 	for island in [w.map, World.IslandMap.get_map("big")]:
 		var spots: Array = island.decor.spawn_flint()
 		var found: int = spots.filter(func(p): return island.decor.mats_in(Rect2(p - Vector2.ONE, Vector2.ONE * 2.0)).any(func(m): return m[1] == "flint")).size()
-		check(spots.size() == island.spawns.size() * T.SPAWN_FLINT and found >= spots.size() * 3 / 4, "%s: flint on the beach nearest every spawn (%d of %d)" % [island.id, found, spots.size()])
+		var beaches: int = island.spawns.filter(func(s): return island.decor._beach_near(s) != Vector2.INF).size()   # inland starts have no sand near
+		check(beaches > 0 and spots.size() == beaches * T.SPAWN_FLINT and found >= spots.size() * 3 / 4, "%s: flint on the beach nearest every spawn that has one (%d of %d)" % [island.id, found, spots.size()])
 	var big = World.IslandMap.get_map("big")
 	var flint := 0
 	var stone := 0
@@ -260,7 +261,7 @@ func _debug() -> void:
 	t.root.add_child(menu)
 	menu.filter_items("AXE")
 	var shown: Array = menu.item_rows.keys().filter(func(k): return menu.item_rows[k].visible)
-	check(shown.size() == 3 and "flint_axe" in shown and "stone_axe" in shown and "cutlass" in shown, "the search finds the three axes and nothing else")
+	check(shown.size() == 5 and "flint_axe" in shown and "stone_axe" in shown and "cutlass" in shown and "flint_pickaxe" in shown and "stone_pickaxe" in shown, "the search finds the axes and pickaxes and nothing else")
 	menu.filter_items("")
 	check(menu.item_rows.values().all(func(r): return r.visible), "an empty search shows everything")
 	check(menu.search != null and menu.search.focus_mode != Control.FOCUS_NONE, "the search box can be typed in")
@@ -285,12 +286,12 @@ func _debug() -> void:
 	for mode in ["quick", "heavy"]:
 		_tick(d, 2.0)
 		ann.hp = 100.0
-		ann.pos = d.pos + Vector2(-30, 0)   # knocked back by the last one
+		ann.pos = d.pos + Vector2(-26, 0)   # knocked back by the last one
 		d.dummy_t = 0.0
 		d.stam = T.STAM_MAX
 		w._on_debug(1, "dummy_mode", mode)
 		var heavy := false
-		for i in 100:
+		for i in 220:
 			w._tick_player(d, 0.02, 0.0)
 			heavy = heavy or (d.cs == "wind" and d.heavy)
 			if ann.hp < 100.0:
@@ -423,6 +424,7 @@ func _fighting() -> void:
 			var hi := 0.0
 			for i in 250:
 				_reset()
+				ann.xp = {}   # hits give XP, and a level would move the roll up
 				if k != "":
 					ann.slots[0] = _item(k)
 				ann.heavy = heavy

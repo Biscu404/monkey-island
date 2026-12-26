@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --screen 0 -s tests/bench_perf.gd -- --island=sector1          frame times (opens a window)
 ##   godot --headless -s tests/bench_perf.gd -- --sim --island=sector1    server step times
 ##   godot --screen 0 --fixed-fps 60 -s tests/bench_perf.gd -- --shots=DIR   one picture per scene, to compare two builds
-## --scenes=forest,beach,fires,built,crowd   --frames=600
+## --scenes=forest,beach,fires,built,crowd,flags (40 drawn flags; compare with beach) grass,grove,pale,pines   --frames=600
 
 const World = preload("res://scripts/world.gd")
 const Bridge = preload("res://scripts/bridge.gd")
@@ -77,6 +77,8 @@ func _open(scene: String) -> void:
 		_built(at)
 	elif scene == "crowd":
 		_crowd(at)
+	elif scene == "flags":
+		_flags(at)
 	elif scene == "poses":
 		_crowd(at)
 		_poses()
@@ -87,6 +89,14 @@ func _open(scene: String) -> void:
 ## Forest: the spot with the most trees around it. Every other scene: the first beach spawn.
 func _place_for(scene: String) -> Vector2:
 	var beach: Vector2 = w.map.spawns[0]
+	if scene == "grass":    # open grass of the Central Plain
+		return w.map.near_walkable(Vector2(8199, 9202) * w.map.scale)
+	if scene == "grove":
+		return w.map.near_walkable(Vector2(7253, 12878) * w.map.scale)
+	if scene == "pale":     # the densest spot of Pale Wood: pale trees of every size
+		return w.map.near_walkable(Vector2(9166, 9632) * w.map.scale)
+	if scene == "pines":    # ...and of The Pines
+		return w.map.near_walkable(Vector2(11571, 12897) * w.map.scale)
 	if scene != "forest" and scene != "walk" and scene != "trek":
 		return beach
 	var best := beach
@@ -129,6 +139,20 @@ func _built(at: Vector2) -> void:
 		var c := first + Vector2i(i % 60, i / 60)
 		w.deck[c] = Bridge.PLANK
 	w._index_walls()
+
+
+## 40 flags, each with its own drawing and a few with cut shapes, all on one screen.
+func _flags(at: Vector2) -> void:
+	for i in 40:
+		var b := {"id": w.S.next_id, "kind": "flag", "pos": at + Vector2((i % 8 - 4) * 84, (i / 8 - 1) * 120), "owner": "Ann", "cost": {}, "need": {},
+			"done": true, "fuel": 0.0, "out": false, "paid": 0, "placed": w.S.time, "cloth": w.S.next_id + 1, "rev": 1, "sealed": i % 5 == 0}
+		w.S.next_id += 2
+		w.S.builds.append(b)
+		var pic = w.drawing._picture("cloth:%d" % b.cloth)
+		for n in 6:
+			pic.stroke(Vector2i((i * 7 + n * 11) % 60, (n * 13 + i) % 40), Vector2i((i * 3 + n * 17) % 60, (n * 5 + i * 9) % 40), 3, 1 + n % 2, 9999)
+		if i % 3 == 0:   # a swallowtail
+			pic.cut(pic.cut_along(PackedVector2Array([Vector2(66, 6), Vector2(48, 22), Vector2(66, 38)])).cut)
 
 
 func _crowd(at: Vector2) -> void:

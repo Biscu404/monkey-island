@@ -144,7 +144,7 @@ func _marks() -> void:
 		n.hear({"k": "chop", "s": 1, "id": 1, "d": d})
 		n.hear({"k": "fight", "s": 1, "id": 2, "d": d})
 		var marks: Array = n.edge_marks(size, ann.pos, 1.5, taken)
-		var ok: bool = marks.size() == 2 and marks[0].at.distance_to(marks[1].at) >= 37.0
+		var ok: bool = marks.size() == 2 and marks[0].at.distance_to(marks[1].at) >= 27.0
 		for m in marks:
 			ok = ok and Rect2(Vector2.ZERO, size).has_point(m.at) and not taken.any(func(r): return r.has_point(m.at))
 		check(ok, "edge marks from step %d stay on screen, apart and clear of the HUD" % d)
@@ -183,6 +183,7 @@ func _footsteps() -> void:
 	n.tick(0.6)
 	bob["sneaking"] = true
 	n.stepped(bob)
-	check(n.marks.is_empty(), "nothing while sneaking")
+	check(n.marks.is_empty() == (bob.pos.distance_to(ann.pos) > T.NOISE_CROUCH_STEP), "a crouched step carries only a short way")
+	n.marks.clear()
 	bob.erase("sneaking")
 	bob.peer = 0

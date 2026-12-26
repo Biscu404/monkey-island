@@ -1,13 +1,15 @@
 # Decisions log
 
-Newest sections last. "Decided" means Biscu said so. Earlier decisions with reasons are also in roadmap.md (Decision log) and game-doc.md section 10.
+> **Food is plentiful (Biscu, 24 December 2026).** He removed food scarcity completely. Every older line below about scarce food, a food supply or seasons is struck out or marked.
+
+Newest sections last; the state of all work is at the end. "Decided" means Biscu said so. Earlier decisions with reasons are also in roadmap.md (Decision log) and game-doc.md section 10.
 
 ## Concept and basics (early December)
-- Multiplayer plane-crash survivors on an island; scarce food and water; fights, trades, alliances. Players love spending limited resources.
+- Multiplayer plane-crash survivors on an island; fights, trades, alliances. (The first idea had scarce food; replaced 24 December.) Players love spending limited resources.
 - Persistent world: needs tick over hours (also while offline), movement and actions are live. 2D top-down, Godot 4 (GDScript), server-authoritative, PC first (WASD), touch-friendly later.
-- Inventory: 2 plain hand slots, no stacking (more can be earned, see 2026-12-22). The rest lives in world stashes (always stealable, even of sleepers). Sleeping bodies are protected.
-- Visible, interruptible timed actions. Proximity text chat bubbles, no voice. Food spoils; spots deplete.
-- Scarcity = players x daily need x season multiplier. Bounty ~120% (start), Normal ~80%, Harsh ~60% in announced bursts. All numbers are test dials; a global time dial exists for tests.
+- Inventory: 2 plain hand slots, no stacking (more can be earned, at most five). The rest lives in world stashes (always stealable, even of sleepers). Sleeping bodies are protected.
+- Visible, interruptible timed actions. Proximity text chat bubbles. ("No voice" was replaced on 24 December: proximity voice is decided, not built.) Food spoils; spots deplete.
+- ~~Scarcity = players x daily need x season multiplier, with plenty, normal and harsh seasons.~~ Replaced 24 December: food is plentiful and there is no formula. A global time dial exists for tests.
 - Teaching is a timed action. Alliances strong but not dominant.
 - Stayed with Godot rather than Unity.
 
@@ -21,12 +23,12 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - PvP knockouts are OK; knocked-out players can be revived; revived players are immune to that attacker. (Replaced 2026-12-23: a revive gives no immunity.)
 - No death or theft notices by default (maybe a skill perk).
 - Sleepers get hungry slower. Better need warnings ("getting tired").
-- All food sources share one supply formula.
+- ~~All food sources share one supply formula.~~ Replaced 24 December.
 
 ## Skills, art, combat
-- Skills: see skills-design.md. Sneak mode for everyone at level 0.
+- Skills: see skills-design.md. Sneaking for everyone at level 0.
 - Art: see art-direction.md.
-- Combat: strike/guard/step, see combat.md (PR 10, awaiting playtest).
+- Combat: strike/guard/step, see combat.md.
 - Admin-only time speed (T / Shift+T, x1 to x600) for names listed in `server/admins.txt`.
 
 ## Map and resources (2026-12-17/18; details in island-plan.md and maps/)
@@ -40,14 +42,14 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - Crafting: a dedicated crafting table. Building: open the crafting wheel, pick a blueprint, place the outline on the ground, bring materials into it. The materials list "looks good for now"; to be discussed separately.
 
 ## Full-size island test build (2026-12-22; details in full-island.md)
-- Normal walk speed is 130 u/s (was 150). The map scale is one number, `T.MAP_SCALE` = 3.984802, so S1 to S4 along the trail is 93,600 units = 12 minutes. Biscu judges the size by walking it in the test build.
+- Normal walk speed is 130 u/s (was 150; 173 since 24 December, so the route now takes about 9 minutes). The map scale is one number, `T.MAP_SCALE` = 3.984802, so S1 to S4 along the trail is 93,600 units = 12 minutes. Biscu judges the size by walking it in the test build.
 - 2026-12-22, Biscu: the authoritative layout is the Reef Gulf level design, `maps/map-reef-gulf.png` (16x13 grid). The 16x11 schematic is an older draft.
 
 ## 2026-12-22: pace, carrying, materials, anti-snowball
-- Scarcity lives in food; other materials are neither plentiful nor scarce.
-- The island size is approved by walking it (12 minutes across). Drawn paths are only for testing; the real game has none, players use landmarks. The zoom-out map is for the host and admins only.
+- Materials are neither plentiful nor scarce. (~~Scarcity lives in food~~: replaced 24 December, food is plentiful.)
+- The island size is approved by walking it (12 minutes across). Drawn paths are only for testing; the real game has none, players use landmarks. The zoom-out map is for the host and admins only (since 25 December everyone has three near views).
 - A small test island, and maps made from reusable pieces.
-- Action points as a setting next to real time: 40 to start (30 to 50 was the range), +5 per refill, refill every 6, 12 or 24 hours (testing with 6), no cap on saving. A full day away should bank about 30 minutes of play. Skills, levels and some items add more. No diminishing returns.
+- Action points as a setting next to real time: 70 to start (40 until 23 December), +5 per refill, refill every 6, 12 or 24 hours (testing with 6), no cap on saving. A full day away should bank about 30 minutes of play. Skills, levels and some items add more. No diminishing returns.
 - Free: walking, talking, eating, picking up, defending, and everything between players, including attacking (read to include robbing, finishing off and raiding). Cost points: fishing, building, crafting, tree cutting, each set separately.
 - Everyone starts with 2 slots; more come from gear and skills, up to 4 or 5 in total.
 - Anti-snowball, one at a time: raidable point camps, rest bonus, newcomers start higher in older worlds, upkeep (materials and a bit of time), bully penalty (numbers to be decided, using fight bots and friends). Out: a jury of dead players, money methods, diminishing returns. Later: bounties; themed updates such as alliances.
@@ -66,10 +68,10 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 
 ## Wheel, blueprints and the table menu (2026-12-24)
 - Decided: no more dragging items onto each other. Everything is a yellow blueprint on the ground, filled with E, picked on a radial wheel (B) that replaces the notebook. Four groups: Tools, Fire, Camp, Building.
-- Decided: a new survivor sees fibre, flint axe, campfire and leaf stash; the rest appears once one of its parts has been held.
 - Decided: the crafting table gets a proper menu (planks and rope), and the wheel and menu should look finished. Biscu will judge the table's look after seeing it.
 - Kept from ChatGPT's work: only the new map (M). Its crafting was not used.
-- After playing: a new survivor sees only fibre, flint axe and fishing rod. The stone axe is a higher tier, made at the crafting table with 2 stones.
+- ~~Decided: a new survivor sees fibre, flint axe, campfire and leaf stash; the rest appears once one of its parts has been held.~~
+- After playing: a new survivor sees only fibre, flint axe and fishing rod (replaced 24 December: nothing at all until a part is held). The stone axe is a higher tier, made at the crafting table with 2 stones.
 - After playing: flint axe and old fire axe slightly weaker. A heavy is released the moment it is charged and takes a little longer to charge.
 - After playing: a pen lasts 5,000 pixels, and the map's paper is 1.75 times as wide and as high.
 - After playing: a blueprint takes each material only as often as it asks. A campfire is 2 branches and 2 stones; tinder lights it.
@@ -90,26 +92,159 @@ Newest sections last. "Decided" means Biscu said so. Earlier decisions with reas
 - ChatGPT makes the final art later. Claude draws the art for the alpha when Biscu asks (asked on 23 and 24 December; the latter for all tools, items and animations). Claude does the programming.
 - A new player starts with 70 action points (23 December; replaces 40).
 
-## Where things stand (2026-12-24)
-**Built** means it is in the combined test version (branch `claude/project-thread-s7q88f`; not all of it is on `main`). **Being built** means a chat is on it or it sits on its own branch. **Planned** means not built.
+## Campfire (2026-12-25)
+- Built on its own branch (`claude/project-thread-1jnww0`), build 1 of 4. Not yet playtested.
+- Biscu's rules: fires burn in real seconds (branch 60 s, log 300 s, at most 2,700 s of fuel). Resin is no longer fuel.
+- A fire shows its fuel by its size: low from the start, big from 240 s, with no bar or timer. When the fuel runs out it gives embers for 120 s, then it is cold.
+- Charcoal comes only from logs (2 pieces each, at most 6 held). Water puts a fire out.
+- Standing in flames hurts (see [combat.md](combat.md)).
+- All numbers are first-guess dials in `scripts/tune.gd`.
 
-| Decision | State |
-|---|---|
-| Crafting: B wheel, ground blueprints and a crafting table menu. Items are never dragged onto each other; dragging an item onto a blueprint is allowed. The wheel starts with fibre, flint axe and fishing rod. The stone axe is made at the table | built |
-| Big trees need two people. The trunk breaks above the roots | built |
-| Animals come in steps: chicken and crab, then boar, then parrot and monkey. [Plan](https://claude.ai/artifact/9r7Tarqu2dNLjzaZdJ5TjL) | chicken and crab built; boar, parrot, monkey planned |
-| Sector 1 plants and tall grass (PR 44). Fixed hiding places are on hold. [Plan](https://claude.ai/artifact/PySA1fq2guD1rPRjWT6g4i) | built |
-| Bots, for testing and for filling the island; 4 on the online server at first. [Plan](https://claude.ai/artifact/QsXjHGd6iKGUkmTratye11) | built, off by default |
-| Seeing sounds on screen (PR 45). [Plan](https://claude.ai/artifact/GviLXioh4sjiNZRmZwZvHo) | built |
-| Friendly play, in parts. [Plan](https://claude.ai/artifact/GviLXioh4sjiNZRmZwZvHo) | part 1 built |
-| Night: sunrise 10, day 60, sunset 10, night 20 real minutes. [Plan](https://claude.ai/artifact/39x6af55nYknj2cG9HoNPM) | planned |
-| Eight skills in five prompts, started one at a time by Biscu. At most five slots: 2 at the start, two from levels, one from a worn leather bag. [Plan](https://claude.ai/artifact/P9AjGcHkstoM58PokgFwzX) | planned |
-| Weapons, shields and armour. [Proposal](https://claude.ai/artifact/QD5voMW3FmHYtkhHqLd78b), not approved yet | planned |
-| More items. [Proposal](https://claude.ai/artifact/3BDueWTMCpRJeyMMcnmWPt), Biscu is still reviewing it | planned |
-| Sound recordings | parked by Biscu |
+## Planting, part 1 (2026-12-24)
+- Decided: seven plants that are planted near camp, need no daily chores and never die of neglect. It must not replace foraging, and it never makes wild food less.
+- Decided: players learn what a plant likes by looking at it. No table, score or timer on screen. Strange seeds don't say what they are until they are young.
+- Claude's calls, to check in play: cooked roots and pumpkin keep 2 days from the moment they are cooked; a plant blocks building within 30 units (so a leaf shade can go right beside it); bots pick ripe planted food but never plant; harvests give no skill XP yet.
 
 ## Friendly play, part 1 (2026-12-24)
 - Decided: hunger and thirst no longer kill at once. At 0 health an awake survivor collapses, with 180 s to be saved, then 90 and 45 s if it happens again within a game day.
 - Decided: C while holding food or water saves them. They stand with 15 health and at least 15 in both bars. Eating their own does the same.
 - Decided: C while down calls for help (the "help" noise, 2,000, every 5 s at most), with no name and a raised hand.
 - Claude's call, to check in play: a collapsed survivor can't be tied up, since a rope would stand them up without food.
+
+## Sprint and dash (2026-12-25)
+- Built from Biscu's prompt: hold Shift to sprint, Space while sprinting is a sprint dash. Every number is a first guess in `scripts/tune.gd` (`SPRINT_*`, `NOTICE_SPRINT`, `NOISE_SPRINT_STEP`).
+- Stamina is shared with fighting. `stam_max(p)` is the size of the bar (the survival skill will raise it to 150 later) and `sprint_cost(p)` is the cost.
+- Sprinting is louder (hidden steps carry 500, not 250) and animals notice it from 330. A chicken is 1.15 x faster than a sprint.
+- Claude's call, to check in play: the crafting wheel and table release Shift like other menus do; the F1 debug menu does not, so admins can test sprinting.
+
+## Your own flag (2026-12-25, flags and graves plan, build 1)
+- A flag is a Camp build (1 log, 2 leaves, 1 fibre, 1 AP), breakable like a sign, at most 3 standing per survivor (blueprints count).
+- The cloth is 64x44. Pens draw on it, snips cut its shape (what comes loose from the pole side falls), resin seals it for good.
+- Anyone may change an unsealed flag. Admins see who last changed it and can clear a drawing from F1.
+- Pictures are never in the 20 Hz updates. A flag carries a cloth id and a revision; a client asks once per revision. PROTOCOL 37 (35 and 36 are used on other branches). SAVE_VERSION unchanged.
+
+## Digging stick and graves (2026-12-25, flags and graves plan, build 2)
+- The digging stick was taken from the hidden-things plan and nothing else from it.
+- E takes hold of a body and lets go. Dragging is half speed. Holding E for 3 s with a digging stick buries it on grass or sand, one dig of the stick, no AP. A hit stops it. Test dummies leave no graves; bots do.
+- The grave marker (Camp) only goes on a mound without one. Its board is 32x30, drawn like a flag; the screen shows the name and days under it.
+- A bare mound sinks after 5 game days. A marked grave stands 25 days after it was last opened, the last 5 leaning and mossy, then falls once when an awake survivor sees it (or quietly after 5 more days). At most 80 marked graves.
+- The dead-body grave stone is gone.
+- Graves are sent when they change, never in the 20 Hz update. PROTOCOL 38, SAVE_VERSION unchanged.
+- The Camp wheel has nine things, so a group over eight uses a slightly wider ring.
+
+## Start points and hidden recipes (2026-12-24)
+- Decided: sector 1 has seven start points, four by the sea and three inland. First starts are spread out by default; the host can choose all together.
+- Decided: after a death you start somewhere else, at least 12,000 units from your body.
+- Decided: a new survivor knows no recipes. Picking up a part reveals what uses it, with the full list of parts.
+
+## Four sizes of trees (2026-12-24)
+- Decided (Biscu): fallen dry trees, small, medium and big. The width of the stem alone says the size: half widths 3, 6 to 8 and 16 to 17 art pixels, nothing in between.
+- Decided (Biscu): a lone survivor starts on fallen and small trees (fallen ones cost no points), saves points for medium ones and needs a second person for big ones. Numbers are in `T.TREE_SIZES`, all test dials.
+- Decided (Biscu): the three small looks (twin stem, young round, tall narrow) are mixed evenly. Sea almond is now a one-person medium tree, joined by the island pine and the trumpet tree (the trumpet tree later left the game, see Tree families). Kapok and strangler fig are the big ones. Palms can be felled with an axe (built 25 December, awaiting playtest).
+- Claude's call, to check in play: medium trees hurt nobody; "alone" at a big tree means nobody else has cut it and nobody awake is within 300.
+- An island saved before this has all its trees stand again once; a tree stays away while a build, stash, plank, dropped item or sleeper is where it would stand (`S.treeless`, `T.TREE_LAYOUT`).
+- Trees take their action points when they fall, not at the first hit (25 December). Whoever swung at it at least twice, and whoever swung last, pays the full price; one accidental swing costs nothing. You need the points for every hit. Rocks work the same way.
+
+## Washing ashore (2026-12-25, to be playtested)
+- Now and then a broken-off piece of the plane lands on a random stretch of sector 1's sea beach. There is no list of beaches, so places can't be learned by heart: every metre of usable beach has the same chance. Rules and numbers: `scripts/washup.gd`, `scripts/tune.gd` (WASH_*).
+- Nobody is told. Gulls (a mark at the screen edge from 10,000 units on the beach and 8,000 inland, then circling above) and junk along the waterline lead people there.
+- 6 to 8 things inside, 2 or 3 of them cloth (no use until flags). The heavy part costs 3 action points alone, or nothing when a second survivor presses E within 5 seconds.
+- One at a time, stays a game day (longer while somebody awake is near), the next 0.5 to 2 days later, only while somebody is awake.
+- The piece is not solid. The admins' "Near me" button also ignores the spacing from the last three places.
+
+## Crouching, small sound marks and three views (2026-12-25, to be playtested)
+- Ctrl crouches: a tap (under 0.25 s) switches, a hold is down until release. Half walking speed (`T.CROUCH_MULT`). Strike, throw, guard, step, being hit, knocked down, tied or snared stand you up. Each change shows for at least 0.08 s on other screens; four dips in 2 s are a "wiggle" event nothing uses yet.
+- A crouched step under the leaves carries 130 (walking 250, sprint 500) and shows one tiny ring. Animals notice the crouched from 70; walking with the guard up is now ordinary walking.
+- Crouching does not hide you from sight yet (no invisibility, no shorter seeing distance, no XP): that waits for the Sneaking skill. The old "no sneaking with a lit torch" rule now only matters for that later hiding.
+- Sound marks are small: ring 30 beside you to 12 at the edge of the normal view, help and fall keep full size; F1 has a "Sound mark size" slider.
+- Everyone has three views: 1.11, 1.5 (start), 2.0. Admins go on out to the whole island and click to teleport as before. Zoom shows more ground only: hearing range is unchanged.
+
+## Rocks and paying at the end (2026-12-25, to be playtested)
+- Trees and rocks take no points at the hit. They are taken when the tree falls or the rock breaks, from whoever swung at it twice or more and from whoever swung last. You still need the points for every hit; a helper who has fewer by then pays what they have. Tool wear goes to the same people, at the same moment.
+- Two pickaxes (flint by hand, stone at the table) and three rock sizes, each with three looks. A big rock takes two people, like a giant tree. Numbers are in materials-and-recipes.md and are guesses to playtest.
+- A harder grade of rock is not made yet; the pickaxe "grade" is there for it.
+
+## Decisions up to 24 December, with their plans
+- Crafting: B wheel, ground blueprints and a crafting table menu. Items are never dragged onto each other; dragging an item onto a blueprint is allowed. The wheel starts empty (24 December). The stone axe is made at the table
+- Big trees need two people. The trunk breaks above the roots
+- Animals come in steps: chickens, crabs and parrots are in; boar and monkeys come later. [Plan](https://claude.ai/artifact/9r7Tarqu2dNLjzaZdJ5TjL)
+- Sector 1 plants and tall grass (PR 44). Fixed hiding places are on hold. [Plan](https://claude.ai/artifact/PySA1fq2guD1rPRjWT6g4i)
+- Bots, for testing and for filling the island; 4 on the online server at first. [Plan](https://claude.ai/artifact/QsXjHGd6iKGUkmTratye11)
+- Seeing sounds on screen (PR 45). [Plan](https://claude.ai/artifact/GviLXioh4sjiNZRmZwZvHo)
+- Friendly play, in parts. [Plan](https://claude.ai/artifact/GviLXioh4sjiNZRmZwZvHo)
+- Night: sunrise 10, day 60, sunset 10, night 20 real minutes. [Plan](https://claude.ai/artifact/39x6af55nYknj2cG9HoNPM) (in the game: experimental)
+- Seven skills (first planned as eight) in five prompts, started one at a time by Biscu. At most five slots: 2 at the start, two from levels, one from a worn leather bag. [Plan](https://claude.ai/artifact/P9AjGcHkstoM58PokgFwzX)
+- Weapons, shields and armour. [Proposal](https://claude.ai/artifact/QD5voMW3FmHYtkhHqLd78b). Part 1: flint knife, flint spear, throwing with Z. Armour, shields, bow and bolas later, one at a time
+- More items. [Proposal](https://claude.ai/artifact/3BDueWTMCpRJeyMMcnmWPt), Biscu is still reviewing it
+- Sound recordings were parked on 24 December; a sound chat has worked on the axe since
+- Planting, part 1: seven plants, strange seeds, leaf shade. Part 2 (mixing seeds, more plants) is not designed into the screens
+
+## Decisions of 24 and 25 December from Biscu's playtest and after
+- **Food scarcity is gone, completely.** Much more food, many more animals. Most palms carry coconuts: few on young ones, more on medium, most on the biggest.
+- Walking is 33% faster, with a sprint that costs stamina.
+- Thin trees take one person, thick ones two. The little trees were redrawn instead of removed.
+- Vines are to grow on tree trunks, and forests to have bigger patches with places where monkeys spawn. Not built.
+- Fishing in any water, with five hidden stages of running empty. The sea in at least three depths: walk, swim, boat. Waves and wet sand. Not built.
+- Many strange landmarks, and a way to know where you are. Not built.
+- Biscu is always admin and can make others admin.
+- He keeps the goofy panicking charge attack forever.
+- No story and no ending. Proximity voice: yes. Pets, machines, cosy bases, planting, flags, graves, washing ashore and a small vague treasure trail: yes. An ending: dropped. A secret wish and a playable guitar: later.
+- One Survival level up to 40, raised by all seven skills; it gives faster walking, never a faster sprint.
+- A house shows only your own floor, with the front wall cut away; nobody sees through walls, windows give a view.
+- Settings change only when you press Apply.
+- No character classes: the survivor's looks are the same normal person drawn in other ways.
+- The name is Beyond the Reef.
+- The first five Easter eggs go into an alpha after the sound system; later only big versions get a set.
+- One build at a time, and Biscu approves each one before it starts.
+
+## Where things stand (2026-12-25)
+**In his exe** means [PR 72](https://github.com/Biscu404/monkey-island/pull/72) and everything under it. **Experimental** means it is only in the experimental exe (PRs 80 to 84) and waits for Biscu to play it.
+
+| Work | State |
+|---|---|
+| Wheel, ground blueprints, crafting table, chickens and crabs, tall grass, bots (off), sounds shown on screen, friendly play part 1 | on `main` (0.9) |
+| Parrots and many more animals, wooden screen, lag fix, more food, faster walking, flint knife and spear, throwing | in his exe |
+| Campfire, sprint and dash, crouch, sound marks, three views | experimental |
+| Night, part 1 | experimental |
+| Seven skills and the Survival level | experimental. Abilities, callings and teaching are approved, not started |
+| Four sizes of trees; rocks and pickaxes; points paid at the end | experimental |
+| Planting part 1; flag; graves and digging stick; washing ashore; seven starts and hidden recipes | experimental |
+| Esc menu, settings, changeable keys | experimental |
+| Crab eyes that show where it looks | draft PR 85, to be toned down |
+| Carrying chickens, pen, eggs | experimental (PR 87) |
+| Palms you can cut, most with coconuts | built, awaiting playtest |
+| Berry bushes everywhere; crabs that stay alive; bigger map paper | planned, waiting for Biscu |
+| Forest patches and vines, biome edges, lake; landmarks; sea; cosy bases; houses with floors; machines and ranks; more items | planned, waiting for Biscu |
+| Armour, shields, bow, bolas | approved, one at a time |
+| Friendly play part 2 | waits for a test with a friend |
+| Monkeys, boar, pets, proximity voice, treasure trail | wanted; a monkey plan is being written, and pets, voice and treasure have no plan yet |
+| Camps that give points, rest bonus, newcomer head start, upkeep, bully penalty | ideas approved, not planned |
+| Sound | first axe sounds picked, nothing in the game |
+
+## Chicken pen, eggs and sleeping chickens (2026-12-25, to be playtested)
+- Wild flocks sleep on the ground at night now (they used to roost out of reach). A sleeping chicken can be picked up with E (0.6 s, no action point) and is held in both hands. Walking, sprinting or dashing upsets it; crouching calms it, and rocking with A and D while crouched calms it faster. At full upset it jumps out.
+- Chicken pen: on the wheel's Animals group, 6 branches, 1 rope, 2 palm leaves, 2 action points, one per survivor. It breaks like a leaf wall and is 3x2 wall squares. It needs open, dry ground in the sun. It holds 3 chickens, 3 eggs, 6 berries and 6 drinks of water.
+- Each morning a chicken in the pen eats 1 berry, drinks 1 drink and needs sun. With all three it is healthy and lays an egg. If one is missing it is sad, then sick, then dead on the third bad morning. The count runs only while the owner is awake in game for 10 minutes or more.
+- Petting by day gives hearts and a peep. A petted hen that lays may leave a white feather.
+- Strangers walking near the pen at night wake it (a cluck).
+- Eggs: egg (10 food, 0 water, keeps 6 game days) and cooked egg (20 food, keeps 2 days). Cooked on a campfire like fish. One slot each.
+- Three new sound marks: cluck, squawk, peep.
+- F1 World tab: buttons to give a sleeping chicken, put a stocked pen, run the next morning, and make pen chickens sad, sick or healthy.
+- Network protocol is now 42.
+- All numbers are first guesses. Dials are in `scripts/tune.gd`. Rules: `scripts/chickens.gd`; drawing: `scripts/chicken_view.gd`.
+
+## New main menu and settings window (Biscu, 2026-12-25, to be playtested)
+- The title menu is a picture: the beach by day, the campfire at night, with hanging driftwood planks on both. It shows the light of your last island (your own island stands still while closed; an online one goes on). Never played: the beach. `--menu day|night` forces one.
+- "Play with a friend on this PC" is its own paper page with the old choices.
+- Settings: the same settings and rules (nothing changes until Apply), in a new window with planks, switches and < > boxes.
+- "Your plane went down. Food and water are scarce." is gone.
+- Looks only: no game rules, saves or network changes. Code: `scripts/title_menu.gd`, `scripts/settings_window.gd`, shared pieces in `scripts/menu_widgets.gd`.
+
+## Less XP for spamming one skill (26 December 2026)
+- Decided: the first 5 levels of a skill don't count; then 3 levels a day per XP bar at full XP, then a slow drop to 65% at 6 levels. This replaces "250 XP a day in full, then 80%". The +30% bonus stays. The host keeps a small hidden record to check the numbers later.
+
+## Tree families (26 December 2026)
+
+- Decided (Biscu): three families, each in small, medium and big. Pale (tall narrow, pale tree, great pale tree), pine (young pine, island pine, great pine), leafy (young round and twin stem, sea almond, kapok and strangler fig). The trumpet tree left the game; every one became a medium pale tree.
+- The area decides the family: The Pines grows pines, Pale Wood pale trees, everywhere else (and between areas) leafy. 85% of trees take their area's family and 15% one of the other two, fixed by where the tree stands (T.TREE_OWN_FAMILY). Areas come from scripts/islands/areas.gd.
+- Trees stand where they stood and keep their size. Roots are soft folds. The small test island has one of each new tree. PROTOCOL 47, SAVE_VERSION unchanged.

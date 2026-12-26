@@ -69,3 +69,15 @@ below are the same. Any other Linux host (Hetzner, DigitalOcean, ~€4-6/month) 
   `server/admins.txt`, or in `/var/lib/monkey-island/admins.txt` on the server (that one survives updates).
   A name only counts once its owner has played under it, so nobody else can take it. The speed is saved with the island.
 - Time speed at startup: a new world starts at x60; add `--speed N` (1, 10, 60, 600) to `ExecStart` in `monkey-island.service`, redeploy.
+
+## The XP record
+A server or a hosted game (not "Practise alone") writes one line per player, XP bar and 10 minutes to
+`stats/xp-YYYY-MM-DD.jsonl` (UTC) in its user folder: `%APPDATA%\Godot\app_userdata\Monkey Island\` on Windows, under
+`/var/lib/monkey-island` on the Oracle server (find it with `sudo find /var/lib/monkey-island -name 'xp-*.jsonl'`).
+Files older than 30 days are deleted when the host starts. A host that is killed, not closed, loses its current block.
+It is never sent to players.
+
+- `t`: start of the 10 minutes (unix time). `who`: first 8 characters of the sha256 of the player's name, never the name.
+- `bar`: the XP bar. `mins`: minutes spent on it (each gap since the player's last skill XP, at most 2 minutes).
+- `plain`: XP without the daily drop. `got`: XP given. `plain - got` is what the drop cost.
+- `low`: lowest percent in the block. `gained`: levels counted today so far. `lv`: level at the end.

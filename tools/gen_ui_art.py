@@ -262,6 +262,94 @@ def blueprints():
                                                      ("charcoal", only(dipped, lambda c: c[:3] in black))])
 
 
+# --- the HUD: key caps, slot number tabs, little pictures --------------------------
+
+INK_DK = h("2b1c12")
+
+
+def cap(face, hi, lip):
+    """A key cap with a dark lip under it: nine-piece, 4 pixels at the sides and top, 6 at the bottom."""
+    im = Image.new("RGBA", (12, 13), CLEAR)
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, 11, 12), 2, fill=EDGE)
+    d.rectangle((1, 1, 10, 11), fill=lip)
+    d.rectangle((1, 1, 10, 9), fill=face)
+    d.line((2, 1, 9, 1), fill=hi)
+    d.line((1, 2, 1, 8), fill=hi)
+    return im
+
+
+def num_tab(face, hi):
+    """The little tab a slot's number stands on, above the slot."""
+    im = Image.new("RGBA", (13, 12), CLEAR)
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, 12, 13), 2, fill=face, outline=EDGE)
+    d.line((2, 1, 10, 1), fill=hi)
+    d.line((0, 11, 12, 11), fill=EDGE)
+    return im
+
+
+def bitmap(rows, colours):
+    im = Image.new("RGBA", (len(rows[0]), len(rows)), CLEAR)
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c in colours:
+                im.putpixel((x, y), colours[c])
+    return im
+
+
+def icon_food():
+    return bitmap([".....##......", "....#gg#.....", "...######....", "..#bbbbbb#...", ".#blbbbbbb#..",
+                   ".#llbbdbbb#..", ".#lbbbbbbd#..", ".#bbdbbbbd#..", "..#bbbbdd#...", "...#dddd#....",
+                   "....####....."], {"#": EDGE, "b": h("8a5a34"), "l": h("b07c48"), "d": h("5f3a20"), "g": h("7a9a3c")})
+
+
+def icon_water():
+    return bitmap([".....#.......", "....#w#......", "....#w#......", "...#bbb#.....", "..#bwbbb#....",
+                   ".#bwbbbbb#...", ".#bwbbbbd#...", ".#bbbbbdd#...", "..#bbbdd#....", "...#####.....",
+                   "............."], {"#": EDGE, "b": h("5a98b4"), "w": h("b4dce4"), "d": h("3c6c88")})
+
+
+def icon_heart():
+    return bitmap([".............", "..##...##....", ".#rr#.#rr#...", "#rwrr#rrrr#..", "#rwrrrrrrd#..",
+                   "#rrrrrrrrd#..", ".#rrrrrrd#...", "..#rrrrd#....", "...#rrd#.....", "....#d#......",
+                   ".....#......."], {"#": EDGE, "r": h("b8504a"), "w": h("e89a8a"), "d": h("80302e")})
+
+
+def sun():
+    im = rings(26, [(13, EDGE), (12, MID), (10, DEEP), (6.5, GOLD_DK), (5, GOLD), (2.5, h("fde29a"))])
+    for x, y in ((12, 4), (12, 21), (4, 12), (21, 12), (7, 7), (18, 7), (7, 18), (18, 18)):
+        im.putpixel((x, y), GOLD)
+    return im
+
+
+def mouse(button):
+    """A mouse with its left (0) or right (1) button marked."""
+    rows = ["...####...", "..#ff#ff#..", ".#fff#fff#.", ".#fff#fff#.", ".#fff#fff#.", ".#########.",
+            ".#fffffff#.", ".#fffffff#.", ".#fffffff#.", "..#fffff#..", "...#####..."]
+    rows = [r.ljust(11, ".")[:11] for r in rows]
+    rows[0] = "...#####..."
+    im = bitmap(rows, {"#": EDGE, "f": PAPER_LT})
+    for y in range(1, 5):
+        for x in (range(2, 5) if button == 0 else range(6, 9)):
+            if im.getpixel((x, y)) == PAPER_LT:
+                im.putpixel((x, y), GOLD_DK)
+    return im
+
+
+def hud_pieces():
+    save("ui", "key", cap(PAPER_LT, h("f4ead0"), PAPER_DK))
+    save("ui", "key_gold", cap(h("f6d37e"), h("fdeab0"), GOLD_DK))
+    save("ui", "num_tab", num_tab(LITE, PALE))
+    save("ui", "num_tab_on", num_tab(h("f6d37e"), h("fdeab0")))
+    save("ui", "icon_food", icon_food())
+    save("ui", "icon_water", icon_water())
+    save("ui", "icon_heart", icon_heart())
+    save("ui", "sun", sun())
+    save("ui", "mouse_left", mouse(0))
+    save("ui", "mouse_right", mouse(1))
+
+
 def main():
     save("ui", "wheel_disc", disc())
     save("ui", "wheel_hub", hub())
@@ -279,6 +367,7 @@ def main():
     save("ui", "wood_frame", wood_frame())
     save("ui", "tabletop", tabletop())
     blueprints()
+    hud_pieces()
 
 
 if __name__ == "__main__":

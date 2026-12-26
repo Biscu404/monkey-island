@@ -29,18 +29,24 @@ In the hand, in the item slot and on the ground. The wear bar is drawn by the ga
 |---|---|---|---|
 | `art/items/stone_axe.png` | 16x16 | a handle with a grey stone head, tied with fibre | the strong axe: fells faster than the flint axe |
 | `art/items/flint_axe.png` | 16x16 | the same with a dark flint head | the simple first axe: cuts small trees |
+| `art/items/flint_pickaxe.png` | 16x16 | a flint splinter tied to a thin crooked stick | the poor pickaxe (tools/rock_art.py) |
+| `art/items/stone_pickaxe.png` | 16x16 | a two-pointed stone head bound with rope | the good pickaxe (tools/rock_art.py) |
+| `art/rocks.png` | 40x28 cells | three looks and a rubble picture for each rock size, and three stone chips | the minable rocks (tools/rock_art.py) |
+| `art/builds/*_pickaxe_*.png` | 16x16 | parts and outline of the two pickaxe blueprints | half-made pickaxes |
+| `art/ui/noise_pick.png` | 16x16 | a small pick | the mining sound mark |
 | `art/items/fishing_rod.png` | 16x16 | a thin pole with a line and hook | needed to fish |
 
 ## Giant trees
 Three kinds of one forest: kapok, strangler fig and sea almond. All of their pictures (leaves, trunks, cut depths, stumps, the lean and fall poses, leaf bursts, shadows, chips and the patch of sunlight) are drawn by `tools/big_trees.lua` into `art/trees/trees.png`, with the sources in `art/source/tree_*.aseprite`. To change them, change the script and run `aseprite -b --script tools/big_trees.lua`: it overwrites all of those files.
+
+## Palms
+The six coconut palms drawn in art-lab (planned, wind bent, old giant, heavy, storm broken, twin) are used for the middle and big palms. Young palms keep the old small pictures. Made by `tools/palm_src/export.lua` and then `tools/palm_art.py` into `art/palm_cut.png` and `scripts/palm_art.gd`: three cut depths, stump, fall and wind frames.
 
 ## Small trees
 The bottom middle of the file is the foot of the trunk.
 
 | File | Size (px) | What it shows | How it is seen |
 |---|---|---|---|
-| `art/spots/small_tree.png` | 32x40 | a young tree, much smaller than a giant tree | in forests; an axe fells it |
-| `art/spots/small_tree_stump.png` | 16x14 | its stump | for 3 game days after |
 
 ## Cooked fish
 | File | Size (px) | What it shows | How it is seen |
@@ -97,7 +103,7 @@ The painter overwrites the PNGs it lists, so stop running it for a file once it 
 
 | File | Size (px) | What it shows |
 |---|---|---|
-| `art/items/coconut.png`, `can`, `bottle`, `fish`, `big_fish` | 16x16 | used in hand, in a slot and on the ground |
+| `art/items/coconut.png`, `can`, `bottle`, `empty_bottle`, `fish`, `big_fish` | 16x16 | used in hand, in a slot and on the ground |
 | `art/icons/heart.png`, `water.png`, `food.png` | 16x16 | the small bar icons |
 | `art/spots/spring.png`, `spring_empty.png` | 56x36 | a spring with water, and dry |
 | `art/spots/fish.png` | 192x24 | four frames of 48x24: rings and bubbles |
@@ -111,12 +117,25 @@ The bottom middle of the file is where it stands.
 
 | File | Size (px) | What it shows | How it is seen |
 |---|---|---|---|
-| `art/builds/campfire_lit.png` | 24x24 | ring of stones, crossed branches, flames | burning; the game adds the warm glow itself |
-| `art/builds/campfire_out.png` | 24x24 | the same ring with ash and charred wood | after the wood runs out |
+| `art/builds/campfire_lit.png` | 24x24 | ring of stones, crossed branches, flames | now only the icon; the burning fire is drawn from the fire files below |
+| `art/builds/campfire_out.png` | 24x24 | the same ring with ash and charred wood | the ring under every finished campfire |
 | `art/builds/leaf_stash.png` | 24x20 | a small box covered with palm leaves | the owner and item count show in the prompt when you stand by it |
 | `art/builds/leaf_wall.png` | 16x24 | one section of woven leaf wall between two branch posts | repeated side by side and one behind another, so its left and right edges must join; it stands on a square 16 px wide |
 
 **Wanted: a leafy, hidden leaf stash.** `art/builds/leaf_stash.png` (with its outline and two part pictures) should look like a heap of palm leaves lying over a hollow, not a box, so that it is easy to walk past. Keep the sizes and file names. It still needs to be findable by someone looking for it.
+
+## Campfire (drawn by `tools/fire_art.py`)
+The fire files below are in `art/builds/`. Running the script overwrites them.
+
+| File | Size (px) | What it shows | How it is seen |
+|---|---|---|---|
+| `fire_low.png` | 3 frames of 12x10 (36x10 strip) | small flames | a fire with little fuel, and every new fire |
+| `fire_big.png` | 3 frames of 24x20 (72x20 strip) | tall flames | a fire with 240 s of fuel or more |
+| `fire_embers.png` | 20x12 | a bed of orange glowing bits | the fire after its fuel runs out |
+| `fire_log.png` | 18x7 | a pale log | a log on a fire |
+| `fire_log_black.png` | 18x7 | the same log, black and cracked | a log whose charcoal clock has ended |
+| `charcoal_heap_1.png` to `_3.png` | 9x6, 13x8, 17x10 | black heaps of 2, 4 and 6 pieces | the pile that rolls out of a burnt log |
+| `charcoal_glow_1.png` to `_3.png` | same sizes as the heaps | the glowing edges of each heap (white, tinted by the game) | on the edges of the pile |
 
 ## Unfinished builds
 While a build is being filled, the game draws a faint outline and then one picture for each material already put in, stacked in the order below (first is at the back). Each file is the same size as the finished picture and lines up with it.
@@ -176,7 +195,7 @@ Each of the four new builds also has `<name>_outline.png` and `<name>_part_<mate
 
 | File | Size | What it shows | Used for |
 |---|---|---|---|
-| `art/builds/charcoal_pile.png` | 16x16 | a small black heap of charcoal | lies on a campfire that burned out |
+| `art/builds/charcoal_pile.png` | 16x16 | a small black heap of charcoal | no longer used; see Campfire below |
 | `art/builds/stone_axe_part_rope_1.png` | 16x16 | rope tied round the axe head | the half-made stone axe (replaces `_fibre_1`) |
 
 ## The wheel, the table menu and small blueprints
@@ -210,7 +229,7 @@ Every animal faces **right**; mirror it to face left. No ground shadow is drawn 
 
 | Sheet | Frame (px) | Animations (frames) |
 |---|---|---|
-| `chicken` | 20x16 | idle 2, walk 4, peck 5, flap 4 (running away), sleep 2 (in its tree), dead 1, preen 5, shake 6, happy_hop 5 |
+| `chicken` | 20x16 | idle 2, walk 4, peck 5, flap 4 (running away), sleep 2 (in its tree), dead 1, preen 5, shake 6, happy_hop 5, wiggle 4 (eyes shut, head going left and right; being petted) |
 | `crab` | 18x14 | idle 2, walk 4 (sideways, works both ways), eat 2, pinch 3, hide 3 (ends as eyes only; play backwards to come out), held 2, wave 6, dance 4, bubbles 4 |
 | `boar` | 34x24 | idle 2, walk 4, graze 4, mud_roll 4, warn 5 (exactly 1 second), charge 4, stunned 3, dead 1 |
 | `boar_fat` | 38x24 | the same animations, for a boar left alone long enough to fatten |
@@ -232,6 +251,26 @@ While the monkey plays `carry`, draw the stolen item (16x16 picture, at world sc
 | `art/spots/charge_path.png` | 8x8 | tile of the reddish pixels showing where the boar will charge; repeat it over the path |
 
 Like the other item pictures, the drops are drawn at 2 units per pixel.
+
+## Chicken pen, eggs and the petted chicken (tools/chicken_art.py)
+
+`tools/chicken_art.py` draws these and **overwrites** them, and it also rewrites the `wiggle` row in `art/animals/chicken.png` and `.json`. Run it from the project folder: `python tools/chicken_art.py`. The pen and bowls are 1 pixel = 2 units.
+
+| File | Size (px) | What it shows | How it is seen |
+|---|---|---|---|
+| `art/builds/chicken_pen.png` | 50x42 | the pen: fence, straw floor, roof, nest under the roof | the finished pen |
+| `art/builds/chicken_pen_front.png` | 50x42 | the two front branches and the lower rope | drawn in front of what is inside |
+| `art/builds/chicken_pen_outline.png` | 50x42 | a thin pale line where every part goes | while it is being built |
+| `art/builds/chicken_pen_part_branch_1.png` to `_branch_6.png`, `_rope_1.png`, `_palm_leaf_1.png`, `_palm_leaf_2.png` | 50x42 | one part each | while it is being built |
+| `art/builds/pen_bowl_food_0.png` to `_2.png` | 10x7 | the food bowl: empty, half, full of berries | in the pen |
+| `art/builds/pen_bowl_water_0.png` to `_2.png` | 10x7 | the water bowl: empty, half, full | in the pen |
+| `art/builds/pen_nest_1.png` to `_3.png` | 12x7 | the nest with 1, 2 or 3 eggs | in the pen |
+| `art/builds/pen_need_food.png`, `pen_need_water.png`, `pen_need_sun.png` | 14x14 | a berry, a drop of water, a sun | floats over a pen that lacked it |
+| `art/items/egg.png` | 16x16 | a cream egg with specks | in hand and in a slot |
+| `art/items/cooked_egg.png` | 16x16 | a yolk in a half shell | in hand and in a slot |
+| `art/ui/noise_beak.png` | 16x16 | two white beak shapes | the beak sound mark |
+| `art/animals/chicken.png`, `chicken.json` (`wiggle` row, 4 frames) | 20x16 | the chicken with its eyes shut, head going left and right | while a survivor pets it |
+
 ## Item slots (tools/gen_ui_art.py)
 
 | File | Size | What it is | Where |
@@ -261,3 +300,38 @@ One PNG per piece in `art/plants`, `art/wood`, `art/rocks`, `art/debris`, `art/s
 
 ## Every object (third round)
 `tools/every_art.lua` draws the things that code used to draw as plain shapes (`art/things/`: luggage shut and open, the crate from the plane, the coconut in a palm, the grave, the bridge post and its moss, and the planned places of the big island), redraws nine materials and foods, the mud wallow, the boar's tracks, and the rocks and grass tufts inside `art/decor.png`. The pictures from before are in `art/previous/`; copy one back over the new file to undo it. Before and after: `docs/art/every-object-old-vs-new.png`.
+
+## Crouched survivor (drawn in code)
+Not a file. The crouched survivor has four sneaking leg frames and a low pose, `SNEAK_LEGS` in `scripts/pose.gd`, drawn in code in a muted pixel style. Open for better art.
+
+## Head band (stand-ins)
+
+`tools/gen_band_art.py` wrote these and overwrites them: `art/items/head_band.png` and `art/builds/band_{white,red,blue}*.png`. The band on a survivor's head is drawn in code (`world.gd`, `_draw_combat`).
+## Weapons (stand-ins)
+`art/items/flint_knife.png` and `art/items/flint_spear.png`, 16x16: a chipped flint blade with fibre wound round the end, and a crooked branch with a lashed flint point. Meant to look rough and makeshift. `python tools/weapon_art.py` draws them and their blueprint pieces (`art/builds/flint_knife_*`, `flint_spear_*`) and overwrites them. In hand, on the ground, in flight and in a slot it is the same picture.
+
+## Sprint dust (stand-in)
+`tools/gen_dust_art.py` wrote `art/fx/dust.png` and overwrites it: three 6x6 puffs, used behind a sprinter on sand and grass, after a sprint dash and for the panting puff. The sprint and dash poses are cells in `scripts/pose.gd` (`RUN_LEGS`).
+## Digging stick (stand-ins)
+
+`art/items/digging_stick.png` (16x16) with its blueprint pieces (`art/builds/digging_stick_*`), an open hole `art/things/hole.png` and fresh earth `art/things/fresh_earth.png`. `python tools/dig_art.py` draws them and overwrites them.
+
+## Graves
+
+`art/builds/grave_marker*.png` (the board, its outline and blueprint pieces) and `art/things/grave_mound.png`, `grave_heap.png`, `grave_moss.png` and `grave_puffs.png`. `python tools/grave_art.py` draws them and overwrites them.
+## Washing ashore (stand-ins)
+
+| File | Size (px) | What it shows | How it is seen |
+|---|---|---|---|
+| art/things/gull_up.png | 16x8 | A white gull, wings up | Circling above a washed-ashore piece and at the screen edge |
+| art/things/gull_down.png | 16x8 | The same gull, wings down | The second wing position |
+| art/things/gull_shadow.png | 14x4 | Its shadow | Slides over the ground near the piece |
+| art/materials/cloth.png | 16x16 | A folded length of cloth | In a slot and on the ground |
+
+## Title menu (`art/title/`)
+| file | size | what | where |
+|---|---|---|---|
+| `beach_4_frames.png` | 640x360, four frames under each other | the beach by day, moving surf; painted by `tools/title_art/beach.py` | title menu |
+| `night.png` | 640x360 | the campfire clearing | title menu at night |
+| `logo.png`, `logo_night.png` | 241x74 | the game name | title menu |
+| `layout.json` | - | positions in art pixels (1 art pixel = 2 screen units) | reference |

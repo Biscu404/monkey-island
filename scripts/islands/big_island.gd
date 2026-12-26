@@ -34,8 +34,8 @@ static func data() -> Dictionary:
 	var planned := {}   # "Type/name" -> the planned number of palms, sips ...
 	for e in M.SITES:
 		planned["%s/%s" % [e[0], e[1]]] = e[4]
-	for i in range(0, M.PALMS.size(), 2):
-		objects.append({"kind": "coconut_palm", "pos": Vector2(M.PALMS[i], M.PALMS[i + 1]) * s, "name": M.PALM_NAMES[i / 2], "cap": planned["Coconuts/" + M.PALM_NAMES[i / 2]]})
+	for i in range(0, M.PALMS.size(), 2):   # the five big palms of the plan
+		objects.append({"kind": "palm", "pos": Vector2(M.PALMS[i], M.PALMS[i + 1]) * s, "species": 4 + (i / 2) % 2})
 	objects.append({"kind": "wreck", "pos": M.WRECK * s, "name": "Cockpit (Crash Beach)"})
 	objects.append({"kind": "spring", "pos": M.SPRING * s, "name": "Great Forest spring", "cap": planned["Drinking water/Great Forest spring"]})
 	objects.append({"kind": "fishing_spot", "pos": M.FISH_SHORE * s - M.FISH_OUT * 95.0, "stand": M.FISH_SHORE * s + M.FISH_OUT * 50.0, "name": "Central Lake", "cap": planned["Fishing/Central Lake spot 1"]})
@@ -49,5 +49,14 @@ static func data() -> Dictionary:
 		elif e[0] == "Fishing":
 			o["group"] = e[1].get_slice(" spot", 0)   # one stock of fish per place, shared by its spots
 		objects.append(o)
+	# food beside every start. Kept at the end: things before them keep their numbers in old saves.
+	for i in range(0, M.SPAWNS.size(), 2):
+		var at := Vector2(M.SPAWNS[i], M.SPAWNS[i + 1]) * s
+		var inland := (M.BOUNDS.get_center() * s - at).normalized()
+		for e in T.NEAR_START:
+			var o := {"kind": e[0], "pos": at + inland.rotated(e[1]) * e[2], "name": "%s S%d" % [e[3], i / 2 + 1], "cap": e[4]}
+			if e[0] == "palm":
+				o["species"] = 4   # a big one: it always has coconuts
+			objects.append(o)
 	d["objects"] = objects
 	return d
