@@ -104,8 +104,8 @@ The stem tells you the size: thin, thicker, or very thick. Flint / stone axe swi
 |---|---|---|---|---|
 | Fallen dry tree (lies on the ground) | 1, free | 4 / 3 | 1 log | 5 game days, when nobody is looking |
 | Small | 1, 1 point | 8 / 6 | 2 logs, leaves, sometimes resin | 3 game days |
-| Medium (sea almond, island pine, trumpet tree) | 1, 2 points | 14 / 10 | 5 logs, leaves, sometimes resin | 5 game days |
-| Big (kapok, strangler fig) | 2, 3 points each | 16 / 12 each | 24 logs, leaves | 10 game days |
+| Medium (sea almond, island pine, pale tree) | 1, 2 points | 14 / 10 | 5 logs, leaves, sometimes resin | 5 game days |
+| Big (kapok, strangler fig, great pale tree, great pine) | 2, 3 points each | 16 / 12 each | 24 logs, leaves | 10 game days |
 
 Small and medium trees fall away from you and hurt nobody. A big one falls to the side of the first cut, hurts whoever stands under it and leaves a hole in the leaf roof.
 - When a giant leans and leaves drift down, don't stand on that side: it takes 40 health from whoever is under it.

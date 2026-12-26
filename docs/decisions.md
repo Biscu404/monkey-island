@@ -140,7 +140,7 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 ## Four sizes of trees (2026-12-24)
 - Decided (Biscu): fallen dry trees, small, medium and big. The width of the stem alone says the size: half widths 3, 6 to 8 and 16 to 17 art pixels, nothing in between.
 - Decided (Biscu): a lone survivor starts on fallen and small trees (fallen ones cost no points), saves points for medium ones and needs a second person for big ones. Numbers are in `T.TREE_SIZES`, all test dials.
-- Decided (Biscu): the three small looks (twin stem, young round, tall narrow) are mixed evenly. Sea almond is now a one-person medium tree, joined by the island pine and the trumpet tree. Kapok and strangler fig are the big ones. Palms can be felled with an axe (built 25 December, awaiting playtest).
+- Decided (Biscu): the three small looks (twin stem, young round, tall narrow) are mixed evenly. Sea almond is now a one-person medium tree, joined by the island pine and the trumpet tree (the trumpet tree later left the game, see Tree families). Kapok and strangler fig are the big ones. Palms can be felled with an axe (built 25 December, awaiting playtest).
 - Claude's call, to check in play: medium trees hurt nobody; "alone" at a big tree means nobody else has cut it and nobody awake is within 300.
 - An island saved before this has all its trees stand again once; a tree stays away while a build, stash, plank, dropped item or sleeper is where it would stand (`S.treeless`, `T.TREE_LAYOUT`).
 - Trees take their action points when they fall, not at the first hit (25 December). Whoever swung at it at least twice, and whoever swung last, pays the full price; one accidental swing costs nothing. You need the points for every hit. Rocks work the same way.
@@ -242,3 +242,9 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 
 ## Less XP for spamming one skill (26 December 2026)
 - Decided: the first 5 levels of a skill don't count; then 3 levels a day per XP bar at full XP, then a slow drop to 65% at 6 levels. This replaces "250 XP a day in full, then 80%". The +30% bonus stays. The host keeps a small hidden record to check the numbers later.
+
+## Tree families (26 December 2026)
+
+- Decided (Biscu): three families, each in small, medium and big. Pale (tall narrow, pale tree, great pale tree), pine (young pine, island pine, great pine), leafy (young round and twin stem, sea almond, kapok and strangler fig). The trumpet tree left the game; every one became a medium pale tree.
+- The area decides the family: The Pines grows pines, Pale Wood pale trees, everywhere else (and between areas) leafy. 85% of trees take their area's family and 15% one of the other two, fixed by where the tree stands (T.TREE_OWN_FAMILY). Areas come from scripts/islands/areas.gd.
+- Trees stand where they stood and keep their size. Roots are soft folds. The small test island has one of each new tree. PROTOCOL 47, SAVE_VERSION unchanged.

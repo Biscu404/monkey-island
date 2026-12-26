@@ -619,15 +619,18 @@ func _sector_families(m, again) -> void:
 	var all := {"leafy": 0, "pale": 0, "pine": 0}
 	var own := {"leafy": 0, "pale": 0, "pine": 0}
 	var same := true
-	for e in m.decor._tree_field(m.bounds, {}):
-		var size: String = m.decor.TREE_SIZE[e[1]]
-		if size == "fallen":
-			continue
-		var family: String = m.decor.family_of(e[0])
-		var look: int = m.decor._species(size, e[0])
-		all[family] += 1
-		own[family] += int(looks[size][look] == family)
-		same = same and look == again.decor._species(size, e[0])
+	# places spread over the whole island stand in for trees: growing every tree would take far too long
+	for y in range(int(m.bounds.position.y), int(m.bounds.end.y), 160):
+		for x in range(int(m.bounds.position.x), int(m.bounds.end.x), 160):
+			var p := Vector2(x, y)
+			if m.decor.ground_at(p) == "":
+				continue
+			var family: String = m.decor.family_of(p)
+			for size in looks:
+				var look: int = m.decor._species(size, p)
+				all[family] += 1
+				own[family] += int(looks[size][look] == family)
+				same = same and look == again.decor._species(size, p)
 	for family in all:
 		var share: float = float(own[family]) / maxi(all[family], 1)
 		check(all[family] > 50 and share >= 0.75 and share <= 0.95, "%s areas: %d of %d trees are %s" % [family, own[family], all[family], family])

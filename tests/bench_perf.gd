@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --screen 0 -s tests/bench_perf.gd -- --island=sector1          frame times (opens a window)
 ##   godot --headless -s tests/bench_perf.gd -- --sim --island=sector1    server step times
 ##   godot --screen 0 --fixed-fps 60 -s tests/bench_perf.gd -- --shots=DIR   one picture per scene, to compare two builds
-## --scenes=forest,beach,fires,built,crowd,flags (40 drawn flags; compare with beach)   --frames=600
+## --scenes=forest,beach,fires,built,crowd,flags (40 drawn flags; compare with beach) grass,grove,pale,pines   --frames=600
 
 const World = preload("res://scripts/world.gd")
 const Bridge = preload("res://scripts/bridge.gd")
@@ -93,6 +93,10 @@ func _place_for(scene: String) -> Vector2:
 		return w.map.near_walkable(Vector2(8199, 9202) * w.map.scale)
 	if scene == "grove":
 		return w.map.near_walkable(Vector2(7253, 12878) * w.map.scale)
+	if scene == "pale":     # the densest spot of Pale Wood: pale trees of every size
+		return w.map.near_walkable(Vector2(9166, 9632) * w.map.scale)
+	if scene == "pines":    # ...and of The Pines
+		return w.map.near_walkable(Vector2(11571, 12897) * w.map.scale)
 	if scene != "forest" and scene != "walk" and scene != "trek":
 		return beach
 	var best := beach
