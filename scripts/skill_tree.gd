@@ -141,15 +141,26 @@ func _draw() -> void:
 				line += "%d / %d XP" % [int(xp.get(bar, 0)) - Sk.xp_for_level(lv), Sk.xp_to_next(lv)]
 			_soft(at, line)
 			at.y += 24.0
+			if lv >= T.XP_DAY_FREE_LEVEL and lv < Sk.bar_max(bar):
+				_soft(at, _day_line(mine, bar))
+				at.y += 24.0
 		if mine.get("bonus", "") == skill:
 			_soft(at, "+%d%% XP for %d min" % [roundi(T.XP_BONUS * 100), ceili(mine.left / 60.0)])
-			at.y += 24.0
-		elif skill in mine.get("slow", []):
-			_soft(at, "%d%% XP until tomorrow" % roundi(T.XP_DAY_SLOW * 100))
 			at.y += 24.0
 		at.y += 8.0
 		_table(at, Sk.stats(xp, skill), [] if maxed else Sk.stats(xp, skill, 1))
 		_soft(p + Vector2(292, SIZE.y - 34), Sk.SKILLS[skill].blurb)
+
+
+## What today has left of full XP in `bar`, as the host told it.
+func _day_line(mine: Dictionary, bar: String) -> String:
+	var d: Array = mine.get("day", {}).get(bar, [100, int(T.XP_DAY_LEVELS * 10)])
+	if d[0] >= 100:
+		return "Full XP for %.1f more levels today" % (d[1] / 10.0)
+	var m := int(mine.get("reset", 0))
+	@warning_ignore("integer_division")
+	var left := "%d h %d min" % [m / 60, m % 60] if m >= 60 else "%d min" % m
+	return "%d%% XP. Full again in %s" % [d[0], left]
 
 
 ## The numbers now and, unless `next` is empty, at the next level.

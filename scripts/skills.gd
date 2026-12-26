@@ -282,11 +282,10 @@ static func earn(w, p: Dictionary, bar: String, amount: int, other := "", full :
 	if amount <= 0:
 		return
 	if bar != "survival":
-		if not full:
-			amount = vary(variety_of(w, p.name), skill_of(bar), amount)
-			_show_variety(w, p)
 		if not p.has("xp"):
 			p["xp"] = {}
+		if not full:
+			amount = _lesson(w, p, bar, amount)
 		var lv := add_to_bar(p.xp, bar, amount)
 		if lv[1] > lv[0]:
 			w._tell(p, "%s %d: %s." % [title(bar), lv[1], GAINS[bar]])
@@ -298,31 +297,77 @@ static func earn(w, p: Dictionary, bar: String, amount: int, other := "", full :
 
 static func variety_of(w, nm: String) -> Dictionary:
 	var v: Dictionary = w.variety.get_or_add(nm, {"day": -1, "n": {}, "carry": {}, "bonus": "", "left": 0.0})
+	v.get_or_add("gained", {})   # levels gained today in each bar, with the fraction
+	v.get_or_add("told", {})
 	if v.day != real_day():
 		v.day = real_day()
 		v.n = {}
+		v.gained = {}
+		v.told = {}
 	return v
 
 
-## What `amount` of XP in `skill` is worth today. Also counts it, and moves the bonus on every 250.
-static func vary(v: Dictionary, skill: String, amount: int) -> int:
+## The share of XP a bar gives, after `gained` levels in it today. Always full below XP_DAY_FREE_LEVEL.
+static func day_share(gained: float, level: int) -> float:
+	if level < T.XP_DAY_FREE_LEVEL:
+		return 1.0
+	return 1.0 - (1.0 - T.XP_DAY_LOW) * clampf((gained - T.XP_DAY_LEVELS) / (T.XP_DAY_LOW_AT - T.XP_DAY_LEVELS), 0.0, 1.0)
+
+
+static func percent(share: float) -> int:
+	return 100 if share > 0.99999 else mini(99, roundi(share * 100))
+
+
+## A bar's level with the part of the next one. Past its highest level, each last level's cost counts as one more.
+static func _level_with_part(bar: String, xp: int) -> float:
+	var top := bar_max(bar)
+	if xp >= xp_for_level(top):
+		return top + float(xp - xp_for_level(top)) / xp_to_next(top - 1)
+	var lv := level_of(xp)
+	return lv + float(xp - xp_for_level(lv)) / xp_to_next(lv)
+
+
+## `amount` for an XP bar after the bonus and today's drop. Counts the levels it makes, and records it.
+static func _lesson(w, p: Dictionary, bar: String, amount: int) -> int:
+	var v := variety_of(w, p.name)
+	var had := int(p.xp.get(bar, 0))
+	var count := float(v.gained.get(bar, 0.0))
+	var share := day_share(count, bar_level(p.xp, bar))   # from before this gain, for all of it
+	var r := vary(v, skill_of(bar), bar, amount, share)
+	var got: int = r[0]
+	var free := float(T.XP_DAY_FREE_LEVEL)
+	count += maxf(0.0, _level_with_part(bar, had + got) - free) - maxf(0.0, _level_with_part(bar, had) - free)
+	v.gained[bar] = count
+	var level := mini(level_of(had + got), bar_max(bar))
+	if not v.told.has(bar) and percent(day_share(count, level)) < 100:
+		v.told[bar] = true
+		w._tell(p, "You've learned a lot of %s today. It gives less XP until tomorrow." % title(bar))
+	if w.xp_log != null and not p.get("bot", false):
+		w.xp_log.add(p.name, bar, r[1], got, percent(share), count, level, Time.get_unix_time_from_system())
+	_show_variety(w, p)
+	return got
+
+
+## What `amount` of XP in `skill` is worth today at `share`: [XP given, XP without the drop]. Also moves the
+## +30% bonus on every XP_BONUS_EVERY of a skill. `bar` keeps the fractions.
+static func vary(v: Dictionary, skill: String, bar: String, amount: int, share: float) -> Array:
 	var before := int(v.n.get(skill, 0))
 	var after := before + amount
 	v.n[skill] = after
-	var first := clampi(T.XP_DAY_FULL - before, 0, amount)
-	var boost: float = 1.0 + T.XP_BONUS if v.bonus == skill else 1.0
-	var worth: float = first * boost + (amount - first) * T.XP_DAY_SLOW + float(v.carry.get(skill, 0.0))
+	var boosted := clampi(T.XP_BONUS_EVERY - before, 0, amount) if v.bonus == skill else 0
+	var plain: float = amount + boosted * T.XP_BONUS
+	var worth: float = plain * share + float(v.carry.get(bar, 0.0))
 	var out := int(worth + 0.0001)
-	v.carry[skill] = maxf(0.0, worth - out)
-	if v.bonus == skill and after >= T.XP_DAY_FULL:
+	v.carry[bar] = maxf(0.0, worth - out)
+	if v.bonus == skill and after >= T.XP_BONUS_EVERY:
 		v.bonus = ""
 	@warning_ignore("integer_division")
-	if after / T.XP_DAY_FULL > before / T.XP_DAY_FULL:
-		var pool: Array = T.XP_BONUS_POOL.filter(func(k): return k != skill and int(v.n.get(k, 0)) < T.XP_DAY_FULL)
+	if after / T.XP_BONUS_EVERY > before / T.XP_BONUS_EVERY:
+		var pool: Array = T.XP_BONUS_POOL.filter(func(k): return k != skill and int(v.n.get(k, 0)) < T.XP_BONUS_EVERY)
 		if not pool.is_empty():
 			v.bonus = pool.pick_random()
 			v.left = T.XP_BONUS_SECS
-	return out
+	return [out, plain]
 
 
 ## Every step of a survivor who is playing: the bonus runs out, and a new real day starts.
@@ -338,11 +383,17 @@ static func variety_tick(w, p: Dictionary, dt: float) -> void:
 	_show_variety(w, p)
 
 
-## What the screens are told: the bonus and its time left, and which skills are at 80%.
+## What the screens are told: the bonus and its time left; for each bar used today, its percent and the
+## tenths of a level still full; and the minutes to the new day.
 static func _show_variety(w, p: Dictionary) -> void:
 	var v := variety_of(w, p.name)
-	p["var"] = {"bonus": v.bonus, "left": int(ceil(v.left)) if v.bonus != "" else 0,
-		"slow": v.n.keys().filter(func(k): return v.n[k] >= T.XP_DAY_FULL)}
+	var day := {}
+	for bar in v.gained:
+		var count := float(v.gained[bar])
+		var pc := percent(day_share(count, bar_level(p.get("xp", {}), bar)))
+		day[bar] = [pc, maxi(1, int((T.XP_DAY_LEVELS - count) * 10.0 + 0.0001)) if pc == 100 else 0]
+	p["var"] = {"bonus": v.bonus, "left": int(ceil(v.left)) if v.bonus != "" else 0, "day": day,
+		"reset": int(ceil((86400.0 - fmod(Time.get_unix_time_from_system(), 86400.0)) / 60.0))}
 
 
 ## Action points for Survival levels this player has not been paid for yet, ever.

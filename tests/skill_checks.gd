@@ -4,6 +4,7 @@ extends RefCounted
 const T = preload("res://scripts/tune.gd")
 const Sk = preload("res://scripts/skills.gd")
 const Craft = preload("res://scripts/craft.gd")
+const XpLog = preload("res://scripts/xp_log.gd")
 
 const SAVE := "user://selftest_skills.save"
 
@@ -308,26 +309,16 @@ static func _survival(w, ann: Dictionary, bob: Dictionary, check: Callable) -> v
 	Sk.earn(w, ann, "survival", T.XP_COOK)
 	check.call(ann.sxp == T.XP_COOK and ann.xp.is_empty(), "cooking counts once")
 
-	# 80% after 250 in a day, kept through death, over the next day
+	# the +30% bonus: every 250 in one skill in a day moves it
 	_clean(ann)
 	w.variety.clear()
 	Sk.earn(w, ann, "foraging", 250)
-	check.call(ann.xp.foraging == 250, "the first 250 of a day count fully")
+	check.call(ann.xp.foraging == 250, "250 from level 0 is all full")
 	var bonus: String = w.variety["Ann"].bonus
 	check.call(bonus in T.XP_BONUS_POOL and bonus != "foraging", "and another skill gets the bonus (%s)" % bonus)
 	ann.xp = {}
-	Sk.earn(w, ann, "foraging", 100)
-	check.call(ann.xp.foraging == 80 and ann.sxp == 330, "then 80%, the Survival level too")
-	ann.xp = {}
-	Sk.earn(w, ann, "foraging", T.XP_NEW_ITEM, "", true)
-	check.call(ann.xp.foraging == T.XP_NEW_ITEM, "a new item is always full")
-	ann.xp = {}
 	Sk.earn(w, ann, bonus, 100)
 	check.call(ann.xp[bonus] == 130, "the bonus skill gets 30% more")
-	w.variety["Ann"].day -= 1
-	ann.xp = {}
-	Sk.earn(w, ann, "foraging", 100)
-	check.call(ann.xp.foraging == 100, "the next real day it is full again")
 	var never := true
 	for i in 60:
 		w.variety.clear()
@@ -337,6 +328,9 @@ static func _survival(w, ann: Dictionary, bob: Dictionary, check: Callable) -> v
 	w.variety["Ann"].left = 0.5
 	Sk.variety_tick(w, ann, 1.0)
 	check.call(w.variety["Ann"].bonus == "" and ann["var"].bonus == "", "the bonus runs out while playing")
+
+	_levels_a_day(w, ann, check)
+	_record(w, ann, check)
 
 	# walking, stamina and hands at level 40
 	_clean(ann)
@@ -354,3 +348,149 @@ static func _survival(w, ann: Dictionary, bob: Dictionary, check: Callable) -> v
 	w._start(ann, "take", 10.0, "x")
 	check.call(is_equal_approx(gather, 9.0) and is_equal_approx(breaking, 10.0) and is_equal_approx(ann.act_len, 10.0), "faster hands, but not for breaking or stealing")
 	ann.act = ""
+
+
+## Full XP until 3 levels are gained in a day, then a slow drop to 65% (skills.gd, XP_DAY_LEVELS).
+static func _levels_a_day(w, ann: Dictionary, check: Callable) -> void:
+	# from level 10, three levels are all full
+	_clean(ann)
+	w.variety.clear()
+	ann.xp = {"fishing": Sk.xp_for_level(10)}
+	Sk.earn(w, ann, "fishing", 975)
+	var v: Dictionary = w.variety["Ann"]
+	check.call(ann.xp.fishing == 1625 + 975 and is_equal_approx(v.gained.fishing, 3.0), "975 XP from level 10 is three levels, all full")
+	var shares := [4.0, 5.0, 6.0, 8.0].map(func(n): return snappedf(Sk.day_share(n, 10), 0.001))
+	check.call(shares == [0.883, 0.767, 0.65, 0.65] and Sk.day_share(3.0, 10) == 1.0 and Sk.day_share(8.0, 4) == 1.0, "after 4, 5, 6 and 8 levels: 88.3, 76.7, 65, 65%% (%s)" % str(shares))
+	v.gained.fishing = 4.0
+	ann.sxp = 0
+	var had := int(ann.xp.fishing)
+	Sk.earn(w, ann, "fishing", 60)
+	check.call(ann.xp.fishing - had == 53 and ann.sxp == 53, "88.3%% of 60 is 53, the Survival level too (%d)" % (ann.xp.fishing - had))
+
+	# up to level 5 is free
+	_clean(ann)
+	w.variety.clear()
+	Sk.earn(w, ann, "fishing", 500)
+	v = w.variety["Ann"]
+	check.call(ann.xp.fishing == 500 and is_zero_approx(v.gained.fishing), "up to level 5 is full and counts nothing")
+	Sk.earn(w, ann, "fishing", 600)
+	check.call(ann.xp.fishing == 1100 and is_equal_approx(v.gained.fishing, 3.0), "and from there levels 5 to 8 are full")
+
+	# each bar has its own count
+	Sk.earn(w, ann, "foraging", 10)
+	ann.xp["melee"] = Sk.xp_for_level(6)
+	Sk.earn(w, ann, "melee", 200)
+	check.call(is_equal_approx(v.gained.fishing, 3.0) and is_zero_approx(v.gained.foraging) and v.gained.melee > 0.9 and not v.gained.has("ranged"), "one bar's count leaves the others alone")
+
+	# a new real day
+	v.gained.fishing = 7.0
+	v.day -= 1
+	w.S.speed = 600.0
+	had = ann.xp.fishing
+	Sk.earn(w, ann, "fishing", 20)
+	w.S.speed = 1.0
+	check.call(ann.xp.fishing - had == 20 and v.gained.fishing < 0.1 and v.gained.size() == 1, "a new real day starts again, whatever the island's speed")
+
+	# small amounts keep their fraction
+	_clean(ann)
+	w.variety.clear()
+	v = Sk.variety_of(w, "Ann")
+	ann.xp = {"fishing": Sk.xp_for_level(12)}
+	v.gained["fishing"] = 6.0
+	for i in 100:
+		Sk.earn(w, ann, "fishing", 2)
+	check.call(ann.xp.fishing - Sk.xp_for_level(12) == 130, "2 XP at a time at 65%%, 100 times, is 130 (%d)" % (ann.xp.fishing - Sk.xp_for_level(12)))
+
+	# bonus and drop together
+	w.variety.clear()
+	v = Sk.variety_of(w, "Ann")
+	ann.xp = {"fishing": Sk.xp_for_level(12)}
+	v.gained["fishing"] = 5.0
+	v.bonus = "fishing"
+	v.left = 100.0
+	Sk.earn(w, ann, "fishing", 100)
+	check.call(ann.xp.fishing - Sk.xp_for_level(12) == 99 and v.carry.fishing > 0.6, "the bonus and 76.7%% make 99 of 100 (%d)" % (ann.xp.fishing - Sk.xp_for_level(12)))
+
+	# new items and cooking are full and count nothing; the screens are told
+	v.bonus = ""
+	v.gained["fishing"] = 6.0
+	had = ann.xp.fishing
+	Sk.earn(w, ann, "fishing", T.XP_NEW_ITEM, "", true)
+	ann.sxp = 0
+	Sk.earn(w, ann, "survival", T.XP_COOK)
+	check.call(ann.xp.fishing - had == T.XP_NEW_ITEM and ann.sxp == T.XP_COOK and v.gained.fishing == 6.0, "new items and cooking are full and count nothing")
+	Sk.variety_tick(w, ann, 0.02)
+	check.call(ann["var"].day.fishing == [65, 0] and ann["var"].reset > 0 and ann["var"].reset <= 1440, "the screens are told the percent and the minutes to the reset (%s)" % str(ann["var"].day))
+	v.gained["fishing"] = 1.55
+	Sk.variety_tick(w, ann, 0.02)
+	check.call(ann["var"].day.fishing == [100, 14], "and the tenths of a level left (%s)" % str(ann["var"].day))
+	v.gained["fishing"] = 2.99
+	Sk.variety_tick(w, ann, 0.02)
+	check.call(ann["var"].day.fishing == [100, 1], "never 0.0 while it is still full")
+
+	# dying keeps the counts, and below level 5 it is still full
+	v.gained["fishing"] = 6.0
+	ann.xp = {"fishing": Sk.xp_for_level(3)}
+	Sk.earn(w, ann, "fishing", 40)
+	check.call(ann.xp.fishing == Sk.xp_for_level(3) + 40 and v.gained.fishing == 6.0, "below level 5 is full, also late in the day")
+
+	# a bar at its highest level still counts
+	ann.xp = {"melee": Sk.xp_for_level(10)}
+	Sk.earn(w, ann, "melee", Sk.xp_to_next(9) * 2)
+	check.call(is_equal_approx(v.gained.melee, 2.0), "a full bar still counts levels (%s)" % str(v.gained.melee))
+
+	# an old save has no counts
+	w.variety["Ann"] = {"day": Sk.real_day(), "n": {"fishing": 900}, "carry": {}, "bonus": "", "left": 0.0}
+	ann.xp = {"fishing": Sk.xp_for_level(12)}
+	Sk.earn(w, ann, "fishing", 100)
+	check.call(ann.xp.fishing == Sk.xp_for_level(12) + 100 and w.variety["Ann"].gained.fishing > 0.0, "an old save starts at 0")
+
+
+## The hidden record (xp_log.gd).
+static func _record(w, ann: Dictionary, check: Callable) -> void:
+	check.call(w.xp_log == null, "Practise alone writes no record")
+	var dir := "user://selftest_stats"
+	var abs := ProjectSettings.globalize_path(dir)
+	DirAccess.make_dir_recursive_absolute(abs)
+	for f in DirAccess.get_files_at(abs):
+		DirAccess.remove_absolute(abs.path_join(f))
+	var log = XpLog.new()
+	log.dir = dir
+	var now := Time.get_unix_time_from_system()
+	var old := "xp-%s.jsonl" % Time.get_date_string_from_unix_time(int(now - 31 * 86400))
+	var keep := "xp-%s.jsonl" % Time.get_date_string_from_unix_time(int(now - 29 * 86400))
+	for f in [old, keep]:
+		FileAccess.open(abs.path_join(f), FileAccess.WRITE).store_string("{}\n")
+	log.clean(now)
+	check.call(not FileAccess.file_exists(abs.path_join(old)) and FileAccess.file_exists(abs.path_join(keep)), "a record 31 days old is deleted")
+	DirAccess.remove_absolute(abs.path_join(keep))
+
+	var t: int = int(now / T.XP_LOG_BLOCK) * T.XP_LOG_BLOCK
+	log.add("Ann", "fishing", 10.0, 10, 100, 0.5, 6, t + 1.0)
+	log.add("Ann", "fishing", 10.0, 7, 70, 0.9, 7, t + 61.0)
+	log.add("Ann", "melee", 3.0, 3, 100, 0.1, 2, t + 400.0)
+	log.flush(t + 500.0)
+	check.call(DirAccess.get_files_at(abs).is_empty(), "nothing is written before the block is over")
+	log.flush(t + T.XP_LOG_BLOCK)
+	var file := "xp-%s.jsonl" % Time.get_date_string_from_unix_time(t)
+	var text := FileAccess.get_file_as_string(abs.path_join(file))
+	var lines := Array(text.strip_edges().split("\n")).map(func(l): return JSON.parse_string(l))
+	lines.sort_custom(func(a, b): return a.bar < b.bar)
+	var f0: Dictionary = lines[0]
+	check.call(lines.size() == 2 and f0.bar == "fishing" and f0.plain == 20.0 and f0.got == 17.0 and f0.low == 70.0 and f0.lv == 7.0 \
+			and f0.t == float(t) and f0.mins == 1.0 and f0.gained == 0.9 and lines[1].mins == 2.0, "one line per skill per block with the right numbers (%s)" % text)
+	check.call(f0.who == "Ann".sha256_text().substr(0, 8) and not text.contains("Ann"), "the player's name is not in it")
+
+	# the game writes it for what was earned, not for what skips the rule
+	w.xp_log = log
+	_clean(ann)
+	w.variety.clear()
+	Sk.earn(w, ann, "defence", 10)
+	Sk.earn(w, ann, "defence", 20, "", true)
+	log.close()
+	text = FileAccess.get_file_as_string(abs.path_join("xp-%s.jsonl" % Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_system()))))
+	check.call(text.contains('"bar":"defence"') and text.contains('"got":10,'), "earned XP reaches the record")
+	w.xp_log = null
+	for f in DirAccess.get_files_at(abs):
+		DirAccess.remove_absolute(abs.path_join(f))
+	DirAccess.remove_absolute(abs)

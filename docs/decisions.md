@@ -239,3 +239,6 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - Settings: the same settings and rules (nothing changes until Apply), in a new window with planks, switches and < > boxes.
 - "Your plane went down. Food and water are scarce." is gone.
 - Looks only: no game rules, saves or network changes. Code: `scripts/title_menu.gd`, `scripts/settings_window.gd`, shared pieces in `scripts/menu_widgets.gd`.
+
+## Less XP for spamming one skill (26 December 2026)
+- Decided: the first 5 levels of a skill don't count; then 3 levels a day per XP bar at full XP, then a slow drop to 65% at 6 levels. This replaces "250 XP a day in full, then 80%". The +30% bonus stays. The host keeps a small hidden record to check the numbers later.

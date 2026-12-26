@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 44                # 44: 60% fewer palms, logs and rocks block their whole foot, some tall grass patches are large, 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 45                # 45: XP drops after three levels gained in a day, 44: 60% fewer palms, logs and rocks block their whole foot, some tall grass patches are large, 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -766,8 +766,16 @@ const SURVIVOR_AP := 5              # action points for each Survival level, the
 # every refill gives one point more for each of these Survival levels reached
 const SURVIVOR_REFILL_AT := [1, 3, 7, 9, 12, 16, 20, 21, 23, 25, 27, 28, 29, 31, 32, 34, 35, 37, 39, 40]
 # XP variety, for the seven skills (per player, per real day)
-const XP_DAY_FULL := 250            # this much in one skill counts fully, and each further lot moves the bonus
-const XP_DAY_SLOW := 0.8            # after that the skill gives this share
+# Full XP until this many levels are gained in one XP bar in a real day, then straight down to the lowest share. All guesses.
+const XP_DAY_LEVELS := 3.0
+const XP_DAY_LOW := 0.65            # never lower...
+const XP_DAY_LOW_AT := 6.0          # ...reached at this many levels gained
+const XP_DAY_FREE_LEVEL := 5        # up to this level XP is always full and counts nothing
+# the hidden record of it (xp_log.gd)
+const XP_LOG_BLOCK := 600           # seconds in one line of the record
+const XP_LOG_GAP := 120.0           # most seconds counted between two gains
+const XP_LOG_DAYS := 30             # older files are deleted
+const XP_BONUS_EVERY := 250         # this much in one skill in a day moves the bonus
 const XP_BONUS := 0.3               # what another skill then gets on top...
 const XP_BONUS_SECS := 1200.0       # ...for this long, while playing
 const XP_BONUS_POOL := ["foraging", "fishing", "building", "crafting"]   # never a fighting or stealing skill

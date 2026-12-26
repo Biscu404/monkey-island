@@ -36,9 +36,12 @@ The small bonuses grow with level and reach these values at level 40.
 
 The rule applies per survivor and per real day, and the day starts at midnight UTC. The counts are saved per player, so dying does not reset them.
 
-- The first 250 XP (`XP_DAY_FULL`) in one skill each day count in full. After that, the skill gives 80% (`XP_DAY_SLOW`).
-- Each time a skill passes another 250 that day, one other skill from foraging, fishing, building and crafting is picked. It gets +30% (`XP_BONUS`) for 1200 real seconds of play (`XP_BONUS_SECS`). The bonus ends early once that skill reaches 250 that day. Fighting and sneaking never get the bonus.
-- Melee and ranged share one skill for this rule.
+- Each XP bar (melee and ranged apart) counts the levels gained in it today, with the fraction. The first 5 levels of a bar (`XP_DAY_FREE_LEVEL`) are always full and don't count.
+- Up to 3 levels gained (`XP_DAY_LEVELS`) a bar gives 100%. From there it sinks in a straight line to 65% (`XP_DAY_LOW`) at 6 levels (`XP_DAY_LOW_AT`), never lower: 4 levels 88.3%, 5 levels 76.7%. The Survival XP sinks with it. All numbers are guesses to test.
+- The count before a gain sets the percent for the whole gain. A bar at its highest level counts each last level's cost as one more level. Cooking, lighting, reviving, refills and first-time items are always full and count nothing.
+- Each time a skill passes 250 XP (`XP_BONUS_EVERY`) that day, one other skill from foraging, fishing, building and crafting is picked. It gets +30% (`XP_BONUS`) for 1200 real seconds of play (`XP_BONUS_SECS`), multiplied with the drop. The bonus ends early once that skill reaches 250 that day. Fighting and sneaking never get the bonus.
+- The host keeps a hidden record of how fast skills are learned (`scripts/xp_log.gd`, fields in [server/README.md](../server/README.md)).
+- Melee and ranged share one skill for the +30% bonus.
 - Each skill takes at most 100 XP from one other survivor per real day (`XP_FROM_ONE`).
 
 ## Hiding and sneaking
@@ -47,7 +50,7 @@ Sneaking stops when you wind up a swing, when you are hurt, or when you carry a 
 
 ## Where to see it
 
-Press K to open the skill window. It shows each skill's XP bar and the effects at your level, the melee and ranged bars for Fighting, and the six Survival bonuses. The variety bonus, its time left and the skills at 80% are sent to each screen (`p.var`). Where that is shown is not in these files.
+Press K to open the skill window. It shows each skill's XP bar and the effects at your level, the melee and ranged bars for Fighting, and the six Survival bonuses. From level 5 up each bar also says how many levels of full XP are left today, or its percent and when it is full again. The host works these out and sends them with the +30% bonus (`p.var`). One message says when a bar first drops below 100% that day.
 
 ---
 

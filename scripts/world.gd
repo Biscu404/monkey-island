@@ -21,6 +21,7 @@ const CanopyShader = preload("res://scripts/canopy.gdshader")
 const Washup = preload("res://scripts/washup.gd")
 const SkillTree = preload("res://scripts/skill_tree.gd")
 const Sk = preload("res://scripts/skills.gd")
+const XpLog = preload("res://scripts/xp_log.gd")
 const Debug = preload("res://scripts/debug.gd")
 const Craft = preload("res://scripts/craft.gd")
 const Wheel = preload("res://scripts/wheel.gd")
@@ -105,7 +106,8 @@ var back_why := ""      # what killed them
 var keys := {}          # host only: player name -> secret key (kept out of the snapshots)
 var points := {}        # host only: player name -> action points (private: never in the snapshots)
 var paid := {}          # host only: player name -> highest Survival level already paid out in points
-var variety := {}       # host only: player name -> today's XP per skill and the bonus (skills.gd vary)
+var variety := {}       # host only: player name -> today's XP per skill, levels gained and the bonus (skills.gd)
+var xp_log: XpLog       # a server or a hosted game only: the hidden record of XP
 var given := {}         # host only: today's XP from each other survivor (skills.gd allow)
 var points_sent := {}   # host only: peer id -> the balance that peer was last told
 var my_points := -1     # client: my own balance, -1 until the server says
@@ -263,6 +265,7 @@ func _ready() -> void:
 	if dedicated:
 		_load_or_new()
 		_load_admins()
+		_start_xp_log()
 		if has_meta("speed_override"):
 			S.speed = float(get_meta("speed_override"))
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -389,6 +392,8 @@ func _ready() -> void:
 
 	if is_host:
 		_load_or_new()
+		if serving:
+			_start_xp_log()
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 		my_name = _join_player(1, wanted_name)
 		print("[mi] hosting as ", my_name)
@@ -404,6 +409,13 @@ func _exit_tree() -> void:
 	map.decor.finish()   # background tree work ends before the game does
 	if is_host:
 		_save()
+		if xp_log != null:
+			xp_log.close()
+
+
+func _start_xp_log() -> void:
+	xp_log = XpLog.new()
+	xp_log.clean(Time.get_unix_time_from_system())
 
 
 func _notification(what: int) -> void:
@@ -413,6 +425,8 @@ func _notification(what: int) -> void:
 		crouch_release()
 	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE) and is_host:
 		_save()
+		if xp_log != null:
+			xp_log.close()
 
 
 # =====================================================================
@@ -437,6 +451,8 @@ func _on_peer_disconnected(id: int) -> void:
 		return
 	drawing.close(id)
 	var p: Dictionary = S.players[peer_names[id]]
+	if xp_log != null:
+		xp_log.flush_player(p.name)
 	p.asleep = true
 	p.peer = 0
 	p.input = Vector2.ZERO
@@ -1329,6 +1345,8 @@ func _rename_old_items() -> void:
 func _save() -> void:
 	if S.is_empty():
 		return
+	if xp_log != null:
+		xp_log.flush(Time.get_unix_time_from_system())
 	# keys live in the save file but never in the snapshots sent to players
 	S.ap_real = Time.get_unix_time_from_system()
 	var out := S.duplicate()
