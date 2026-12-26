@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>White Sands walk</title>
+<meta name="claude:search" content="A walkable pixel-art beach seen from above. Walk with WASD or by holding the pointer, run with Shift, zoom with the wheel, switch the new plants on or off. A playable environment mock-up with dunes, sea oats, palms, driftwood, crabs and moving waves.">
+<style>
+html,body{margin:0;height:100%;background:#2a4a58;overflow:hidden}
+body{display:flex;align-items:center;justify-content:center;font:14px system-ui,sans-serif}
+canvas{image-rendering:pixelated;width:min(100vw,177.78vh);height:min(56.25vw,100vh);touch-action:none}
+#bar{position:fixed;left:8px;right:8px;top:8px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;pointer-events:none}
+#bar span,#bar button{background:#3b2a1fdd;color:#f3e7c8;border:1px solid #6d5238;border-radius:4px;padding:6px 10px;font:inherit}
+#bar button{pointer-events:auto;cursor:pointer;font-weight:600}#bar button:focus-visible{outline:2px solid #f3e7c8}
+</style></head><body>
+<canvas id="c" width="1280" height="720" aria-label="A beach you can walk on"></canvas>
+<div id="bar"><span>WASD or hold the pointer to walk · Shift run · wheel zoom</span><button id="bp">P · New plants: on</button><button id="bz">Z · Zoom</button></div>
+<script>{
+const D=/*DATA*/null;
+const cv=document.getElementById('c'),g=cv.getContext('2d'),bp=document.getElementById('bp'),bz=document.getElementById('bz');
+const pic=u=>new Promise((r,x)=>{const i=new Image();i.onload=()=>r(i);i.onerror=x;i.src=u}),mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const px=i=>{const c=mk(i.width,i.height),q=c.getContext('2d',{willReadFrequently:true});q.drawImage(i,0,0);return q.getImageData(0,0,i.width,i.height).data};
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16),ZL=[1.5,2,3,4];
+let zoom=3,fresh=true,hold=null,last=0,cx=0,cy=0,stepAt=0,seaD,wat,I={},A={},wt=-1,wk='';
+const me={x:0,y:0,f:1,p:0,m:false},keys={},prints=[],W=D.W,H=D.H,wc=mk(860,484),wg=wc.getContext('2d');
+const sea=(x,y)=>{x=Math.max(0,Math.min(W-1,x|0));y=Math.max(0,Math.min(H-1,y|0));return seaD[(y*W+x)*4]-60};
+const crabs=D.crabs.map(c=>({x:c[0],y:c[1],hx:c[0],hy:c[1],tx:c[0],w:1+c[0]%3,f:1,hide:0}));
+function blocked(x,y){if(x<8||y<20||x>W-8||y>H-4||sea(x,y)>15)return true;
+  for(const s of D.solid)if((fresh||!s[4])&&((x-s[0])/(s[2]+3))**2+((y-s[1])/(s[3]+2))**2<1)return true;return false}
+function setP(v){fresh=v;bp.textContent='P · New plants: '+(v?'on':'off');if(blocked(me.x,me.y))free()}
+function free(){for(let r=0;r<60;r+=3)for(let a=0;a<6.3;a+=.4){const x=me.x+Math.cos(a)*r,y=me.y+Math.sin(a)*r;if(!blocked(x,y)){me.x=x;me.y=y;return}}}
+const turn=()=>{zoom=ZL[(ZL.indexOf(zoom)+1)%4]};
+bp.onclick=()=>{setP(!fresh);bp.blur()};bz.onclick=()=>{turn();bz.blur()};
+addEventListener('keydown',e=>{if(!e.repeat){if(e.code==='KeyP')setP(!fresh);if(e.code==='KeyZ')turn()}keys[e.code]=true;if(e.code.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+addEventListener('wheel',e=>{zoom=ZL[Math.max(0,Math.min(3,ZL.indexOf(zoom)+(e.deltaY<0?1:-1)))]},{passive:true});
+cv.onpointerdown=cv.onpointermove=e=>{if(e.type==='pointerdown'||hold)hold=[e.offsetX/cv.clientWidth*1280,e.offsetY/cv.clientHeight*720]};
+addEventListener('pointerup',()=>hold=null);addEventListener('pointercancel',()=>hold=null);
+// the sea: waves run in, break into foam and slide back; ten pictures a second, on the game's pixel grid
+function water(ox,oy,w,h,t){const k=[ox,oy,w,h].join();const q=Math.floor(t*10);if(q===wt&&k===wk)return;wt=q;wk=k;t=q/10;
+  const im=wg.createImageData(w,h),o=im.data,dr=Math.floor(t*2);
+  for(let y=0;y<h;y++){const Y=y+oy;if(Y<0||Y>=H)continue;for(let x=0;x<w;x++){const X=x+ox;if(X<0||X>=W)continue;
+    const i=(Y*W+X)*4,d=seaD[i]-60;if(d<-9)continue;
+    const n=seaD[i+1]/255,m=seaD[i+2]/255,j=(y*w+x)*4,b=BAYER[(Y&3)*4+(X&3)],sw=4.5*Math.sin(t*.75+n*5),e=d+sw;
+    if(e<0){if(d+4.5>0||e>-3){o[j]=70;o[j+1]=74;o[j+2]=60;o[j+3]=e>-3?46:30}continue}
+    const c=(((Y*1+dr)&127)*128+((X+(dr>>1))&127))*4,R=wat[c],Gc=wat[c+1],B=wat[c+2];let r,gg,bb;
+    if((e-30)/24>b){r=R;gg=Gc;bb=B}else if((e-9)/20>b){r=178-(178-R)*.45|0;gg=216-(216-Gc)*.45|0;bb=190-(190-B)*.45|0}else{r=178;gg=216;bb=190}
+    const br=1.5+1.8*m;if(e<br&&m+n*.5>.34||e<1){r=244;gg=246;bb=232}
+    else for(let l=0;l<3;l++){const pos=((l*19-t*4.2+n*30)%57+57)%57+5,z=e-pos;if(z>=0&&z<(pos<22?1.7:1)&&m>.36+pos*.006){const u=pos<24?1:.5;r+=(236-r)*u;gg+=(244-gg)*u;bb+=(228-bb)*u;break}}
+    o[j]=r;o[j+1]=gg;o[j+2]=bb;o[j+3]=e<4&&b>.25+e*.19&&r!==244?170:255}}
+  wg.clearRect(0,0,860,484);wg.putImageData(im,0,0)}
+function person(t){const f=me.m?Math.floor(me.p)%4:0,x=Math.round(me.x),y=Math.round(me.y),s=sea(x,y)+4.5*Math.sin(t*.75),dp=s>1?Math.min(6,1+Math.floor(s/3)):0;
+  if(!dp){g.fillStyle='rgba(10,20,12,.26)';g.beginPath();g.ellipse(x+2,y+.5,7,2.4,0,0,7);g.fill()}
+  g.save();g.translate(x,0);if(me.f<0)g.scale(-1,1);g.drawImage(I.me,f*12,0,12,18-dp,-6,y-18+dp,12,18-dp);g.restore();
+  if(dp){g.fillStyle='#e6f2e0';const w=Math.floor(t*4)%2;g.fillRect(x-6-w,y,3,1);g.fillRect(x+3+w,y,3,1);g.fillRect(x-3,y+1,6,1)}}
+function thing(p,t){const i=A[p[0]],w=i.width,h=i.height;let x=p[1],y=p[2];
+  if(!p[5]){g.drawImage(i,x,y);return}
+  // stems bend in the wind, and lean away while you push through
+  const near=Math.abs(me.x-x-w/2)<11&&Math.abs(me.y-p[3])<7,wind=Math.sin(t*1.5-x*.02-y*.01)+.5*Math.sin(t*3.1+x*.11),b=near?(me.x<x+w/2?3:-3):wind>.9?2:wind>.1?1:0;
+  if(!b){g.drawImage(i,x,y);return}
+  const n=Math.abs(b),st=Math.max(2,Math.ceil(h/(n+1)));for(let s=0;s*st<h;s++){const top=Math.max(0,h-(s+1)*st),hh=h-s*st-top;g.drawImage(i,0,top,w,hh,x+Math.sign(b)*Math.min(n,s),y+top,w,hh)}}
+const SW=[0,1,2,3,4,3,2,1];
+function palm(p,t){const i=A[p[0]],[,x,y,fx,fy,w,h,ph]=p,k=(Math.sin(t*.9+ph-x*.004)+1)*2.49|0;
+  const hid=me.y<y&&me.y>y-fy-4&&Math.abs(me.x-x)<w*.45;g.globalAlpha=hid&&(Math.abs(me.x-x)<9||me.y<y-fy*.45)?.45:1;g.drawImage(i,k*w,0,w,h,x-fx,y-fy,w,h);g.globalAlpha=1}
+function crab(c,t,dt){const near=Math.hypot(me.x-c.x,me.y-c.y);
+  if(near<26&&!c.hide)c.hide=3;
+  if(c.hide){c.hide-=dt;if(c.hide<=0)c.hide=near<40?.5:0}
+  else if(near<60){c.tx=c.x+(c.x<me.x?-1:1)*24;c.w=0}
+  let walk=false;if(!c.hide){if(c.w>0){c.w-=dt;if(c.w<=0)c.tx=c.hx+(Math.random()-.5)*70}
+    else{const v=Math.sign(c.tx-c.x)*(near<70?52:16)*dt,s=sea(c.x+v,c.y);if(Math.abs(c.tx-c.x)<2||s>-7||s<-34||Math.abs(c.x+v-c.hx)>70)c.w=1.5+Math.random()*4;else{c.x+=v;walk=true}}}
+  const row=c.hide?4:walk?1:0,f=c.hide?Math.min(2,Math.floor((3-c.hide)*8)):walk?Math.floor(t*10)%4:[0,0,0,1,1,2,2,2,3][Math.floor(t*3+c.hx)%9],x=Math.round(c.x),y=Math.round(c.y);
+  g.fillStyle='rgba(10,20,12,.26)';if(!(c.hide&&f===2))g.fillRect(x-7,y-1,16,2);g.drawImage(I.crab,f*20,row*14,20,14,x-10,y-13,20,14)}
+function frame(ms){requestAnimationFrame(frame);const t=ms/1000,dt=Math.max(0,Math.min(.05,t-last));last=t;
+  let dx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),dy=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
+  if(hold){dx=hold[0]/zoom+cx-me.x;dy=hold[1]/zoom+cy-me.y+8;if(Math.hypot(dx,dy)<5)dx=dy=0}
+  me.m=!!(dx||dy);
+  if(me.m){const wet=sea(me.x,me.y),sp=86.5*(keys.ShiftLeft||keys.ShiftRight?1.35:1)*(wet>5?.6:1),l=Math.hypot(dx,dy),sx=dx/l*sp*dt,sy=dy/l*sp*dt,a=Math.abs(sx),b=Math.abs(sy);
+    if(!blocked(me.x+sx,me.y))me.x+=sx;else if(b<a*.2){if(!blocked(me.x+sx*.3,me.y+a))me.y+=a;else if(!blocked(me.x+sx*.3,me.y-a))me.y-=a}
+    if(!blocked(me.x,me.y+sy))me.y+=sy;else if(a<b*.2){if(!blocked(me.x+b,me.y+sy*.3))me.x+=b;else if(!blocked(me.x-b,me.y+sy*.3))me.x-=b}
+    if(Math.abs(dx)>.1)me.f=dx;me.p+=dt*(sp/86.5)*8;
+    if(t-stepAt>.2&&wet<-3&&me.y>130){stepAt=t;me.s=!me.s;const v=Math.abs(dx)>Math.abs(dy);prints.push([Math.round(me.x)+(v?0:me.s?2:-3),Math.round(me.y)+(v?(me.s?0:-2):-1),t,wet>-34,v]);if(prints.length>90)prints.shift()}}
+  const vw=1280/zoom,vh=720/zoom;cx=Math.max(0,Math.min(W-vw,me.x-vw/2));cy=Math.max(0,Math.min(H-vh,me.y-8-vh/2));cx=Math.round(cx*zoom)/zoom;cy=Math.round(cy*zoom)/zoom;
+  g.setTransform(zoom,0,0,zoom,-cx*zoom,-cy*zoom);g.imageSmoothingEnabled=false;g.drawImage(I.ground,0,0);if(fresh)g.drawImage(I.plantshade,0,0);
+  for(const p of prints){const o=t-p[2],gone=p[3]?14:22;if(o>gone)continue;g.globalAlpha=Math.min(1,(gone-o)/6)*(p[3]?.34:.2);g.fillStyle='#4a3c20';g.fillRect(p[0],p[1],p[4]?3:2,p[4]?1:2)}g.globalAlpha=1;
+  const L=[],see=(x,y,w,h)=>x<cx+vw+4&&x+w>cx-4&&y<cy+vh&&y+h>cy;
+  for(const p of D.items){if(p[4]&&!fresh)continue;const i=A[p[0]];if(!see(p[1],p[2],i.width,i.height))continue;if(p[6])g.drawImage(i,p[1],p[2]);else L.push([p[3],()=>thing(p,t)])}
+  const ox=Math.floor(cx),oy=Math.floor(cy),w=Math.min(860,Math.ceil(vw)+1),h=Math.min(484,Math.ceil(vh)+1);water(ox,oy,w,h,t);g.drawImage(wc,0,0,w,h,ox,oy,w,h);
+  for(const p of D.palms)if(see(p[1]-p[3],p[2]-p[4],p[5],p[6]))L.push([p[2],()=>palm(p,t)]);
+  for(const c of crabs)L.push([c.y,()=>crab(c,t,dt)]);
+  L.push([me.y,()=>person(t)]);L.sort((a,b)=>a[0]-b[0]);for(const l of L)l[1]()}
+(async()=>{for(const k of['ground','plantshade','me','crab','sea','water'])I[k]=await pic(D[k]);await Promise.all(Object.keys(D.art).map(async k=>A[k]=await pic(D.art[k])));
+  seaD=px(I.sea);wat=px(I.water);[me.x,me.y]=D.start;if(blocked(me.x,me.y))free();
+  window.M={me,set:(x,y,z,p)=>{me.x=x;me.y=y;if(z)zoom=z;if(p!==undefined)setP(p)},blocked,sea};requestAnimationFrame(frame)})();
+}</script></body></html>

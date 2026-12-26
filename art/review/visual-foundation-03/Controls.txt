@@ -1,0 +1,19 @@
+REEF GULF    /    VISUAL FOUNDATION 03
+32 native rows   |   64 px at 720p   |   96 px at 1080p
+
+Start with L for all five leg cuts and X for all three expressions.
+Press the same key again to return to the beach.
+
+1  Original legs     2  Natural     3  Athletic     4  Sturdy     5  Relaxed
+E  Cycle Soft, Bright and Focused eyes. The leg choice stays fixed.
+V  Compare the entire original VF01 32 px survivor with your selection.
+Z  Inspect original and current poses side by side.
+F  Clay fishing / both standing / Teal fishing
+G  Switch between light and dark surroundings.
+WASD or arrows  Move     R  Reset position and pose
+Tab  Height ruler     H  Hide controls     F11  Window / fullscreen
+Esc  Quit
+
+The first view uses Athletic + Bright. These are static pose studies.
+Try picking out the hand and satchel before zooming in. Compare on both
+backgrounds. Check whether the raised hand still reads as gripping the rod.

@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Beyond the Reef: Gold Plains and the insects</title><meta name="claude:search" content="Animated pixel art drafts of Gold Plains plants and insects for Berry Meadow and Lakeside, options A, B and C with test scenes and a colorblind grey switch."><style>
+body{margin:0 auto;background:#18181b;color:#eee;font:15px/1.45 system-ui,sans-serif;padding:16px;max-width:1000px}h1{font-size:28px;line-height:1.2}h2{color:#ffd56c;font-size:23px;margin:34px 0 6px}h3{color:#ffd56c;font-size:18px;margin:26px 0 8px}img,canvas{image-rendering:pixelated;max-width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px}figure{margin:0;flex:1 1 260px;background:#242428;border-radius:8px;padding:8px}figcaption b{font-size:26px;margin-right:8px}p{margin:6px 2px}.q{color:#bbb}.g{border-radius:6px;display:block;width:100%}
+.sc{width:100%;height:auto;display:block}.full .scroll{overflow:auto}.full .sc{width:1920px;max-width:none}body.grey canvas,body.grey img{filter:grayscale(1)}
+.bar{position:sticky;top:0;background:#18181bee;padding:8px 0;z-index:2}button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid #666;background:#2c2c32;color:#eee;margin-right:8px}</style></head><body>
+<h1>Beyond the Reef: Gold Plains and the insects</h1>
+<p>Drafts, nothing is in the game. Everything moves. In each card the small one on the left is real game size. Answer with a name and a letter, such as "red grass A, dragonfly C". Mixes are welcome, and you can take more than one.</p>
+<div class="bar"><button id="bg">Grey (colorblind check)</button><button id="bf">Scenes at real size</button></div>
+<h2>The scenes</h2><p class="q">1920×1080, shown to fit your screen until you press "Scenes at real size". The shadows under flying insects are my suggestion for the game, so they are easier to see. The gold tall grass is the game's grass tinted for this picture, and the lake is from our earlier lake drafts.</p>
+<div id="scenes"></div><div id="opts"></div>
+<h2>Next to the game's own things</h2><img class="sc" src="__SET__" alt="set check">
+<h2>Weak points</h2>
+<p>Grasshoppers, fireflies and water striders are only a few pixels: you see them mostly because they move. The red grass is thin, so one tuft looks like scattered sticks; it needs to stand in a wide belt. On gold ground the pale butterfly B and the beard grass stems are faint. The hummingbird's violet throat is nearly lost at game size. Blue dragonflies over blue water lean on their pale wings. The mounds have hard vertical stripes and could look smoother. The meadow flowers and ground are only my imitation of the meadow.</p>
+<p>I drew from memory of these plants and animals and did not look up photos.</p>
+<script>
+const D=__DATA__;const IM={};let waiting=[];
+for(const[k,v]of Object.entries(D.sp)){const i=new Image();i.src=v;IM[k]=i;waiting.push(i.decode())}
+const bgs={};for(const s of D.scenes){const i=new Image();i.src=s.bg;bgs[s.id]=i;waiting.push(i.decode())}
+const SV=new Image();SV.src=D.sv;waiting.push(SV.decode());
+function el(t,h,p){const e=document.createElement(t);if(h!=null)e.innerHTML=h;p.appendChild(e);return e}
+function cv(w,h,p,c){const e=el('canvas',null,p);e.width=w;e.height=h;if(c)e.className=c;const x=e.getContext('2d');x.imageSmoothingEnabled=false;return[e,x]}
+function blit(x,i,px,py,k,flip){const w=i.width*k,h=i.height*k;x.save();x.translate(Math.round(px),Math.round(py));if(flip)x.scale(-1,1);x.drawImage(i,Math.round(-w/2),Math.round(-h),w,h);x.restore()}
+const rnd=(a,b)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v)};
+const snap=v=>Math.round(v/3)*3;
+function ell(x,px,py,rx,ry,a){x.fillStyle='rgba(10,20,12,'+a+')';x.fillRect(snap(px-rx),snap(py-ry/2),snap(rx*2),snap(ry))}
+// one mover at time t (seconds); n is its index, for its own rhythm
+function mover(x,m,t,n){
+ const ph=rnd(n,1)*9,fr=(r)=>IM[m.f[Math.floor(t*r+ph)%m.f.length]];let px=m.x,py=m.y,flip=false,i=IM[m.f[0]],air=0;
+ if(m.kind==='fly'){const s=m.slow?.45:1,u=t*s+ph;px+=Math.sin(u*.7)*90+Math.sin(u*2.3)*14;py+=Math.sin(u*1.13)*40+Math.sin(u*4.1)*9;i=fr(m.slow?7:9);air=42;flip=Math.cos(u*.7)<0}
+ else if(m.kind==='dart'){const u=t/1.5+ph,a=Math.floor(u),f=Math.min(1,(u-a)/.18),e=f*f*(3-2*f);const P=q=>[m.x+(rnd(n,q)-.5)*190,m.y+(rnd(q,n)-.5)*120];const A=P(a%7),B=P((a+1)%7);px=A[0]+(B[0]-A[0])*e;py=A[1]+(B[1]-A[1])*e+Math.sin(t*9+n)*2;i=fr(14);air=40}
+ else if(m.kind==='hover'){const u=t/2.4+ph,a=Math.floor(u),f=u-a,P=q=>[m.x+(q%3-1)*48,m.y+(q%2)*24];const A=P(a),B=P(a+1),e=Math.min(1,f/.12);px=A[0]+(B[0]-A[0])*e;py=A[1]+(B[1]-A[1])*e+Math.sin(t*5)*3;flip=B[0]<A[0];const d=IM[m.f[0]+'_dart'];i=(e<1&&A[0]!==B[0]&&d)?d:fr(14);air=50}
+ else if(m.kind==='hop'){const u=t/2.6+ph,a=Math.floor(u),f=u-a,dir=a%2?-1:1,from=m.x+(a%2)*84;if(f<.78){px=from;i=IM[m.f[0]]}else{const g=(f-.78)/.22;px=from+dir*84*g;py-=Math.sin(g*Math.PI)*48;i=IM[m.f[1]];ell(x,px,m.y,6,3,.3)}flip=dir<0}
+ else if(m.kind==='skate'){const u=t/.9+ph,a=Math.floor(u),f=Math.min(1,(u-a)/.35),P=q=>[m.x+Math.sin(q*1.3+n)*45,m.y+Math.cos(q*1.7+n)*26];const A=P(a),B=P(a+1);px=A[0]+(B[0]-A[0])*f;py=A[1]+(B[1]-A[1])*f;i=IM[m.f[f<1?1:0]];const rr=(u-a)*30+9;if(u-a<.8){x.fillStyle='rgba(208,236,250,'+(.55*(1-(u-a)))+')';for(const s of[-1,1]){x.fillRect(snap(A[0]+s*rr),snap(A[1]-9),3,6);x.fillRect(snap(A[0]-6),snap(A[1]-9+s*rr*.5),12,3)}}}
+ else if(m.kind==='roll'){const u=(t*9)%260;px+=u;i=fr(4);ell(x,px,py,18,6,.25)}
+ else if(m.kind==='blink'){px+=Math.sin(t*.5+ph)*30;py+=Math.cos(t*.37+ph*2)*18;const b=Math.sin(t*(1.4+rnd(n,3))+ph*3);if(b<-.2)return;i=IM[m.f[b>.35?0:1]]}
+ else if(m.kind==='swarm'){for(let j=0;j<26;j++){const u=t*(.6+rnd(j,2))+rnd(j,5)*9;blit(x,IM[m.f[Math.floor(t*12+j)%2]],snap(m.x+Math.sin(u*1.7+j)*34*(.4+rnd(j,7))),snap(m.y-30-j*4-Math.sin(u*2.2)*34),m.k)}return}
+ if(air&&m.kind!=='sit')ell(x,px,py+air,m.k*3,m.k*1.5,.22);
+ blit(x,i,snap(px),snap(py),m.k,flip)}
+const jobs=[];
+Promise.all(waiting).then(()=>{
+ const S=document.getElementById('scenes');
+ for(const s of D.scenes){el('h3',s.title,S);const w=el('div',null,S);w.className='scroll';const[e,x]=cv(1920,1080,w,'sc');
+  jobs.push({e,draw(t){x.drawImage(bgs[s.id],0,0);if(s.night){x.globalCompositeOperation='multiply';x.fillStyle='#4a5a88';x.fillRect(0,0,1920,1080);x.globalCompositeOperation='source-over'}s.m.forEach((m,n)=>mover(x,m,t,n))}})}
+ const O=document.getElementById('opts');
+ function card(c,row){const f=el('figure',`<figcaption><b>${c.l}</b>${c.star?' ★ my pick':''}</figcaption>`,row);
+  const W=250,H=c.kind==='still'?110:120;const[e,x]=cv(W,H,f,'g');el('p',c.note,f);
+  const k=Math.max(5,Math.min(9,Math.floor(110/Math.max(...c.f.map(n=>IM[n].width)))));const big=Math.min(k,Math.floor((H-14)/IM[c.f[0]].height));
+  jobs.push({e,draw(t){x.fillStyle=c.bg;x.fillRect(0,0,W,H);let n=c.f[0],lift=0;
+   if(c.kind==='flap'||c.kind==='hover')n=c.f[Math.floor(t*(c.n.startsWith('wild_beetle')?4:c.kind==='hover'?12:7))%c.f.length];
+   if(c.kind==='skate')n=c.f[Math.floor(t*2.5)%c.f.length];
+   if(c.kind==='blink')n=c.f[Math.floor(t*1.6)%c.f.length];
+   if(c.kind==='hop'){const u=(t/2)%1;if(u>.6){n=c.f[1];lift=Math.sin((u-.6)/.4*Math.PI)*14}}
+   if(c.ex.length&&c.kind!=='still'){const d=c.ex[0];if((t/4)%1>.7)n=d}
+   blit(x,IM[n],40,H-30-lift*c.k/2,c.k);blit(x,IM[n],165,H-8-lift,big)}})}
+ function row(title,cards,why,sizes,bg,k){el('h3',title,O);const r=el('div',null,O);r.className='row';cards.forEach(c=>card(c,r));if(why)el('p','★ '+why,O);
+  if(sizes&&sizes.length){el('p','My pick, the sizes, at game size and twice that:',O).className='q';const[e,x]=cv(480,110,O);x.fillStyle=bg;x.fillRect(0,0,480,110);let px=30;for(const n of sizes){blit(x,IM[n],px,100,k);px+=IM[n].width*k/2+40}px+=50;for(const n of sizes){blit(x,IM[n],px,100,k*2>6?k+1:k*2);px+=IM[n].width*(k+1)+14}}}
+ for(const[name,groups]of D.sections){el('h2',name,O);for(const g of groups)row(g.title,g.cards,g.why,g.sizes,g.bg,g.k)}
+ el('h2','More dragonflies for the lake (extra, pick any)',O);row('',D.extra);
+ el('h2','Wild cards, one per area',O);row('',D.wild);
+ let last=0;const seen=new Set();const io=new IntersectionObserver(es=>es.forEach(v=>v.isIntersecting?seen.add(v.target):seen.delete(v.target)));jobs.forEach(j=>{io.observe(j.e);j.draw(1)});
+ (function tick(ms){if(ms-last>40){last=ms;for(const j of jobs)if(seen.has(j.e))j.draw(ms/1000)}requestAnimationFrame(tick)})(0)});
+document.getElementById('bg').onclick=()=>document.body.classList.toggle('grey');
+document.getElementById('bf').onclick=()=>document.body.classList.toggle('full');
+</script></body></html>

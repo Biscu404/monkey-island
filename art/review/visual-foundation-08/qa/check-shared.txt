@@ -1,0 +1,23 @@
+ok   import project
+FAIL load all scripts and scenes
+ok   rules self-test
+ok   client joins server
+ok   server boots and stays up
+ok   offline client boots
+note: this account can't read the Windows certificate store (ignored: the game makes no HTTPS calls)
+
+FAIL
+- load all scripts and scenes:
+    hung and was stopped
+    SCRIPT ERROR: Parse Error: Cannot find member "SECTOR_BORDER" in base "res://scripts/tune.gd".
+    SCRIPT ERROR: Parse Error: Cannot find member "SECTOR_BORDER" in base "res://scripts/tune.gd".
+    SCRIPT ERROR: Parse Error: Cannot find member "SECTOR_BORDER" in base "res://scripts/tune.gd".
+    SCRIPT ERROR: Parse Error: Cannot find member "SECTOR_SPEED" in base "res://scripts/tune.gd".
+    SCRIPT ERROR: Parse Error: Cannot find member "SECTOR_CROSS_CLEAR" in base "res://scripts/tune.gd".
+    SCRIPT ERROR: Parse Error: Cannot find member "SECTOR_SPAWN" in base "res://scripts/tune.gd".
+    last output:
+           [0] _walk (res://tests/check_scripts.gd:23)
+           [1] _walk (res://tests/check_scripts.gd:18)
+           [2] _walk (res://tests/check_scripts.gd:18)
+           [3] _walk (res://tests/check_scripts.gd:18)
+           [4] _initialize (res://tests/check_scripts.gd:10)

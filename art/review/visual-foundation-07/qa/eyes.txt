@@ -1,0 +1,7 @@
+Teal 05 158 nonblink forward diagonal cells. Nose gap 1 1 eye marks 4 4
+Teal B07 158 nonblink forward diagonal cells. Nose gap 2 2 eye marks 4 4
+Teal C07 158 nonblink forward diagonal cells. Nose gap 2 2 eye marks 4 4
+Clay 05 158 nonblink forward diagonal cells. Nose gap 1 1 eye marks 4 4
+Clay B07 158 nonblink forward diagonal cells. Nose gap 2 2 eye marks 4 4
+Clay C07 158 nonblink forward diagonal cells. Nose gap 2 2 eye marks 4 4
+PASS

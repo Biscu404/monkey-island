@@ -1,0 +1,26 @@
+Teal VF03 opaque differences []
+32px turn and clear borders PASS
+walk 8 mean changed pixels 153.2 max 313 identical 0
+walk 12 mean changed pixels 114.2 max 250 identical 0
+walk 16 mean changed pixels 101.5 max 228 identical 0
+run 8 mean changed pixels 252.5 max 351 identical 0
+run 12 mean changed pixels 190.6 max 298 identical 0
+run 16 mean changed pixels 172.4 max 287 identical 0
+walk 12
+run 12
+idle 8
+clockwise 16
+counter 16
+Clay VF03 opaque differences []
+32px turn and clear borders PASS
+walk 8 mean changed pixels 159.0 max 313 identical 0
+walk 12 mean changed pixels 119.7 max 257 identical 0
+walk 16 mean changed pixels 105.6 max 228 identical 0
+run 8 mean changed pixels 264.2 max 362 identical 0
+run 12 mean changed pixels 197.8 max 312 identical 0
+run 16 mean changed pixels 179.2 max 301 identical 0
+walk 12
+run 12
+idle 8
+clockwise 16
+counter 16

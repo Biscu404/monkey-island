@@ -1,0 +1,1 @@
+python src/draw.py && python src/sheet.py check/s1.png 7 sea_oats_a sea_oats_b sea_oats_c sea_oats_2 sea_oats_3 salt_cushion_a salt_cushion_b salt_cushion_c salt_cushion_2 salt_cushion_3 white_glory_a white_glory_b white_glory_c white_glory_2 wrack_line_a wrack_line_b wrack_line_2 wrack_line_3 wild_spider_lily

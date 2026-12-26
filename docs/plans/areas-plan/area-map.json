@@ -1,0 +1,65 @@
+{
+ "image": "area-map.png",
+ "origin": [
+  900,
+  7900
+ ],
+ "pixel": 40,
+ "colours": {
+  "Broken Wood": [
+   150,
+   112,
+   88
+  ],
+  "The Pines": [
+   52,
+   96,
+   98
+  ],
+  "Gold Plains": [
+   206,
+   170,
+   84
+  ],
+  "Berry Meadow": [
+   134,
+   176,
+   82
+  ],
+  "Old Forest": [
+   44,
+   84,
+   50
+  ],
+  "Pale Wood": [
+   196,
+   204,
+   150
+  ],
+  "Lakeside": [
+   82,
+   146,
+   120
+  ],
+  "Boulder Fields": [
+   142,
+   140,
+   136
+  ],
+  "Palm Coast": [
+   226,
+   196,
+   120
+  ],
+  "White Sands": [
+   238,
+   222,
+   180
+  ],
+  "Crab Rocks": [
+   150,
+   130,
+   84
+  ]
+ }
+}

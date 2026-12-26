@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mountains and heights</title>
+<meta name="claude:search" content="A proposal for how height works in a 2D survival game: three options compared, simple diagrams of hills, ramps and cliffs, the choices to make, and a build prompt for a small test hill.">
+<style>
+:root{--bg:#f4f5f1;--panel:#fff;--ink:#1d2621;--mute:#5a655e;--line:#d8ddd5;--accent:#2f6f5e;--l0:#cfdbb4;--l1:#b0c488;--l2:#8fa866;--cliff:#77705f;--ramp:#d9bd86;--warn:#a8452f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#141917;--panel:#1d2421;--ink:#e7ece6;--mute:#a3afa7;--line:#333d37;--accent:#7cc7ae;--l0:#38452f;--l1:#4d5f38;--l2:#647a45;--cliff:#8a8272;--ramp:#8d7446;--warn:#ef8c74}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#141917;--panel:#1d2421;--ink:#e7ece6;--mute:#a3afa7;--line:#333d37;--accent:#7cc7ae;--l0:#38452f;--l1:#4d5f38;--l2:#647a45;--cliff:#8a8272;--ramp:#8d7446;--warn:#ef8c74}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:30px;margin:0 0 4px;text-wrap:balance}
+h2{font-size:21px;margin:36px 0 10px;text-wrap:balance}
+p,ul,ol{margin:0 0 12px}
+li{margin-bottom:5px}
+a{color:var(--accent)}
+.sub{color:var(--mute)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 14px}
+.box.top{border-left:5px solid var(--accent)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:520px;font-size:15px}
+th,td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:8px}
+svg{display:block;width:100%;height:auto;margin:6px 0}
+svg text{fill:var(--ink);font:13px system-ui,sans-serif}
+figcaption{color:var(--mute);font-size:14px;margin-bottom:14px}
+figure{margin:0}
+pre{white-space:pre-wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;font:13.5px/1.5 ui-monospace,monospace}
+.rec{color:var(--accent);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>Mountains and heights</h1>
+<p class="sub">Monkey Island. A proposal for you to approve or change. Nothing is built yet. All numbers are first guesses to test.</p>
+
+<div class="box top">
+<p><b>Short version:</b> make height work in <b>flat steps</b>. Ground is level 0, hills are level 1, mountains go to 2 or 3. Cliffs block you. Ramps take you up. You never fall by accident. From up top you see farther and you see people below; they mostly do not see you. Height gives no extra damage. Small low hills near every beach let you build a base up high in your first 10 minutes. We try it on one hill on the small test island first.</p>
+</div>
+
+<h2>Your decisions</h2>
+<ol>
+<li><b>Flat steps?</b> <span class="rec">I say yes.</span></li>
+<li><b>Does height change fights?</b> <span class="rec">I say only this: you cannot hit through a cliff. No damage bonus.</span></li>
+<li><b>Can you drop off a cliff?</b> <span class="rec">I say only at a few marked spots, one level, and it costs 10 health.</span></li>
+<li><b>Add low hills near every beach?</b> <span class="rec">I say yes.</span> This changes your map a little.</li>
+<li><b>When to build the test?</b> <span class="rec">I say after the current materials step and before camps.</span></li>
+</ol>
+
+<h2>Three ways to do it</h2>
+<div class="scroll"><table>
+<tr><th>Way</th><th>Good</th><th>Bad</th></tr>
+<tr><td><b>A. Paint only.</b> Mountains become normal ground that looks rocky and is a bit slower.</td><td>Very cheap. Cannot break much.</td><td>No high ground. No new choices. Bases "up high" mean nothing.</td></tr>
+<tr><td><b>B. Flat steps (my pick).</b> A few levels, cliffs, ramps.</td><td>Easy to read. Gives lookouts, chokepoints and hidden bases. Fits how the game already blocks rivers and allows crossings.</td><td>Looks blocky. Every ramp is placed by hand. A ramp can be guarded by one bully.</td></tr>
+<tr><td><b>C. Real slopes.</b> Smooth height, speed and sight worked out from the slope.</td><td>Most natural.</td><td>Hard to read from above. Much more work and more bugs, mostly for sight and online play.</td></tr>
+</table></div>
+<p>The risk in B (one guard on the ramp) is why every hill gets at least two ways up.</p>
+
+<h2>How it looks</h2>
+<figure>
+<svg viewBox="0 0 660 250" role="img" aria-label="Left: a hill from the side with two steps. Right: the same hill on your screen, with cliff faces only on the near side and a ramp.">
+<text x="10" y="18">From the side</text>
+<path d="M10 210H70V160H110V110H200V160H240V210H300" fill="none" stroke="var(--cliff)" stroke-width="4"/>
+<text x="14" y="230">level 0</text><text x="66" y="150">1</text><text x="146" y="100">level 2</text>
+<text x="350" y="18">On your screen</text>
+<rect x="350" y="30" width="300" height="210" fill="var(--l0)"/>
+<rect x="385" y="55" width="230" height="125" rx="14" fill="var(--l1)" stroke="var(--cliff)"/>
+<rect x="385" y="175" width="230" height="28" fill="var(--cliff)"/>
+<rect x="450" y="72" width="105" height="55" rx="10" fill="var(--l2)" stroke="var(--cliff)"/>
+<rect x="450" y="123" width="105" height="24" fill="var(--cliff)"/>
+<path d="M415 210L425 172H465L475 210Z" fill="var(--ramp)"/>
+<path d="M520 162L528 120H550L558 162Z" fill="var(--ramp)"/>
+<text x="480" y="225">ramp</text>
+</svg>
+<figcaption>The camera does not change. You see the wall of a cliff on the near (bottom) side, and a bright edge on the other sides. Higher ground is a lighter colour. Each level is a wall about two people tall.</figcaption>
+</figure>
+
+<h2>Going up and down</h2>
+<ul>
+<li>Only by <b>ramps</b> (paths, rock steps, a fallen tree). No jumping.</li>
+<li>Uphill is slower (70% speed). Downhill is normal. Climbing costs no action points.</li>
+<li>Walking into a cliff stops you, like a river does now. You cannot walk off the top.</li>
+<li><b>Drop spots:</b> a few marked edges where you hold E and hop down one level. Takes 1.5 seconds, costs 10 health, no way back up there. It is an escape route for whoever is being hunted.</li>
+<li>Hits and dodges never push anyone off a cliff. We can try that later.</li>
+</ul>
+
+<h2>What you can see</h2>
+<figure>
+<svg viewBox="0 0 660 190" role="img" aria-label="A player on top sees players below. A player below sees only someone standing at the edge of the top.">
+<path d="M10 160H330V70H650" fill="none" stroke="var(--cliff)" stroke-width="5"/>
+<circle cx="90" cy="145" r="12" fill="var(--accent)"/><text x="66" y="182">A, below</text>
+<circle cx="350" cy="55" r="12" fill="var(--warn)"/><text x="330" y="32">B, at the edge</text>
+<circle cx="540" cy="55" r="12" fill="var(--warn)"/><text x="510" y="32">C, further back</text>
+<path d="M340 60L108 140" stroke="var(--warn)" stroke-width="2" stroke-dasharray="6 5"/>
+<path d="M102 140L334 62" stroke="var(--accent)" stroke-width="2" transform="translate(0 8)"/>
+<text x="360" y="120">A sees B. A does not see C.</text>
+<text x="360" y="142">B and C both see A.</text>
+</svg>
+<figcaption>Stashes and walls set back from the edge are hidden from below too.</figcaption>
+</figure>
+<ul>
+<li>On level 1 or higher your view gets about a quarter wider.</li>
+<li>Voices and chat still carry up and down as they do now.</li>
+<li>One honest limit: your game hides these things on your screen, but the server still sends them. A cheater could see them. That is fine among friends and must be fixed before strangers play.</li>
+</ul>
+
+<h2>Fights</h2>
+<p>You can only hit, rob, revive, give or take from a stash when you are on the <b>same level</b>. A ramp counts as both its levels, so fights for a hill happen on the ramp. The high side gets the view and picks the moment, and that is enough. A damage bonus would make a strong player in a hill base even harder to beat, which works against your rule that the strong should not crush the new.</p>
+
+<h2>Bases up high that can still be raided</h2>
+<ul>
+<li>Every hill and mountain shelf has <b>at least two ways up</b>.</li>
+<li><b>No building on a ramp</b> or right next to it, so nobody can seal a hill. Walls go on the top itself.</li>
+<li>Camps keep your rule: no sleeping protection. Height only makes raiders walk and look harder.</li>
+<li>No food or water up top, so people must come down. That was already in your island plan.</li>
+<li>Later idea: a lit campfire up high makes smoke that everyone below can see.</li>
+</ul>
+
+<h2>Your map</h2>
+<ul>
+<li><b>Low hills (level 1):</b> one small one within about 90 seconds of every beach spawn. This is what makes a base up high possible in the first 10 minutes. Today the three most southern beaches are about 5 minutes or more from the northern ridges.</li>
+<li><b>Mountains (the grey ridges):</b> level 1 shelves and a few level 2 ones. Sharp peaks stay blocked.</li>
+<li><b>Volcano:</b> three levels up to the rim, where the obsidian is. The crater stays blocked. About a minute to climb.</li>
+<li><b>Sulphur:</b> on flat ground between the volcano and the mountains.</li>
+<li><b>Forests:</b> stay on level 0 for now, so leaves and heights never mix.</li>
+</ul>
+
+<h2>Walking time and the server</h2>
+<ul>
+<li>The 12 minute crossing should not change, because its route goes through the passes and over the bridges, never over a mountain. The automatic walk test will check it.</li>
+<li>Ramps over ridges could become shortcuts. Few ramps and slow climbing keep the passes faster.</li>
+<li>The server works out your level from where you stand, the same way it knows you are at a river. Almost no extra data or load. Old game copies will need the new version.</li>
+</ul>
+
+<h2>How other games do it</h2>
+<ul>
+<li><b>Old Pokémon games:</b> most outdoor maps use one height, two is a special feature, a height change is a blocked cliff with stairs, and some edges let you hop down one way. <a href="https://blakecrosley.com/blog/pixel-art-elevation-ledges-bridges">A study of their map data</a>, and <a href="https://cxong.github.io/2016/12/2d-overhead-traversal">a note on top-down movement</a> which calls jumping and climbing awkward from above.</li>
+<li><b>Dota 2:</b> low ground <a href="https://liquipedia.net/dota2/Fog_of_war">cannot see higher ground</a>, and high ground sees down freely.</li>
+<li><b>Factorio:</b> cliffs act as walls, <a href="https://cf-www.factorio.com/blog/post/fff-219">kept short and with gaps</a> so they do not block too much.</li>
+<li><b>Rust (a 3D game):</b> a <a href="https://www.corrosionhour.com/rust-building-location-guide/">player guide</a> says a base in a cliff side is well hidden but cramped, a base on a summit sees raiders coming but is seen by all, and no spot is raid-proof.</li>
+</ul>
+
+<h2>Choices I made for you</h2>
+<p>You were busy, so I assumed these. Change any of them.</p>
+<ul>
+<li>"Bases on different elevations the first 10 minutes" means a new player can build up high that early, and that is enough for now.</li>
+<li>The wider view, 70% uphill speed, wall height and drop damage are guesses to test.</li>
+</ul>
+
+<h2>Draft build prompt: one test hill</h2>
+<p>To be started only when you approve it.</p>
+<pre>Add height levels to Monkey Island, as a test on the SMALL TEST ISLAND only. The big island must play exactly as before.
+Read docs/islands.md first. Work from the newest game branch (after the first materials and builds), and open a draft PR.
+
+Build:
+- One hill on the small island, in place of the little east ridge, near the building ground: a level 1 top big enough for a camp, a smaller level 2 top on it, two ramps from 0 to 1, one ramp from 1 to 2, one marked drop spot from 1 to 0.
+- Level comes from position (same code on server and game). Cliffs block walking, dodging and knockback. You change level only on a ramp or the drop spot.
+- Uphill walking 70% speed. Drop: hold E for 1.5 s, lose 10 health, cancelled by moving or a hit, never kills.
+- Hitting, robbing, reviving, finishing, giving, pickups and stashes work only on the same level. A ramp counts as both of its levels.
+- From a lower level you see a player, stash or build on top only within about 1.5 survivor heights of the edge. From above you see everything below.
+- View about a quarter wider on level 1 or higher, changing smoothly.
+- No building on a ramp or within 3 survivor heights of one.
+- Placeholder art only: cliff face on the near side, bright edge on the others, lighter ground per level.
+- All numbers in scripts/tune.gd. Bump the protocol.
+
+Check: add self-tests (cliff blocks, ramp passes, no hits across levels, drop works, building refused by a ramp). python tools/check.py must say PASS. Do not make a new exe: update D:\Monkey Island\build\MonkeyIsland.exe. Do not redeploy the server.
+
+Tell me in simple words how to test it, including with two game windows (Host and Join) so I can check who sees whom and that nobody can hit across a cliff.</pre>
+<p>If the test feels good, the next prompt puts hills, mountain shelves and the volcano on the big island.</p>
+</main>
+</body>
+</html>

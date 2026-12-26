@@ -1,0 +1,5 @@
+Teal 2 x 80 poses at five headings, 26769 opaque samples matched
+Teal 3 x 80 poses at five headings, 26769 opaque samples matched
+Clay 2 x 80 poses at five headings, 27397 opaque samples matched
+Clay 3 x 80 poses at five headings, 27397 opaque samples matched
+PASS

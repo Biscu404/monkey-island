@@ -1,0 +1,1 @@
+red_moss_a,red_moss_a2,red_moss_a3,red_moss_b,red_moss_b2,daisy_a,daisy_a2,daisy_b,daisy_b2,daisy_c,daisy_c2,moss_a,moss_a2,moss_a3,moss_b,moss_b2,moss_c,moss_c2,cactus_a,cactus_a2,cactus_a3,cactus_b,cactus_b2,cactus_c,cactus_c2,juniper_top,juniper_gap,silver_sword,silver_young

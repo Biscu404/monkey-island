@@ -1,0 +1,21 @@
+TealB Compass 22 cels match; 23 layers
+TealB Classic 160 cels match; 23 layers
+TealB Hybrid 400 cels match; 23 layers
+TealB Cardinals 240 cels match; 23 layers
+TealB Transitions 640 cels match; 23 layers
+TealC Compass 22 cels match; 23 layers
+TealC Classic 160 cels match; 23 layers
+TealC Hybrid 400 cels match; 23 layers
+TealC Cardinals 240 cels match; 23 layers
+TealC Transitions 640 cels match; 23 layers
+ClayB Compass 22 cels match; 23 layers
+ClayB Classic 160 cels match; 23 layers
+ClayB Hybrid 400 cels match; 23 layers
+ClayB Cardinals 240 cels match; 23 layers
+ClayB Transitions 640 cels match; 23 layers
+ClayC Compass 22 cels match; 23 layers
+ClayC Classic 160 cels match; 23 layers
+ClayC Hybrid 400 cels match; 23 layers
+ClayC Cardinals 240 cels match; 23 layers
+ClayC Transitions 640 cels match; 23 layers
+PASS: 5848 frames reopened and matched.

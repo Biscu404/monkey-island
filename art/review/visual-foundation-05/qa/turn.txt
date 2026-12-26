@@ -1,0 +1,6 @@
+Teal 04-8 mean 254.9 largest 292 successive RGBA differences [292, 247, 291, 256, 235, 234, 280, 204]
+Teal 05-8 mean 241.5 largest 300 successive RGBA differences [300, 225, 226, 290, 229, 224, 216, 222]
+Teal 05-16 mean 155.3 largest 256 successive RGBA differences [83, 256, 210, 119, 142, 205, 220, 131, 50, 214, 193, 125, 119, 181, 202, 35]
+Clay 04-8 mean 267.9 largest 313 successive RGBA differences [302, 245, 313, 278, 255, 261, 279, 210]
+Clay 05-8 mean 256.6 largest 316 successive RGBA differences [316, 220, 262, 295, 252, 260, 211, 237]
+Clay 05-16 mean 168.4 largest 278 successive RGBA differences [99, 278, 206, 114, 156, 234, 242, 138, 68, 233, 222, 139, 114, 179, 231, 42]

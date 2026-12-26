@@ -1,0 +1,13 @@
+1280 376 335 opaque RGB samples, weighted values for original / matched / lifted [83.76, 50.91, 58.57]
+1280 346 335 opaque RGB samples, weighted values for original / matched / lifted [83.76, 50.91, 58.57]
+1280 252 335 opaque RGB samples, weighted values for original / matched / lifted [83.76, 50.91, 58.57]
+1280 365 335 opaque RGB samples, weighted values for original / matched / lifted [83.76, 50.91, 58.57]
+1280 393 335 opaque RGB samples, weighted values for original / matched / lifted [83.76, 50.91, 58.57]
+1280 540 335 opaque RGB samples, weighted values for original / matched / lifted [83.76, 50.91, 58.57]
+1920 376 335 opaque RGB samples, weighted values for original / matched / lifted [83.76, 50.91, 58.57]
+1920 346 335 opaque RGB samples, weighted values for original / matched / lifted [83.76, 50.91, 58.57]
+1920 252 335 opaque RGB samples, weighted values for original / matched / lifted [83.76, 50.91, 58.57]
+1920 365 335 opaque RGB samples, weighted values for original / matched / lifted [83.76, 50.91, 58.57]
+1920 393 335 opaque RGB samples, weighted values for original / matched / lifted [83.76, 50.91, 58.57]
+1920 540 335 opaque RGB samples, weighted values for original / matched / lifted [83.76, 50.91, 58.57]
+PASS

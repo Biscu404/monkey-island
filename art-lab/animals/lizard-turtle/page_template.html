@@ -1,0 +1,60 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Lizard and turtle drafts</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f6f4ee;--fg:#20251c;--mut:#5d6354;--line:#d8d4c6}
+@media(prefers-color-scheme:dark){:root{--bg:#171a15;--fg:#e8e6dc;--mut:#a5aa9a;--line:#33382d}}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;max-width:920px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0}h2{font-size:17px;margin:28px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+p,li{margin:6px 0}small,.m{color:var(--mut)}
+canvas{image-rendering:pixelated;max-width:100%}
+.g{display:flex;flex-wrap:wrap;gap:8px}figure{margin:0;text-align:center;font-size:12px;color:var(--mut)}
+figure canvas{background:#96aa6e;border-radius:4px;display:block}
+.ask{border:2px solid #7d9a4c;border-radius:8px;padding:10px 14px;margin-top:28px}
+</style></head><body>
+<h1>The new lizard: four colours</h1>
+<p>Slimmer body, longer flat snout, and a thin tail that lies out behind, so it no longer looks like a squirrel. The tail only rolls up in its tail trick. All the moves are kept. The turtle is unchanged.</p>
+<h2>At real game size: stone, dry grass, sand, green grass</h2>
+<canvas id="small" width="640" height="220"></canvas>
+<h2>The same, enlarged</h2>
+<canvas id="big" width="1280" height="440" style="width:100%"></canvas>
+<p><label><input type="checkbox" id="grey"> show in grey, to compare how light or dark each one is</label></p>
+<div id="colours"></div>
+<h2>All lizard moves in one picture (colour 3)</h2><img src="__LGIF__" alt="all lizard moves" style="max-width:100%;image-rendering:pixelated">
+<h2>All turtle moves in one picture</h2><img src="__TGIF__" alt="all turtle moves" style="max-width:100%;image-rendering:pixelated">
+<h2>Weak points</h2>
+<ul><li>Pale sand is faint on sand until it moves.</li><li>Dark slate hides its eye and legs more than the others.</li><li>Asleep and carried, the lizard is still the hardest to read.</li></ul>
+<div class="ask"><b>Which colour do you want: 1, 2, 3 or 4?</b></div>
+<script>
+const S=__SHEETS__,T=__STILLS__,im={};
+for(const k in S){im[k]=new Image();im[k].src=S[k].src}
+for(const k in T){im[k]=new Image();im[k].src=T[k]}
+const loops=[];
+function frameAt(n,tag,t,pause){const g=S[n].tags[tag],len=g.ms.reduce((a,b)=>a+b,0)+(g.loop?0:pause);let u=t%len,i=0;
+ for(;i<g.ms.length;i++){if(u<g.ms[i])break;u-=g.ms[i]}return [Math.min(i,g.ms.length-1),g.row]}
+function put(c,n,tag,x,y,k,t,flip){const [w,h]=S[n].frame,[i,r]=frameAt(n,tag,t,900);c.save();c.translate(x,y);if(flip){c.translate(w*k,0);c.scale(-1,1)}
+ c.drawImage(im[n],i*w,r*h,w,h,0,0,w*k,h*k);c.restore()}
+function tile(id,n,tag,label,k){const f=document.createElement('figure'),v=document.createElement('canvas'),[w,h]=S[n].frame;
+ v.width=w*k;v.height=h*k;f.append(v,label);document.getElementById(id).append(f);const c=v.getContext('2d');c.imageSmoothingEnabled=false;
+ loops.push(t=>{c.clearRect(0,0,v.width,v.height);put(c,n,tag,0,0,k,t)})}
+function still(id,key,label,k){const f=document.createElement('figure'),v=document.createElement('canvas');f.append(v,label);document.getElementById(id).append(f);
+ im[key].addEventListener('load',()=>{v.width=im[key].width*k;v.height=im[key].height*k;const c=v.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(im[key],0,0,v.width,v.height)})}
+const NEW=__NEW__;
+for(const n in NEW){const e=document.getElementById('colours');e.insertAdjacentHTML('beforeend',`<h2>${NEW[n]}</h2><div class="g" id="g_${n}"></div>`);
+ for(const t in S['c_'+n].tags)tile('g_'+n,'c_'+n,t,t.replace('_',' '),5)}
+document.getElementById('grey').onchange=e=>{for(const v of document.querySelectorAll('canvas'))v.style.filter=e.target.checked?'grayscale(1)':''};
+
+// the scene: k = screen pixels per art pixel (2 is the real game)
+function scene(v,k){const c=v.getContext('2d');c.imageSmoothingEnabled=false;return t=>{
+ const s=k/2,R=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x*s,y*s,w*s,h*s)};
+ [['#8f9892',0],['#b3a45e',160],['#cdb682',320],['#74924a',480]].forEach(([col,x])=>R(x,0,160,220,col));
+ const d=(n,tag,x,y,flip,off=0)=>put(c,n,tag,x*s,y*s,k,t+off,flip);
+ c.drawImage(im.survivor,182*s,12*s,im.survivor.width*k,im.survivor.height*k);
+ d('chicken','idle',228,32,true);d('crab','idle',350,34);d('turtle','walk',500,26,true);
+ const moves=['idle','walk','run','pushups'];
+ Object.keys(NEW).forEach((n,i)=>moves.forEach((m,j)=>d('c_'+n,m,j*160+30+i*14,70+i*36,false,i*300)));
+}}
+loops.push(scene(document.getElementById('small'),2),scene(document.getElementById('big'),4));
+const q=new URLSearchParams(location.search).get('t');
+function run(t){for(const f of loops)f(q?+q:t);requestAnimationFrame(run)}
+addEventListener('load',()=>requestAnimationFrame(run));
+</script></body></html>

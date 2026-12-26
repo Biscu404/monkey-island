@@ -1,0 +1,52 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Crab Rocks plants, drawn from zero</title>
+<meta name="claude:search" content="Pixel art plants for the stony coast Crab Rocks in the game Beyond the Reef. A golden beach with dark wet stone shelves, salt pools and crabs to walk through, with buttons that swap the plants, the lichen and the sand, then three drawn options for each plant, enlarged and at game size, with a favourite marked.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;700&family=Karla:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dcbb62,#26211a);--ink:light-dark(#2a2418,#efe2c0);--stone:#2c302c;--foam:#f4f6e8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Karla,sans-serif;overflow-x:clip}
+header,footer{background:var(--stone);color:var(--foam)}
+.in{max-width:1240px;margin:auto;padding:28px 16px}
+h1,h2{font-family:Grandstander,sans-serif;line-height:1.05;margin:0 0 10px;font-weight:700}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,34px)}
+p{max-width:66ch;margin:0 0 12px}
+img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.scene{max-width:1920px;margin:auto}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px;margin:16px 0}
+figure{margin:0}figcaption{padding-top:8px}
+figcaption b{font:700 20px Grandstander,sans-serif}
+.fav{background:var(--stone);color:var(--foam);border-radius:4px;padding:3px 9px;margin-left:8px;font-size:15px}
+.size{max-width:720px}.note{font-size:15px;margin:6px 0 0}
+.scene{background:var(--stone)}canvas{display:block;margin:auto;width:min(100%,calc(88vh*16/9));aspect-ratio:16/9;image-rendering:pixelated;touch-action:none;cursor:pointer}
+.walk{background:var(--stone);color:var(--foam)}.walk .in{padding-block:16px 20px}#bar{display:flex;flex-wrap:wrap;gap:8px}
+button{font:700 16px Karla,sans-serif;min-height:44px;padding:8px 14px;border:0;border-radius:4px;background:#dcbb62;color:#2a2418;cursor:pointer}button:hover{background:#e8cf82}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+section+section .in{padding-top:12px}
+</style></head><body>
+<header><div class="in"><h1>Crab Rocks plants, drawn from zero</h1>
+<p>Crab Rocks is golden sand with dark, wet stone shelves that run out into the sea. Salt water stays behind in flat pools, and the crabs live between them. Boulder Fields is stony too, but pale grey, dry and full of round boulders. Here the stone is flat, dark and wet. The palms, rocks, grass tufts, driftwood and crabs are the game's own, at the game's own size. The plants, stone shelves, pools and sand tones are new.</p></div></header>
+<div class="scene"><canvas id="c" width="1920" height="1080" aria-label="A golden beach with dark stone shelves and salt pools that you can walk through"></canvas></div>
+<div class="walk"><div class="in"><p id="how"><b>Walk with WASD or the arrow keys, run with Shift.</b> On a phone, hold a finger where you want to go. The buttons swap the plants, the lichen and the sand while you stand there. Go near a crab and it digs itself in.</p><div id="bar"></div></div></div>
+<main id="m"></main>
+<section><div class="in"><h2>Golden lichen on the rocks</h2><p>These are the rocks you already have, with a yellow crust painted on top. It ties the stone to the golden sand.</p><div class="opts">
+<figure><img src="lich_a.png" alt="Rock with small yellow patches"><figcaption><b>A</b><span class="fav">My favourite</span><br>Small patches with crumbs around them.</figcaption></figure>
+<figure><img src="lich_b.png" alt="Rock with a thick yellow crust"><figcaption><b>B</b><br>A thick crust on the sunny side. You see it from far away.</figcaption></figure>
+<figure><img src="lich_n.png" alt="Rock without lichen"><figcaption><b>None</b><br>The rock as it is in the game today.</figcaption></figure></div></div></section>
+<section><div class="in"><h2>Two extras</h2><div class="opts">
+<figure><img src="oxeye.png" alt="Low silver plant with yellow flowers"><figcaption><b>Yellow flowers</b><br>Sea ox-eye: silver leaves with yellow flowers. It brings more yellow to the dry sand further back.</figcaption></figure>
+<figure><img src="star.png" alt="Rays of small sand balls around a crab hole"><figcaption><b>Crab sand stars</b><br>My own idea. Some real crabs roll the sand into little balls while they eat, and leave them in rays around their hole. It shows whose beach this is, even when no crab is in sight.</figcaption></figure></div></div></section>
+<section><div class="in"><h2>The sand</h2><p>You asked for more yellow. Here is the same corner in three mixes.</p><div class="opts">
+<figure><img src="sand_a.png" alt="Golden sand"><figcaption><b>A</b><span class="fav">My favourite</span><br>Gold. Warm and clearly yellow.</figcaption></figure>
+<figure><img src="sand_b.png" alt="Khaki yellow sand"><figcaption><b>B</b><br>Khaki. Calmer, closest to the sand in the first plan.</figcaption></figure>
+<figure><img src="sand_c.png" alt="Pale lemon sand"><figcaption><b>C</b><br>Lemon. The brightest, with the strongest contrast to the stone.</figcaption></figure></div></div></section>
+<section><div class="in"><h2>Next to the game's own things</h2><p>From left to right: rocks, <b>sea purslane</b>, berry bush, <b>glasswort</b>, tall grass, <b>buttonwood</b>, <b>yellow flowers</b>, crab, fern. The new ones are in bold. The grey row checks that shape and lightness are enough to tell them apart.</p></div><div class="in" style="padding-top:0"><img src="set.png" alt="New plants in a row with existing game pieces, in colour and in grey"></div></section>
+<footer><div class="in"><h2>Which ones do you want?</h2><p>Name one letter for each: sea purslane, glasswort, buttonwood, pool weed, lichen and sand. Then say yes or no to the yellow flowers and the crab sand stars. If you like the coast as it opens, just say "all A and yes".</p><p>Nothing has been added to the game.</p></div></footer>
+<script>{
+const D=[
+['sea_purslane','Sea purslane','It starts in a crack at the edge of the stone and creeps out over the sand.',[['a','A low fan of thick leaves with small pink stars. You can walk over it.'],['b','It pours over the edge of the stone like water.'],['c','Stone roses: silver leaf rosettes in a row along a crack, with one spray of yellow flowers.']]],
+['glasswort','Glasswort','Small troops in the damp sand. The dark tips stay the darkest part in grey too, so the plant is easy to read without colour.',[['a','Many small branched stems with wine red tips.'],['b','A few thick, tall fingers. Bolder and more like a cactus.'],['c','A thin golden garland that follows the rim of a pool.']]],
+['buttonwood','Buttonwood','The tree of this coast, bent by the wind. One per group of rocks, so each place has its own.',[['a','It lies along the ground, half bare wood and half silver leaves.'],['b','An arch that touches the ground twice. You can walk through under it.'],['c','It holds on to a rock with its roots. The rock is the game\'s own.']]],
+['pool_weed','Pool weed','It hangs over the wet edge of the pools and of the stone at the sea. For loose heaps on the beach the seaweed you already have is good as it is.',[['a','Olive fringe with a few green strands.'],['b','Golden rockweed with forked tips. More yellow.'],['c','Sea lettuce: broad, bright green sheets with a frilled rim.']]]];
+document.getElementById('m').innerHTML=D.map(([k,t,d,o])=>`<section><div class="in"><h2>${t}</h2><p>${d}</p><div class="opts">${o.map(([c,w])=>`<figure><img src="${k}_${c}.png" alt="${t}, option ${c.toUpperCase()}"><figcaption><b>${c.toUpperCase()}</b>${c=='a'?'<span class="fav">My favourite</span>':''}<br>${w}</figcaption></figure>`).join('')}</div><img class="size" src="${k}_size.png" alt="${t} options at game size beside the survivor"><p class="note">Game size beside the survivor, in the order A, B, C</p></div></section>`).join('');
+}</script><script src="walk-data.js"></script><script src="walk.js"></script></body></html>

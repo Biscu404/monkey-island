@@ -1,0 +1,2 @@
+moving=dir.length() elif automatic: identical 1220
+elif not manual: func _text( identical 761
