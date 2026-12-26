@@ -98,6 +98,10 @@ var fire_view := FireArt.new()
 var reveal_radius := REVEAL_RADIUS
 var peer_names := {}    # host only: peer id -> player name
 var respawn_at := {}    # host only: player name -> real ms when they may start a new survivor
+var serving := false    # hosting from inside the game with the door open: the island outlives the host's survivor
+var back_as := ""       # the host's dead survivor, waiting to wash up again ("" = not waiting)
+var back_at := 0        # real ms when they do
+var back_why := ""      # what killed them
 var keys := {}          # host only: player name -> secret key (kept out of the snapshots)
 var points := {}        # host only: player name -> action points (private: never in the snapshots)
 var paid := {}          # host only: player name -> highest Survival level already paid out in points
@@ -233,6 +237,7 @@ func setup(host: bool, player_name: String, networked: bool, as_bot := false) ->
 	is_host = host
 	wanted_name = player_name
 	show_ip = host and networked
+	serving = host and networked
 	bot = as_bot
 
 
@@ -1674,6 +1679,7 @@ func _refill_in() -> String:
 # =====================================================================
 
 func _simulate(dt: float) -> void:
+	_host_return()
 	var gdt: float = 0.0 if S.get("paused", false) else dt * S.speed
 	S.time += gdt
 	Night.tick(S, 0.0 if S.get("paused", false) else dt)
@@ -2086,7 +2092,9 @@ func _die(p: Dictionary, cause: String) -> void:
 	if peer != 0:
 		drawing.close(peer)
 		peer_names.erase(peer)
-		if peer == 1 and not dedicated:
+		if peer == 1 and serving:
+			_host_waits(p.name, cause)
+		elif peer == 1 and not dedicated:
 			leave.emit.call_deferred(msg)
 		elif peer > 0:
 			cl_died.rpc_id(peer, msg)
@@ -2104,6 +2112,24 @@ func _die(p: Dictionary, cause: String) -> void:
 		bots.died(p.name, cause)
 	_tell_all("%s died (%s)." % [p.name, cause])
 	print("[mi] ", p.name, " died: ", cause)
+
+
+## The host's survivor died with others able to be here: closing would drop them all, so the island carries on
+## and the host washes up again after the same wait as anyone else.
+func _host_waits(nm: String, cause: String) -> void:
+	back_as = nm
+	back_at = Time.get_ticks_msec() + int(T.RESPAWN_COOLDOWN * 1000.0)
+	_close_crafting()
+	skill_ui.visible = false
+	back_why = cause
+
+
+func _host_return() -> void:
+	if back_as == "" or Time.get_ticks_msec() < back_at:
+		return
+	var nm := back_as
+	back_as = ""
+	my_name = _join_player(1, nm)
 
 
 ## What's the closest thing this position could interact with? Shared by host
@@ -6338,7 +6364,10 @@ var _hud_target = null   # Dictionary, only while the HUD draws
 func _draw_hud_now() -> void:
 	var size := hud.size
 	if S.is_empty() or not S.players.has(my_name):
-		Art.text(hud, size / 2.0, "Paddling to the island...", 22, Color.WHITE)
+		var wait := "Paddling to the island..."
+		if back_as != "":
+			wait = "You died: %s. Washing up again in %d s" % [back_why, maxi(0, ceili((back_at - Time.get_ticks_msec()) / 1000.0))]
+		Art.text(hud, size / 2.0, wait, 22, Color.WHITE)
 		return
 	var me: Dictionary = S.players[my_name]
 	if zoom_now < ZOOM_SIMPLE:   # the map view: nothing in the way but how to get back
