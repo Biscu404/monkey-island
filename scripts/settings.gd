@@ -23,7 +23,9 @@ const DEFAULTS := {
 	"access.colours": [false, []],
 	"access.guard_toggle": [false, []],
 	"access.sprint_toggle": [false, []],
-	"ui.tab": [0, [0, 1, 2, 3]],
+	"sound.volume": [80, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]],
+	"sound.mute": [false, []],
+	"ui.tab": [0, [0, 1, 2, 3, 4]],
 }
 
 static var path := "user://settings.cfg"

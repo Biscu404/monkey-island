@@ -14,6 +14,11 @@ settings.tab.screen,Screen
 settings.tab.controls,Controls
 settings.tab.access,Accessibility
 settings.tab.language,Language
+settings.tab.sound,Sound
+settings.sound.volume,Volume
+settings.sound.volume.sub,How loud the sounds are
+settings.sound.mute,Mute
+settings.sound.mute.sub,No sound at all
 settings.back,Back
 settings.normal,Back to normal
 settings.apply,Apply

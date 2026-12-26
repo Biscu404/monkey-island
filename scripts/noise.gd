@@ -4,6 +4,7 @@ extends Node
 ## never says who made it. The kinds, ranges and priorities are T.NOISE in tune.gd.
 
 const T = preload("res://scripts/tune.gd")
+const ChopSound = preload("res://scripts/chop_sound.gd")
 const Traps = preload("res://scripts/traps.gd")
 
 ## Every sound this screen hears goes through here. Recordings plug in by connecting to it (one file per kind);
@@ -29,7 +30,12 @@ var test_every := 0.0    # --noise-test: ten made-up noises a second, for measur
 var test_wait := 0.0
 
 
+var chops: Node    # plays the axe sounds (chop_sound.gd)
+
+
 func _ready() -> void:
+	chops = ChopSound.new()
+	add_child(chops)
 	if T.TEST_BUILD and OS.get_cmdline_user_args().has("--noise-test"):
 		test_every = 0.1
 
@@ -142,6 +148,28 @@ func send(q: Dictionary, ev: Dictionary) -> void:
 			hear(ev)
 	elif q.peer in multiplayer.get_peers():
 		cl_noise.rpc_id(q.peer, ev)
+
+
+## An axe went into a tree: everyone in earshot, the one swinging too, hears it. Not the marks: they are
+## held back when hits come close together, and every hit is heard.
+func chop(pos: Vector2, size: String, maker: Dictionary) -> void:
+	var far := range_of("chop", maker)
+	for q in w.S.players.values():
+		if q.asleep or q.get("dummy", false):
+			continue
+		var ev := ChopSound.event_for(q, pos, far)
+		if ev.is_empty():
+			continue
+		if q.peer == 1:
+			if not w.dedicated:
+				chops.play(size, ev.far, ev.pan)
+		elif q.peer > 1 and q.peer in multiplayer.get_peers():
+			cl_chop.rpc_id(q.peer, size, ev.far, ev.pan)
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_chop(size: String, far: float, pan: float) -> void:
+	chops.play(size, far, pan)
 
 
 ## A chip, crack or rattle marker, for those who have the spot on screen (it is not in the shared snapshot).

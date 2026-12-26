@@ -1,5 +1,5 @@
 extends Control
-## The settings: four tabs hanging as planks on the left, a paper in a wooden frame on the right. The same
+## The settings: five tabs hanging as planks on the left, a paper in a wooden frame on the right. The same
 ## window from the title menu and the Esc menu. Everything is a real button, so Tab, the arrows and Enter
 ## just work.
 
@@ -13,7 +13,7 @@ const UiTheme = preload("res://scripts/ui_theme.gd")
 const UiScale = preload("res://scripts/ui_scale.gd")
 const Widgets = preload("res://scripts/menu_widgets.gd")
 
-const TABS := ["screen", "controls", "access", "language"]
+const TABS := ["screen", "controls", "access", "language", "sound"]
 const CONTROLS := 1
 const PENDING := Color("ead29a")
 
@@ -117,7 +117,7 @@ func _place() -> void:
 	frame.position = origin + (Vector2(416, 60) if wide else Vector2(left + width + 16.0, floorf((size.y - frame.size.y) / 2.0)))
 	title.position = origin + Vector2(left + 20.0, 68.0 if wide else 8.0)
 	var y := 164.0 if wide else 76.0
-	var step := 72.0 if wide else minf(64.0, (size.y - 148.0) / 4.0)
+	var step := 72.0 if wide else minf(64.0, (size.y - 148.0) / TABS.size())
 	for i in tab_buttons.size():
 		var b := tab_buttons[i]
 		b.custom_minimum_size.x = width
@@ -164,6 +164,7 @@ func show_tab(i: int) -> void:
 		1: _controls_tab()
 		2: _access_tab()
 		3: _language_tab()
+		4: _sound_tab()
 	_place()
 	scroll.scroll_vertical = 0
 	tab_buttons[i].grab_focus.call_deferred()
@@ -195,7 +196,9 @@ func _choice(key: String, values: Array, names: Array) -> void:
 	words.add_child(Widgets.Text.new(Lang.t("settings." + key), Widgets.INK, true))
 	words.add_child(Widgets.Text.new(Lang.t("settings." + key + ".sub"), Widgets.SOFT, true))
 	var control: Control
-	if values == [false, true] and names.is_empty():
+	if key == "sound.volume":
+		control = Widgets.Track.new(values, 260.0)
+	elif values == [false, true] and names.is_empty():
 		control = Widgets.Switch.new(Lang.t("settings.off"), Lang.t("settings.on"))
 	else:
 		control = Widgets.Picker.new(values, names, 260.0)
@@ -244,7 +247,7 @@ func apply() -> void:
 
 func _mark_apply() -> void:
 	apply_btn.disabled = pending.is_empty()
-	apply_btn.visible = tab == 0 or tab == 2 or not pending.is_empty()
+	apply_btn.visible = tab == 0 or tab == 2 or tab == 4 or not pending.is_empty()
 	apply_btn.queue_redraw()
 	var n := pending.size()
 	count.text = "" if n == 0 else Lang.t("settings.change") if n == 1 else Lang.t("settings.changes") % n
@@ -281,6 +284,11 @@ func _access_tab() -> void:
 	var how := [Lang.t("settings.access.hold"), Lang.t("settings.access.toggle")]
 	_choice("access.guard_toggle", [false, true], how)
 	_choice("access.sprint_toggle", [false, true], how)
+
+
+func _sound_tab() -> void:
+	_choice("sound.volume", Settings.DEFAULTS["sound.volume"][1], [])
+	_on_off("sound.mute")
 
 
 func _language_tab() -> void:
@@ -394,7 +402,7 @@ func _back_to_normal() -> void:
 		Settings.reset_keys()
 		_show_keys()
 		return
-	var mine := "screen." if tab == 0 else "access."
+	var mine: String = {0: "screen.", 2: "access.", 4: "sound."}[tab]
 	for key in Settings.DEFAULTS:
 		if key.begins_with(mine):
 			pick(key, Settings.DEFAULTS[key][0])

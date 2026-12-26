@@ -271,6 +271,65 @@ class Picker extends HBoxContainer:
 		W.write(box, Vector2(roundf((box.size.x - W.text_width(text)) / 2.0), roundf(box.size.y / 2.0) - 12.0), text, INK)
 
 
+class Track extends Control:
+	## A number on a track, in the same box as the others: click or drag, or the left and right keys.
+	signal picked(value)
+	var values: Array
+	var value: Variant
+	var held := false
+
+	func _init(v: Array, width := 240.0) -> void:
+		values = v
+		value = v[0]
+		custom_minimum_size = Vector2(width, 44)
+		focus_mode = Control.FOCUS_ALL
+		focus_entered.connect(queue_redraw)
+		focus_exited.connect(queue_redraw)
+
+	func show_value(v: Variant) -> void:
+		value = v
+		queue_redraw()
+
+	func _choose(i: int) -> void:
+		var v: Variant = values[clampi(i, 0, values.size() - 1)]
+		if v != value:
+			show_value(v)
+			picked.emit(v)
+
+	## The track: left of it the knob's room, right of it the number.
+	func _track() -> Rect2:
+		return Rect2(12, size.y / 2.0 - 6.0, size.x - 92.0, 12)
+
+	func _at(x: float) -> void:
+		var r := _track()
+		_choose(roundi((x - r.position.x) / r.size.x * (values.size() - 1)))
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			held = event.pressed
+			if held:
+				grab_focus()
+				_at(event.position.x)
+		elif event is InputEventMouseMotion and held:
+			_at(event.position.x)
+		elif event.is_action_pressed("ui_left", true):
+			_choose(values.find(value) - 1)
+		elif event.is_action_pressed("ui_right", true):
+			_choose(values.find(value) + 1)
+		else:
+			return
+		accept_event()
+
+	func _draw() -> void:
+		var r := _track()
+		var share := float(values.find(value)) / (values.size() - 1)
+		draw_rect(r, FIELD)
+		draw_rect(Rect2(r.position, Vector2(roundf(r.size.x * share), r.size.y)), Color("6f8d50"))
+		draw_rect(r, GOLD if has_focus() else FIELD_RIM, false, 2.0)
+		draw_style_box(UiTheme.tab_box(true), Rect2(r.position.x + roundf(r.size.x * share) - 10.0, size.y / 2.0 - 16.0, 20, 32))
+		W.write(self, Vector2(size.x - W.text_width("%d%%" % value), size.y / 2.0 - 12.0), "%d%%" % value, INK)
+
+
 class KeyCap extends Button:
 	## A key as a dark cap; gold while it waits for its new key.
 	var label := "": set = set_label

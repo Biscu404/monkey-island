@@ -725,6 +725,7 @@ func _run() -> void:
 	load("res://tests/pose_checks.gd").new().run(self)
 	load("res://tests/ui_checks.gd").new().run(self)
 	load("res://tests/settings_checks.gd").new().run(self)
+	load("res://tests/sound_checks.gd").new().run(self)
 	load("res://tests/skill_checks.gd").run(World, root, check)
 	load("res://tests/plant_checks.gd").new().run(self)
 	load("res://tests/night_checks.gd").new().run(self)

@@ -109,6 +109,7 @@ static func strike(w, p: Dictionary, reached: bool) -> bool:
 	chip.left = T.CUT_HEAL_SECS
 	w._fx("chop", tree.pos)
 	w.noise("chop", tree.pos, p)
+	w.sounds.chop(tree.pos, size, p)
 	if total(chip) >= full(size):
 		settle(w, T.TREE_SIZES[size].ap, chip, p.name)
 		_start(w, key, chip, p.name)
