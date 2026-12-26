@@ -63,6 +63,7 @@ const BURNT := Vector2(11350, 14480)
 const BURNT_HALF := Vector2(720, 450)
 const REGROWTH := 0.0         # 0 burnt ... 1 grown back; nothing moves it yet
 const ASH := Color8(160, 150, 134)
+const START_CLEAR := 800.0      # world units of open ground round a start
 const TEX_PIXEL := 40.0       # plan units per pixel of the ground colour picture
 
 var scale := 1.0
@@ -87,13 +88,31 @@ func _init(map) -> void:
 		return
 	ovals.append([BURNT * scale, BURNT_HALF * scale])
 	for e in F.FORESTS:
-		var poly: PackedVector2Array = map._poly(e[2])
+		var poly := _clear_of_spawns(map._poly(e[2]))
 		forests.append([e[0], poly, _rect(poly)])
 	for flat in F.PALM_GROVES:
 		var poly: PackedVector2Array = map._poly(flat)
 		groves.append([0, poly, _rect(poly)])
 	_fill_near()
 	_plan_ages()
+
+
+## No forest may cover a start: a round bite is cut out of a patch that comes too near one.
+func _clear_of_spawns(poly: PackedVector2Array) -> PackedVector2Array:
+	for s in spawns:
+		var ring := PackedVector2Array()
+		for i in 16:
+			ring.append(s + Vector2.from_angle(TAU * i / 16.0) * START_CLEAR)
+		var best := PackedVector2Array()
+		var size := 0.0
+		for part in Geometry2D.clip_polygons(poly, ring):
+			var r := _rect(part)
+			if not Geometry2D.is_polygon_clockwise(part) and r.get_area() > size:
+				size = r.get_area()
+				best = part
+		if not best.is_empty():
+			poly = best
+	return poly
 
 
 func _rect(poly: PackedVector2Array) -> Rect2:
@@ -230,16 +249,25 @@ func _age_seed(c: Vector2i) -> Vector2:
 	return (Vector2(c) + Vector2(0.2, 0.2) + Vector2(_hash(c.x, c.y, 404), _hash(c.x, c.y, 405)) * 0.6) * AGE_CELL
 
 
+## The age patches that show in a forest patch.
+func ages_in(e: Array) -> Array:
+	var found := {}
+	var r: Rect2 = e[2]
+	for y in range(int(r.position.y), int(r.end.y), 160):
+		for x in range(int(r.position.x), int(r.end.x), 160):
+			if Geometry2D.is_point_in_polygon(Vector2(x, y), e[1]):
+				found[_age_cell(Vector2(x, y))] = true
+	return found.keys()
+
+
 ## Every forest patch gets all four ages in their shares, two clearings at the least.
 func _plan_ages() -> void:
 	for e in forests:
 		var r: Rect2 = e[2]
 		var cells: Array = []
-		for y in range(floori(r.position.y / AGE_CELL), ceili(r.end.y / AGE_CELL)):
-			for x in range(floori(r.position.x / AGE_CELL), ceili(r.end.x / AGE_CELL)):
-				var c := Vector2i(x, y)
-				if not _ages.has(c) and Geometry2D.is_point_in_polygon(_age_seed(c), e[1]):
-					cells.append(c)
+		for c in ages_in(e):
+			if not _ages.has(c):
+				cells.append(c)
 		cells.sort_custom(func(a, b): return _hash(a.x, a.y, 406) < _hash(b.x, b.y, 406))
 		var n := 0
 		var dense: bool = e[0] in F.HEARTS

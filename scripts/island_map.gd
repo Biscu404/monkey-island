@@ -226,12 +226,41 @@ func _place_animals() -> void:
 			homes.append(["crab", "Beach %d" % (i + 1), near_walkable(T.CRAB_BEACHES[i] * scale, 10.0)])
 		for h in T.PARROT_HOMES:
 			homes.append(["parrot_" + h[0], h[1], Vector2(h[2], h[3]) * scale])
+	if zones != null and zones.sector:
+		homes.append_array(_shore_crabs())
 	for h in homes:
 		if not inside(h[2]):
 			continue
-		var most: int = T.FLOCK_SIZE if h[0] == "chicken" else (T.CRABS_AT_HOME if h[0] == "crab" else T.PARROTS_AT_HOME)
+		var most: int = 1 if h.size() > 3 else T.FLOCK_SIZE if h[0] == "chicken" else (T.CRABS_AT_HOME if h[0] == "crab" else T.PARROTS_AT_HOME)
 		var key := "%s:%s" % [h[0], h[1]]
 		animal_homes.append({"key": key, "kind": h[0], "pos": h[2], "max": most})
+
+
+## Single crabs along the whole coast, many more in Crab Rocks, none in Broken Wood.
+func _shore_crabs() -> Array:
+	var out: Array = []
+	for poly in D.LAND:
+		var shore := _poly(poly)
+		var gone := T.SHORE_CRAB_EVERY * 0.5
+		for i in shore.size():
+			var a: Vector2 = shore[i - 1]
+			var step: Vector2 = shore[i] - a
+			var length := step.length()
+			var at := 0.0
+			while at < length:
+				var p := a + step * (at / length)
+				var area: String = zones.area(p)
+				gone += 100.0
+				at += 100.0
+				if gone < T.SHORE_CRAB_EVERY / (T.CRAB_ROCKS_MORE if area == "Crab Rocks" else 1.0):
+					continue
+				gone = 0.0
+				if area == "Broken Wood" or not inside(p):
+					continue
+				var spot := near_walkable(p, 10.0)
+				if zones.area(spot) != "Broken Wood":
+					out.append(["crab", "Shore %d" % out.size(), spot, true])
+	return out
 
 
 ## Gives a food or water spot its stock key, and puts it where a survivor can use it.

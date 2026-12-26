@@ -389,6 +389,13 @@ const MAT_RULES := [
 	{"item": "moss", "salt": 71, "at": "rock", "near": "water", "within": 320.0, "chance": 0.6},
 	{"item": "dry_grass", "salt": 69, "grid": 160.0, "ground": ["sand"], "near": "inland", "within": 150.0, "chance": 0.4},
 	{"item": "dry_grass", "salt": 70, "grid": 180.0, "ground": ["grass", "sand"], "near": "volcano", "within": 500.0, "chance": 0.4},
+	# sector 1: a thin scatter of what an area would otherwise not have at all
+	{"item": "branch", "salt": 500, "grid": 420.0, "ground": ["grass", "sand"], "areas": ["White Sands", "Crab Rocks"], "chance": 0.3},
+	{"item": "vine", "salt": 505, "grid": 420.0, "ground": ["grass", "sand"], "areas": ["White Sands", "Crab Rocks"], "chance": 0.25},
+	{"item": "resin", "salt": 510, "grid": 420.0, "ground": ["grass", "sand"], "areas": ["White Sands", "Crab Rocks"], "chance": 0.15},
+	{"item": "flint", "salt": 515, "grid": 420.0, "ground": ["grass", "forest", "sand"], "areas": ["Berry Meadow", "Old Forest", "Gold Plains", "Lakeside"], "chance": 0.2},
+	{"item": "dry_grass", "salt": 520, "grid": 420.0, "ground": ["grass", "forest", "sand"], "areas": ["Old Forest", "Berry Meadow", "Lakeside", "Boulder Fields", "White Sands"], "chance": 0.25},
+	{"item": "dry_grass", "salt": 525, "grid": 250.0, "ground": ["grass"], "areas": ["Gold Plains"], "chance": 0.5},
 ]
 
 # --- Planting (scripts/plants.gd). Every number is a first guess to test -----------
@@ -505,6 +512,8 @@ const CRAB_HOMES := ["Southwest hook", "South beach"]   # names of the "Crab roc
 const CRAB_BEACHES := [Vector2(8450, 14500), Vector2(9350, 14800), Vector2(6200, 15400),
 	Vector2(3350, 13900), Vector2(13250, 14350), Vector2(4100, 11050), Vector2(5750, 13750)]
 const CRABS_AT_HOME := 5
+const SHORE_CRAB_EVERY := 6000.0    # world units of coast per single crab (about six screens)
+const CRAB_ROCKS_MORE := 5.0       # times as many of them in Crab Rocks
 const CRAB_BACK_DAYS := 0.5         # game days until a caught crab is replaced
 # parrots: colour, name, x, y
 const PARROT_HOMES := [["red", "Grove spring", 6990, 12390], ["red", "Grove east", 7700, 12800], ["red", "Big Berry Meadow", 8300, 11100],

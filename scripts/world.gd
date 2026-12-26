@@ -6759,8 +6759,28 @@ func _draw_smoke(size: Vector2) -> void:
 			hud.draw_circle(at, 4.0 + k * 9.0, Color(0.82, 0.83, 0.84, m.alpha * (1.0 - k * 0.75)))
 
 
+## The area's name changes only once most of the screen is the new area, so it never flickers at a border.
+var _area_name := ""
+
+
+func _area_on_screen(at: Vector2, size: Vector2) -> String:
+	var here: String = map.area_at(at)
+	if map.zones == null or not map.zones.sector or _area_name == "":
+		_area_name = here
+		return here
+	if here != _area_name:
+		var same := 0
+		for y in 3:
+			for x in 5:
+				if map.area_at(at + Vector2((x - 2) * 0.2, (y - 1) * 0.33) * size) == here:
+					same += 1
+		if same > 7:
+			_area_name = here
+	return _area_name
+
+
 func _draw_test_hud(me: Dictionary, size: Vector2) -> void:
-	var where: String = map.area_at(me.pos)
+	var where: String = _area_on_screen(me.pos, size)
 	var line: String = "Walk timer: start at S1" if map.route.size() > 1 else map.D.get("title", "Small test island")
 	match walk_state:
 		1: line = "Walk timer ready (S1). Walk to S4."

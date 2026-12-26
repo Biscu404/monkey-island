@@ -1051,7 +1051,8 @@ func _materials(d: Dictionary, rect: Rect2, rule_list: Array, extra := false) ->
 			var salt: int = rule.salt
 			for y in range(floori(rect.position.y / grid), ceili(rect.end.y / grid)):
 				for x in range(floori(rect.position.x / grid), ceili(rect.end.x / grid)):
-					if _rand(x, y, salt + 2) >= rule.chance * (_mat_share((Vector2(x, y) + Vector2(0.5, 0.5)) * grid, rule.item) if zones != null else 1.0):
+					if _rand(x, y, salt + 2) >= rule.chance * (_mat_share((Vector2(x, y) + Vector2(0.5, 0.5)) * grid, rule.item) if zones != null else 1.0) \
+							or (rule.has("areas") and (zones == null or not zones.area((Vector2(x, y) + Vector2(0.5, 0.5)) * grid) in rule.areas)):
 						continue
 					var p := (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * grid
 					if rect.has_point(p):

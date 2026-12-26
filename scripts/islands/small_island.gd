@@ -22,6 +22,7 @@ static func data() -> Dictionary:
 		"test_ground": BUILD_GROUND,
 		"flat_rocks": [Vector2(2150, 2790)],
 		"grass_patches": [[Vector2(2000, 2790), 90.0, 52.0]],
+		"burnt": [[Vector2(2750, 2900), Vector2(220, 160)]],   # a few charred trees to look at
 		# extra dry grass along the top of the south beach: the random rule alone leaves this small beach nearly bare
 		"mat_spots": [["dry_grass", Vector2(1950, 3012)], ["dry_grass", Vector2(2170, 3020)], ["dry_grass", Vector2(2205, 3072)],
 			["dry_grass", Vector2(2392, 3018)], ["dry_grass", Vector2(2610, 3032)], ["dry_grass", Vector2(2690, 2998)],
