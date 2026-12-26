@@ -61,7 +61,7 @@ Press K to open the skill window. It shows each skill's XP bar and the effects a
 
 Decisions after the first draft (2026-12-16):
 - Perks are D&D-style: many small perks, earlier ones upgraded at later levels plus new abilities. Skill "fade" (skills lose level when unused) was liked.
-- A new survivor after death keeps about 25% of skill XP (painful, not a total loss; to be adapted in playtests).
+- A new survivor after death keeps 25% to 55% of skill XP, by the Survival level of who died (25% up to level 5, 35% at 10, 42% at 20, 50% at 30, 55% at 40) (painful, not a total loss; to be adapted in playtests).
 - A "Survivalist" skill collects utility perks: storm foresight, spotting sneakers from far away, vague estimates of others' action time, an auto-journal (from level 3, 2-5 entries, up to 20 entries at level 20), food/water time estimate, silhouettes at the canopy edge that grow with level. A perk may tell you something was stolen, never by whom.
 - A motivation quiz idea (reward players who take it with a random good loot box) was liked.
 

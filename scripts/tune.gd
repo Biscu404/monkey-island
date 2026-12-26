@@ -983,7 +983,9 @@ const WALK_MINUTES := 9.0           # the target for the S1 -> S4 walk
 # After dying you wait, then start a new survivor at one of the island's spawns, away from the body.
 const RESPAWN_COOLDOWN := 120.0     # real seconds
 const RESPAWN_FROM_BODY := 12000.0  # world units in a straight line; with no start that far, the farthest one
-const KEEP_XP := 0.25               # share of each skill's XP a new survivor keeps
+# [Survival level of who died, share of each bar and of the Survival XP a new survivor keeps]. A straight line between
+# two points, inside a level too (level 12 and a half counts as 12.5), so the XP lost never goes down as the XP goes up
+const KEEP_XP_AT := [[0, 0.25], [5, 0.25], [10, 0.35], [20, 0.42], [30, 0.50], [40, 0.55]]
 
 # --- Test build (turn off for a release): area name, S1 -> S4 walk timer, a key that jumps between the spawns ---
 const TEST_BUILD := true

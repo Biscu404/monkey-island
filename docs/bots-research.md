@@ -109,7 +109,7 @@ survivors. - Stay near allies and help them in fights. - Steal from or
 attack distrusted survivors, especially when desperate. - Different
 personalities: greedy, generous, aggressive and cautious. - Fight,
 assess danger and flee. - Sleep/log off and return. - Die, respect the
-normal cooldown, respawn with a new survivor identity, and retain 25%
+normal cooldown, respawn with a new survivor identity, and retain 25-55%
 XP. - Contextual short chat lines from a fixed list.
 
 ## 4. Where the bots should run
@@ -403,7 +403,7 @@ Assuming the human-player versions already work:
 
   12\. Die and respawn    Enforce cooldown, new   Medium--hard
                           identity, random spawn, 
-                          25% XP                  
+                          25-55% XP               
 
   13\. Fixed-list chat    Choose                  Easy
                           context-appropriate     
@@ -705,7 +705,7 @@ survivors, stashes and relationship entries.
 ### Recommended permadeath model
 
 1.  Survivor dies under normal server rules.
-2.  Save permitted XP retention (25%).
+2.  Save permitted XP retention (25-55%).
 3.  Apply the normal death cooldown.
 4.  Create a new survivor identity.
 5.  Choose a random valid spawn.

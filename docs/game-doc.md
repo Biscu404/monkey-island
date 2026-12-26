@@ -43,7 +43,7 @@ The old first pillar, "Too little to share", no longer fits now that food is ple
 - **BUILT:** every food place holds three times its planned amount and fills again in 6 game hours. Drinking places also refill in 6 game hours. Nothing counts how much the island eats.
 - **APPROVED:** most palms carry coconuts (few on young ones, most on the biggest), and every palm can be cut. **PROPOSED:** berry bushes nearly everywhere on grass and in forests.
 - **BUILT:** at 0 health from hunger or thirst an awake survivor collapses. Others have 180 s to save them with food or water (C); then 90 and 45 s if it happens again within a game day.
-- **BUILT:** death is permanent. You drop what you carry, wait 2 real minutes and start a new survivor with 25% of your skill XP. Action points survive, with at least 10. The body stays 2 game days.
+- **BUILT:** death is permanent. You drop what you carry, wait 2 real minutes and start a new survivor with 25% to 55% of skill XP, by the Survival level of who died (25% up to level 5, 35% at 10, 42% at 20, 50% at 30, 55% at 40). Action points survive, with at least 10. The body stays 2 game days.
 - **BUILT:** when you quit, your survivor sleeps where you left them and can't be hit. Hunger and thirst drop at a third of the speed and stop at 10.
 - **BUILT:** a new island runs at x10. Admins change it with T.
 - **EXPERIMENTAL, night:** the sky has its own clock in real time: sunrise 10, day 60, sunset 10, night 20 minutes. Nights are dark towards the screen's edges, and fire gives light.

@@ -256,9 +256,23 @@ static func convert_old(xp: Dictionary) -> int:
 	return int(xp.get("fishing", 0))
 
 
-## The share of one bar or of the survivor XP a new survivor keeps.
-static func kept(v: int) -> int:
-	return int(float(v) * T.KEEP_XP)
+## The share a new survivor keeps after one with this much Survival XP (T.KEEP_XP_AT).
+static func keep_share(sxp: int) -> float:
+	var lv := survivor_level(sxp)
+	var at := float(lv)
+	if lv < T.SURVIVOR_MAX:
+		at += float(sxp - survivor_xp_for(lv)) / (survivor_xp_for(lv + 1) - survivor_xp_for(lv))
+	var from: Array = T.KEEP_XP_AT[0]
+	for to in T.KEEP_XP_AT:
+		if at <= to[0]:
+			return to[1] if to[0] == from[0] else lerpf(from[1], to[1], (at - from[0]) / (to[0] - from[0]))
+		from = to
+	return from[1]
+
+
+## What is left of one bar or of the Survival XP at that share.
+static func kept(v: int, share: float) -> int:
+	return int(float(v) * share + 0.001)
 
 
 static func real_day() -> int:
@@ -583,11 +597,12 @@ static func upgrade(w) -> void:
 ## What the next survivor of this player keeps: a share of each bar, and of the Survival XP (under "_sxp").
 static func legacy(p: Dictionary) -> Dictionary:
 	var out := {}
+	var share := keep_share(int(p.get("sxp", 0)))
 	for bar in p.get("xp", {}):
-		if kept(int(p.xp[bar])) > 0:
-			out[bar] = kept(int(p.xp[bar]))
-	if kept(int(p.get("sxp", 0))) > 0:
-		out["_sxp"] = kept(int(p.sxp))
+		if kept(int(p.xp[bar]), share) > 0:
+			out[bar] = kept(int(p.xp[bar]), share)
+	if kept(int(p.get("sxp", 0)), share) > 0:
+		out["_sxp"] = kept(int(p.sxp), share)
 	return out
 
 
