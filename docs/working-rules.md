@@ -25,6 +25,7 @@ These apply to any agent or person working on the game.
 
 ## Testing and delivery
 - **Biscu tests only through the .exe**, never .bat scripts. His exe is D:\Monkey Island\build\MonkeyIsland.exe: **ask before replacing it**, and never make another one under a new name. Since 25 December new builds go into the experimental exe in D:\Monkey Island\experimental\, which has its own save folder.
+- **Every export makes Windows and Linux (Biscu, 26 December 2026).** The same version for both systems: `python tools/export.py "D:/Monkey Island/experimental" BeyondTheReef-experimental-2` writes the .exe and the Linux .tar.gz (the archive keeps the program runnable). New content and systems go into both.
 - **Every new exe comes with a list of things to test.**
 - Merge a pull request only after Biscu has played it and likes it.
 - The public download is replaced only when Biscu asks. (MonkeyIsland-win.zip matches the online server: PRs 69 and 70, protocol 34.)
