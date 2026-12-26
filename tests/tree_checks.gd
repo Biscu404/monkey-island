@@ -424,8 +424,14 @@ func _sizes() -> void:
 	for size in Decor.Trees.TREES:
 		for k in Decor.Trees.TREES[size]:
 			fits = fits and k.half >= halves[size][0] and k.half <= halves[size][1] and k.crowns.size() == 3
-	check(fits and Decor.Trees.TREES.big.size() == 2 and Decor.Trees.TREES.medium.size() == 3 and Decor.Trees.TREES.small.size() == 3 and Decor.Trees.FALLEN.size() >= 4,
+	check(fits and Decor.Trees.TREES.big.size() == 4 and Decor.Trees.TREES.medium.size() == 3 and Decor.Trees.TREES.small.size() == 4 and Decor.Trees.FALLEN.size() >= 4,
 		"every standing tree's stem fits its size, with three crowns each, and there are four fallen ones")
+	var whole := true
+	for size in Decor.Trees.TREES:
+		for k in Decor.Trees.TREES[size]:
+			whole = whole and k.cuts.size() == 3 and k.poses.size() == 7 and k.stump.has_area() and k.trunk.has_area() and k.name != "Trumpet tree"
+			whole = whole and (size != "big" or (k.burst.size() == 3 and k.shadow.has_area()))
+	check(whole and Decor.Trees.ATLAS.get_width() <= 4096 and Decor.Trees.ATLAS.get_height() <= 4096, "every look can be drawn cut, falling and as a stump, on a sheet under 4096")
 
 
 func _free_wood() -> void:
@@ -602,8 +608,30 @@ func _sector() -> void:
 	for s in m.spawns:
 		check(m.walkable(s), "every start point is free")
 	_sector_palms(m, again)
+	_sector_families(m, again)
 	m.decor.finish()
 	again.decor.finish()
+
+
+## Each family keeps to its areas, with a few of the other two, the same on the server and in the game.
+func _sector_families(m, again) -> void:
+	var looks := {"big": ["leafy", "leafy", "pale", "pine"], "medium": ["leafy", "pine", "pale"], "small": ["leafy", "leafy", "pale", "pine"]}
+	var all := {"leafy": 0, "pale": 0, "pine": 0}
+	var own := {"leafy": 0, "pale": 0, "pine": 0}
+	var same := true
+	for e in m.decor._tree_field(m.bounds, {}):
+		var size: String = m.decor.TREE_SIZE[e[1]]
+		if size == "fallen":
+			continue
+		var family: String = m.decor.family_of(e[0])
+		var look: int = m.decor._species(size, e[0])
+		all[family] += 1
+		own[family] += int(looks[size][look] == family)
+		same = same and look == again.decor._species(size, e[0])
+	for family in all:
+		var share: float = float(own[family]) / maxi(all[family], 1)
+		check(all[family] > 50 and share >= 0.75 and share <= 0.95, "%s areas: %d of %d trees are %s" % [family, own[family], all[family], family])
+	check(same, "server and game agree on every tree's look")
 
 
 # --- palms and their coconuts ------------------------------------------------
@@ -650,7 +678,7 @@ func _palms() -> void:
 		check([r.need, w.ap_cost(r.ap), r.logs, r.leaves[0], r.leaves[1], r.days, r.wear] == e and r.most == r.need and not r.resin, "%s: cutting, point, logs, leaves, days, wear" % size)
 	for size in ["small", "medium", "big"]:
 		check(T.TREE_SIZES[size].leaves == [2, 4], "%s trees still drop 2 to 4 leaves" % size)
-	check(T.COCONUT_SPILL == 0.5 and T.PROTOCOL == 46, "half the coconuts spill; the protocol went up")
+	check(T.COCONUT_SPILL == 0.5 and T.PROTOCOL == 47, "half the coconuts spill; the protocol went up")
 
 	# each picture: its size, one survivor, the point at the fall, the drops
 	for look in 6:

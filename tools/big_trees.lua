@@ -19,10 +19,8 @@ local MID = ramp{"16241e", "203426", "2c442c", "3c5634", "526a3e", "6c7e4a", "7c
 local OLIVE = ramp{"203426", "2c442c", "3c5634", "526a3e", "6c7e4a", "7e8e52", "8c9a58"}
 local FRESH = ramp{"1f3a2a", "2e5034", "42683e", "587f48", "709552", "8aab60", "a3bd6e"}
 local PINE = ramp{"10242a", "173436", "1f4542", "2a574e", "37685a", "487a66", "5c8c72"}
-local UMBRELLA = ramp{"16301f", "213f2a", "2e5234", "3e6640", "50794a", "648c56", "7ca066"}
 local BROWN = ramp{"2e241e", "403226", "544230", "66523c", "7a6448"}
-local PALE = ramp{"6a5440", "86694e", "a58662", "bfa27c", "d4bc94"}
-local GREY = ramp{"45413a", "605a50", "7c766a", "989182", "b3ab99"}
+local BIRCH = ramp{"5f5a50", "837c6e", "a8a08f", "c8c0ae", "ded7c5"}
 local BLEACHED = ramp{"4a463f", "69645a", "878174", "a39d8e", "c0baa9"}
 
 -- w, h: the crown in art pixels. up: foot to the middle of the crown. half: the stem, above the roots.
@@ -32,22 +30,28 @@ local KINDS = {
 			clump = {15, 22}, edge = 6, shape = "dome", trunk = "buttress" },
 		{ name = "fig", label = "Strangler fig", seed = 29, leaves = DARK, bark = BROWN, w = 146, h = 126, up = 110, half = 16,
 			clump = {11, 16}, edge = 9, shape = "dome", trunk = "twist" },
+		{ name = "great_pale", label = "Great pale tree", seed = 211, leaves = FRESH, bark = BIRCH, w = 100, h = 142, up = 132, half = 16,
+			clump = {12, 17}, edge = 5, shape = "flame", cols = 2, trunk = "birch" },
+		{ name = "great_pine", label = "Great pine", seed = 72, leaves = PINE, bark = BROWN, w = 88, h = 160, up = 118, half = 16,
+			clump = {6, 9}, edge = 5, shape = "spire", trunk = "straight" },
 	},
 	medium = {
 		{ name = "almond", label = "Sea almond", seed = 47, leaves = OLIVE, bark = BROWN, w = 98, h = 84, up = 96, half = 8,
 			clump = {10, 14}, edge = 5, shape = "layers", trunk = "straight" },
 		{ name = "pine", label = "Island pine", seed = 61, leaves = PINE, bark = BROWN, w = 48, h = 108, up = 76, half = 7,
 			clump = {6, 9}, edge = 4, shape = "spire", trunk = "straight", lean = 0.045 },
-		{ name = "trumpet", label = "Trumpet tree", seed = 73, leaves = UMBRELLA, bark = GREY, w = 72, h = 56, up = 87, half = 6,
-			clump = {7, 10}, edge = 3, shape = "umbrella", trunk = "ringed" },
+		{ name = "pale", label = "Pale tree", seed = 201, leaves = FRESH, bark = BIRCH, w = 56, h = 94, up = 88, half = 7,
+			clump = {8, 12}, edge = 5, shape = "flame", cols = 1, trunk = "birch" },
 	},
 	small = {
-		{ name = "twin", label = "Twin stem", seed = 83, leaves = FRESH, bark = PALE, w = 58, h = 38, up = 41, half = 3,
+		{ name = "twin", label = "Twin stem", seed = 83, leaves = OLIVE, bark = BROWN, w = 58, h = 38, up = 41, half = 3,
 			clump = {7, 10}, edge = 4, shape = "twin", trunk = "twin" },
 		{ name = "young", label = "Young round", seed = 97, leaves = OLIVE, bark = BROWN, w = 46, h = 38, up = 51, half = 3,
 			clump = {7, 10}, edge = 4, shape = "dome", trunk = "thin" },
-		{ name = "tall", label = "Tall narrow", seed = 101, leaves = FRESH, bark = GREY, w = 30, h = 52, up = 52, half = 3,
-			clump = {6, 9}, edge = 3, shape = "stack", trunk = "thin" },
+		{ name = "tall", label = "Tall narrow", seed = 101, leaves = FRESH, bark = BIRCH, w = 30, h = 52, up = 52, half = 3,
+			clump = {6, 9}, edge = 3, shape = "stack", trunk = "birch" },
+		{ name = "young_pine", label = "Young pine", seed = 71, leaves = PINE, bark = BROWN, w = 26, h = 48, up = 37, half = 3,
+			clump = {4, 6}, edge = 3, shape = "spire", trunk = "thin" },
 	},
 }
 local ORDER = { "big", "medium", "small" }
@@ -128,26 +132,43 @@ local function crown(k, v)
 			for i = 1, 4 do add((r() - 0.5) * half * 1.3, y0 - 8 - r() * 5, lo * 0.9, li * 100 - 20 + r(), tone + 0.1) end
 		end
 	elseif k.shape == "spire" then
-		-- a Cook pine: a narrow, dense column that tapers slowly, with short whorls close together
-		local tiers = 17 + v % 2
+		-- a Cook pine: a narrow, dense column that tapers slowly, with short whorls close together.
+		-- The young and the great one are the island pine at another age: rows and clumps of their own size.
+		local own = k.name ~= "pine"
+		local z = own and k.w / 48 or 1
+		local tiers = own and math.max(6, math.floor(k.h / 6.4 + 0.5)) or 17 + v % 2
 		for i = 0, tiers - 1 do
 			local t = i / (tiers - 1)
-			local y = -ry + 5 + t * (k.h - 12)
-			local half = 4 + math.min(1, t * 1.7) ^ 0.8 * (rx - 7) * (0.86 + r() * 0.28)
+			local y = -ry + 5 * z + t * (k.h - 12 * z)
+			local half = (own and 3 * z or 4) + math.min(1, t * 1.7) ^ 0.8 * (rx - (own and 6 * z or 7)) * (0.86 + r() * 0.28)
 			if i % 2 == 1 then half = half * 0.86 end
-			local n = math.max(1, math.floor(half / 5))
+			local n = math.max(1, math.floor(half / (5 * z)))
 			for j = -n, n do
-				local x = (j / math.max(n, 1)) * (half - 4) + (r() - 0.5) * 2.5
-				add(x, y + math.abs(j) * 1.1 + (r() - 0.5) * 2, 4.4 + t * 1.4 + r(), i * 100 + r(), 0.2 - x / rx * 0.34 - t * 0.14 + (i % 2) * 0.08, 0.8)
+				local x = (j / math.max(n, 1)) * (half - 4 * z) + (r() - 0.5) * 2.5 * z
+				add(x, y + math.abs(j) * 1.1 * z + (r() - 0.5) * 2, (4.4 + t * 1.4 + r()) * z, i * 100 + r(), 0.2 - x / rx * 0.34 - t * 0.14 + (i % 2) * 0.08, 0.8)
 			end
 		end
-		add(0, -ry + 2, 3.0, -1, 0.3)
-	elseif k.shape == "umbrella" then
-		-- big hand-shaped leaves in a flat open dome
-		local spots = { {0, -0.62}, {-0.45, -0.4}, {0.45, -0.38}, {-0.78, -0.02}, {0.78, 0.02}, {-0.3, -0.05}, {0.3, -0.08}, {0.0, 0.3}, {-0.55, 0.38}, {0.55, 0.36}, {0.0, -0.25} }
-		for i, s in ipairs(spots) do
-			local x, y = s[1] * (rx - 11) + (r() - 0.5) * 7, s[2] * (ry - 7) + (r() - 0.5) * 6
-			out[#out + 1] = { x = x, y = y, r = 11 + r() * 3, tone = -s[2] * 0.35 + (r() - 0.5) * 0.25 - (s[1] > 0.4 and 0.12 or 0), z = y + (i > 5 and 20 or 0), hand = true, turn = r() * 6.28 }
+		add(0, -ry + 2 * z, 3.0 * z, -1, 0.3)
+	elseif k.shape == "flame" then
+		-- the pale tree: tall, widest in the middle, narrow at the top
+		local prof = { 0.42, 0.74, 0.92, 1, 1, 0.97, 0.8 }
+		local step = (lo + hi) / 2 * 0.92
+		local n = math.floor((k.h - 2 * lo) / step) + 1
+		for i = 0, n - 1 do
+			local t = i / (n - 1)
+			local y = -ry + lo + t * (k.h - 2 * lo - 2)
+			local q = t * 6
+			local j = math.min(math.floor(q), 5)
+			local half = rx * (prof[j + 1] * (1 - q + j) + prof[j + 2] * (q - j))
+			for _, side in ipairs({ -1, 1 }) do
+				local rad = (lo + r() * (hi - lo)) * (t < 0.15 and 0.8 or 1)
+				add(side * math.max(0, half - rad) * (0.86 + r() * 0.16), y + (r() - 0.5) * step * 0.7, rad, (n - i) + r(), (side < 0 and 0.2 or -0.13) - t * 0.12)
+			end
+			local cols = t > 0.12 and k.cols or 1
+			for c = 0, cols - 1 do
+				local f = ((c + 0.5) / cols - 0.5) * 2
+				add(f * half * 0.55 + (r() - 0.5) * 5, y - 2 + (r() - 0.5) * 4, lo + r() * (hi - lo), (n - i) + r() * 1.6, 0.1 - f * 0.14 - t * 0.2)
+			end
 		end
 	elseif k.shape == "twin" then
 		local s = (v == 2) and -1 or 1
@@ -200,28 +221,6 @@ local function clump(im, k, cx, cy, rad, tone, squash, id)
 	end
 end
 
--- One big leaf shaped like an open hand: seven fingers from a middle, drooping a little.
-local function hand(im, k, cx, cy, rad, tone, turn, squash)
-	local fingers = 7
-	for y = math.floor(cy - rad - 2), math.ceil(cy + rad + 2) do
-		for x = math.floor(cx - rad - 2), math.ceil(cx + rad + 2) do
-			local dx, dy = x + 0.5 - cx, (y + 0.5 - cy) / (squash * 0.62)
-			dy = dy - (dx * dx) / (rad * 5)                    -- the tips hang
-			local d = math.sqrt(dx * dx + dy * dy)
-			local a = math.atan(dy, dx) + turn
-			local petal = math.abs(math.cos(a * fingers / 2))  -- 1 along a finger, 0 between two
-			local reach = rad * (0.45 + 0.55 * petal ^ 0.6)
-			if d <= reach then
-				local v = 0.55 + tone * 0.5 - (dx * 0.4 + dy * 0.62) / rad * 0.3
-				if petal > 0.93 and d > 2 then v = v + 0.18 end     -- the rib down each finger
-				if petal < 0.3 then v = v - 0.2 end
-				if d > reach - 1.3 and dy > 0 then v = v - 0.22 end
-				paint(im, k, x, y, v)
-			end
-		end
-	end
-end
-
 -- Single stray pixels and pin holes are noise: take the neighbours' colour.
 local function tidy(im)
 	local copy = im:clone()
@@ -253,26 +252,23 @@ local function draw_crown(im, k, list, cx, cy, ang, spread, squash, sway)
 			oy = hash(id, sway + 5, k.seed) > 0.7 and 1 or 0
 		end
 		local px, py = cx + x * spread + ox, cy + y * spread * squash + oy
-		if c.hand then hand(im, k, px, py, c.r, c.tone, c.turn + ang, squash)
-		else clump(im, k, px, py, c.r, c.tone, squash * (c.squash or 1), id) end
+		clump(im, k, px, py, c.r, c.tone, squash * (c.squash or 1), id)
 	end
 end
 
 -- ------------------------------------------------------------------ the trunk
 -- The stems at height u (0 = foot): a list of {half width, sideways offset of its middle}
 local function stems(k, u)
-	local root = math.max(0, 7 - u)
-	if k.trunk == "buttress" then
-		return { { k.half + math.max(0, 9 - u) ^ 2 * 0.05, 0 } }
-	elseif k.trunk == "twist" then
-		return { { k.half + math.max(0, 10 - u) ^ 2 * 0.07, math.sin(u / 19) * 1.5 } }
+	-- soft folds: the trunk widens gently over the last bit, about a third of its half width on each side
+	local e = math.max(0, 1 - math.max(u, 0) / (k.half * 1.25 + 3))
+	local foot = k.half * 0.34 * e ^ 2.4 + (k.half < 5 and 0.7 * e or 0)
+	if k.trunk == "twist" then
+		return { { k.half + foot, math.sin(u / 19) * 1.5 } }
 	elseif k.trunk == "twin" then
-		if u < 6 then return { { k.half + 1 + root * 0.45, 0 } } end
+		if u < 6 then return { { k.half + 1 + foot, 0 } } end
 		return { { k.half, -(u - 4) * 0.24 - 1.2 }, { k.half, (u - 4) * 0.2 + 1.2 } }
-	elseif k.trunk == "thin" then
-		return { { k.half + root ^ 2 * 0.07, 0 } }
 	end
-	return { { k.half + root ^ 2 * 0.08, (k.lean or 0) * u } }
+	return { { k.half + foot, (k.lean or 0) * u } }
 end
 
 local function shape(k, u)
@@ -280,52 +276,38 @@ local function shape(k, u)
 	return s[1], s[2]
 end
 
+-- the bottom of the trunk is slightly round, seen from above, dipping a little at the folds
+local function low_edge(k, v)
+	local w = stems(k, 0)[1][1]
+	local q = math.max(-1, math.min(1, v / w))
+	return -(k.half * 0.30) * math.sqrt(1 - q * q) - (math.cos(q * math.pi * 2.6 + 0.6) * k.half * 0.08 + 0.3)
+end
+
 -- bark colour at (v across, u up); nil = nothing there
 local function bark(k, v, u, x, y)
-	if u < -3 then return nil end
 	local w, m, dv
-	local inside = false
 	for _, s in ipairs(stems(k, u)) do
-		if math.abs(v - s[2]) <= s[1] then w, m, dv, inside = s[1], s[2], v - s[2], true end
+		if math.abs(v - s[2]) <= s[1] then w, m, dv = s[1], s[2], v - s[2] end
 	end
-	if not inside then w, m = shape(k, u) dv = v - m end
-	local root = false
-	if u < 24 then
-		if k.trunk == "buttress" then
-			-- thin fins that stand out from the foot and run down into the ground
-			for _, f in ipairs({ { -1, 31, 23 }, { 1, 32, 20 }, { -0.45, 13, 14 }, { 0.5, 14, 13 } }) do
-				local side, reach, high = f[1], f[2], f[3]
-				local edge = side * (w - 2 + math.max(0, reach - w + 2) * math.max(0, 1 - math.max(u, 0) / high) ^ 1.6)
-				if (side < 0 and dv < 0 and dv >= edge) or (side > 0 and dv > 0 and dv <= edge) then
-					root = math.abs(dv) > w - 2
-					inside = true
-				end
-			end
-		elseif u < 7 then
-			local feet = k.half >= 14 and { -24, -13, 12, 25 } or (k.half >= 6 and { -13, -7, 6, 13 } or { -6, 5 })
-			for _, f in ipairs(feet) do
-				local at = f * (1 - math.max(u, 0) / 9)
-				local thick = k.half >= 14 and 3.0 or (k.half >= 6 and 2.1 or 1.3)
-				if math.abs(v - m - at) < thick - math.max(u, 0) * 0.12 then inside = true root = true end
-			end
-		end
-	end
-	if not inside then return nil end
-	if u < 0 and not root and math.abs(dv) > w - 2 - u then return nil end
+	if not w then return nil end
+	local low = low_edge(k, v)
+	if u < low then return nil end
 	local side = dv / math.max(w, 1)
 	local t = 2.6 - side * 1.5 + (noise(v * 2.3, u * 0.35, 3.0, k.seed + 9) - 0.5) * 1.3
-	if k.trunk == "twist" then
+	local mark = false
+	if k.trunk == "birch" then
+		-- light grey-cream with short dark marks across it
+		t = 2.75 - side * 1.45 + (noise(v * 2.1 + 300, u * 0.33 + 50, 3.0, k.seed + 9) - 0.5) * 1.1
+		local n = noise(v * (k.half > 10 and 0.3 or 0.42) + 40, u * 0.95, k.half > 4 and 2.6 or 2.0, k.seed + 4)
+		mark = n > (k.half > 4 and 0.74 or 0.7)
+	elseif k.trunk == "twist" then
 		-- roots wound round each other: dark seams that climb as they go
 		local s = math.sin((dv * 0.42 + u * 0.15) * 1.35)
 		t = t + s * 0.7
 		if math.abs(s) < 0.2 then t = 0.9 end
 	elseif k.trunk == "buttress" then
-		if u < 30 and (math.abs(dv - 6) < 0.9 or math.abs(dv + 8) < 0.9) then t = t - 1.4 end
-		if root then t = side < 0 and 3.2 or 1.4 end
-		if u < 20 and math.abs(math.abs(dv) - (w - 1)) < 0.9 then t = 0.4 end   -- the hollow behind each fin
+		if u < 30 and (math.abs(dv - 6) < 0.9 or math.abs(dv + 8) < 0.9) then t = t - 0.9 end
 		if u >= 24 and (math.floor(u + noise(v, u, 5.0, 5) * 4) % 13) == 0 then t = t - 0.8 end
-	elseif k.trunk == "ringed" then
-		if (math.floor(u + noise(v * 0.6, u * 0.2, 4.0, 5) * 2) % 8) == 0 then t = t - 1.2 end
 	elseif k.half < 5 then
 		if (math.floor(u + noise(v, u, 4.0, 5) * 3) % 11) == 0 then t = t - 0.7 end
 	elseif (math.floor(u + noise(v, u, 4.0, 5) * 3) % 9) == 0 then
@@ -333,8 +315,19 @@ local function bark(k, v, u, x, y)
 	end
 	if side < -0.72 then t = t + 0.6 end
 	if side > 0.7 then t = t - 0.8 end
+	-- two or three shallow folds of light and shade running up into the bark
+	if k.half >= 5 then
+		local h = k.half * (1.05 + 0.45 * math.sin(v * 1.7 + k.seed))
+		if u < h then
+			local g = math.cos(side * math.pi * 2.6 + 0.6 + u * 0.02)
+			t = t + (g * 0.95 - 0.25) * (1 - math.max(u, 0) / h) ^ 0.7
+		end
+	end
+	if u < low + 2.2 then t = t - 0.7 end
 	local i = math.floor(t + (bayer(x, y) - 0.5) * 0.6 + 0.5) + 1
-	return k.bark[math.max(1, math.min(#k.bark, i))]
+	i = math.max(2, math.min(#k.bark, i))          -- the darkest bark is for marks only: no dark outline
+	if mark then i = math.max(1, i - 2) end
+	return k.bark[i]
 end
 
 -- trunk standing with its foot at (fx, fy), `len` long
@@ -343,7 +336,7 @@ local function draw_trunk(im, k, fx, fy, len, fade)
 		for x = 0, im.width - 1 do
 			local u = fy - (y + 0.5)
 			local v = x + 0.5 - fx
-			if u >= -3 and u <= len then
+			if u >= -k.half * 0.45 - 2 and u <= len then
 				local c = bark(k, v, u, x, y)
 				if c and (not fade or u < len - 14 or bayer(x, y) < (len - u) / 14) then put(im, x, y, c) end
 			end
@@ -352,13 +345,13 @@ local function draw_trunk(im, k, fx, fy, len, fade)
 end
 
 
--- Sets a standing trunk into the ground: the flat foot is broken into uneven root tips, a soft shadow lies round
--- it, and soil and grass lap over it, so it grows out of the island instead of standing on it.
+-- Sets a standing trunk into the ground: a soft shade lies on the ground and a few blades of grass lap over
+-- the foot, so it grows out of the island instead of standing on it.
 local GRASS_BLADES = ramp{"35532f", "56803a", "6c8c3a", "82a54a"}
 local function bed(im, k, fx, fy)
 	local low, left, right = {}, im.width, 0
 	for x = 0, im.width - 1 do
-		for y = fy + 3, fy - 12, -1 do
+		for y = math.min(im.height - 1, fy + k.half // 2 + 3), fy - 12, -1 do
 			if pc.rgbaA(get(im, x, y)) == 255 then
 				low[x] = y
 				left, right = math.min(left, x), math.max(right, x)
@@ -367,35 +360,22 @@ local function bed(im, k, fx, fy)
 		end
 	end
 	if right < left then return end
-	for x = left, right do
-		if low[x] then
-			-- the edge: some columns give up a pixel or two, others run one further down
-			local r = hash(x, 3, k.seed)
-			if r < 0.3 then
-				put(im, x, low[x], 0); low[x] = low[x] - 1
-				if r < 0.1 then put(im, x, low[x], 0); low[x] = low[x] - 1 end
-			elseif r > 0.78 then
-				put(im, x, low[x] + 1, k.bark[2]); low[x] = low[x] + 1
-			end
+	-- the shade, a little to the right and down (the light is from the top left), thinning at its edge
+	local rw, rh = (right - left) / 2 + k.half * 0.35 + 2, k.half * 0.42 + 2.2
+	local mid = (left + right) / 2 + 1.5
+	for y = math.floor(fy - rh), math.ceil(fy + rh) do
+		for x = math.floor(mid - rw), math.ceil(mid + rw) do
+			local d = ((x - mid) / rw) ^ 2 + ((y - fy) / rh) ^ 2
+			if d < 1 and (d < 0.62 or (x + y) % 2 == 0) and pc.rgbaA(get(im, x, y)) == 0 then put(im, x, y, pc.rgba(38, 56, 28, 88)) end
 		end
 	end
-	-- shadow where the wood meets the earth
-	local mid, half = (left + right) / 2, (right - left) / 2 + 3
-	for y = fy - 3, fy + 3 do
-		for x = left - 3, right + 3 do
-			local d = ((x - mid) / half) ^ 2 + ((y - fy) / 3.6) ^ 2
-			if d <= 1 and pc.rgbaA(get(im, x, y)) == 0 then put(im, x, y, pc.rgba(16, 24, 14, d < 0.6 and 105 or 60)) end
-		end
-	end
-	-- grass grown up against it
-	for x = left - 2, right + 2, 2 do
+	for x = left, right, 2 do
 		local base = low[x] or low[x + 1] or low[x - 1]
-		if base and hash(x, 7, k.seed) < 0.6 then
-			local tall = 1 + math.floor(hash(x, 8, k.seed) * 4)
+		if base and hash(x, 7, k.seed) < 0.65 then
+			local tall = 1 + math.floor(hash(x, 8, k.seed) * (k.half > 10 and 4 or 3))
 			local shade = 1 + math.floor(hash(x, 9, k.seed) * 3)
 			for i = 0, tall - 1 do put(im, x, base + 1 - i, GRASS_BLADES[math.min(4, shade + (i == tall - 1 and 1 or 0))]) end
-			put(im, x + 1, base + 1, GRASS_BLADES[shade])
-			if tall > 2 then put(im, x + 1, base, GRASS_BLADES[shade]) end
+			if tall > 2 then put(im, x + 1, base + 1, GRASS_BLADES[shade]) end
 		end
 	end
 end
@@ -757,7 +737,7 @@ local function save_source(name, frames, tags)
 	spr:close()
 end
 
-local ATLAS_W = 1800
+local ATLAS_W = 2600
 local atlas_items = {}               -- { image, x, y }
 local cur_x, cur_y, row_h = 0, 0, 0
 local function pack(im)
@@ -843,7 +823,7 @@ local f = io.open("scripts/tree_art.gd", "w")
 f:write("extends RefCounted\n## Made by tools/big_trees.lua. Do not edit by hand: change the script and run it again.\n")
 f:write("## Sizes are in art pixels. `half` = half the stem's width, `up` = foot to the middle of the crown.\n\n")
 f:write('const ATLAS := preload("res://art/trees/trees.png")\n')
-f:write("# big: kapok, strangler fig. medium: sea almond, island pine, trumpet tree. small: three looks.\n")
+f:write("# big: kapok, strangler fig, great pale, great pine. medium: sea almond, island pine, pale.\n# small: twin stem, young round, tall narrow (the small pale tree), young pine.\n")
 f:write("const TREES := {\n" .. table.concat(gd, "\n") .. "\n}\n")
 f:write("# fallen dry trees: the pictures are whole, notched, notched deeper, cut through\n")
 f:write("const FALLEN := [\n" .. table.concat(logs, "\n") .. "\n]\n")

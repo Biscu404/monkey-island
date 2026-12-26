@@ -68,7 +68,9 @@ static func data() -> Dictionary:
 		{"kind": "giant_tree", "pos": Vector2(2470, 2030), "species": 1},   # strangler fig
 		{"kind": "medium_tree", "pos": Vector2(2930, 1970), "species": 0},  # sea almond
 		{"kind": "medium_tree", "pos": Vector2(3120, 2090), "species": 1},  # island pine
-		{"kind": "medium_tree", "pos": Vector2(1720, 2110), "species": 2},  # trumpet tree
+		{"kind": "medium_tree", "pos": Vector2(1720, 2110), "species": 2},  # pale tree
+		{"kind": "giant_tree", "pos": Vector2(1520, 2030), "species": 2},   # great pale tree
+		{"kind": "giant_tree", "pos": Vector2(3380, 2030), "species": 3},   # great pine
 		{"kind": "palm", "pos": Vector2(2760, 2130)},
 		{"kind": "leaf_roof", "pos": Vector2(1780, 2420)},
 		{"kind": "bush", "pos": Vector2(2180, 2220)},
@@ -78,6 +80,7 @@ static func data() -> Dictionary:
 		{"kind": "small_tree", "pos": Vector2(2560, 2330), "species": 0},
 		{"kind": "small_tree", "pos": Vector2(2660, 2420), "species": 1},
 		{"kind": "small_tree", "pos": Vector2(2740, 2300), "species": 2},
+		{"kind": "small_tree", "pos": Vector2(2860, 2390), "species": 3},
 		{"kind": "fallen_tree", "pos": Vector2(2420, 2470), "species": 0},
 		{"kind": "fallen_tree", "pos": Vector2(2850, 2460), "species": 2},
 	]

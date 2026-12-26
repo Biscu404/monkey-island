@@ -17,6 +17,8 @@ const Scenery = preload("res://scripts/scenery.gd")
 const TallGrass = preload("res://scripts/tall_grass.gd")
 const T = preload("res://scripts/tune.gd")
 const Trees = preload("res://scripts/tree_art.gd")
+const Areas := preload("res://scripts/islands/areas.gd")
+const FAMILIES := ["leafy", "pale", "pine"]
 const TreeGrass = preload("res://scripts/tree_grass.gd")
 
 
@@ -236,18 +238,42 @@ func _trunk_ok(p: Vector2) -> bool:
 	return true
 
 
-## Which look grows here: big 0 kapok, 1 strangler fig; medium 0 sea almond, 1 island pine, 2 trumpet tree;
-## small and fallen: whichever of their looks. Deep forest has darker big trees. It comes from the place alone.
+## Which look grows here: big 0 kapok, 1 strangler fig, 2 great pale, 3 great pine; medium 0 sea almond,
+## 1 island pine, 2 pale; small 0 twin stem, 1 young round, 2 tall narrow (pale), 3 young pine. Fallen logs have no
+## family. Deep forest has darker big trees. It comes from the place alone, so server and game agree.
 func _species(size: String, p: Vector2) -> int:
 	var h := Vector2i(p)
 	var r := _rand(h.x, h.y, 140)
-	match size:
-		"big":
+	if size == "fallen":
+		return mini(int(r * Trees.FALLEN.size()), Trees.FALLEN.size() - 1)
+	var family := family_of(p)
+	if _rand(h.x, h.y, 141) >= T.TREE_OWN_FAMILY:
+		var others := FAMILIES.duplicate()
+		others.erase(family)
+		family = others[0 if _rand(h.x, h.y, 142) < 0.5 else 1]
+	match [size, family]:
+		["big", "pale"]:
+			return 2
+		["big", "pine"]:
+			return 3
+		["big", _]:
 			return 0 if r < (0.45 if ground_at(p) == "forest" else 0.65) else 1
-		"fallen":
-			return mini(int(r * Trees.FALLEN.size()), Trees.FALLEN.size() - 1)
-		_:
-			return mini(int(r * 3.0), 2)
+		["medium", "pale"]:
+			return 2
+		["medium", "pine"]:
+			return 1
+		["small", "pale"]:
+			return 2
+		["small", "pine"]:
+			return 3
+		["small", _]:
+			return 0 if r < 0.5 else 1
+	return 0
+
+
+## The tree family of the area a place is in (world units).
+func family_of(p: Vector2) -> String:
+	return Areas.family_at(p / map.scale)
 
 
 ## Which of its three crowns a standing tree has.
@@ -766,6 +792,16 @@ func _log_clear(p: Vector2, look: int) -> bool:
 	return true
 
 
+## The leaves of the forest roof: those of the big tree of the place's family.
+func _roof_look(p: Vector2, r: float) -> int:
+	match family_of(p):
+		"pale":
+			return 2
+		"pine":
+			return 3
+	return 0 if r < 0.53 else 1   # kapok or fig
+
+
 ## Extra leaves (no trunk) over forests, so the roof is closed.
 func _fill_roof(d: Dictionary, rect: Rect2, rule: Dictionary) -> void:
 	var grid: float = rule.grid
@@ -780,7 +816,7 @@ func _fill_roof(d: Dictionary, rect: Rect2, rule: Dictionary) -> void:
 				if p.distance_squared_to(k[0]) < pow(k[1] + 40.0, 2):
 					clear = true
 			if not clear:
-				d.roof.append([p, rule.kind, 0 if _rand(x, y, salt + 2) < 0.53 else 1])   # kapok or fig leaves
+				d.roof.append([p, rule.kind, _roof_look(p, _rand(x, y, salt + 2))])
 
 
 func _add_feature(d: Dictionary, field: Array, f: Array) -> void:
