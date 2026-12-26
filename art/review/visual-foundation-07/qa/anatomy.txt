@@ -1,0 +1,24 @@
+TealA moving torso cells 1296 different from first walk after aligning 432
+TealB moving torso cells 1296 different from first walk after aligning 0
+TealC moving torso cells 1296 different from first walk after aligning 0
+ClayA moving torso cells 1296 different from first walk after aligning 432
+ClayB moving torso cells 1296 different from first walk after aligning 0
+ClayC moving torso cells 1296 different from first walk after aligning 0
+Hybrid 2 8 runs x 3 studies. Fist centres adjacent to wrists.
+Hybrid 6 8 runs x 3 studies. Fist centres adjacent to wrists.
+Hybrid 8 8 runs x 3 studies. Fist centres adjacent to wrists.
+Hybrid 10 8 runs x 3 studies. Fist centres adjacent to wrists.
+Hybrid 14 8 runs x 3 studies. Fist centres adjacent to wrists.
+Teal B walk 8 720 ms
+Teal B run 8 480 ms
+Teal B idle 8 3830 ms
+Teal C walk 8 720 ms
+Teal C run 8 480 ms
+Teal C idle 8 3830 ms
+Clay B walk 8 720 ms
+Clay B run 8 480 ms
+Clay B idle 8 3830 ms
+Clay C walk 8 720 ms
+Clay C run 8 480 ms
+Clay C idle 8 3830 ms
+PASS

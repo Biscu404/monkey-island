@@ -1,0 +1,11 @@
+D:\Monkey Island\art\review\visual-foundation-08\qa\anatomy.py:41: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  h=crop(head,d*80+off+i,32,40); assert any(p[:3]==(255,240,205) and p[3]==255 for p in h.getdata()),(ident,d,off,i)
+TealB head disconnected 0 single pixels 0 arm component islands 0 changed diagonal legs 0
+  first head/arm examples: [] []
+TealC head disconnected 0 single pixels 0 arm component islands 0 changed diagonal legs 0
+  first head/arm examples: [] []
+ClayB head disconnected 0 single pixels 0 arm component islands 0 changed diagonal legs 0
+  first head/arm examples: [] []
+ClayC head disconnected 0 single pixels 0 arm component islands 0 changed diagonal legs 0
+  first head/arm examples: [] []
+PASS: diagonal legs preserved; front-eye whites present.

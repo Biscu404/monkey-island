@@ -1,0 +1,120 @@
+{
+ "art_px": [
+  640,
+  360
+ ],
+ "logo": [
+  199,
+  16
+ ],
+ "palms_drawn_in_this_order": [
+  {
+   "file": "palm_2.png",
+   "x": 14,
+   "y": 140,
+   "flip": false
+  },
+  {
+   "file": "palm_1.png",
+   "x": -30,
+   "y": 176,
+   "flip": true
+  },
+  {
+   "file": "palm_6.png",
+   "x": 92,
+   "y": 226,
+   "flip": false
+  },
+  {
+   "file": "palm_3.png",
+   "x": 16,
+   "y": 246,
+   "flip": false
+  },
+  {
+   "file": "palm_4.png",
+   "x": 560,
+   "y": 262,
+   "flip": true
+  },
+  {
+   "file": "palm_1.png",
+   "x": 478,
+   "y": 276,
+   "flip": false
+  }
+ ],
+ "crabs": [
+  [
+   190,
+   262
+  ],
+  [
+   418,
+   216
+  ],
+  [
+   208,
+   336
+  ]
+ ],
+ "gulls": [
+  [
+   128,
+   92
+  ],
+  [
+   150,
+   104
+  ],
+  [
+   520,
+   52
+  ]
+ ],
+ "survivor_down": [
+  166,
+  204
+ ],
+ "menu_day": {
+  "centre_x": 320,
+  "rope_top": 72,
+  "name_paper": [
+   234,
+   116,
+   172,
+   32
+  ],
+  "planks_x_w_h": [
+   234,
+   172,
+   24
+  ],
+  "planks_y": [
+   156,
+   187,
+   218,
+   249
+  ],
+  "friend_link_centre": [
+   320,
+   290
+  ]
+ },
+ "menu_night": {
+  "logo": [
+   18,
+   16
+  ],
+  "shift_x_from_day": -182
+ },
+ "night_fire_sprite": [
+  362,
+  250
+ ],
+ "version": [
+  6,
+  344
+ ]
+}

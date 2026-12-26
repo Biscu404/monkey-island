@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Forest walk</title>
+<meta name="claude:search" content="A walkable pixel-art forest seen from above. Walk with WASD, run with Shift, zoom with the wheel, switch the plants and the leaf roof on or off. A playable game environment mock-up with pine trees, bracken, palmettos and a sunlit clearing.">
+<style>
+html,body{margin:0;height:100%;background:#1d1c1a;overflow:hidden}
+body{display:flex;align-items:center;justify-content:center;font:14px system-ui,sans-serif;color:#f3e7c8}
+canvas{image-rendering:pixelated;width:min(100vw,177.78vh);height:min(56.25vw,100vh);touch-action:none}
+#bar{position:fixed;left:8px;right:8px;top:8px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;pointer-events:none}
+#bar span,#bar button{background:#3b2a1fdd;color:#f3e7c8;border:1px solid #6d5238;border-radius:4px;padding:6px 10px;font:inherit}
+#bar button{pointer-events:auto;cursor:pointer;font-weight:600}
+#bar button[hidden]{display:none}
+#bar button:focus-visible{outline:2px solid #f3e7c8}
+#bar button[aria-pressed=true]{background:#7a5a34}
+</style></head><body>
+<canvas id="c" width="1280" height="720" aria-label="A forest you can walk through"></canvas>
+<div id="bar"><span>WASD walk · Shift run · wheel zoom</span><button id="bp">P · Plants: new</button><button id="bb">B · Before the fire</button><button id="br">R · Leaf roof: on</button></div>
+<script>
+const D=/*DATA*/null;
+const cv=document.getElementById('c'),g=cv.getContext('2d'),bp=document.getElementById('bp'),br=document.getElementById('br'),bb=document.getElementById('bb'),bar=document.getElementById('bar');
+const pic=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=u});
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+let F=null,fresh=true,roof=true,zoom=3,reveal=0,hold=null;
+const me={x:0,y:0,f:1,p:0,m:false},keys={},I={};
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+async function prep(d){
+  const [gr,ca,sh]=await Promise.all([pic(d.ground),pic(d.canopy),pic(d.shade)]);
+  const A={};await Promise.all(Object.keys(d.art).map(async k=>A[k]=await pic(d.art[k])));
+  // low things are shaded by the crowns above them, as in the game
+  const pl=p=>{const i=A[p[0]],fx=p[5]??i.width/2,fy=p[6]??i.height,x=Math.round(p[1]-fx),y=Math.round(p[2]-fy),c=mk(i.width,i.height),q=c.getContext('2d');
+    if(/^wreck/.test(p[0])){const w=i.width*2/3,h=i.height*2/3;return{c:i,x:Math.round((p[1]-w/2)*3)/3,y:Math.round((p[2]-h)*3)/3,s:p[2],w,h,n:p[4]}}   // plane parts use the finer pixels, 2 on the screen
+    if(p[3]){q.translate(i.width,0);q.scale(-1,1)}q.drawImage(i,0,0);q.setTransform(1,0,0,1,0,0);
+    if(!/^(snag|torn|charred|snapped)/.test(p[0])){q.globalCompositeOperation='source-atop';q.drawImage(sh,-x,-y)}
+    return{c,x,y,s:p[2],low:/^(needle|leaf_litter|pine_cones|ground)/.test(p[0]),w:i.width,h:i.height,tall:({palm_tall_1:22,palm_tall_2:18,palm_tall_3:13,snag_1:8,snag_2:6,charred_tree_big_1:22,charred_tree_big_b:22,charred_tree_big_c:22,charred_tree_medium_1:12,charred_tree_medium_2:12,charred_tree_small_1:6,charred_tree_small_2:6})[p[0]]||0,n:p[4]}};
+  const c=mk(d.W,d.H+d.P),q=c.getContext('2d',{willReadFrequently:true});q.drawImage(ca,0,0);
+  const al=q.getImageData(0,0,d.W,d.H+d.P).data;
+  return{d,gr,ca,A,news:d.plants.map(pl),olds:d.plants.filter(p=>!p[4]).concat(d.old).map(pl),leaf:(x,y)=>al[((Math.round(y)+d.P)*d.W+Math.round(x))*4+3]>127}}
+function blocked(x,y){const d=F.d;if(x<8||y<16||x>d.W-8||y>d.H-4)return true;
+  for(const s of d.solid) if(((x-s[0])/(s[2]+3))**2+((y-s[1]+1)/(s[3]+2))**2<1)return true;return false}
+function setP(v){fresh=v;bp.textContent='P · Plants: '+(v?'new':'old')}
+function setR(v){roof=v;br.textContent='R · Leaf roof: '+(v?'on':'off')}
+let cur=0;function burn(){const n=D.forests[cur].twin;if(n!==undefined)go(n,true)}bb.onclick=()=>{burn();bb.blur()};
+bp.onclick=()=>{setP(!fresh);bp.blur()};br.onclick=()=>{setR(!roof);br.blur()};
+addEventListener('keydown',e=>{if(!e.repeat){if(e.code==='KeyB')burn();if(e.code==='KeyP')setP(!fresh);if(e.code==='KeyR')setR(!roof)}keys[e.code]=true;if(e.code.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+addEventListener('wheel',e=>{const L=[1.5,2,3,4];zoom=L[Math.max(0,Math.min(3,L.indexOf(zoom)+(e.deltaY<0?1:-1)))]},{passive:true});
+cv.onpointerdown=cv.onpointermove=e=>{if(e.type==='pointerdown'||hold)hold=[e.offsetX/cv.clientWidth*1280,e.offsetY/cv.clientHeight*720]};
+addEventListener('pointerup',()=>hold=null);addEventListener('pointercancel',()=>hold=null);
+let cx=0,cy=0,last=0;const roofCv=mk(860,482),tg=roofCv.getContext('2d');
+function person(){const f=me.m?Math.floor(me.p)%4:0,x=Math.round(me.x),y=Math.round(me.y);
+  g.fillStyle='rgba(0,0,0,.22)';g.beginPath();g.ellipse(x,y+.5,6,2,0,0,7);g.fill();
+  g.save();g.translate(x,0);if(me.f<0)g.scale(-1,1);g.drawImage(I.me,f*12,0,12,18,-6,y-18,12,18);g.restore()}
+function behind(x,y,i,cy0){return me.y<y&&Math.abs(me.x-x)<i.width*.42&&me.y-8>cy0&&me.y-8<cy0+i.height}
+function tree(T){const[k,x,y,fx,fy,ck,up]=T,i=F.A[k];
+  const hid=me.y<y&&Math.abs(me.x-x)<i.width*.24&&me.y>y-fy;
+  g.globalAlpha=hid?.45:1;g.drawImage(i,x-fx,y-fy);
+  if(ck){const c=F.A[ck],ty=Math.round(y-up-c.height/2);g.globalAlpha=(hid||behind(x,y,c,ty))?.45:1;g.drawImage(c,Math.round(x-c.width/2),ty)}
+  g.globalAlpha=1}
+const birds=[];
+function bird(b,t,dt){const near=Math.hypot(me.x-b.x,me.y-b.y)<42;
+  if(near&&!b.fly){b.fly=1.6;b.dx=(b.x<me.x?-1:1)*70;b.dy=-26}
+  if(b.fly){b.fly-=dt;b.x+=b.dx*dt;b.y+=b.dy*dt;b.h=Math.min(16,(b.h||0)+30*dt);if(b.fly<=0){b.fly=0;b.x=b.hx;b.y=b.hy;b.h=0;b.away=8}}
+  if(b.away>0){b.away-=dt;return}
+  const i=b.fly?I[Math.floor(t*9)%2?'b_fly1':'b_fly2']:I[(t*1.3+b.hx)%4<.35?'b_hop2':'b_hop1'];
+  if(!b.fly&&(t*1.3+b.hx)%4<.02)b.f=-(b.f||1);
+  g.save();g.translate(Math.round(b.x),Math.round(b.y-(b.h||0)));if((b.fly?Math.sign(b.dx):b.f||1)<0)g.scale(-1,1);g.drawImage(i,-Math.round(i.width/2),-i.height);g.restore()}
+function frame(ms){requestAnimationFrame(frame);const t=ms/1000,dt=Math.min(.05,t-last);last=t;if(!F)return;const d=F.d;
+  let dx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),dy=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
+  if(hold){dx=hold[0]/zoom+cx-me.x;dy=hold[1]/zoom+cy-me.y+8;if(Math.hypot(dx,dy)<5)dx=dy=0}
+  me.m=!!(dx||dy);
+  if(me.m){const sp=86.5*(keys.ShiftLeft||keys.ShiftRight?1.35:1),l=Math.hypot(dx,dy),sx=dx/l*sp*dt,sy=dy/l*sp*dt,a=Math.abs(sx),b=Math.abs(sy);
+    if(!blocked(me.x+sx,me.y))me.x+=sx;else if(b<a*.2){if(!blocked(me.x+sx*.3,me.y+a))me.y+=a;else if(!blocked(me.x+sx*.3,me.y-a))me.y-=a}
+    if(!blocked(me.x,me.y+sy))me.y+=sy;else if(a<b*.2){if(!blocked(me.x+b,me.y+sy*.3))me.x+=b;else if(!blocked(me.x-b,me.y+sy*.3))me.x-=b}
+    if(Math.abs(dx)>.1)me.f=dx;me.p+=dt*(sp/86.5)*8}
+  const vw=1280/zoom,vh=720/zoom;
+  cx=Math.max(0,Math.min(d.W-vw,me.x-vw/2));cy=Math.max(0,Math.min(d.H-vh,me.y-8-vh/2));
+  if(vw>d.W)cx=(d.W-vw)/2;if(vh>d.H)cy=(d.H-vh)/2;
+  cx=Math.round(cx*zoom)/zoom;cy=Math.round(cy*zoom)/zoom;
+  g.setTransform(1,0,0,1,0,0);g.fillStyle='#1d1c1a';g.fillRect(0,0,1280,720);
+  g.setTransform(zoom,0,0,zoom,-cx*zoom,-cy*zoom);g.imageSmoothingEnabled=false;g.drawImage(F.gr,0,0);
+  const L=[];
+  for(const p of fresh?F.news:F.olds){if(p.x>cx+vw||p.x+p.w<cx||p.y>cy+vh||p.y+p.h<cy)continue;
+    if(p.low)g.drawImage(p.c,p.x,p.y,p.w,p.h);
+    else L.push([p.s,()=>{if(p.tall&&me.y<p.s&&me.y>p.y&&Math.abs(me.x-p.x-p.w/2)<p.tall)g.globalAlpha=.45;g.drawImage(p.c,p.x,p.y,p.w,p.h);g.globalAlpha=1}])}
+  for(const T of d.trees)if(Math.abs(T[1]-cx-vw/2)<vw/2+60&&T[2]>cy-10&&T[2]<cy+vh+160)L.push([T[2],()=>tree(T)]);
+  if(fresh)for(const b of birds)L.push([b.y+(b.fly?20:0),()=>bird(b,t,dt)]);
+  L.push([me.y,person]);L.sort((a,b)=>a[0]-b[0]);for(const l of L)l[1]();
+  // the leaf roof: canopy.gdshader, circle of 100 world units with a ragged edge
+  const u=F.leaf(me.x,Math.max(-d.P+1,me.y-8));reveal+=((u?1:0)-reveal>0?1:-1)*Math.min(Math.abs((u?1:0)-reveal),dt*3);
+  if(roof){const ox=Math.floor(cx),oy=Math.floor(cy),w=Math.ceil(vw)+1,h=Math.ceil(vh)+1;
+    tg.clearRect(0,0,w,h);tg.drawImage(F.ca,-ox,-oy-d.P);
+    if(reveal>0){const R=50*reveal,E=14*reveal+.25,q=Math.ceil(R+E),mx=Math.round(me.x),my=Math.round(me.y-8),x0=mx-q-ox,y0=my-q-oy,s=2*q+1;
+      const m=tg.getImageData(x0,y0,s,s),a=m.data;
+      for(let y=0;y<s;y++)for(let x=0;x<s;x++){const r=Math.hypot(x-q,(y-q)*1.15),b=(BAYER[((y+my-q)&3)*4+((x+mx-q)&3)]+.5)/16;
+        if((R+E/2-r)/E>b)a[(y*s+x)*4+3]*=.06}
+      tg.putImageData(m,x0,y0)}
+    g.drawImage(roofCv,0,0,w,h,ox,oy,w,h)}
+  // slow cloud shade
+  g.globalAlpha=1}
+const ready=[];async function go(n,stay){const d=D.forests[n];F=ready[n]||(ready[n]=await prep(d));cur=n;
+  if(!stay){[me.x,me.y]=d.start;reveal=0}else for(let r=0;blocked(me.x,me.y)&&r<80;r+=3)for(let a=0;a<6.3;a+=.4)if(!blocked(me.x+Math.cos(a)*r,me.y+Math.sin(a)*r)){me.x+=Math.cos(a)*r;me.y+=Math.sin(a)*r;break}
+  bp.hidden=!d.old.length;bb.hidden=d.twin===undefined;bb.textContent='B · '+(d.before?'Before the fire':'After the crash');birds.length=0;for(const b of F.d.birds)birds.push({x:b[0],y:b[1],hx:b[0],hy:b[1]});
+  document.querySelectorAll('.fo').forEach(b=>b.setAttribute('aria-pressed',b.textContent===D.forests[n].name))}
+(async()=>{for(const k in D)if(typeof D[k]==='string')I[k]=await pic(D[k]);
+  if(D.forests.length>1)D.forests.forEach((f,i)=>{if(f.before)return;const b=document.createElement('button');b.className='fo';b.textContent=f.name;b.onclick=()=>{go(i);b.blur()};bar.append(b)});
+  await go(0);window.M={me,go,set:(x,y,z,p,r)=>{me.x=x;me.y=y;if(z)zoom=z;if(p!==undefined)setP(p);if(r!==undefined)setR(r)},get reveal(){return reveal},blocked,get F(){return F}};
+  requestAnimationFrame(frame)})();
+</script></body></html>

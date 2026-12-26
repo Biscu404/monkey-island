@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Island resources and areas</title>
+<meta name="claude:search" content="A design proposal for a 2D survival island game: a review of an illustrated island map, the full list of food, water, materials, tools and rare finds spread over patches of different sizes, water and containers, crafting by blueprints, island size and spawn points. It reads like a game design document with option cards, tables and a fantasy-style island map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f1e4,#12201f);--ink:light-dark(#1c1b17,#ece6d6);--soft:light-dark(#5b574b,#b5ae9c);--sea:light-dark(#1f4e5a,#0b2e33);--card:light-dark(#fffaf0,#1a2b2a);--line:light-dark(#d8ccb0,#2f4644);--acc:light-dark(#c4472c,#ff8a6b);--leaf:light-dark(#4f6b3a,#9cc27e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Pixelify Sans",Inter,sans-serif;line-height:1.05;margin:0 0 .5em}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(26px,3.4vw,36px);margin-top:.2em}h3{font-size:21px;margin-top:1.4em}
+p{max-width:70ch}
+a{color:var(--acc)}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--sea);color:#f3ecda}
+.hero p{color:#d9d2bf}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:32px;align-items:center}
+@media(max-width:900px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+.hero ol{padding-left:1.3em;margin:0}.hero li{margin:.45em 0}
+.hero b{color:#fff}
+.hero a{color:#ffb39f}
+.tag{display:inline-block;font:600 13px/1 Inter,sans-serif;padding:4px 7px;border-radius:4px;white-space:nowrap}
+.basic{background:var(--acc);color:#fff}.later{border:1px solid var(--soft);color:var(--soft)}
+.note{color:var(--soft);font-size:14px}
+.new{display:inline-block;font:600 12px/1 Inter,sans-serif;padding:3px 6px;border-radius:4px;background:#e9c46a;color:#1c1b17;margin-left:6px;vertical-align:middle}
+figure{margin:0}figcaption{font-size:14px;color:#c9c2ae;margin-top:8px}
+.map svg{width:100%;height:auto;display:block;border-radius:10px}
+nav.scroll{display:flex;gap:18px;white-space:nowrap;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--card)}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin:18px 0}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.opt.rec{border:2px solid var(--acc)}
+.opt h3{margin:0 0 .4em;font-size:19px}
+.opt p{margin:.3em 0;font-size:15px}
+.pro::before{content:"+ ";font-weight:700;color:var(--leaf)}.con::before{content:"− ";font-weight:700;color:var(--acc)}
+.rl{font-weight:600;color:var(--acc);font-size:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--card)}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;background:light-dark(#eee5cf,#213433)}
+td:first-child{font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+.curve svg{width:100%;max-width:440px;height:auto;color:var(--ink)}
+.bars{display:grid;gap:8px;margin:14px 0}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;align-items:center;font-size:15px}
+.bar span{display:block;height:24px;background:var(--leaf);border-radius:3px;color:#fff;font-size:13px;padding:3px 8px;white-space:nowrap}
+.bar.r span{background:var(--acc)}
+.patch{display:grid;gap:5px;margin:6px 0 0}
+.pr{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.pr i{display:block;height:14px;background:var(--leaf);border-radius:2px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:700px){.cols{grid-template-columns:minmax(0,1fr)}}
+.cols ul{padding-left:1.2em}
+.src li{margin:.4em 0;font-size:15px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:16px}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.pcard h3{margin:0 0 .3em;font-size:19px}
+.pcard p{margin:.2em 0 .5em;font-size:14.5px;color:var(--soft)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600;color:var(--soft)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+<div class="wrap">
+<div>
+<h1>Island resources and areas</h1>
+<p>A proposal to react to. Version 6, 18 December 2026: the level-design schematic is the base map, with my review, proposed fixes and Biscu's newest changes. Nothing is built. Every number is a test dial.</p>
+<p><b>Decided so far:</b> every resource in several patches of different sizes; plane sections along a crash trail with the cockpit on Crash Beach, no cargo; springs that keep flowing and pools refilled by rain; containers by uses; a crafting table plus a blueprint wheel for building; an island at least 40× today's area; the schematic below as the layout; natural bridges; fishing spots as bubbling water by the shore, no piers.</p>
+<h3 style="margin-top:1em">Still open for you</h3>
+<ol>
+<li><a href="#scale">Map scale</a>: this map is about 215× today, not 40×. I recommend <b>keeping the layout and starting at about 64×</b>.</li>
+<li><a href="#fixes">Proposed map fixes</a>: say yes, no or change to each.</li>
+<li><a href="#craft">Taking materials out of someone's build</a>: I recommend <b>anyone can add, nobody can take</b>.</li>
+<li><a href="#engine">Supply engine</a>: I recommend <b>C, the hybrid</b>.</li>
+<li><a href="#cook">Raw against cooked</a>: I recommend <b>raw 70%, cooked 100%</b>.</li>
+<li><a href="#spawn">Spawn rule</a>: I recommend <b>far from where you died</b>.</li>
+<li><a href="#purify">Purifying water</a>: I recommend <b>lake and river only, later</b>.</li>
+</ol>
+</div>
+<figure class="map">
+<a href="map-schematic.jpg"><img src="map-schematic.jpg" alt="Level-design schematic of the island on a 16 by 11 grid: Northern Ridge and East Ridge, volcano, Great Forest, Central Lake with islet, East Wood, Reef Gulf with coral reef and sharks, Big Berry Meadow, Small Grove, Crash Beach with the cockpit, 8 beach spawns, fords, bridges, piers, pirate camp ruins and sunken pirate ship" style="width:100%;height:auto;display:block;border-radius:10px"></a>
+<figcaption>Biscu's level-design schematic (made with ChatGPT), now the base map. 16 × 11 grid, 1,500 units a square. Tap to open full size. Every site's coordinates are in the site list, ready for the build.</figcaption>
+</figure>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#requested">New changes</a><a href="#review">Map review</a><a href="#scale">Scale</a><a href="#fixes">Fixes</a><a href="#patches">Patches</a><a href="#engine">Supply engine</a><a href="#food">Food</a><a href="#water">Water</a><a href="#purify">Purifying</a><a href="#mat">Materials and tools</a><a href="#rare">Rare finds</a><a href="#craft">Crafting</a><a href="#areas">Areas</a><a href="#size">Size</a><a href="#spawn">Spawns</a><a href="#basic">First playable</a><a href="#src">Sources</a>
+</nav>
+
+<section class="band" id="requested"><div class="wrap">
+<h2>Your newest changes<span class="new">Confirmed</span></h2>
+<div class="two" style="align-items:start">
+<figure><a href="map-requested.jpg"><img src="map-requested.jpg" alt="The schematic with my reading of the requested changes drawn on top: a new north region above the Northern Ridge from column H to N, a north archipelago of six islets in the north-east, and a bigger round lake spanning rows 3 to 6" style="width:100%;height:auto;border-radius:10px;display:block"></a>
+<figcaption style="color:var(--soft)">My reading drawn in red on the schematic. Not to scale; tap to open.</figcaption></figure>
+<div>
+<ul>
+<li><b>New north region.</b> A whole new area beyond the Northern Ridge, from column H to N, reached through the North Pass. It runs east to meet the East Ridge.</li>
+<li><b>North archipelago.</b> The two north islets become a chain of about 6 islands to explore.</li>
+<li><b>Bigger, rounder lake</b>, moved north: from about row 6 up to row 3, around columns H and I. The waterfall would then pour straight into it.</li>
+<li><b>A bigger middle.</b> More open land around the lake, which pushes the forests, meadow and coasts outward.</li>
+<li><b>Water in the south</b> (Biscu asked; places are my proposal): a spring in the Small Grove (E9, 4 sips, steady), a rock pool behind Crash Beach (H10, 6 sips, refilled by rain) and a spring on the south shore of the Reef Gulf (K9, 4 sips, steady). This also fixes "no water near the southern spawns".</li>
+<li><b>Wide beaches in places.</b> Most beaches stay a thin strip, but the south-west hook and the land south of the Reef Gulf become wide, open beach.</li>
+</ul>
+<p><b>What it does to size:</b> the drawn map was already about 215× today. These changes add roughly a quarter more land (my estimate), so about 265×. East to west stays about 2 min 20 s; north to south grows by about half a minute. Making size one number lets it match however many people play at once.</p>
+<p><b>Confirmed by Biscu</b> on 18 December.</p>
+</div></div>
+</div></section>
+
+<section class="band" id="review"><div class="wrap">
+<h2>Review of the schematic: build from it, after a scale check and a few fixes<span class="new">New</span></h2>
+<p>Checked against everything we've decided, the playbook and the sources. Coordinates are from the site list (island-sites.csv); distances are at today's walking speed of 150 units a second, the same speed the schematic assumes.</p>
+<div class="cols">
+<div>
+<h3 style="margin-top:0">Keep: what's right</h3>
+<ul>
+<li>It carries every agreed number: 8 beach spawns, 5 palm groves, 5 crab rocks, 4 berry patches, 5 fishing places, 3 fords, 2 springs, the waterfall pool and lake at 20 sips.</li>
+<li>Fishing stock is shared per place, not per spot. That's exactly how the supply engine should count it.</li>
+<li>The East Ridge now runs down to the middle of the east side, as you asked.</li>
+<li>The crossings feel spread out enough (your call). The bridges become natural: fallen trees and stepping stones, not pirate-built.</li>
+<li>Fishing spots are patches of bubbling water just off the shore, with no piers or jetties. The two gulf piers go. Fish that move around the map come later.</li>
+<li>The crash path from the tail on the ridge to the cockpit on the beach tells the story without words.</li>
+<li>Sharks beyond the gulf mouth give the south-east a natural edge.</li>
+<li>The grid and the site list mean the build thread can place everything from the data instead of guessing from a picture.</li>
+</ul>
+</div>
+<div>
+<h3 style="margin-top:0">Change: what's wrong or weak</h3>
+<ul>
+<li><b>It's about 5 times bigger than you asked.</b> The island covers about 213 million square units, about 215 times today's island, not 40. East to west is about 21,000 units: 2 min 20 s of walking. Details below.</li>
+<li><b>The north-east is empty</b> between the volcano, the East Ridge and the coast: only cover and loose palms.</li>
+<li><b>No water near the southern spawns.</b> From S7 at Crash Beach the nearest drink is the lake, about 43 s away. Biscu has since asked for water spots in the south.</li>
+<li><b>The pirate camp has no job yet.</b> It's drawn, but nothing makes you go there.</li>
+<li><b>Trails everywhere.</b> The trail net covers almost the whole island, so trails stop meaning "the route" and wandering off them means nothing.</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="scale" style="background:var(--card)"><div class="wrap">
+<h2>Scale: keep the layout, make the size one number</h2>
+<p>Every coordinate in the site list can be multiplied by one scale number when the island is built. So the layout is decided, and the size stays a dial we can test.</p>
+<div class="bars">
+<div class="bar"><b>Today</b><span style="width:5%">7.5 s</span></div>
+<div class="bar"><b>40×</b><span style="width:31%">about 45 s across</span></div>
+<div class="bar r"><b>64×</b><span style="width:39%">about 57 s across</span></div>
+<div class="bar"><b>100×</b><span style="width:49%">about 70 s across</span></div>
+<div class="bar"><b>As drawn, 215×</b><span style="width:100%">about 2 min 20 s across</span></div>
+</div>
+<div class="opts">
+<div class="opt"><h3>A. As drawn, about 215×</h3><p class="pro">Huge, varied, room for every later area.</p><p class="con">Needs many players online at once, or people rarely meet. At x60 test speed, one crossing burns about 2.5 world hours, a tenth of a day's food.</p></div>
+<div class="opt rec"><h3>B. Start at about 64×, grow if it feels empty or crowded</h3><p class="rl">My recommendation</p><p>Multiply every coordinate by 0.55. About 1 minute across, above your "at least 40×". Turn it up as more people play at once.</p><p class="pro">One playtest tells us whether to go bigger; nothing gets redrawn.</p><p class="con">May still feel small to you; then we turn the dial up.</p></div>
+<div class="opt"><h3>C. Exactly 40×</h3><p class="pro">What you first said.</p><p class="con">You already said 30 s felt small; 45 s is close to that.</p></div>
+</div>
+<p class="note">A build note: today the ground art is painted as one picture. At 100× or more it must be cut into tiles, which is extra work for the build thread but a normal step.</p>
+</div></section>
+
+<section class="band" id="fixes"><div class="wrap">
+<h2>Proposed map fixes: your yes or no on each</h2>
+<p>None of these is decided. Each one answers a problem from the review.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Fix</th><th>What changes</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>North-east debris cove</td><td>A small beach cove on the north-east coast where debris washes up, with 2 palms and a crab rock</td><td>Gives the empty corner a reason to visit; a quiet place for loners</td></tr>
+<tr><td>3 debris beaches</td><td>Debris washes up only at Crash Beach, the east coast and the north-east cove, never inland</td><td>Players learn where to look; beaches get checked regularly</td></tr>
+<tr><td>Cockpit holds water first</td><td>The cockpit and fuselage are mostly bottles; the tail and engine mostly cans</td><td>Southern spawns have early water; the new southern springs cover the rest</td></tr>
+<tr><td>What each plane section holds</td><td>Cockpit 6 cans + 6 bottles; fuselage 4 + 4; tail 2 + 2; engine 1 + 1; each wing 1 + 1; each of the 8 bags 1 random item</td><td>About 15 of each in total: roughly a day of food and water for 5 players, the Bounty start. Numbers are dials</td></tr>
+<tr><td>Pirate camp workbench</td><td>An old pirate workbench at the camp: the island's only ready-made crafting table until players build their own</td><td>Uses your crafting-table decision; makes the camp a place people meet and fight over</td></tr>
+<tr><td>Trails are faster</td><td>Walking on a trail is 15% faster; trails only link the main places, not every corner</td><td>Trails become routes worth taking, and routes worth ambushing</td></tr>
+<tr><td>Swimming</td><td>Swim slowly in shallow (light) water, holding at most 1 item; deep water is not allowed</td><td>The lake islet and the reef islet are reachable; carrying loot across is a risk</td></tr>
+<tr><td>Map edge</td><td>Deep sea is the edge: currents push you back, and sharks wait beyond the gulf mouth</td><td>No invisible walls; the edge has a reason</td></tr>
+<tr><td>River split at the lake</td><td>Keep it as drawn: the river comes down the waterfall into the lake and splits there, west to West Bay and east to the gulf</td><td>You asked for a split from the mountains; this splits a little lower. Say if you want it higher up</td></tr>
+</tbody></table></div>
+
+<h3>How players will probably react (guesses to test)</h3>
+<ul>
+<li><b>The first minutes work.</b> Every spawn has palms or crabs within sight, so the old "nothing to do after 2 minutes" problem should go away.</li>
+<li><b>Day one is a race down the crash path.</b> The cockpit and fuselage get stripped first, and the first fights happen there. That's the Bounty start doing its job.</li>
+<li><b>The lake becomes the town square.</b> Most meetings, trades and fights will happen at its shore and bridges.</li>
+<li><b>Bridges will get camped.</b> Expect a complaint about being ambushed at a bridge. The fords give a second way over, so nobody is forced through one spot.</li>
+<li><b>Wide beaches</b> on the south-west hook and south of the Reef Gulf become open ground: easy to see people coming, nowhere to hide.</li>
+<li><b>Loners move north-east or to the islets.</b> That's fine, as long as they still have to come to the lake or a spring to drink.</li>
+<li><b>If few people are online at once, "where is everyone?"</b> is the most likely complaint at this size. Watch the server stats for how often players meet, and set the size to match how many play at once.</li>
+</ul>
+</div></section>
+
+<section class="band" id="patches" style="background:var(--card)"><div class="wrap">
+<h2>Every resource comes in patches: near and small, or far and rich<span class="new">New</span></h2>
+<p>Biscu's rule: no resource sits in one spot. Each comes in 3 to 6 patches of different sizes, so "which berries are closest, and is the bigger patch worth the walk?" is a real choice. Ecologists call this the marginal value theorem: a forager leaves a patch once it yields less than the island's average, and the farther apart patches are, the longer it pays to stay. Longer stays in fewer good patches mean more meetings. Bar length is the patch's capacity.</p>
+<div class="pgrid">
+<div class="pcard"><h3>Berries</h3><p>4 patches; the big one is open ground, the small ones are quiet.</p><div class="patch">
+<div class="pr">Big meadow, south (12)<i style="width:100%"></i></div><div class="pr">Lakeside (5)<i style="width:42%"></i></div><div class="pr">West arm (3)<i style="width:25%"></i></div><div class="pr">Under north cliffs (2)<i style="width:17%"></i></div></div></div>
+<div class="pcard"><h3>Coconuts</h3><p>5 palm groves along the beaches; the biggest is out on the south-west hook, far from everything.</p><div class="patch">
+<div class="pr">South-west hook (7)<i style="width:100%"></i></div><div class="pr">Gulf shore (5)<i style="width:71%"></i></div><div class="pr">Crash beach (4)<i style="width:57%"></i></div><div class="pr">East coast (3)<i style="width:43%"></i></div><div class="pr">West notch (2)<i style="width:29%"></i></div></div></div>
+<div class="pcard"><h3>Fish</h3><p>5 places, each with its own stock. The lake is the big, busy middle; the reef has the best fish but costs coral cuts.</p><div class="patch">
+<div class="pr">Lake, 4 spots (24)<i style="width:100%"></i></div><div class="pr">Reef gulf, 3 spots (18, big fish)<i style="width:75%"></i></div><div class="pr">West river mouth (8)<i style="width:33%"></i></div><div class="pr">Bay by the hook (5)<i style="width:21%"></i></div><div class="pr">River ford (3)<i style="width:13%"></i></div></div></div>
+<div class="pcard"><h3>Water</h3><p>Springs trickle on their own. The waterfall pool, lake and fords drain when many drink and refill when it rains. The river is only drinkable at the 3 fords (my call).</p><div class="patch">
+<div class="pr">Waterfall pool (20 sips)<i style="width:100%"></i></div><div class="pr">Lake (20 sips)<i style="width:100%"></i></div><div class="pr">3 river fords (6 each)<i style="width:30%"></i></div><div class="pr">Great forest spring (5)<i style="width:25%"></i></div><div class="pr">East wood spring (4)<i style="width:20%"></i></div></div></div>
+<div class="pcard"><h3>Wood</h3><p>3 forests: one great, one medium, one small near the crash beach.</p><div class="patch">
+<div class="pr">Great forest, north-west<i style="width:100%"></i></div><div class="pr">East wood, under the mountains<i style="width:55%"></i></div><div class="pr">Small grove, south<i style="width:25%"></i></div></div></div>
+<div class="pcard"><h3>Crabs</h3><p>5 rock piles on different beaches, 2 to 4 crabs each.</p><div class="patch">
+<div class="pr">Gulf shore (4)<i style="width:100%"></i></div><div class="pr">South beach (3)<i style="width:75%"></i></div><div class="pr">South-west hook (3)<i style="width:75%"></i></div><div class="pr">East coast (2)<i style="width:50%"></i></div><div class="pr">West notch (2)<i style="width:50%"></i></div></div></div>
+<div class="pcard"><h3>Plane sections</h3><p>One-time loot spread along the crash path: the plane clipped the mountains, broke up over the island and the cockpit skidded onto the south beach. Debris and luggage keep washing up later.</p><div class="patch">
+<div class="pr">Cockpit, crash beach<i style="width:100%"></i></div><div class="pr">Fuselage, by the meadow<i style="width:60%"></i></div><div class="pr">Tail, mountain slope<i style="width:45%"></i></div><div class="pr">Engine, lake shallows<i style="width:35%"></i></div><div class="pr">2 wings, forest and west<i style="width:25%"></i></div><div class="pr">4 luggage scraps<i style="width:10%"></i></div></div></div>
+</div>
+<p class="note">Every patch here is placed on the schematic, with coordinates in the site list. Numbers in brackets are capacities, my calls for the simulation to tune. Patches share the daily budget through the supply engine below, so a stripped patch comes back slowly and pushes people to the next one.</p>
+</div></section>
+
+<section class="band" id="engine" style="background:var(--card)"><div class="wrap">
+<h2>The supply engine: the formula sets how much, patches decide where</h2>
+<p>Already decided: daily food = players × need × season, water separate, spots deplete with overuse. What's open is how those two rules fit together. Today the game drops each day's food on a random palm with room, so no single place can be overused.</p>
+<div class="opts">
+<div class="opt"><h3>A. One budget, random spots</h3><p>What the game does now.</p><p class="pro">Simplest; the formula holds exactly.</p><p class="con">Overuse doesn't exist: stripping one grove costs nothing.</p></div>
+<div class="opt"><h3>B. Each patch regrows on its own</h3><p>Every bush, palm and fishing spot follows nature's regrowth curve, nothing else.</p><p class="pro">Overuse is real and visible.</p><p class="con">Total food stops following players × need × season, which breaks a decided rule.</p></div>
+<div class="opt rec"><h3>C. Hybrid</h3><p class="rl">My recommendation</p><p>The formula still sets each day's total. That total is shared between patches by their regrowth curve: half-full patches get the most, full ones none, stripped ones almost none.</p><p class="pro">Keeps the formula and makes overuse hurt; pushes people to other patches, where they meet.</p><p class="con">Harder to explain in-game; needs the economy simulation to tune.</p></div>
+</div>
+<div class="two">
+<figure class="curve">
+<svg viewBox="0 0 340 150" role="img" aria-label="Regrowth is fastest when a patch is half full and close to zero when it is stripped or full">
+<line x1="20" y1="110" x2="310" y2="110" stroke="currentColor" stroke-width="1.5"/>
+<line x1="20" y1="110" x2="20" y2="10" stroke="currentColor" stroke-width="1.5"/>
+<path d="M20,110 Q165,-70 310,110" fill="none" stroke="#c4472c" stroke-width="3"/>
+<g font-family="Inter,sans-serif" font-size="12" fill="currentColor">
+<text x="20" y="128">stripped</text><text x="165" y="128" text-anchor="middle">half full</text><text x="310" y="128" text-anchor="end">full</text>
+<text x="165" y="14" text-anchor="middle">fastest regrowth</text>
+<text x="165" y="146" text-anchor="middle">how full the patch is</text>
+</g>
+</svg>
+<figcaption style="color:var(--soft)">Fisheries call this logistic growth: a stock grows fastest at half its capacity, and taking more than that peak sends it toward collapse.</figcaption>
+</figure>
+<div>
+<h3 style="margin-top:0">How it plays</h3>
+<ul>
+<li>Fishing gets worse as a spot empties: catch chance falls with the stock, so overfishing shows up as empty casts. This also fixes "fish never run out".</li>
+<li>Plants stripped to zero get a tiny seed share and come back slowly. Animals hunted to zero stay gone for days, until new ones wander in.</li>
+<li>Washed-up debris takes a small share (my guess: 10%) of the same budget, so it counts in the formula.</li>
+<li>Materials such as wood are not food, so they regrow on their own curve (option B) with no formula.</li>
+</ul>
+</div>
+</div>
+<h3 id="cook">Raw against cooked</h3>
+<p>Cooking can't add food on top of the formula without breaking it. So I propose the opposite: <b>raw fish, crab and meat give 70%; cooked gives 100%</b>. Smoked or dried food keeps about 5 days at 80% (already decided). The fire becomes worth its wood without inflating supply. The other option, cooking adds 30% food, would need the formula to count cooked value instead.</p>
+</div></section>
+
+<section class="band" id="food"><div class="wrap">
+<h2>Food: all of it counts in one formula</h2>
+<p class="note">Spoil times are world time (1 world day = 24 real minutes at x60). Need is 100 food a day. Food values are proposals.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Resource</th><th>Goal in the game</th><th>How you get it</th><th>Runs out and regrows</th><th>Keeps</th><th>Used for</th><th>When</th></tr></thead>
+<tbody>
+<tr><td>Coconut</td><td>Reliable everyday snack, a little water too</td><td>Pick, 3 s, Gathering</td><td>5 groves of 2 to 7 palms, 3 each. Medium regrowth</td><td>3 days</td><td>20 food + 5 water; shell becomes a container (2 uses); husk is tinder</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Berries</td><td>Fast food that rewards being first</td><td>Pick, 3 s, Gathering</td><td>4 patches, 2 to 12 bushes of 4 handfuls. Fast when half picked, slow when stripped</td><td>1 day</td><td>15 food each; fish bait (better catch chance)</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Fish</td><td>The biggest food source, best at the lake and reef</td><td>Cast, 10 s, Fishing (built)</td><td>5 places with their own stocks; catch chance falls as a stock empties</td><td>Raw 1 day</td><td>25 food, big fish 50 (cooked values)</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Beach crab</td><td>Small food anyone can catch; the Hunting level-0 action</td><td>Grab under rocks, 6 s; may pinch (−3 HP)</td><td>5 rock piles of 2 to 4; refill from wandering crabs</td><td>Raw 1 day</td><td>15 food cooked; bait</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Canned beans</td><td>Early supply that makes the plane sections worth searching</td><td>Search a plane section, 4 s, Scavenging</td><td>One-time; a few wash up later as debris</td><td>Never</td><td>35 food; the empty can is a container (4 uses)</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Jungle fruit</td><td>Rich food behind slow, dangerous ground</td><td>Pick, 4 s, Gathering</td><td>Tree holds 5. Medium</td><td>2 days</td><td>25 food</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Shellfish</td><td>Easy low-tide food with a risk</td><td>Pry from tide pools, 4 s</td><td>Pool holds 4. Slow</td><td>1 day</td><td>10 food; some make you sick</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Seabird eggs</td><td>Seasonal prize for climbing</td><td>Climb cliffs or an islet, 8 s; fall risk</td><td>Nesting season only</td><td>3 days</td><td>20 food</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Boar</td><td>Big meal you can't carry alone: you share it or it rots</td><td>Hunt, Hunting; it fights back</td><td>Herd refills slowly by wandering in</td><td>Raw ½ day</td><td>4 portions of 30; hide, bone</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Bear</td><td>Two-person hunt, the strongest reason to team up</td><td>Two hunters at once</td><td>Very rare; one at a time on the island</td><td>Raw ½ day</td><td>8 portions; hide for warmth</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Parrot</td><td>Small game and feathers; maybe repeats chat it overheard</td><td>Catch or snare</td><td>Flock refills fast</td><td>Raw ½ day</td><td>10 food; feathers</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Coconut crab</td><td>Rare night prize that teaches overhunting</td><td>Night only, Hunting 5+</td><td>Very slow; hunted out, it's gone for weeks</td><td>Raw 1 day</td><td>40 food</td><td><span class="tag later">Later</span></td></tr>
+</tbody></table></div>
+<p class="note">Sharks are a danger far out, not food.</p>
+
+<h2 id="water" style="margin-top:1.4em">Water: springs trickle, pools wait for rain<span class="new">Updated</span></h2>
+<p>From Biscu's notes: springs keep flowing on their own; the waterfall pool empties when too many drink and refills when it rains. I've treated the lake and the river fords like the pool (my call). Under the hood, the formula still sets each day's water: springs get a steady share, and the rest arrives as rain showers, fewer of them in harsh seasons.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Source</th><th>Goal in the game</th><th>How you get it</th><th>Runs out and refills</th><th>Keeps</th><th>Used for</th><th>When</th></tr></thead>
+<tbody>
+<tr><td>Springs</td><td>Small, reliable, hidden water inside the two big forests</td><td>Drink, 3 s</td><td>4 to 5 sips; refills slowly and steadily, rain or not</td><td>Drink there</td><td>25 water a sip</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Waterfall pool</td><td>Big water far uphill under the mountains</td><td>Drink, 3 s</td><td>Holds 20 sips; empties if many drink; refills when it rains</td><td>Drink there</td><td>25 water a sip</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Lake</td><td>Big water and big fish in the open middle: the busiest place</td><td>Drink, 3 s</td><td>Holds 20 sips; same as the pool (my call)</td><td>Drink there</td><td>25 water a sip</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>River fords</td><td>Water along the way, in small amounts</td><td>Drink, 3 s, only at the 3 fords</td><td>6 sips each; same as the pool (my call)</td><td>Drink there</td><td>25 water a sip</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Rain<span class="new">Now basic</span></td><td>The weather that refills pools and placed containers; whoever prepared wins</td><td>Showers come and go; the sky darkens first</td><td>More in Bounty, fewer in Harsh</td><td>-</td><td>Refills pool, lake and fords; fills containers left on the ground</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Water bottle</td><td>Portable early water from the plane</td><td>Search a plane section</td><td>One-time, some debris later; can run out</td><td>Never</td><td>35 water; gone when drunk (decided)</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Seawater</td><td>The trap</td><td>Drink at sea</td><td>Endless</td><td>-</td><td>Not drinkable: hurts, then faster thirst (decided)</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Well</td><td>Your own water, at a high price</td><td>Build it from many materials</td><td>To discuss</td><td>-</td><td>To discuss</td><td><span class="tag later">Later</span></td></tr>
+</tbody></table></div>
+
+<h3 id="containers">Containers: carry water, catch rain, boil, make soup<span class="new">New</span></h3>
+<p>One idea from Biscu, three containers that differ in how many uses they last. A use is one fill. Put a container down and it catches rain; anyone passing can take it.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Container</th><th>How you get it</th><th>Uses before it breaks</th><th>Extra</th><th>When</th></tr></thead>
+<tbody>
+<tr><td>Coconut shell</td><td>Keep the shell when you eat a coconut</td><td>2</td><td>Cheap and everywhere</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Tin can</td><td>The empty can after eating canned beans</td><td>4</td><td>Limited: only as many as the plane held</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Turtle shell</td><td>Kill a turtle on the beach and use its back as a bowl</td><td>Many (my guess: 20)</td><td>Make soup at a campfire: food and water in one bowl</td><td><span class="tag later">Later, with animals</span></td></tr>
+</tbody></table></div>
+<p class="note">Each container holds 1 sip (25 water) and takes one hand. The survival game Green Hell does something close: coconut shells left out catch rain, and a turtle shell or coconut shell boils water at a fire.</p>
+
+<h3 id="purify">Should water need purifying?<span class="new">Your question</span></h3>
+<p>Real advice is simple: water you suspect is unsafe is made safe by a rolling boil for 1 minute (CDC). Two survival games use it: in Green Hell, rivers and ponds can give you parasites and you boil water in a coconut or turtle shell at a fire; in The Long Dark, unsafe water costs fire fuel to boil, or a rare tablet.</p>
+<div class="opts">
+<div class="opt"><h3>A. No purifying</h3><p>All fresh water is safe.</p><p class="pro">Simplest; water is only about amount and distance.</p><p class="con">Every fresh source is worth the same per sip.</p></div>
+<div class="opt rec"><h3>B. Only the lake and river are murky</h3><p class="rl">My recommendation, in a later update</p><p>Springs, rain and coconut water are always clean. Drinking raw from the lake or a ford has a chance (my guess: 1 in 4) of parasites: hunger drains faster until cured. Boil a container at a fire to make it clean.</p><p class="pro">Small clean springs become precious next to the big murky lake; fire, wood and containers matter more.</p><p class="con">Needs a sickness system, so it waits for the Medicine update.</p></div>
+<div class="opt"><h3>C. All water must be boiled</h3><p>Every source, springs too.</p><p class="pro">Most realistic.</p><p class="con">Every drink becomes a fire chore; clean and murky sources stop being a choice.</p></div>
+</div>
+<p>Why B and not now: it only works once there's a sickness to fear, and the first playable should stay small. A first playable with clean water loses nothing that B adds later.</p>
+</div></section>
+
+<section class="band" id="mat" style="background:var(--card)"><div class="wrap">
+<h2>Materials and tools: few items, many uses each</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Item</th><th>Goal in the game</th><th>How you get it</th><th>Runs out and regrows</th><th>Used for</th><th>When</th></tr></thead>
+<tbody>
+<tr><td>Wood</td><td>Fuel that makes fire cost something</td><td>Pick up branches in the 3 forests, 2 s; later chop a tree (loud fall, stump, regrows)</td><td>Branches: fast. Trees: days</td><td>Fire fuel; a club in your hand; later torch, raft, chest, flag pole</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Campfire</td><td>A shared place that cooks and gives you away</td><td>Place wood, 4 s</td><td>Burns 1 wood per 6 world hours; anyone can feed it</td><td>Cook, smoke or dry food, light at night; its smoke and glow are seen from afar; later warmth, scares animals</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Palm fronds</td><td>Cover and shelter</td><td>Pull from palms, 3 s</td><td>Medium</td><td>Hide a stash as a leaf pile, roof, rain catcher, sleeping mat, write a sign</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Stone</td><td>The first tool material</td><td>Mountains, riverbed, beach</td><td>Plenty</td><td>Knap a sharp stone, throw, hammer, fire ring</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Sharp stone</td><td>The do-everything tool</td><td>Crafting table: stone + stone</td><td>Wears out</td><td>Gut fish (keeps longer), open coconuts fast, skin, cut vines, weak weapon</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Vines and rope</td><td>Binding things together</td><td>Forests, Gathering</td><td>Medium</td><td>Raft, snares, climb cliffs, tie a stash shut (slower to open)</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Spear</td><td>Reach</td><td>Crafting table: wood + sharp stone</td><td>Wears out</td><td>Spearfish in the shallows, hunt boar, weapon with reach</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Torch</td><td>Carry fire into the dark</td><td>Crafting table: wood + fronds, lit at a fire</td><td>Burns out</td><td>Light, start a fire elsewhere, scare animals, signal</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Scrap metal</td><td>Reward for searching plane sections hard</td><td>Plane sections, Scavenging</td><td>One-time, some debris</td><td>Knife, cooking pot (boil water), signal mirror</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Cloth</td><td>Soft goods from the seats and luggage</td><td>Plane sections and luggage</td><td>One-time, some debris</td><td>Bandage, claim flag, sail, rain catcher</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Obsidian</td><td>Best blade, only at the volcano</td><td>Volcano slopes; heat damage</td><td>Slow</td><td>Sharpest knife and spear tip</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Hide, bone, feathers</td><td>Spoils of the hunt</td><td>From animals</td><td>With the animals</td><td>Warmth, needles, fish hooks, arrow fletching</td><td><span class="tag later">Later</span></td></tr>
+</tbody></table></div>
+
+<h2 id="rare" style="margin-top:1.4em">Rare finds: reasons to explore and to trade</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Find</th><th>Goal in the game</th><th>Where and how</th><th>Used for</th><th>When</th></tr></thead>
+<tbody>
+<tr><td>Pearl</td><td>A trade good with no survival use, so its value is whatever people agree</td><td>Reef gulf only; dive for oysters, 10 s, hold your breath</td><td>Trade, gifts, showing off; keeps forever</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Gold coin</td><td>Same as pearls, tied to the pirate ship</td><td>Pirate ship, Scavenging</td><td>Trade, gifts</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Map scrap or message in a bottle</td><td>Leads to hidden caches and Easter eggs</td><td>Debris, pirate ship</td><td>Find a cache, sell the secret, lore</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Rum</td><td>Fun item with many uses</td><td>Pirate ship</td><td>Clean a wound (Medicine), fire burst, drink for a laugh, trade</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Flare gun</td><td>One shot, many uses</td><td>Rare, in the cockpit or luggage</td><td>Signal, light an area, scare a bear, emergency weapon</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Knife or machete</td><td>A strong found tool</td><td>Luggage, rare</td><td>Cut faster, gut fish, clear brush, weapon</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>First-aid kit</td><td>Makes a medic valuable</td><td>Cockpit, rare</td><td>Heal others, later revive</td><td><span class="tag later">Later</span></td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="craft"><div class="wrap">
+<h2>Crafting and building: a crafting table, and blueprints you fill<span class="new">Decided</span></h2>
+<p>Biscu's decision: tools are made at a dedicated crafting table or space. Structures are built in four steps:</p>
+<div class="opts">
+<div class="opt"><h3>1. Open the wheel</h3><p>A small crafting wheel of blueprints.</p></div>
+<div class="opt"><h3>2. Pick a blueprint</h3><p>For example a campfire, a crafting table or a shelter.</p></div>
+<div class="opt"><h3>3. Place the outline</h3><p>A see-through outline goes on the ground and shows what it still needs.</p></div>
+<div class="opt"><h3>4. Bring materials</h3><p>Add them to the outline until it's built.</p></div>
+</div>
+<p>Why this fits so well: with only 2 hands, a big build takes many trips, or friends carrying with you. That is a built-in reason to need others. The Forest builds the same way: pick a building from its survival book, mark where it goes, and the frame shows the resources it still needs.</p>
+<h3>One open rule: who can touch someone else's build?</h3>
+<div class="opts">
+<div class="opt rec"><h3>A. Anyone can add, nobody can take</h3><p class="rl">My recommendation</p><p class="pro">Helping is easy; half-built things aren't free loot.</p><p class="con">Strangers can "help" in ways you didn't want.</p></div>
+<div class="opt"><h3>B. Anyone can add or take</h3><p class="pro">Fits "nothing is safe", like stashes.</p><p class="con">Nobody leaves a build half done; big builds may never happen.</p></div>
+<div class="opt"><h3>C. Only the owner adds</h3><p class="pro">Simple.</p><p class="con">Loses the best part: friends helping.</p></div>
+</div>
+<p>First playable: the wheel holds just the campfire (outline, then add wood). The crafting table and its recipes come with the materials talk.</p>
+</div></section>
+
+<section class="band" id="areas" style="background:var(--card)"><div class="wrap">
+<h2>Areas: each has a reason to go and a cost</h2>
+<p class="note">●●● common, ●● some, ● rare. Later areas are only placed on the map for now; we'll discuss them separately.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Area</th><th>Reason to go</th><th>Risk or cost</th><th>Holds</th><th>When</th></tr></thead>
+<tbody>
+<tr><td>Crash beach (south)</td><td>The cockpit: the richest plane section. Where it all starts</td><td>Everyone comes here first; open sand, seen from afar</td><td>Cockpit loot ●●● (one-time), palms ●●</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Plane sections along the crash path</td><td>Tail, engine, fuselage, 2 wings, luggage: smaller one-time loot spread over the island<span class="new">New</span></td><td>You have to cross the island to find them all</td><td>Cans, bottles, scrap, cloth ●● (one-time)</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Beaches all round</td><td>Palm groves, crab rocks, debris washing up, spawn points</td><td>Open and visible; no fresh water</td><td>Coconuts ●●●, crabs ●●, debris ●●</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Great forest (north-west)</td><td>Giant trees: cover for sneaking and hiding stashes; a spring</td><td>You can't see who's near: ambushes</td><td>Wood ●●●, spring water ●</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>East wood and small grove</td><td>Second and third forest: wood and cover nearer other areas<span class="new">New</span></td><td>East wood sits under the mountains, far from the crash</td><td>Wood ●● / ●, spring water ●</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Berry patches</td><td>One big meadow plus three small patches</td><td>The big meadow is open and contested; small ones run out fast</td><td>Berries ●●● / ●</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Lake (middle)</td><td>The most fish and big water in one place<span class="new">New</span></td><td>Open ground in the middle of the island: everyone passes, everyone sees you</td><td>Fish ●●●, water ●●●</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>River that splits</td><td>Fords to drink and fish on the way; the river guides people across the island<span class="new">New</span></td><td>Crossing only at fords; small amounts</td><td>Water ●, fish ●</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Waterfall pool</td><td>Big water where the river starts</td><td>Far uphill under the mountains; empties when crowded, waits for rain; the natural meeting and ambush point</td><td>Water ●●●</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Reef gulf (south-east)</td><td>The best fishing, with big fish, in a sheltered gulf<span class="new">New</span></td><td>Wading is slow; coral cuts (−2 HP a trip); sharks past the gulf mouth</td><td>Fish ●●●, crabs ●●, later pearls ●</td><td><span class="tag basic">Basic</span></td></tr>
+<tr><td>Mountains and cliffs</td><td>Along the north and down to the middle of the east: lookout, stone, cliff eggs</td><td>Climbing takes time; falls hurt; no food or water up top</td><td>Stone ●●●, eggs ● (seasonal)</td><td><span class="tag basic">Basic as scenery</span> <span class="tag later">Later to climb</span></td></tr>
+<tr><td>Volcano</td><td>Inland, inside the bend of the mountains</td><td>To discuss</td><td>To discuss</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Pirate ship</td><td>Wrecked on the north-west cliffs, west of the mountains</td><td>To discuss</td><td>To discuss</td><td><span class="tag later">Later</span></td></tr>
+<tr><td>Jungle, islets, mangrove, hidden grotto</td><td>Not placed yet, except the islets</td><td>To discuss</td><td>To discuss</td><td><span class="tag later">Later</span></td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="size"><div class="wrap">
+<h2>Spawns</h2>
+<p>The schematic places 8 beach spawns, S1 to S8, all round the coast. Island size is covered under <a href="#scale">Scale</a>.</p>
+<h3 id="spawn">Spawn points</h3>
+<p>Already decided: random preset spawn points spread over the island. I propose they sit on beaches only, never inside risky areas (8 on the map). The open choice is which one you get:</p>
+<div class="opts">
+<div class="opt rec"><h3>A. Random, far from where you died</h3><p class="rl">My recommendation</p><p class="pro">Stops the person who killed you from catching you again at once; repeat killing is the griefing players hate most.</p><p class="con">You may land far from your stash and friends.</p></div>
+<div class="opt"><h3>B. Fully random</h3><p class="pro">Simplest.</p><p class="con">Sometimes drops you next to your killer.</p></div>
+<div class="opt"><h3>C. Near awake players</h3><p class="pro">Quick contact for newcomers.</p><p class="con">Easy prey for anyone hostile.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="basic" style="background:var(--card)"><div class="wrap">
+<h2>The first playable island</h2>
+<div class="cols">
+<div><h3 style="margin-top:0">In</h3>
+<ul>
+<li>The schematic at the chosen scale (I recommend about 64×): Crash Beach, beaches all round, Great Forest, East Wood, Small Grove, Big Berry Meadow plus 3 small patches, Central Lake, river that splits at the lake with 3 fords, waterfall, Reef Gulf, Northern and East Ridge as scenery, natural bridges (fallen trees, stepping stones), fishing spots as bubbling water off the shore</li>
+<li>Supply engine C: formula budget shared by each patch's regrowth curve</li>
+<li>Coconuts, berries, fish with stocks, beach crabs, cans, bottles</li>
+<li>Springs that trickle; pool, lake and fords that refill with rain showers; coconut shell (2 uses) and tin can (4 uses) containers that catch rain; seawater harm</li>
+<li>Wood from branches; a blueprint wheel with one blueprint, the campfire: cook (raw 70%, cooked 100%), smoke, light</li>
+<li>Plane sections along the crash path: cockpit at the crash beach, tail, engine, fuselage, 2 wings, luggage; then debris washes up. No cargo</li>
+<li>8 beach spawn points (S1 to S8), far from where you died</li>
+</ul></div>
+<div><h3 style="margin-top:0">Later, to discuss</h3>
+<ul>
+<li>Animals: boars, parrots, bear, coconut crab, sharks</li>
+<li>Fish that move: fishing spots that shift around the map</li>
+<li>Volcano, pirate ship, jungle, islets, mangrove, grotto, climbable mountains</li>
+<li>Crafting table and its recipes, more blueprints, sharp stone, spear, torch, rope, raft, boat crossing</li>
+<li>Fronds, stone, scrap, cloth, obsidian, hide</li>
+<li>Pearls, coins, rum, flare gun, map scraps, first-aid kit</li>
+<li>Turtles, turtle-shell soup, water purifying (option B), wells, tides, shellfish sickness</li>
+</ul></div>
+</div>
+<p>Next step once you decide: simulate the economy for 5, 10, 15, 20 and 30 players (already agreed as a must) before any of it is built.</p>
+</div></section>
+
+<section class="band" id="src"><div class="wrap">
+<h2>Sources behind the proposals</h2>
+<ul class="src">
+<li><a href="https://en.wikipedia.org/wiki/Marginal_value_theorem">Marginal value theorem (Wikipedia)</a>: a forager should leave a patch when its yield falls to the habitat's average, and stays longer when patches are far apart or poor. Basis for patches of different sizes and distances.</li>
+<li><a href="https://en.wikipedia.org/wiki/Maximum_sustainable_yield">Maximum sustainable yield (Wikipedia)</a>: growth is "maximum at an intermediate population or half the carrying capacity"; harvesting more than that sends the stock toward extinction. Basis for engine C and fish stocks.</li>
+<li><a href="https://repository.usp.ac.fj/id/eprint/8825/1/Frank-R.-Thomas%2810%29.pdf">Frank R. Thomas, on Pacific atoll food</a>: coconut, breadfruit, pandanus, lagoon fish, seabirds, turtles; wells dug to the fresh water layer; dried and fermented food kept for years; areas near people declined, so smaller islets were used. Basis for the food list, beach wells and islets.</li>
+<li><a href="https://nhm.ac.uk/discover/coconut-crabs-bird-eating-giants-on-tropical-islands.html">Natural History Museum, coconut crabs</a>: live up to 60 years, slow population growth, threatened by overharvesting, hunt at night. Basis for the coconut crab.</li>
+<li><a href="https://archive.org/download/MManuals/AviationSurvivalPart3Sustenance.pdf">US aviation survival manual, sustenance</a>: safest fish are from beyond the reef; avoid shellfish not covered at high tide; preserve fish by sun-drying or smoking. Basis for shellfish risk and smoking.</li>
+<li><a href="https://www.pcgamer.com/games/survival-crafting/valheim-biome-order/">PC Gamer, Valheim biome guide</a>: each biome holds something found only there (Ancient Seeds only in the Black Forest) and its own danger (cold damage in the mountains). Basis for "every area has a reason and a cost".</li>
+<li><a href="https://xgamingserver.com/blog/?p=23085">DayZ spawn locations guide</a>: fresh players spawn on the coast; "the shoreline is the most contested ground". Basis for beach spawns.</li>
+<li><a href="https://berrybyte.net/blog/rust-map-sizes-explained-which-one-is-right-for-your-server">Rust map sizes explained</a>: smallest maps for 10 to 40 players give "short walks, constant contact". Basis for not going past 25×.</li>
+<li><a href="https://cdc.gov/water-emergency/about">CDC, making water safe in an emergency</a>: "Bring clear water to a rolling boil for 1 minute." Basis for boiling as the purifying step.</li>
+<li><a href="https://progameguides.com/green-hell/green-hell-how-to-boil-get-water-guide/">Green Hell water guide</a>: streams, rivers and ponds can give parasites; coconuts are safe; shells left out catch rain; boil in a coconut or turtle shell at a fire. Precedent for option B and containers.</li>
+<li><a href="https://thelongdark.fandom.com/wiki/Water_Purification_Tablets">The Long Dark wiki, water purification tablets</a>: unsafe water is made potable by boiling at a fire, which costs fuel, or by rare tablets. Precedent for boiling as a cost.</li>
+<li><a href="https://www.gamepressure.com/forest/fire/z1651e">The Forest, introduction to constructing</a>: pick a building from the survival book, mark where it goes, and the frame shows the resources it still needs. Precedent for blueprint outlines you fill.</li>
+<li>Our playbook: Koster and Ludgate on faucets and drains, LeBlanc on feedback loops, Ostrom on shared resources, Nick Yee on griefing (repeat killing). Basis for debris in the budget, patches that deplete, and the spawn rule.</li>
+</ul>
+<p class="note">Food values, spoil times, capacities, the ford rule, container sizes, the parasite chance and the 10% debris share are my calls, to be tuned by the simulation and playtests.</p>
+</div></section>
+
+</body>
+</html>

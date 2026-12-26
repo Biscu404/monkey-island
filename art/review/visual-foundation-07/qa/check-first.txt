@@ -1,0 +1,20 @@
+ok   import project
+FAIL load all scripts and scenes
+FAIL rules self-test
+ok   client joins server
+ok   server boots and stays up
+ok   offline client boots
+note: this account can't read the Windows certificate store (ignored: the game makes no HTTPS calls)
+
+FAIL
+- load all scripts and scenes:
+    exit code 1
+    SCRIPT ERROR: Parse Error: Preload file "res://snapshot/original.gd" does not exist.
+    SCRIPT ERROR: Parse Error: Preload file "res://snapshot/kit_data.gd" does not exist.
+    SCRIPT ERROR: Parse Error: Preload file "res://snapshot/terrain.png" does not exist.
+    SCRIPT ERROR: Parse Error: Preload file "res://snapshot/props.png" does not exist.
+    SCRIPT ERROR: Parse Error: Preload file "res://Teal05.png" does not exist.
+    SCRIPT ERROR: Parse Error: Preload file "res://Clay05.png" does not exist.
+- rules self-test:
+    exit code 1
+    FAIL a fist no longer reaches 37 units

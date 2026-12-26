@@ -1,0 +1,14 @@
+# VF08 verification
+
+- Aseprite: PASS — 20 original editable animation documents, 23 layers each; all 5,848 reopened frames matched their exported sheets (`qa/reopen.txt`).
+- Component assembly: PASS — 11,648 exact live/quiet RGBA composites; all neutral angles 32 opaque rows, all 20 GIFs decode, three eye options distinct (`qa/verified.txt`).
+- Anatomy: checked 400 gait/idle cells for each of four treatments (1,600 total) over all five approved orientations; no disconnected head/pony-tail or arm components. All 320 diagonal cells per treatment retain the prior leg pixels, 1,280 matches total. Visible white eye pixels in eight walk and run poses on front diagonals; no original brown scalp key in crown (`qa/anatomy.txt`). A connected silhouette is not proof of perfect anatomy or perceived motion.
+- Isolated Godot 4.8 source viewer: PASS, 720p and 1080p (`qa/viewer-720.log`, `qa/viewer-1080.log`). Initial pose and 18 running comparisons at each size: zero integer-pixel mismatches. Scripted controls include slow playback, zoom, pause/step, onion sliders, manual spins, reversals, lateral memory/north/downward slide, lighting and all isolations. The checks run the source viewer via the existing Godot application, not a separately exported executable. The Windows certificate store warning is unchanged and the viewer is offline.
+- Shared project `python tools/check.py`: FAIL (actual output transcribed from process in `qa/check-shared.txt`). Five steps passed; recursive load scripts/scenes failed on missing SECTOR_* constants and hung. Existing `build/personal-map` and `build/physical-crafting` source clones contain those references; the tracked current scripts do not. This points to pre-existing recursive-load conflicts, not an issue demonstrated in VF08. Did not modify those builds or the checker.
+- Main executable not changed; no server deployment. Source viewer is ready for further inspection but project-wide acceptance is blocked pending clean check and explicit authorization to replace main exe.
+
+## Limitations
+Comparison art was visually inspected at play and magnified scale; no physical-keyboard playtest by Biscu or visual persistence test on his monitor. The original issue trace wasn't available. The phantom pixel fix is a candidate; eyes may still appear to blend under rapid persistence. The new walk/run poses are authored key coordinates and manually specified pixel motifs with procedural assembly; not hand-painted individually. No gameplay integration, networking changes, multiplayer animation tests or public release.
+
+## Clean snapshot check
+PASS: unmodified python tools/check.py passed all six checks on archived HEAD 2d6e14b60726dc5edb12771e9f3d88f61c715834 plus VF08 artwork and isolated viewer source. See qa/check-snapshot.log. This does not erase the shared working directory FAIL: it establishes a clean baseline without the unrelated build source copies. No tests were changed.

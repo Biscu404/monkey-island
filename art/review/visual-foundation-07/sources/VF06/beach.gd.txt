@@ -1,0 +1,780 @@
+extends Node2D
+# Standalone motion study. No multiplayer peers, saves or changes to the island.
+const Original = preload("res://snapshot/original.gd")
+const Kit = preload("res://snapshot/kit_data.gd")
+const Atlas = preload("res://snapshot/terrain.png")
+const Props = preload("res://snapshot/props.png")
+const START := Vector2(376,254)
+var person := START
+var shade := false
+var metrics := false
+var hud := true
+var objects := []
+var patches := []
+var missing := 0
+var testing := false
+var failed := false
+var cam_offset := Vector2.ZERO
+
+func _ready():
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	get_viewport().size_changed.connect(queue_redraw)
+	_make_beach()
+	_set_dressing()
+	var args := OS.get_cmdline_user_args()
+	if "--proof" in args:
+		testing = true
+		_proof.call_deferred(args[args.find("--proof")+1])
+	else:
+		get_window().borderless=false
+		get_window().mode=Window.MODE_FULLSCREEN
+
+func shore(x: float) -> float:
+	return 335.0 - (x-320.0)*0.20 + 14*sin(x/62.0) + 10*sin(x/31.0)
+
+func ground(x: float, y: float) -> int:
+	var depth := shore(x)-y
+	if depth < -85: return 0
+	if depth < -35: return 1
+	if depth < 25: return 2
+	var v := 152+30*cos((x-248)/97.0)+12*sin(x/35.0)-x*0.046
+	if y>v: return 3
+	if y>v-62: return 5
+	if y>v-122: return 6
+	return 7
+
+func _make_beach():
+	var lookup := {}
+	for t in Kit.TERRAIN_TILES:
+		var id := Vector4i(t[3],t[4],t[5],t[6])
+		if not lookup.has(id): lookup[id]=[]
+		lookup[id].append(Rect2(t[0]*16,t[1]*16,16,16))
+	var rng := RandomNumberGenerator.new()
+	rng.seed=1804
+	for y in range(-256,736,32):
+		for x in range(-352,1248,32):
+			var k := Vector4i(ground(x,y),ground(x+32,y),ground(x+32,y+32),ground(x,y+32))
+			if not lookup.has(k):
+				missing+=1
+				print(x,' ',y,' ',k)
+				k=Vector4i.ONE*ground(x+16,y+16)
+			var opts: Array=lookup[k]
+			patches.append([Rect2(x,y,32,32),opts[rng.randi_range(0,opts.size()-1)],k])
+	# The same terrain and bounds are used in each lighting condition.
+	print("Terrain fallback count ",missing)
+	# Repeat the outer tiles beyond the original VF03 camera limits.
+	for tile in patches.duplicate():
+		var rect: Rect2=tile[0]
+		var step=0
+		if rect.position.x==-352: step=-32
+		if rect.position.x==1216: step=32
+		for i in range(0,11 if step!=0 else 1):
+			for j in range(0,9 if rect.position.y==-256 else 1):
+				if i+j>0:
+					patches.append([Rect2(rect.position+Vector2(step*i,-32*j),rect.size),tile[1],tile[2]])
+
+func _set_dressing():
+	var rng := RandomNumberGenerator.new()
+	rng.seed=124
+	for i in 200:
+		var p := Vector2(rng.randi_range(-230,1090),rng.randi_range(-120,193))
+		if ground(p.x,p.y)<5: continue
+		var names := ["tuft_a","tuft_b","fern_a","fern_b","fern_c","bush","flowers_yellow","flowers_pink"]
+		var kind: String=names[rng.randi_range(0,names.size()-1)]
+		if p.y<52 and i%3==0: kind=["tree_m_0","tree_l_4","banana_plant","tree_m_1"][i%4]
+		objects.append([p,kind])
+	for z in [
+		[-86,260,"palm_l_a"],[22,108,"banana_plant"],[62,194,"palm_l_b"],
+		[14,233,"bush"],[39,252,"fern_b"],[97,202,"rock_05"],[141,133,"banana_plant"],
+		[124,215,"palm_s_b"],[166,193,"fern_c"],[189,188,"berry_bush_red_full"],
+		[192,271,"rock_02"],[177,282,"rock_01"],[230,130,"tree_m_1"],
+		[252,252,"palm_m_a"],[226,247,"tuft_a"],[265,271,"fern_a"],[300,232,"tuft_b"],
+		[330,165,"rock_05"],[350,167,"fern_c"],[375,153,"bush"],[309,151,"fern_a"],
+		[416,294,"fruit_coconut"],[427,133,"palm_s_b"],[457,112,"fern_c"],
+		[542,124,"banana_plant"],[565,140,"bush"],[600,182,"rock_04"],[621,182,"rock_01"],
+		[650,137,"palm_m_b"],[638,152,"fern_b"],[725,154,"rock_cluster_m_a"],
+		[780,192,"palm_m_a"],[802,208,"tuft_b"],[842,135,"banana_plant"],
+		[731,289,"rock_05"],[705,300,"rock_02"],[986,149,"palm_m_b"],
+		[50,361,"rock_cluster_s_b"],[36,388,"rock_03"],[105,383,"rock_01"],
+		[117,367,"rock_01"],[200,420,"rock_03"],[702,475,"rock_08"]]:
+		objects.append([Vector2(z[0],z[1]),z[2]])
+
+func _input(e):
+	if e is InputEventMouseButton and e.pressed:
+		if e.button_index==MOUSE_BUTTON_WHEEL_UP: _key(KEY_PLUS)
+		if e.button_index==MOUSE_BUTTON_WHEEL_DOWN: _key(KEY_MINUS)
+	if e is InputEventKey and e.pressed and not e.echo:
+		_key(e.keycode)
+const NEW=[preload("res://Teal05.png"),preload("res://Clay05.png"),preload("res://Teal05quiet.png"),preload("res://Clay05quiet.png")]
+
+const STYLES=["Classic","Full directional","Hybrid"]
+const STATES=["Idle","Walk","Run"]
+const MODES=["Beach","Hybrid","Detail","Arms","Turnaround","Eyes","Gaits","Secondary","Frames","Scale","Legs","Equipment","Styles","Turn speed","Live A / B / C"]
+const DIR=["S","SSW","SW","WSW","W","WNW","NW","NNW","N","NNE","NE","ENE","E","ESE","SE","SSE","Right","Left"]
+const RATE=[1.0,.75,.5,.25,1.25]
+const INK=Color("102c30f5")
+const GOLD=Color("ffd888")
+const WHITE=Color("fff9e9")
+const HOLDS=[.80,.42,.46,.58,.48,.75,.25,.09]
+var mode=0
+var style=2
+var state=0
+var who=0
+var secondary=true
+var paused=false
+var rate=0
+var zoom=0
+var pinned=0
+var phase=0.0
+var rest=0.0
+var clock=0.0
+var counts=1
+var face=[16,0,14]
+var goal=[16,0,14]
+var delay=[0.0,0.0,0.0]
+var automatic=0
+var manual=false
+var spin=0.0
+var camera=START
+var cam_mode=0
+var brake=0.0
+var pivot=true
+var turn_study=1
+var iris_cache={}
+var snapping=false
+var legacy=0
+var legacy_delay=0.0
+var moving=false
+var eye=1
+var last_dt=0.0
+var last_dir=Vector2.ZERO
+
+func _key(k):
+	match k:
+		KEY_ESCAPE: get_tree().quit()
+		KEY_F11: get_window().mode=Window.MODE_FULLSCREEN if get_window().mode==Window.MODE_WINDOWED else Window.MODE_WINDOWED
+		KEY_V:
+			look=(look+1)%3
+			if look==0 and not (mode in [0,2]): look=1
+			if look==0: isolate=0
+		KEY_X:
+			isolate=(isolate+1)%FILTER.size()
+			if isolate and look==0: look=1
+		KEY_Y:
+			guides=not guides
+			if look==0: look=1
+		KEY_O: onion=not onion
+		KEY_L:
+			leg=(leg+1)%3
+			if look==0: look=1
+		KEY_Z:
+			gear=not gear
+			if look==0: look=1
+		KEY_PERIOD: spinrate=(spinrate+1)%3
+		KEY_BACKSPACE:
+			mode=0
+			isolate=0
+			guides=false
+			onion=false
+			gear=true
+			manual=false
+			automatic=0
+			pinned=0
+			paused=false
+			look=1
+			leg=1
+			style=2
+			eye=1
+			zoom=0
+			secondary=true
+			rate=0
+			counts=1
+			cam_mode=0
+			camera=person
+			turn_study=1
+			spinrate=1
+			snapping=false
+			pivot=true
+			metrics=false
+		KEY_ENTER:
+			mode=0 if mode==14 else 14
+			isolate=0
+			gear=true
+			if look==0: look=1
+		KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9:
+			var page=[1,2,3,10,5,13][k-KEY_4]
+			mode=0 if mode==page else page
+			isolate=0
+			if mode!=1 and look==0: look=1
+		KEY_B: who=1-who
+		KEY_C:
+			isolate=0
+			if look==0: look=1
+			mode=posmod(mode+(-1 if Input.is_key_pressed(KEY_SHIFT) else 1),MODES.size())
+		KEY_M: secondary=not secondary
+		KEY_G: shade=not shade
+		KEY_H: hud=not hud
+		KEY_TAB: metrics=not metrics
+		KEY_T: rate=(rate+1)%RATE.size()
+		KEY_SPACE: paused=not paused
+		KEY_LEFT,KEY_RIGHT:
+			paused=true
+			var delta=1 if k==KEY_RIGHT else -1
+			if automatic or mode==4: _rotate(delta)
+			else:
+				var n=_count()
+				phase=float(posmod(floori(phase*n)+delta,n))/n
+				clock+=delta*(.48 if state==2 else .72)/n
+				var next=posmod(_idle()+delta,8)
+				rest=0.0
+				for j in next: rest+=HOLDS[j]
+				rest+=.00001
+		KEY_Q,KEY_E:
+			automatic=0
+			_rotate(1 if k==KEY_E else -1)
+		KEY_R:
+			automatic=1 if automatic==0 else -1 if automatic==1 else 0
+			manual=true
+			spin=0.0
+		KEY_P:
+			pinned=(pinned+1)%3
+			state=pinned
+			brake=0
+			if pinned: automatic=0
+		KEY_1,KEY_2,KEY_3:
+			style=k-KEY_1
+			manual=false
+			automatic=0
+		KEY_F: cam_mode=(cam_mode+1)%3
+		KEY_N: counts=(counts+1)%3
+		KEY_J: pivot=not pivot
+		KEY_U: turn_study=(turn_study+1)%3
+		KEY_K: snapping=not snapping
+		KEY_I:
+			eye=(eye+1)%3
+			if look==0: look=1
+		KEY_PLUS,KEY_EQUAL,KEY_KP_ADD: zoom+=1
+		KEY_MINUS,KEY_KP_SUBTRACT: zoom-=1
+		KEY_0: zoom=0
+		KEY_HOME:
+			person=START
+			camera=START
+	zoom=clampi(zoom,0,_max_zoom()-_base())
+	queue_redraw()
+func _rotate(step):
+	manual=true
+	face[1]=posmod(face[1]+step,16)
+	goal[1]=face[1]
+func _base():
+	return maxi(1,int(minf(get_viewport_rect().size.x/640,(get_viewport_rect().size.y+1)/360)))
+func _max_zoom():
+	return maxi(1,int((get_viewport_rect().size.y-162)/42))
+func _count():
+	return [8,12,16][counts]
+func _idle():
+	var r=fposmod(rest,3.83)
+	for i in 8:
+		r-=HOLDS[i]
+		if r<0: return i
+	return 0
+func _tick(dt,dir,fast):
+	if paused: return
+	last_dt=dt
+	var t=dt*RATE[rate]
+	clock+=t
+	spinclock+=t
+	moving=dir.length()>.1
+	var target=(2 if fast else 1) if moving else pinned
+	if moving:
+		automatic=0
+		manual=false
+		var vec=dir.normalized()
+		last_dir=vec
+		var compass=posmod(roundi((vec.angle()-PI*.5)/(PI*.25)),8)
+		goal[1]=compass*2
+		legacy_delay-=t
+		if legacy_delay<=0 and legacy!=compass:
+			legacy=posmod(legacy+signi(posmod(compass-legacy+4,8)-4),8)
+			legacy_delay=.034
+		if vec.x!=0: goal[0]=16 if vec.x>0 else 17
+		face[0]=goal[0]
+		var rear=vec.y<0 if vec.y!=0 else goal[2] in [6,10]
+		goal[2]=(10 if rear else 14) if goal[0]==16 else (6 if rear else 2)
+		for i in [1,2]:
+			delay[i]-=t
+			var delta=posmod(goal[i]-face[i]+8,16)-8
+			if not pivot: face[i]=goal[i]
+			elif delta and delay[i]<=0:
+				var step=1 if absi(delta)<=2 else 2 if absi(delta)<=5 else 3
+				if i==2: step=2 if absi(delta)<=4 else 4
+				if turn_study==0: step=maxi(step,ceili(absi(delta)/2.0))
+				if turn_study==2: step=1 if absi(delta)<=4 else 2
+				face[i]=posmod(face[i]+signi(delta)*mini(step,absi(delta)),16)
+				delay[i]=[.046,.038,.019][turn_study]
+		var speed=30.0/.48 if fast else 16.0/.72
+		person+=Vector2(vec.x,vec.y*.5)*t*speed/.75
+		person.x=clampf(person.x,25,830)
+		person.y=clampf(person.y,52,shore(person.x)+8)
+	elif automatic:
+		spin+=t
+		var interval=[.24,.11,.038][spinrate]
+		while spin>=interval:
+			spin-=interval
+			_rotate(automatic)
+	elif not manual:
+		face[1]=goal[1]
+		face[2]=goal[2]
+	if target:
+		if state==0: phase=.25
+		state=target
+		brake=0
+		phase=fposmod(phase+t/(.72 if state==1 else .48),1.0)
+	elif state:
+		if brake==0: brake=.12
+		brake=maxf(0,brake-t)
+		state=1
+		var diff=fposmod(.25-phase+.25,.5)-.25
+		phase=fposmod(phase+diff*minf(1,t/(brake+t)),1)
+		if brake==0:
+			state=0
+			rest=0
+	else: rest+=t
+	if cam_mode==0: camera=person
+	if cam_mode==2: camera=camera.lerp(person,1-exp(-10*t))
+	queue_redraw()
+func _process(dt):
+	if testing: return
+	var dir=Vector2(int(Input.is_physical_key_pressed(KEY_D))-int(Input.is_physical_key_pressed(KEY_A)),int(Input.is_physical_key_pressed(KEY_S))-int(Input.is_physical_key_pressed(KEY_W)))
+	_tick(dt,dir,Input.is_key_pressed(KEY_SHIFT))
+func _text(at,txt,sz=16,col=WHITE,center=false):
+	var font=ThemeDB.fallback_font
+	if center: at.x-=font.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x/2
+	draw_string(font,at.round(),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,col)
+func _panel(x,y,w,h,tint=INK):
+	Original.round_rect(self,Rect2(x,y,w,h),tint,9)
+func _index(d,s,n,q):
+	if s==0:
+
+		return d*80+_idle()
+	var start=[8,16,28][(n-8)>>2]+(36 if s==2 else 0)
+	return d*80+start+posmod(floori(q*n),n)
+const PARTS=preload("res://layers.png")
+var MAP=JSON.parse_string(preload("res://tiles.gd").RAW)
+const PROOF=preload("res://TealB06.png")
+const STRONG=preload("res://TealC06.png")
+const LOOK=["A  Original","B  Refined","C  Survivor"]
+const EYES=["Split","Bridge","Early fade"]
+const FILTER=["Complete","Near arm","Far arm","Both arms","Torso","No gear","Silhouette","Legs"]
+var look=1
+var isolate=0
+var guides=false
+var gear=true
+var onion=false
+var leg=1
+var spinrate=1
+var spinclock=0.0
+func _hybrid():
+	# Preserve VF05's direction timing. Avoid the square-on drawing at the pivot.
+	if face[2]==0: return 1 if goal[2]==2 else 15
+	return face[2]
+func _part(p,z,key,idx,tint):
+	var id=int(MAP[key][idx])
+	draw_texture_rect_region(PARTS,Rect2(p.round()-Vector2(16,36)*z,Vector2(32,40)*z),Rect2((id%64)*32,floori(id/64.0)*40,32,40),tint)
+func _paint(p,z,idx,on,variant,iris,arms,legs,equip,view,tint):
+	if variant==0:
+		draw_texture_rect_region(NEW[who+(0 if on else 2)],Rect2(p.round()-Vector2(24,40)*z,Vector2(48,48)*z),Rect2((idx%24)*48,floori(idx/24.0)*48,48,48),tint)
+		return
+	var prefix=["Teal","Clay"][who]+["","B_","C_"][variant]
+	var q="" if on else "q"
+	var far="oldfar" if arms else "far"+q
+	var near="oldnear" if arms else "near"+q
+	var lower=["oldlegs","legs","direct"][legs]
+	var layers=[]
+	match view:
+		1: layers=[near]
+		2: layers=[far]
+		3: layers=[far,near]
+		4: layers=["body"+q]
+		7: layers=[lower]
+		_:
+			if view==6: tint=Color(.045,.09,.12,tint.a)
+			else: layers.append("shadow")
+			if equip and view!=5: layers.append("back"+q)
+			layers.append_array([far,lower,"body"+q])
+			if equip and view!=5: layers.append("bag"+q)
+			layers.append_array([near,"head"+str(iris),"tail"+q])
+	for part in layers: _part(p,z,prefix+part,idx,tint)
+	if guides and tint.a==1 and not arms and legs!=0:
+		_part(p,z,prefix+("dguide" if legs==2 else "guide"+q),idx,Color.WHITE)
+func _sprite(p,z,idx,on,variant,iris,arms,legs,equip,view):
+	if onion:
+		var d=floori(idx/80.0)
+		var local_idx=idx%80
+		var cycle_state=0 if local_idx<8 else (1 if local_idx<44 else 2)
+		var relative=local_idx-(36 if cycle_state==2 else 0)
+		var total=8 if relative<16 else (12 if relative<28 else 16)
+		var start=d*80 if not cycle_state else _index(d,cycle_state,total,0)
+		for offset in [-1,1]:
+			var neighbor=start+posmod(idx-start+offset,total)
+			if idx>=1440 or (automatic and not cycle_state): neighbor=1440+posmod((idx-1440 if idx>=1440 else d)+offset,16)
+			_paint(p,z,neighbor,on,variant,iris,arms,legs,equip,view,Color(.4,.8,1,.26) if offset<0 else Color(1,.55,.3,.26))
+	_paint(p,z,idx,on,variant,iris,arms,legs,equip,view,Color.WHITE)
+func _draw():
+	var size=get_viewport_rect().size
+	var z=clampi(_base()+zoom,1,_max_zoom())
+	var mag=z*.75
+	var center=(size*.5+Vector2(0,15*z)).round()
+	var unit=z if snapping else 1
+	cam_offset=center-(camera*mag/unit).round()*unit
+	var here=cam_offset+(person*mag/unit).round()*unit
+	draw_set_transform(cam_offset,0,Vector2(mag,mag))
+	var field=Rect2(-cam_offset/mag,size/mag)
+	for tile in patches:
+		if field.intersects(tile[0]):
+			draw_texture_rect_region(Atlas,tile[0],tile[1],Color("638893") if shade else Color.WHITE)
+	for ob in objects:
+		if not field.grow(255).has_point(ob[0]): continue
+		var data=Kit.PROPS[ob[1]]
+		var rect=Rect2(ob[0]-data.anchor*2,data.rect.size*2)
+		var tint=Color("8ba3a9") if shade else Color.WHITE
+		if ob[0].y>person.y and rect.has_point(person-Vector2(0,16)): tint.a=.46
+		draw_texture_rect_region(Props,rect,data.rect,tint)
+	draw_set_transform(Vector2.ZERO)
+
+	var d=face[1] if manual else (_hybrid() if style==2 and look!=0 else face[style])
+	var n=_count()
+	var idx=_index(d,state,n,phase)
+	var mid=size.x/2
+	var shown=str(z)+"x"
+	var accent=Color("74e6d1") if who==0 else Color("ffac7e")
+	if mode==1 or (mode==10 and not manual):
+		d=_hybrid() if not manual else face[1]
+	if mode==14:
+		var spacing=minf(54*z,(size.x-32*z)/2)
+		for j in 3:
+			var spot=here+Vector2((j-1)*spacing,0)
+			var direction=face[1] if manual else (_hybrid() if style==2 and j else face[style])
+			_sprite(spot,z,_index(direction,state,n,phase),secondary,j,eye,false,leg if leg!=2 or absf(last_dir.x)<.01 else 1,true,0)
+			if hud and z<=6:
+				_panel(spot.x-51,spot.y+6*z,102,25)
+				_text(spot+Vector2(0,6*z+18),LOOK[j],13,GOLD if j==look else WHITE,true)
+	elif mode==0:
+		_sprite(here,z,idx,secondary,look,eye,false,leg if leg!=2 or absf(last_dir.x)<.01 else 1,gear,isolate)
+	else:
+		var labels=[[],["VF05  Hybrid","VF06  Hybrid"],LOOK,["VF05 arms","VF06 arms"],DIR.slice(0,16),EYES,["Walk","Run"],["Still gear","Follow-through"],["8 poses","12 poses","16 poses"],["Play size","Detail"],["VF05 legs","Refined","Vertical bias"],["No gear","Equipped"],STYLES,["Slow","Normal","Rapid"]][mode]
+		var cols=8 if mode==4 else labels.size()
+		var rows=2 if mode==4 else 1
+		var w=floor(minf((size.x-48)/cols,48*maxi(z,5)+64))
+		var h=floor(minf((size.y-162)/rows,42*maxi(z,5)+76))
+		var zoom_card=mini(maxi(_base(),z),floori(minf((w-18)/32,(h-55)/40)))
+		shown=str(zoom_card)+"x" if mode!=9 else str(_base())+"x / "+str(mini(_max_zoom(),maxi(z,9)))+"x"
+		for j in labels.size():
+			var a=Vector2((size.x-cols*w)/2+w*(j%cols),(size.y-rows*h)/2+h*floori(float(j)/cols))
+			var scale_px=zoom_card
+			var cell=idx
+			var on=secondary
+			var highlight=false
+			var variant=maxi(1,look)
+			var iris=eye
+			var arms=false
+			var legs=leg if leg!=2 or absf(last_dir.x)<.01 else 1
+			var equip=gear
+			match mode:
+				1:
+					if j==0: variant=0
+					cell=_index(face[1] if manual else (face[2] if j==0 else _hybrid()),state,n,phase)
+				2:
+					variant=j
+					cell=_index(face[1] if manual else (_hybrid() if style==2 and j else face[style]),state,n,phase)
+					highlight=j==look
+				3: arms=j==0
+				4:
+					cell=1440+j
+					highlight=j==face[1]
+				5:
+					iris=j
+					highlight=j==eye
+				6: cell=_index(d,j+1,n,fposmod(clock/(.72 if j==0 else .48),1))
+				7: on=j==1
+				8:
+					cell=_index(d,maxi(1,state),8+j*4,phase if state else fposmod(clock/.72,1))
+					highlight=j==counts
+				9: scale_px=_base() if j==0 else mini(_max_zoom(),maxi(z,9))
+				10:
+					legs=j
+					cell=_index(face[1] if manual else _hybrid(),state,n,phase)
+					highlight=j==leg
+				11: equip=j==1
+				12:
+					cell=_index(_hybrid() if j==2 else face[j],state,n,phase)
+					highlight=j==style
+				13: cell=_index(posmod(floori(spinclock/[.24,.11,.038][j])*(-1 if automatic<0 else 1),16),state,n,phase)
+			var tile=Color("395056") if shade else Color("ecd9b6")
+			if highlight: _panel(a.x+2,a.y+2,w-4,h-4,accent)
+			_panel(a.x+5,a.y+5,w-10,h-10,tile)
+			var pt=a+Vector2(w*.5,h*.5+14*scale_px-14)
+			_sprite(pt,scale_px,cell,on,variant,iris,arms,legs,equip,isolate if mode!=1 and mode!=2 and mode!=11 else 0)
+			if hud:
+				_panel(a.x+5,a.y+h-41,w-10,36)
+				_text(a+Vector2(w/2,h-17),labels[j],16,accent if highlight else WHITE,true)
+	if not hud: return
+	_panel(mid-480,16,960,50)
+	_text(Vector2(mid-460,48),"VF 06   /   "+["TEAL","CLAY"][who],16,accent)
+	_text(Vector2(mid-300,48),("Turntable" if manual else ("Hybrid" if mode in [1,10] else STYLES[style]))+"   /   "+DIR[d],16)
+	_text(Vector2(mid-65,48),MODES[mode],16,GOLD)
+	_text(Vector2(mid+140,48),STATES[state]+"   "+str(_idle()+1 if not state else floori(phase*n)+1)+" / "+str(8 if not state else n),16)
+	_text(Vector2(mid+300,48),shown+"    "+str(int(RATE[rate]*100))+"%    "+("II" if paused else ""),16)
+	_panel(mid-534,size.y-60,1068,44)
+	_text(Vector2(mid,size.y-32),"WASD   Move      Shift   Run      1-3   Style      C   Compare      R   Turn      P   Loop      Wheel   Zoom      Space   Pause      Tab   Guide",16,WHITE,true)
+	_panel(mid-365,72,730,34)
+	_text(Vector2(mid,95),"V  "+LOOK[look]+"     I  "+EYES[eye]+"     X  "+FILTER[isolate]+"     L  "+["Original","Refined","Vertical"][leg]+"     Z  "+("Gear" if gear else "No gear")+"     .  "+["Slow","Mid","Fast"][spinrate],15,WHITE,true)
+	if metrics:
+		var lines=["INSPECT   /   "+str(Engine.get_frames_per_second())+" fps   "+str(snappedf(last_dt*1000,.1))+" ms","F    Camera    "+["Follow","Fixed","Ease"][cam_mode],"K    Grid    "+("Art" if snapping else "Screen"),"J    Pivot    "+("On" if pivot else "Off")+"    U   "+["Quick","Mid","Fine"][turn_study],"N   Cycle    "+str(n)+" poses","I     Iris   "+EYES[eye],"M   Gear   "+("Live" if secondary else "Still"),"B    Survivor     G    Light","P    Loop    "+["Auto","Walk","Run"][pinned],"Q / E    Turn     R    Spin","T    Rate     Arrows    Step","Home    Recenter     0    Fit","H    Hide     F11    Fullscreen","Y    Joints     O    Onion","Backspace    Beach","Esc    Exit"]
+		_panel(18,110,260,458)
+		var quick=["ENTER    Live A / B / C","4    Hybrid control","5    Detail   A / B / C","6    Arms","7    Legs","8    Eyes    R   Spin","9    Three turn rates","C    Next    Shift C    Back","X    Isolate    V    Detail","L    Leg study    Z    Gear",".     Rotation speed"]
+		_panel(size.x-278,110,260,320)
+		for i in quick.size(): _text(Vector2(size.x-260,139+i*27),quick[i],16,GOLD if i==0 else WHITE)
+		for i in lines.size(): _text(Vector2(35,139+i*27),lines[i],16,GOLD if i==0 else WHITE)
+func _assert(ok,title):
+	if not ok:
+		failed=true
+		print("FAIL ",title)
+func _capture(folder,title):
+	queue_redraw()
+	await RenderingServer.frame_post_draw
+	var im=get_viewport().get_texture().get_image()
+	_assert(im.get_size()==Vector2i(get_viewport_rect().size),"viewport")
+	_assert(im.save_png(folder+"/"+str(im.get_width())+"-"+title+".png")==OK,"write")
+func _proof(folder):
+	await get_tree().process_frame
+	print("Resolution ",get_viewport_rect().size," scale ",_base())
+	_assert(missing==0,"terrain")
+	for tex in NEW: _assert(tex.get_size()==Vector2(1152,2928),"atlas")
+	await _capture(folder,"beach")
+	var screen=get_viewport().get_texture().get_image()
+	var ref=PROOF.get_image()
+	var z=_base()
+	var origin=screen.get_size()/2-Vector2i(24,25)*z
+	var mismatches=0
+	for y in range(8,40):
+		for x in 48:
+			var pixel=ref.get_pixel(x+16*48,y+46*48)
+			if pixel.a<1: continue
+			for i in z:
+				for j in z:
+					var real=screen.get_pixelv(origin+Vector2i(x*z+i,y*z+j))
+					if absf(pixel.r-real.r)+absf(pixel.g-real.g)+absf(pixel.b-real.b)>.018: mismatches+=1
+	print("Gameplay pixel mismatches ",mismatches)
+	_assert(mismatches==0,"integer pixels")
+	var times=[]
+	var mark=Time.get_ticks_usec()
+	for tick in 120:
+		var direction=Vector2.RIGHT.rotated(TAU*tick/120.0)
+		_tick(1.0/60,direction,tick>=60)
+		await RenderingServer.frame_post_draw
+		var now=Time.get_ticks_usec()
+		times.append((now-mark)*.001)
+		mark=now
+	times.sort()
+	print("Circular route, 120 rendered frames in ms. Median ",times[60]," p95 ",times[113]," max ",times[-1])
+	_key(KEY_HOME)
+	for j in 8:
+		var dir=Vector2.DOWN.rotated(j*PI/4).snapped(Vector2(.001,.001))
+		for fast in [false,true]:
+			for i in 18: _tick(1.0/60,dir,fast)
+			_assert(face[1]==2*j and state==(2 if fast else 1),"direction")
+			if fast and j in [1,2,4]: 
+				style=1
+				await _capture(folder,"run"+str(j))
+	for choice in [0,2,1]:
+		eye=choice
+		for heading in [0,1,2,4,12,14,15]:
+			_assert(MAP["TealB_head"+str(eye)][heading*80]>=0,"iris")
+	for study in [0,2,1]:
+		turn_study=study
+		for side in [Vector2.RIGHT,Vector2.LEFT]:
+			for tick in 16: _tick(.016,side,true)
+			_assert(face[1]==(12 if side.x>0 else 4),"pivot")
+	for i in 120:
+		var start=person
+		_tick(.01,Vector2.RIGHT if i%2 else Vector2.LEFT,true)
+		_assert((person.x-start.x)*(1 if i%2 else -1)>0,"reverse")
+	for i in 8:
+		_tick(.04,Vector2.UP,false)
+		var before=phase
+		_tick(.01,Vector2.DOWN,true)
+		_assert(absf(fposmod(phase-before,1)-.01/.48)<.001,"phase")
+		for j in 10: _tick(.02,Vector2.ZERO,false)
+		_assert(state==0,"stop")
+	_key(KEY_R)
+	var saved=face[1]
+	for i in 16: _tick(.111,Vector2.ZERO,false)
+	_assert(face[1]==saved,"spin")
+	_key(KEY_R)
+	_tick(.111,Vector2.ZERO,false)
+	_assert(face[1]==posmod(saved-1,16),"reverse spin")
+	_key(KEY_R)
+	_key(KEY_1)
+	_key(KEY_F)
+	var locked=camera
+	for i in 12: _tick(.02,Vector2.LEFT,false)
+	_assert(camera==locked and camera!=person,"fixed")
+	_key(KEY_F)
+	_key(KEY_B)
+	_key(KEY_G)
+	for i in 75: _tick(.04,Vector2.UP,true)
+	await _capture(folder,"grove")
+	_key(KEY_HOME)
+	_key(KEY_F)
+	_key(KEY_G)
+	_key(KEY_P)
+	for i in 6: _key(KEY_PLUS)
+	for j in range(1,MODES.size()):
+		_key(KEY_C)
+		_tick(.05,Vector2.ZERO,false)
+		await _capture(folder,"panel"+str(j))
+	_key(KEY_C)
+	_key(KEY_SPACE)
+	var frozen=phase
+	_tick(.1,Vector2.RIGHT,true)
+	_assert(phase==frozen,"pause")
+	_key(KEY_RIGHT)
+	_assert(phase!=frozen,"step")
+	_key(KEY_TAB)
+	await _capture(folder,"inspect")
+	_key(KEY_SPACE)
+	_key(KEY_M)
+	_key(KEY_T)
+	_key(KEY_N)
+	_key(KEY_K)
+	_key(KEY_J)
+	_assert(not secondary and rate==1 and counts==2 and snapping and not pivot,"switches")
+	_key(KEY_BACKSPACE)
+	_key(KEY_HOME)
+	for i in 8:
+		isolate=i
+		guides=i in [1,2,3,7]
+		onion=i==3
+		for j in 12:
+			_tick(.04,Vector2.UP if j<6 else Vector2.RIGHT,j<8)
+			await RenderingServer.frame_post_draw
+		await _capture(folder,"layer"+str(i))
+	_key(KEY_BACKSPACE)
+	_key(KEY_B)
+	_key(KEY_Z)
+	for j in 3:
+		eye=j
+		spinrate=j
+		for rot in [1,-1]:
+			automatic=rot
+			manual=true
+			for i in 16:
+				_tick([.24,.11,.038][j],Vector2.ZERO,false)
+				await RenderingServer.frame_post_draw
+		for i in 32:
+			_tick(.04,Vector2.LEFT if i%2 else Vector2.RIGHT,i>=16)
+			await RenderingServer.frame_post_draw
+	_key(KEY_BACKSPACE)
+	_key(KEY_HOME)
+	mode=5
+	for i in 16:
+		face[1]=i
+		manual=true
+		await _capture(folder,"eye"+str(i))
+	for fast in [false,true]:
+		for i in 90:
+			_tick(.016,Vector2.RIGHT.rotated(TAU*i/90.0),fast)
+			_assert(_hybrid()!=0,"Hybrid front")
+			await RenderingServer.frame_post_draw
+	_key(KEY_BACKSPACE)
+	_key(KEY_HOME)
+	_assert(who==0,"Teal")
+	_assert(style==2 and counts==1 and look==1,"defaults")
+	for heading in [Vector2(1,1),Vector2.UP,Vector2.LEFT,Vector2.DOWN]:
+		for i in 12: _tick(.018,heading,true)
+		_assert(face[2] in [2,6,10,14],"settled facing")
+		for variant in 3:
+			look=variant
+			await _capture(folder,"compare"+str(face[2])+"-"+str(variant))
+			var reference=[NEW[0],PROOF,STRONG][variant].get_image()
+			var frame=_index(face[2],state,12,phase)
+			var capture=get_viewport().get_texture().get_image()
+			var errors=0
+			for y in range(5,43):
+				for x in range(8,40):
+					var c=reference.get_pixel(x+frame%24*48,y+floori(frame/24.0)*48)
+					if c.a<1: continue
+					var actual=capture.get_pixelv(origin+Vector2i(x*z,y*z))
+					if absf(c.r-actual.r)+absf(c.g-actual.g)+absf(c.b-actual.b)>.018: errors+=1
+			print("Running heading ",face[2]," variant ",variant," mismatches ",errors)
+			_assert(errors==0,"run pixel comparison")
+	_key(KEY_BACKSPACE)
+	_key(KEY_HOME)
+	for i in 14: _tick(.018,Vector2.DOWN,false)
+	for k in [KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9]:
+		_key(k)
+		_assert(mode!=0,"shortcut")
+		_key(k)
+		_assert(mode==0,"return")
+	for pos in [1,2,3,5,10,11,12]:
+		mode=pos
+		await _capture(folder,"live"+str(pos))
+	_key(KEY_BACKSPACE)
+	_key(KEY_HOME)
+	_key(KEY_ENTER)
+	_assert(mode==14,"live comparison")
+	hud=false
+	for actor in 2:
+		who=actor
+		_key(KEY_HOME)
+		person=Vector2(376,254) if actor==0 else Vector2(365,98)
+		var sequence=Image.create_empty(156*z*6,48*z*12,false,Image.FORMAT_RGBA8)
+		for j in 72:
+			var steps=[Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT,Vector2.UP,Vector2.RIGHT,Vector2.DOWN]
+			var run=j>=36
+			var heading=steps[floori(j/12.0)]
+			_tick(.04 if run else .06,heading,run)
+			await RenderingServer.frame_post_draw
+			var shot=get_viewport().get_texture().get_image()
+			if shot.get_format()!=sequence.get_format(): shot.convert(sequence.get_format())
+			sequence.blit_rect(shot,Rect2i(shot.get_size()/2-Vector2i(78,24)*z,Vector2i(156,48)*z),Vector2i(j%6*156*z,floori(j/6.0)*48*z))
+		_assert(sequence.save_png(folder+"/"+str(sequence.get_width())+"-beach-abc"+str(actor)+".png")==OK,"ABC sequence")
+	hud=true
+	_key(KEY_ENTER)
+	_assert(mode==0,"live return")
+	_key(KEY_HOME)
+	for actor in 2:
+		who=actor
+		for variant in [1,2]:
+			look=variant
+			for fx in [false,true]:
+				secondary=fx
+				for equipment in [false,true]:
+					gear=equipment
+					for legs in 3:
+						leg=legs
+						for heading in [Vector2.DOWN,Vector2.UP]:
+							for i in 12:
+								_tick(.04,heading,true)
+								await RenderingServer.frame_post_draw
+							_assert(face[2] in [2,6,10,14],"vertical facing")
+	print("Equipment / secondary / legs / vertical route exercised")
+	_key(KEY_BACKSPACE)
+	for s in [0,1,2]:
+		style=s
+		for e in 3:
+			eye=e
+			for c in 3:
+				counts=c
+				for fast in [true,false]:
+					for k in 12:
+						_tick(.033,Vector2.LEFT if k%2 else Vector2.RIGHT,fast)
+						await RenderingServer.frame_post_draw
+						_assert(face[2]!=0 or _hybrid()!=0,"transient front")
+			print("Exercised style ",s+1," eye ",e," counts 8/12/16 both paces")
+	print("VF06 ", "FAIL" if failed else "PASS")
+	get_tree().quit(1 if failed else 0)
+
+
+
+

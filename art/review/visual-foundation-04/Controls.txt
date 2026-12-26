@@ -1,0 +1,33 @@
+VISUAL FOUNDATION 04    /    SURVIVOR MOTION
+Standalone beach review for Windows
+
+Open MonkeyIsland.exe. Start at the default scale. Try D, hold Shift, then release both.
+Press P once to loop a walk in place. Press C twice to compare the three walks.
+Wheel up, pause with Space and step through the feet with the arrow keys.
+
+WASD         Move in eight directions. Hold Shift to run.
+P            Loop in place. Auto > Walk > Run > Auto. Movement overrides the loop.
+Q / E        Turn while standing or inspecting a pose.
+1 / 2 / 3    Subtle / Natural / Expressive idle
+             Grounded / Natural / Purposeful walk
+             Controlled jog / Urgent run (3 also selects Urgent)
+B            Switch Teal and Clay
+M            Toggle secondary motion
+G            Sun or shaded background
+C            Beach > VF03 original vs current > interpretations > walk vs run
+             > fixed vs follow > compass > beach
+Wheel, +, -  Integer zoom. Comparison panels cap magnification to fit.
+0            Return to gameplay scale
+Space        Pause or resume
+Left, Right  Step while paused. Paused comparisons use the same pose index.
+T            100% > 125% > 25% slow motion > 75% > 100%
+Tab          Guide
+H            Hide or show the interface
+Home         Return to the starting spot
+F11          Fullscreen or window
+Esc          Exit
+
+For stationary comparisons, P keeps the selected gait looping when you let go.
+The original reference always faces south. Walk vs run plays at independent
+cadences until paused. A direction change can take several poses to turn.
+This review does not connect to a server or change the game.

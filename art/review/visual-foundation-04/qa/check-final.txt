@@ -1,0 +1,23 @@
+FAIL import project
+FAIL load all scripts and scenes
+ok   rules self-test
+FAIL client joins server
+FAIL server boots and stays up
+FAIL offline client boots
+
+FAIL
+- import project:
+    exit code 0
+    ERROR: Failed to read the root certificate store.
+- load all scripts and scenes:
+    exit code 0
+    ERROR: Failed to read the root certificate store.
+- client joins server:
+    exit code 0
+    ERROR: Failed to read the root certificate store.
+- server boot:
+    no startup line
+    ERROR: Failed to read the root certificate store.
+- offline client boots:
+    exit code 0
+    ERROR: Failed to read the root certificate store.

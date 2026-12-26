@@ -1,0 +1,117 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Lizards and turtles: try them</title>
+<meta name="claude:search" content="A short plan for lizards and turtles in a top-down pixel art survival game, with a small playable sketch. You creep up on lizards on warm stones, carry one to a food stash, and carry a turtle that shows the way to water when you put it down. Below it: what each animal does, where it lives, its animations, and pros and cons.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&family=Nunito+Sans:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#e9d9ab;color:#1f2b26;font:17px/1.55 'Nunito Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,button{font-family:'Pixelify Sans','Nunito Sans',sans-serif;font-weight:600}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.05;margin:0 0 8px}h2{font-size:32px;line-height:1.1;margin:0 0 12px}h3{font-size:21px;margin:18px 0 4px}
+p{margin:0 0 12px;max-width:66ch}ul{margin:0;padding-left:20px}li{margin-bottom:7px}
+section{padding:40px max(16px,calc(50vw - 560px))}
+.top{background:#1f6f6b;color:#fff;padding-block:24px 28px}
+canvas{display:block;width:100%;image-rendering:pixelated;border:4px solid #12302e;touch-action:none;background:#86965f}
+#say{min-height:52px;margin:12px 0 0;font-weight:700;font-size:18px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+button{min-height:46px;padding:8px 18px;font-size:19px;border:3px solid #12302e;background:#ffe9a8;color:#12302e;cursor:pointer}
+button[aria-pressed=true]{background:#e2683c;color:#12302e}button:focus-visible,canvas:focus-visible{outline:3px solid #ffd257;outline-offset:2px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px 48px}
+.liz{background:#b9b8a6}.tur{background:#a9c48a}.small{font-size:15px}
+</style></head><body>
+<section class="top"><h1>Lizards and turtles: try them</h1>
+<canvas id="c" width="1200" height="660" tabindex="0" aria-label="Playable sketch with lizards and a turtle"></canvas>
+<p id="say" aria-live="polite"></p>
+<div class="bar"><button id="cr" aria-pressed="false">Creep</button><button id="act">Grab / put down</button><button id="re">Start again</button></div>
+<p class="small" style="margin:12px 0 0">Walk: WASD or arrows. Creep: hold Shift. Grab, store and put down: E. On a phone: drag to walk. My drawings here are rough stand-ins, and the island is shrunk. This is a plan; nothing is in the game yet.</p></section>
+<section class="liz"><div class="two"><div><h2>The lizard</h2>
+<p><b>Lives</b> on warm stones: mostly Boulder Fields, a few in Gold Plains.</p>
+<p><b>Alive in your stash</b> it eats the flies, so food there keeps twice as long.</p>
+<p><b>Its tail</b> makes a fishing lure. The tail grows back in a day.</p>
+<p><b>Cute moves:</b> push-ups to show off, rolling up its tail, a huge yawn.</p></div>
+<div><h3>Good</h3><ul><li>Creeping pays off: walk up and you get only the tail.</li><li>Makes the stones in Boulder Fields feel alive.</li></ul>
+<h3>Not so good</h3><ul><li>Food is plentiful, so slower rotting is handy but never vital.</li><li>It is small. If it blends in too well, people walk past it.</li></ul></div></div></section>
+<section class="tur"><div class="two"><div><h2>The turtle</h2>
+<p><b>Lives</b> at the lake and the ponds, and a few on White Sands and Palm Coast.</p>
+<p><b>Alive</b> it shows the way to water: carry it, put it down, watch where it walks.</p>
+<p><b>Its shell</b> is a water bowl with 4 drinks that never cracks. A coconut shell holds 2 and cracks.</p>
+<p><b>Cute moves:</b> stretching in the sun, a sneeze that pops it into its shell, a butterfly on its nose.</p></div>
+<div><h3>Good</h3><ul><li>Helps new players find water without an arrow on the screen.</li><li>Alive or shell, never both, is a real choice.</li></ul>
+<h3>Not so good</h3><ul><li>Once you know the island, you need its help less.</li><li>Carrying it takes both arms, and you can't sprint.</li></ul></div></div></section>
+<section><h2>Baby turtles</h2><p>Every second night a nest on Palm Coast and one on White Sands hatch, and the babies crawl to the sea. You can only watch them. Grown sea turtles come with the water update.</p>
+<p>Lizards and turtles never react to somebody hidden in tall grass until they are almost touching, so they don't give hiders away. None of them live in Broken Wood.</p></section>
+<script>{
+const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d');g.imageSmoothingEnabled=false
+const S=3,F=4,W=1300,H=900,rock=new Image();rock.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAZCAYAAACy0zfoAAACPElEQVR4nGNgoBHoaiv7j0yTAxip6iIGTMd8+vwNRb6lfQojXR3XhSN00B0GA9u272c4d+EqI80d14XFYbgchQzWrt/BcP3GHUaaOa6LDIe9efsBzj546AReBzINlMNAwN7OgkFTQwVnhmFhoAL4REQ0ojsM2YEMDAz/sYUgCykhBXIEem77RGJooQN8UctITpTx8XJRxWGEHMhETDmF7ohPUDF8lhPrMBDQ0lTBKs5CbOFJrMVvSHDU69dvwPTZ81eIz62kOOzN2w9wMXIcBgLGhjq4Qw4WauSGFj75P1KvGN59gMiJfVPDcBi+kINHKyUOwwVecd1iYPjAwPDlkwiY/+TdPQZZRj4MdaCQe/DgCYY4o72N2X9bWzOyHfUaGgqiohAHoINzr+7B2dgcBgLmpnoM2IopMKemMuc/JQ6DAVwORFcHcxC2WDt2/BzDvgPHGLEWwqQ4SlD/Hzg9CQkIgOlXDO/g6QqXo5Adhp6UQHarqSmBmP9BDmQh12H/5d8xvIMqBzkMOV19vvGK4fuPH1j1iwgLgupTDEchA5AD9x04BolWE2O9/ybGekQ5CjmNgMCu6+cYYMBIDOxrhhmzluBsaSAnIWyBgWwP3JCMtJj/pDoMlwWL1m2wZcADilITDhNy2MNHTxGO4xLhscFnILLBDET4evvhIzgdGBcUcBifo0DgzNnLkDRHrMNg4A0FDiMUst/efDmCUn0hC5DqsNev3+DMlaQCdHdgTbikhiQDFR1EE0ALDwEAP2Z9qYJl9OsAAAAASUVORK5CYII='
+const L=["..ooo.................",".obbbo........oooo....","obb.bbo......obbbbo...","obbo.bbooooooobwkbbo..",".oo.obbssssssbbbbbbbo.",".....obbssssbbblllloo.","......obbbbbbbllloo...","......obo..obbo.......",".....obo...obo........"]
+const N=L.map((r,i)=>i<5?'.'.repeat(i==3?6:i==4?5:7)+r.slice(i==3?6:i==4?5:7):r)
+const T=["........oooooooo..........","......oogggGggggoo........",".....ogGgggGgggGggo..oooo.","....oggGgggGgggGgggoottwko","....oggGgggGgggGgggotttttto","...oGGGGGGGGGGGGGGGGotyyto.","...oyyyyyyyyyyyyyyyyottto.","....ooooooooooooooooooo...",".....otto........otto.....",".....otto........otto.....",".....ooo.........ooo......"]
+const Q=T.slice(0,8).map((r,i)=>r.slice(0,i<2?20:i<5?19:20)+(i==3||i==4?'o':''))
+Q[2]=Q[2].slice(0,19);Q[3]="....oggGgggGgggGgggo";Q[4]="....oggGgggGgggGgggo";Q[5]="...oGGGGGGGGGGGGGGGGo";Q[6]="...oyyyyyyyyyyyyyyyyo";Q[7]="....oooooooooooooooo"
+const PL={o:'#3a2b2a',b:'#8a7a5c',s:'#c98a4b',l:'#e8dcb4',w:'#fff',k:'#1c1a22'},PT={o:'#2b3328',g:'#6f8f3e',G:'#4c6a30',y:'#dcc878',t:'#7fae72',w:'#fff',k:'#1c1a22'}
+let P,Z,U,pond,stash,cam,key={},drag=null,crb=false,msg,fx,done,tr
+const say=t=>{if(t!==msg){msg=t;$('say').textContent=t}}
+function reset(){P={x:650,y:450,f:1,hold:null,t:0,grab:0};const a=[[800,370],[540,330],[800,560]]
+Z=a.map(([x,y],i)=>({x:x+18,y:y+16,sx:x,sy:y,st:'sun',t:i*2,tail:true,f:i%2?1:-1}))
+U={x:560,y:540,st:'idle',t:0,f:1,free:false};stash={x:660,y:400,liz:false};pond=[[130,140],[1170,140],[150,770],[1150,760]][Math.random()*4|0];fx=[];tr=[];done={};key={};next()}
+function next(){say(!done.liz?'Creep up to a lizard on the stones and grab it. Then try it without creeping.':!done.st?'Now carry the lizard to your leaf stash.':!done.car?'Pick up the turtle.':!done.w?'You need water. Put the turtle down, step back, and follow it.':'You found water, and the lizard keeps your food fresh. That is the whole idea.')}
+const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),pop=(x,y,t)=>fx.push({x,y,t,a:0})
+function act(){const l=P.hold
+if(l=='turtle'){P.hold=null;Object.assign(U,{x:P.x+P.f*22,y:P.y+4,st:'sniff',t:0,free:true,f:P.f});return}
+if(l=='lizard'&&D(P,stash)<45){P.hold=null;stash.liz=true;done.st=1;pop(stash.x,stash.y-26,'Food keeps twice as long');next();return}
+if(l=='lizard'){P.hold=null;const z=Z.find(z=>z.st=='held');Object.assign(z,{x:P.x,y:P.y,st:'run',t:0});return}
+if(l=='tail'){P.hold=null;pop(P.x,P.y-40,'Dropped the tail');return}
+if(D(P,U)<36){P.hold='turtle';done.car=1;U.st='held';next();return}
+const z=Z.filter(z=>z.st=='sun').sort((a,b)=>D(P,a)-D(P,b))[0]
+if(z&&D(P,z)<44){if(P.cr){P.hold='lizard';z.st='held';done.liz=1;pop(P.x,P.y-44,'Caught it!');next()}
+else if(z.tail){z.tail=false;z.st='run';z.t=0;P.hold='tail';pop(P.x,P.y-44,'Only the tail! Creep up next time.')}else{z.st='run';z.t=0}}}
+const down=(e,v)=>{const k=e.key.toLowerCase(),m={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'}[k]||k;if(!/^([wasde]|shift)$/.test(m)||e.ctrlKey||e.metaKey)return
+if(e.target.tagName!='BUTTON'||/^arrow/.test(k))e.preventDefault();if(m=='e'&&v&&!e.repeat)act();key[m]=v}
+addEventListener('keydown',e=>down(e,true));addEventListener('keyup',e=>down(e,false));addEventListener('blur',()=>key={})
+const at=e=>{const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width-.5,y:((e.clientY-r.top)/r.height-.5)*.55}}
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);drag=at(e)};c.onpointermove=e=>{if(drag)drag=at(e)};c.onpointerup=c.onpointercancel=()=>drag=null
+$('cr').onclick=()=>{crb=!crb;$('cr').setAttribute('aria-pressed',crb)};$('act').onclick=act;$('re').onclick=reset
+function step(d){let x=(key.d?1:0)-(key.a?1:0),y=(key.s?1:0)-(key.w?1:0);if(drag){x=drag.x;y=drag.y;if(Math.hypot(x,y)<.03)x=y=0}
+const n=Math.hypot(x,y);P.cr=crb||!!key.shift;P.mv=n>0;if(n){const v=(P.cr?75:173)*d/n,X=Math.min(W-20,Math.max(20,P.x+x*v)),Y=Math.min(H-20,Math.max(40,P.y+y*v));if(Math.hypot((X-pond[0])/88,(Y-pond[1])/52)>1){P.x=X;P.y=Y}P.t+=d;if(x)P.f=x>0?1:-1}
+const loud=P.mv&&!P.cr
+for(const z of Z){z.t+=d;if(z.st=='sun'&&loud&&D(P,z)<110&&D(P,z)>46){z.st='run';z.t=0}
+if(z.st=='run'){const q={x:z.sx,y:z.sy+4},e=D(z,q);if(e<8){z.st='hide';z.t=0}else{z.f=q.x>z.x?1:-1;z.x+=(q.x-z.x)/e*Math.min(e,260*d);z.y+=(q.y-z.y)/e*Math.min(e,260*d)}}
+if(z.st=='hide'){if(loud&&D(P,z)<110)z.t=0;if(z.t>4){z.st='sun';z.t=0;z.x=z.sx+18;z.y=z.sy+16;z.f=1}}}
+U.t+=d;const near=loud&&D(P,U)<70
+if(U.st!='held'){if(near&&U.st!='shell'&&!(U.free&&U.st=='sniff')){U.st='shell';U.t=0}
+if(U.st=='shell'){if(near)U.t=0;if(U.t>2){U.st=U.free?'walk':'idle';U.t=0}}
+if(U.st=='sniff'&&U.t>1.4){U.st='walk';U.t=0}
+if(U.st=='walk'){const dx=pond[0]-U.x,dy=pond[1]-U.y,e=Math.hypot(dx,dy);U.f=dx>0?1:-1
+if(Math.hypot(dx/104,dy/66)<1){U.st='idle';if(!done.w){done.w=1;pop(U.x,U.y-30,'Water!');next()}}else{U.x+=dx/e*34*d;U.y+=dy/e*34*d;if(!tr.length||D(tr[tr.length-1],U)>9)tr.push({x:U.x,y:U.y,a:0})}}}
+for(const f of fx)f.a+=d;fx=fx.filter(f=>f.a<2.4);for(const f of tr)f.a+=d;tr=tr.filter(f=>f.a<30)
+if(!done.w&&P.hold!='turtle'&&Math.hypot((P.x-pond[0])/120,(P.y-pond[1])/84)<1&&done.car&&U.free){done.w=1;next()}}
+function spr(R,pal,x,y,f,off){const w=Math.max(...R.map(r=>r.length)),X=Math.round((x-cam.x)*S/F)*F,Y=Math.round((y-cam.y)*S/F)*F
+R.forEach((r,j)=>{for(let i=0;i<r.length;i++){const p=pal[r[i]];if(!p)continue;const o=off?off(j,i):0;g.fillStyle=p;g.fillRect(X+(f>0?i-(w>>1):(w>>1)-i)*F,Y+(j-R.length+1+(o||0))*F,F,F)}})}
+const box=(x,y,w,h,k)=>{g.fillStyle=k;g.fillRect(x*F,y*F,w*F,h*F)}
+const sh=(x,y,w)=>{g.fillStyle='rgba(20,30,20,.28)';g.beginPath();g.ellipse((x-cam.x)*S,(y-cam.y)*S+2,w*S,w*S*.32,0,0,7);g.fill()}
+function man(){sh(P.x,P.y,11);const k=P.cr?7:0,b=P.mv&&!P.cr?(P.t*8&1):0,X=Math.round((P.x-cam.x)*S/F),Y=Math.round((P.y-cam.y)*S/F),s=P.mv?(P.t*7&1):0,q=P.f
+box(X-3,Y-7+(k>>1),2,7-(k>>1)-s,'#3f4b66');box(X+1,Y-7+(k>>1),2,7-(k>>1)-(P.mv?1-s:0),'#3f4b66')
+box(X-4,Y-16+k-b,8,9,'#b5493a');box(X-5,Y-15+k-b,1,6,'#d9a27a');box(X+4,Y-15+k-b,1,6,'#d9a27a')
+box(X-4,Y-24+k-b,8,8,'#d9a27a');box(X-4,Y-26+k-b,8,3,'#4a2f25');box(X-(q>0?4:-3),Y-24+k-b,1,5,'#4a2f25');box(X+(q>0?1:-2),Y-21+k-b,1,2,'#1c1a22')
+const hx=P.x+q*9,hy=P.y-9+k*1.3,m=Math.sin(P.a*9)
+if(P.hold=='turtle')spr(T,PT,P.x+q*5,P.y-9+k,q,(j,i)=>j>7?(i<13?m>0:m<0)?0:-1:0)
+if(P.hold=='lizard'){const z=Z.find(z=>z.st=='held');spr(z.tail?L:N,PL,hx+q*6,hy,q,(j,i)=>i<6?Math.round(m):0)}
+if(P.hold=='tail')spr(L.slice(0,4).map(r=>r.slice(0,6)),PL,hx+q*4,hy,q,(j,i)=>i<3?Math.round(m):0)}
+function draw(now){P.a=now/1000;const vw=c.width/S,vh=c.height/S;cam={x:Math.round(Math.min(W-vw,Math.max(0,P.x-vw/2))),y:Math.round(Math.min(H-vh,Math.max(0,P.y-vh/2-8)))}
+g.fillStyle='#8c9a63';g.fillRect(0,0,c.width,c.height)
+for(let i=0;i<420;i++){const x=Math.abs(Math.sin(i*12.9898)*43758.5453)%1*W-cam.x,y=Math.abs(Math.sin(i*78.233)*24634.6345)%1*H-cam.y;if(x<-9||y<-9||x>vw+9||y>vh+9)continue;g.fillStyle=i%3?'#7d8c57':'#a0ab74';g.fillRect((x|0)*S,(y|0)*S,6,12);g.fillRect((x|0)*S+12,(y|0)*S+3,6,9)}
+g.fillStyle='#cdb67c';E(pond[0],pond[1],104,64);g.fillStyle='#2f7f86';E(pond[0],pond[1],88,52);g.fillStyle='#4ea0a0';E(pond[0]-14,pond[1]-12,46,20)
+for(const f of tr){g.fillStyle='rgba(60,55,30,'+Math.max(0,.6-f.a/50)+')';g.fillRect((f.x-cam.x-4)*S,(f.y-cam.y)*S,8,5);g.fillRect((f.x-cam.x+4)*S,(f.y-cam.y-2)*S,8,5)}
+const o=[[P.y,man],[stash.y,()=>{sh(stash.x,stash.y,18);const X=Math.round((stash.x-cam.x)*S/F),Y=Math.round((stash.y-cam.y)*S/F);for(let i=0;i<8;i++){box(X-13+i,Y-2-i,26-2*i,2,i%2?'#4f7a3c':'#6b9a4a')}if(stash.liz)spr(L,PL,stash.x,stash.y-9,1,(j,i)=>i<6&&P.a%3<.6?1:0)}]]
+for(const z of Z){o.push([z.sy+2,()=>{if(!rock.width)return;const w=rock.width*6,h=rock.height*6;sh(z.sx,z.sy,rock.width);g.drawImage(rock,Math.round((z.sx-cam.x)*S-w/2),Math.round((z.sy-cam.y)*S-h+6),w,h)}])
+if(z.st=='sun'||z.st=='run')o.push([z.y+(z.st=='run'?-9:3),()=>{sh(z.x,z.y,12);const up=z.st=='sun'&&z.t%6>3.6?Math.round(Math.abs(Math.sin(z.t*5))*2):0,w=z.st=='run'?z.t*22&1:0
+spr(z.tail?L:N,PL,z.x,z.y,z.f,(j,i)=>j>6?((i<9)==!!w&&z.st=='run'?-1:0):-up+(i<6&&z.st=='sun'&&z.t%6<.5?1:0))}])}
+if(U.st!='held')o.push([U.y,()=>{sh(U.x,U.y,14);if(U.st=='shell')return spr(Q,PT,U.x,U.y+(U.t<.12?-2:0),U.f);const w=U.st=='walk'?U.t*4&1:-1,sn=U.st=='sniff'?(U.t*3&1)+1:U.st=='idle'&&U.t%5<1?1:0
+spr(T,PT,U.x,U.y,U.f,(j,i)=>j>7?(w>=0&&(i<13)==!!w?-1:0):i>19&&j<7&&j>1?-sn:0)}])
+o.sort((a,b)=>a[0]-b[0]).forEach(q=>q[1]())
+g.font="600 27px 'Pixelify Sans',sans-serif";g.textAlign='center'
+for(const f of fx){const X=Math.min(c.width-190,Math.max(190,(f.x-cam.x)*S)),Y=Math.max(40,(f.y-cam.y-f.a*8)*S);g.lineWidth=6;g.strokeStyle='#12302e';g.strokeText(f.t,X,Y);g.fillStyle='#fff';g.fillText(f.t,X,Y)}}
+const E=(x,y,a,b)=>{g.beginPath();g.ellipse((x-cam.x)*S,(y-cam.y)*S,a*S,b*S,0,0,7);g.fill()}
+let last=0;const loop=n=>{const d=Math.min(.05,(n-last)/1000);last=n;step(d);draw(n);requestAnimationFrame(loop)}
+reset();requestAnimationFrame(loop)
+if(self.__test)self.__s=()=>({P,Z,U,pond,stash,done,act,step,key})
+}</script></body></html>

@@ -1,0 +1,9 @@
+ok   import project
+ok   load all scripts and scenes
+ok   rules self-test
+ok   client joins server
+ok   server boots and stays up
+ok   offline client boots
+note: this account can't read the Windows certificate store (ignored: the game makes no HTTPS calls)
+
+PASS

@@ -1,0 +1,11 @@
+TealB live 1456 composites match. All neutral angles 32 rows.
+TealB q 1456 composites match. All neutral angles 32 rows.
+TealC live 1456 composites match. All neutral angles 32 rows.
+TealC q 1456 composites match. All neutral angles 32 rows.
+ClayB live 1456 composites match. All neutral angles 32 rows.
+ClayB q 1456 composites match. All neutral angles 32 rows.
+ClayC live 1456 composites match. All neutral angles 32 rows.
+ClayC q 1456 composites match. All neutral angles 32 rows.
+VF05 four atlas copies byte-identical. Three distinct Hybrid eye options. No VF05 brown key in crown.
+30 animations decoded
+PASS

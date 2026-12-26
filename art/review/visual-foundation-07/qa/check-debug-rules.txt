@@ -1,0 +1,14 @@
+ok   import project
+ok   load all scripts and scenes
+FAIL rules self-test
+ok   client joins server
+ok   server boots and stays up
+ok   offline client boots
+note: this account can't read the Windows certificate store (ignored: the game makes no HTTPS calls)
+
+FAIL
+- rules self-test:
+    exit code 3
+    FAIL debug: walking speed x5
+    FAIL debug: and walking is normal again
+    FAIL debug: with you on it

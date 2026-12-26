@@ -1,0 +1,40 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 596.49 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce GTX 1660 SUPER
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2647)
+Terrain fallback count 0
+Resolution (1280.0, 720.0) scale 2
+Gameplay pixel mismatches 0
+Circular route, 120 rendered frames in ms. Median 2.464 p95 3.978 max 5.001
+Lateral memory, north and slide tested
+Running heading 14 variant 0 mismatches 0
+Running heading 14 variant 1 mismatches 0
+Running heading 14 variant 2 mismatches 0
+Running heading 8 variant 0 mismatches 0
+Running heading 8 variant 1 mismatches 0
+Running heading 8 variant 2 mismatches 0
+Running heading 6 variant 0 mismatches 0
+Running heading 6 variant 1 mismatches 0
+Running heading 6 variant 2 mismatches 0
+Running heading 2 variant 0 mismatches 0
+Running heading 2 variant 1 mismatches 0
+Running heading 2 variant 2 mismatches 0
+Running heading 14 variant 0 mismatches 0
+Running heading 14 variant 1 mismatches 0
+Running heading 14 variant 2 mismatches 0
+Running heading 10 variant 0 mismatches 0
+Running heading 10 variant 1 mismatches 0
+Running heading 10 variant 2 mismatches 0
+Equipment / secondary / legs / vertical route exercised
+Exercised style 1 eye 0 counts 8/12/16 both paces
+Exercised style 1 eye 1 counts 8/12/16 both paces
+Exercised style 1 eye 2 counts 8/12/16 both paces
+Exercised style 2 eye 0 counts 8/12/16 both paces
+Exercised style 2 eye 1 counts 8/12/16 both paces
+Exercised style 2 eye 2 counts 8/12/16 both paces
+Exercised style 3 eye 0 counts 8/12/16 both paces
+Exercised style 3 eye 1 counts 8/12/16 both paces
+Exercised style 3 eye 2 counts 8/12/16 both paces
+Slider, labels, layers, reset, movement recovery and six shade locations exercised
+VF07 PASS

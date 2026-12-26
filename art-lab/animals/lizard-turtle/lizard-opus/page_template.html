@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Lizard colours</title>
+<meta name="claude:search" content="Four colour versions of one pixel art lizard, each playing all its animations at once in a grid. Buttons switch the ground behind them between grass, dry grass, sand, stone and a black and white test. Like a sprite sheet viewer.">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--g:#74924a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--g);color:#11160c;font:17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+body.grey canvas,body.grey img{filter:grayscale(1)}
+main{max-width:1240px;margin:auto;padding:28px max(16px,4vw) 60px}
+h1,h2{font-family:"Pixelify Sans",Figtree,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,52px)}h2{font-size:clamp(26px,4vw,34px)}
+p{margin:8px 0 0;max-width:62ch}
+img{display:block;width:100%;image-rendering:pixelated;margin:26px 0 8px}
+nav{position:sticky;top:0;z-index:1;background:#11160c;padding:8px max(16px,4vw);display:flex;flex-wrap:wrap;gap:6px}
+button{font:600 16px Figtree,system-ui,sans-serif;min-height:44px;padding:0 14px;border:0;border-radius:4px;background:#2c3522;color:#fff;cursor:pointer}
+button[aria-pressed=true]{background:#fff;color:#11160c}
+button:focus-visible{outline:3px solid #ffd84d;outline-offset:2px}
+section{padding-top:44px}
+section>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 12px;margin-top:18px}
+figure{margin:0;text-align:center}
+canvas{display:block;margin:0 auto 4px;image-rendering:pixelated}
+figcaption{font-size:15px;line-height:1.25}
+@media(max-width:600px){section>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body>
+<nav aria-label="Ground"><button id="g0" data-c="#74924a" aria-pressed="true">Grass</button><button id="g1" data-c="#b3a45e" aria-pressed="false">Dry grass</button><button id="g2" data-c="#cdb682" aria-pressed="false">Sand</button><button id="g3" data-c="#8f9892" aria-pressed="false">Stone</button><button id="g4" data-c="#8a8a8a" data-grey="1" aria-pressed="false">Black and white</button><button id="play" aria-pressed="false">Pause</button></nav>
+<main>
+<h1>Which colour for the lizard?</h1>
+<p>Every animation and its speed are the ones you liked. The body is drawn again: slimmer, with a long flat snout and a thin tail that lies out behind it. The buttons above change the ground.</p>
+<img src="LINEUP" alt="A survivor, the four lizards, the chicken, the crab, the monkey and the turtle standing side by side at the same scale">
+<div id="sets"></div>
+</main>
+<script>
+{
+const D=/*DATA*/;
+const box=document.getElementById('sets'),all=[];
+box.innerHTML=D.sets.map(s=>`<section><h2>${s[1]}</h2><p>${s[2]}</p><div>${D.cells.map(c=>`<figure><canvas width="28" height="16"></canvas><figcaption>${c[2]}</figcaption></figure>`).join('')}</div></section>`).join('');
+box.querySelectorAll('section').forEach((el,i)=>{
+  const im=[3,4].map(k=>{const m=new Image();m.onload=()=>draw(true);m.src=D.sets[i][k];return m});
+  el.querySelectorAll('canvas').forEach((cv,j)=>{const [sh,tag]=D.cells[j],no=sh!='lizard',t=(no?D.no:D.tags)[tag];
+    all.push({cv,x:cv.getContext('2d'),im:im[+no],t,len:t.ms.reduce((a,b)=>a+b,0)+(t.loop?0:700),last:-1})})});
+let now=0,prev=0,on=true;
+function draw(force){for(const a of all){let u=now%a.len,f=0;while(f<a.t.ms.length-1&&u>=a.t.ms[f])u-=a.t.ms[f++];
+  if(f===a.last&&!force||!a.im.complete)continue;a.last=f;a.x.clearRect(0,0,28,16);a.x.drawImage(a.im,f*28,a.t.row*16,28,16,0,0,28,16)}}
+function size(){const w=box.querySelector('figure').clientWidth,r=devicePixelRatio||1,k=Math.max(1,Math.floor(w*r/28))/r;for(const a of all){a.cv.style.width=28*k+'px';a.cv.style.height=16*k+'px'}}
+function tick(t){if(on)now+=Math.min(100,t-prev);prev=t;draw();requestAnimationFrame(tick)}
+const play=document.getElementById('play'),lab=()=>play.textContent=on?'Pause':'Play';
+play.onclick=()=>{on=!on;lab()};lab();
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-c]').forEach(o=>o.setAttribute('aria-pressed',o===b));
+  document.documentElement.style.setProperty('--g',b.dataset.c);document.body.classList.toggle('grey',!!b.dataset.grey)});
+const ro=new ResizeObserver(size);ro.observe(box);size();requestAnimationFrame(tick);
+}
+</script></body></html>

@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>White Sands plants, drawn from zero</title>
+<meta name="claude:search" content="Pixel art plants for the beach area White Sands in the game Beyond the Reef. A large beach scene, then two or three drawn options for each plant, enlarged and at game size beside the survivor, with a favourite marked for each. Warm sand page with a deep sea green opening and closing.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;700&family=Karla:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d8cea6,#23221a);--ink:light-dark(#2a2a20,#ece4c4);--sea:#2a4a58;--foam:#f4f6e8;--pin:#b4dcc4}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Karla,sans-serif;overflow-x:clip}
+header,footer{background:var(--sea);color:var(--foam)}
+.in{max-width:1240px;margin:auto;padding:28px 16px}
+h1,h2{font-family:Grandstander,sans-serif;line-height:1.05;margin:0 0 10px;font-weight:700}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,34px)}
+p{max-width:66ch;margin:0 0 12px}
+img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.scene{max-width:1920px;margin:auto}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px;margin:16px 0}
+figure{margin:0}figcaption{padding-top:8px}
+figcaption b{font:700 20px Grandstander,sans-serif}
+.fav{background:var(--sea);color:var(--foam);border-radius:4px;padding:3px 9px;margin-left:8px;font-size:15px}
+.size{max-width:720px}.note{font-size:15px;margin:6px 0 0}
+section+section .in{padding-top:12px}
+</style></head><body>
+<header><div class="in"><h1>White Sands plants, drawn from zero</h1>
+<p>The beach is wide and empty on purpose. Each plant has one place: oats on the dune top, cushions at its foot, one white-flowered runner on the open sand, and dried weed where the highest wave stopped. Everything here except the new plants, the dune and the shoreline is the game's own art, at the game's own size.</p></div></header>
+<img class="scene" src="scene.png" alt="Beach scene with a dune, palms, rocks, two survivors, the new plants and the sea">
+<main id="m"></main>
+<section><div class="in"><h2>One extra: a beach lily</h2><div class="opts"><figure><img src="lily.png" alt="Low lily with white spidery flowers"></figure><figcaption><p>It grows only against driftwood, so finding one feels like a small reward on an empty beach. You can see it on the right side of the scene. It stays below knee height, so nobody can hide in it.</p></figcaption></div></div></section>
+<section><div class="in"><h2>The same beach without colour</h2><p>This checks that the plants still differ by shape and lightness alone.</p></div><img class="scene" src="scene_grey.png" alt="The beach scene in grey" loading="lazy"></section>
+<footer><div class="in"><h2>Which ones do you want?</h2><p>Name one letter for each: sea oats A, B or C; salt cushion A, B or C; white runner A, B or C; dried weed A or B. Then say yes or no to the beach lily. If you like the scene as it is, just say "all A".</p><p>Only the plants were redrawn. The small beach animals were left alone, and nothing has been added to the game.</p></div></footer>
+<script>{
+const D=[
+['sea_oats','Sea oats','The only tall plant here. It stands in one loose row along the top of the dune.',[['a','Small nodding tufts. You can walk between them, and they look nothing like the tall grass.'],['b','Two long stems bent over by the wind. Stronger shape, but wider.'],['c','Heavy seed heads that hang like little lanterns.']]],
+['salt_cushion','Salt cushion','A low grey-green mound at the foot of the dune, with sand blown up against its left side.',[['a','A dense round mound. It is calm and still reads when it is tiny.'],['b','An old cushion that died in the middle and left a ring with sand inside.'],['c','A silver beach cabbage with broad, separate leaves.']]],
+['white_glory','White runner','One long line across bare sand.',[['a','A thin runner with white flowers. The pieces join into a line of any length.'],['b','A star with four arms, growing out from one root.'],['c','Grass tufts that get smaller along a buried root.']]],
+['wrack_line','Dried weed line','Marks where the highest wave stopped, so the shore is easy to read.',[['a','Loose tangles with gaps and a shell. The pieces follow any curve of the beach.'],['b','Rounded scallops, the edge each wave leaves behind. Heavier and more regular.']]]];
+document.getElementById('m').innerHTML=D.map(([k,t,d,o])=>`<section><div class="in"><h2>${t}</h2><p>${d}</p><div class="opts">${o.map(([c,w])=>`<figure><img src="${k}_${c}.png" alt="${t}, option ${c.toUpperCase()}"><figcaption><b>${c.toUpperCase()}</b>${c=='a'?'<span class="fav">My favourite</span>':''}<br>${w}</figcaption></figure>`).join('')}</div><img class="size" src="${k}_size.png" alt="${t} options at game size beside the survivor"><p class="note">Game size beside the survivor, in the order ${o.map(x=>x[0].toUpperCase()).join(', ')}</p></div></section>`).join('');
+}</script></body></html>

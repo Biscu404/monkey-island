@@ -1,0 +1,219 @@
+diff --git a/scripts/island_decor.gd b/scripts/island_decor.gd
+index 38e9e43..ae446e3 100644
+--- a/scripts/island_decor.gd
++++ b/scripts/island_decor.gd
+@@ -241,6 +241,9 @@ func _trunk_ok(p: Vector2) -> bool:
+ func _species(size: String, p: Vector2) -> int:
+ 	var h := Vector2i(p)
+ 	var r := _rand(h.x, h.y, 140)
++	var fam: Array = Scenery.G.MOCK.get("fam", {}).get(size, [])
++	if not fam.is_empty():
++		return int(fam[int(r * fam.size())])
+ 	match size:
+ 		"big":
+ 			return 0 if r < (0.45 if ground_at(p) == "forest" else 0.65) else 1
+@@ -279,6 +282,8 @@ func _candidate(x: int, y: int, rule: Dictionary, memo: Dictionary) -> Array:
+ 		return had
+ 	var p: Vector2 = (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * rule.grid
+ 	var chance: float = _pick(rule.chance.get(ground_at(p), []), rule.noise, p, 0.0)
++	if ground_at(p) in ["grass", "sand"] and Scenery.G.MOCK.has("trees"):
++		chance = Scenery.G.MOCK.trees.get(rule.kind, 0.0)
+ 	var out := [chance > 0.0 and _rand(x, y, salt + 2) < chance, p, _rand(x, y, salt + 3)]
+ 	memo[key] = out
+ 	_cands_lock.lock()
+diff --git a/scripts/island_map.gd b/scripts/island_map.gd
+index 2c9cb8c..fa5035b 100644
+--- a/scripts/island_map.gd
++++ b/scripts/island_map.gd
+@@ -37,10 +37,10 @@ const WATER_TILE := 256.0
+ const SEA := Color8(42, 74, 88)
+ const GRAIN_MEAN := 0.924   # the average of art/grain.png
+ const C_HALO := Color8(121, 174, 162)
+-const C_SAND := Color8(224, 200, 146)
++static var C_SAND := Color(preload("res://scripts/islands/groups.gd").MOCK.get("sand", "e0c892"))
+ const C_EDGE := Color8(196, 230, 214)
+-const C_GRASS := Color8(112, 138, 68)
+-const C_MEADOW := Color8(134, 152, 72)
++static var C_GRASS := Color(preload("res://scripts/islands/groups.gd").MOCK.get("ground", "708a44"))
++static var C_MEADOW := Color(preload("res://scripts/islands/groups.gd").MOCK.get("ground", "869848"))
+ const C_FOREST := Color8(56, 76, 48)
+ const C_RIDGE := Color8(122, 118, 104)
+ const C_VOLCANO := Color8(128, 92, 72)
+diff --git a/scripts/islands/groups.gd b/scripts/islands/groups.gd
+index 86cc7a1..8088580 100644
+--- a/scripts/islands/groups.gd
++++ b/scripts/islands/groups.gd
+@@ -1,9 +1,10 @@
+ extends RefCounted
++static var MOCK: Dictionary = JSON.parse_string(OS.get_environment("MOCK")) if OS.get_environment("MOCK") != "" else {}
+ ## What the scenery is made of (scenery.gd places it). A piece is a PNG name in art/plants, wood, rocks, debris,
+ ## shore or ground. Only looks: nothing here blocks, can be used or is sent to anyone.
+ 
+ ## A group is one large piece, two or three medium ones and five to twelve small ones around it.
+-const GROUPS := {
++static var GROUPS := {
+ 	"rocks": {"large": "rock_group_1", "mids": ["fern_1", "bush_large_1", "fern_2"], "smalls": ["grass_low_2", "flowers_white", "pebbles", "ground_leaf_1", "grass_low_1", "pebbles", "grass_low_2"]},
+ 	"leaves": {"large": "big_leaf_1", "mids": ["fern_2", "big_leaf_2"], "smalls": ["flowers_violet", "ground_leaf_2", "grass_low_3", "pebbles", "grass_low_1", "ground_leaf_1"]},
+ 	"bush": {"large": "bush_large_2", "mids": ["rock_group_2", "big_leaf_2"], "smalls": ["flowers_yellow", "grass_low_4", "grass_low_2", "ground_leaf_1", "flowers_yellow", "pebbles"]},
+diff --git a/scripts/main.gd b/scripts/main.gd
+index edfb139..18af211 100644
+--- a/scripts/main.gd
++++ b/scripts/main.gd
+@@ -178,10 +178,28 @@ func _split_addr(addr: String) -> Array:
+ 
+ 
+ func _screenshot_later(path: String) -> void:
+-	await get_tree().create_timer(3.0).timeout
+-	await RenderingServer.frame_post_draw
+-	get_viewport().get_texture().get_image().save_png(path)
+-	print("[mi] screenshot saved ", path)
++	var spots := OS.get_environment("SPOTS")
++	RenderingServer.render_loop_enabled = false
++	await get_tree().create_timer(2.0).timeout
++	var w = world
++	w.ui_layer().hide()
++	for e in spots.split(";", false):
++		var n := e.get_slice(":", 0)
++		var xy := e.get_slice(":", 1).split(",")
++		var me = w._player_of(1)
++		me.pos = w.map.near_walkable(Vector2(float(xy[0]), float(xy[1])) * w.map.scale)
++		w.disp[w.my_name] = me.pos
++		var z := OS.get_environment("ZOOM")
++		if z != "":
++			w._set_zoom(float(z))
++		await get_tree().create_timer(2.5).timeout
++		RenderingServer.render_loop_enabled = true
++		for i in 6:
++			await RenderingServer.frame_post_draw
++		get_viewport().get_texture().get_image().save_png(path + n + ".png")
++		RenderingServer.render_loop_enabled = false
++	print("[mi] shots done")
++	get_tree().quit()
+ 
+ 
+ # ---------------------------------------------------------------------
+diff --git a/scripts/scenery.gd b/scripts/scenery.gd
+index 2dcde20..49ad4f7 100644
+--- a/scripts/scenery.gd
++++ b/scripts/scenery.gd
+@@ -164,6 +164,8 @@ func _plan_scrap_trail() -> void:
+ 
+ 
+ func _mix_at(p: Vector2) -> Dictionary:
++	if G.MOCK.has("mix"):
++		return G.MOCK.mix
+ 	for a in _areas:
+ 		if p.distance_squared_to(a[0]) < a[1] * a[1]:
+ 			return G.MIXES[a[2]]
+@@ -198,7 +200,7 @@ func fill(d: Dictionary, rect: Rect2) -> void:
+ 			keep.append(at)
+ 	_patches(list, rect)
+ 	var tall: Array = decor.grass.patches_in(rect)
+-	for g in tall:   # darker ground under tall grass
++	for g in (tall if G.MOCK.get("tallshade", true) else []):   # darker ground under tall grass
+ 		if rect.has_point(g.pos):
+ 			list.append([1, g.pos.y, "dark_grass_1", g.pos + Vector2(-20, 40), false])
+ 			list.append([1, g.pos.y + 1.0, "dark_grass_2", g.pos + Vector2(24, 56), false])
+@@ -222,6 +224,8 @@ func fill(d: Dictionary, rect: Rect2) -> void:
+ 
+ 
+ func _patches(list: Array, rect: Rect2) -> void:
++	if G.MOCK.has("under"):
++		return
+ 	var grid := T.SCENERY_PATCH_GRID
+ 	for y in range(floori(rect.position.y / grid), ceili(rect.end.y / grid)):
+ 		for x in range(floori(rect.position.x / grid), ceili(rect.end.x / grid)):
+@@ -257,12 +261,14 @@ func _carpet(list: Array, rect: Rect2, tall: Array) -> void:
+ 				continue
+ 			var thick: float = decor._noise.group.get_noise_2dv(p * 1.6)
+ 			var roll := _rand(x, y, 322)
++			if G.MOCK.has("clump") and decor._noise.group.get_noise_2dv(p * 1.3) < G.MOCK.clump:
++				continue
+ 			if g == "sand" and roll > T.SCENERY_SAND_CHANCE:
+ 				continue
+ 			if g != "sand" and roll < 0.08 - thick * 0.25:
+ 				continue
+ 			var mix := _mix_at(p)
+-			var low: Array = G.FOREST_LOW if g == "forest" else (G.SAND_LOW if g == "sand" else mix.low)
++			var low: Array = G.MOCK.sandlow if g == "sand" and G.MOCK.has("sandlow") else G.FOREST_LOW if g == "forest" else (G.SAND_LOW if g == "sand" else mix.low)
+ 			var count := 1
+ 			if g != "sand":
+ 				count += int(_rand(x, y, 323) < 0.25 + thick) + int(_rand(x, y, 324) < thick - 0.2)
+@@ -276,7 +282,7 @@ func _carpet(list: Array, rect: Rect2, tall: Array) -> void:
+ 
+ 
+ func _groups(list: Array, rect: Rect2, keep: Array) -> void:
+-	var grid := T.SCENERY_GROUP_GRID
++	var grid: float = G.MOCK.get("ggrid", T.SCENERY_GROUP_GRID)
+ 	for y in range(floori(rect.position.y / grid), ceili(rect.end.y / grid)):
+ 		for x in range(floori(rect.position.x / grid), ceili(rect.end.x / grid)):
+ 			var p := (Vector2(x, y) + Vector2(0.2, 0.2) + Vector2(_rand(x, y, 330), _rand(x, y, 331)) * 0.6) * grid
+@@ -285,13 +291,13 @@ func _groups(list: Array, rect: Rect2, keep: Array) -> void:
+ 			var g: String = decor.ground_at(p)
+ 			if g == "" or g == "ridge" or not _dry(p) or decor.trail_distance(p) < 90.0:
+ 				continue
+-			var names: Array = ["grove", "logs"] if g == "forest" else (["shore", "beach_green"] if g == "sand" else _mix_at(p).grass)
++			var names: Array = ["grove", "logs"] if g == "forest" else (G.MOCK.get("sandgroups", ["shore", "beach_green"]) if g == "sand" else _mix_at(p).grass)
+ 			_group(list, names[int(_rand(x, y, 333) * names.size())], p, x * 31 + y, keep)
+ 
+ 
+ ## One group around `p`. Large and medium pieces keep clear of anything you can use.
+ func _group(list: Array, name: String, p: Vector2, n: int, keep: Array) -> void:
+-	var r: Dictionary = G.GROUPS[name]
++	var r: Dictionary = G.MOCK.get("groups", {}).get(name, G.GROUPS.get(name, {}))
+ 	var big := [[r.large, p]]
+ 	var mids: Array = r.mids
+ 	var turn := _rand(n, 0, 340) * TAU
+@@ -303,6 +309,13 @@ func _group(list: Array, name: String, p: Vector2, n: int, keep: Array) -> void:
+ 	for e in big:
+ 		if _dry(e[1]) and _free(e[1], T.SCENERY_CLEAR, keep):
+ 			list.append([3, e[1].y, e[0], e[1], e[0].begins_with("fern") or e[0].begins_with("big_leaf") or e[0].begins_with("tall")])
++	var und: String = G.MOCK.get("under", "")
++	if und != "":
++		for i in 7:
++			var a := i * TAU / 6.0 + _rand(n, i, 350)
++			var o := Vector2.ZERO if i == 6 else Vector2(cos(a) * 85.0, sin(a) * 44.0) * (0.7 + 0.6 * _rand(n, i, 351))
++			if _dry(p + o):
++				list.append([0, p.y + o.y, "%s_%d" % [und, 1 + i % 2], p + o + Vector2(0, 50), false])
+ 	var smalls: Array = r.smalls
+ 	for i in smalls.size():
+ 		var a := turn + i * 2.4
+diff --git a/scripts/tall_grass.gd b/scripts/tall_grass.gd
+index 4e05e30..f0f8373 100644
+--- a/scripts/tall_grass.gd
++++ b/scripts/tall_grass.gd
+@@ -15,6 +15,9 @@ var _still := {}             # player name -> [last position, time it stopped]
+ var _rows := {}               # [square, burnt] -> [[sort line, mesh]]
+ 
+ 
++const _G = preload("res://scripts/islands/groups.gd")
++static var GG: float = _G.MOCK.get("tallgrid", T.GRASS_GRID)
++
+ func _init(d) -> void:
+ 	decor = d
+ 	map = d.map
+@@ -36,10 +39,10 @@ func patch(k: Vector2i) -> Dictionary:
+ 
+ func _grow(k: Vector2i) -> Dictionary:
+ 	for placed in map.D.get("grass_patches", []):   # by hand (the small test island)
+-		if Vector2i((placed[0] / T.GRASS_GRID).floor()) == k:
++		if Vector2i((placed[0] / GG).floor()) == k:
+ 			return {"key": k, "pos": placed[0], "rx": placed[1], "ry": placed[2]}
+-	var p: Vector2 = (Vector2(k) + Vector2(0.2, 0.2) + Vector2(decor._rand(k.x, k.y, 380), decor._rand(k.x, k.y, 381)) * 0.6) * T.GRASS_GRID
+-	if decor._rand(k.x, k.y, 382) > T.GRASS_CHANCE or decor.ground_at(p) != "grass" or decor._is_bare(p):
++	var p: Vector2 = (Vector2(k) + Vector2(0.2, 0.2) + Vector2(decor._rand(k.x, k.y, 380), decor._rand(k.x, k.y, 381)) * 0.6) * GG
++	if decor._rand(k.x, k.y, 382) > _G.MOCK.get("tall", T.GRASS_CHANCE) or decor.ground_at(p) != "grass" or decor._is_bare(p):
+ 		return {}
+ 	var rx: float = 55.0 + 55.0 * decor._rand(k.x, k.y, 383)
+ 	var ry: float = 38.0 + 27.0 * decor._rand(k.x, k.y, 384)
+@@ -60,8 +63,8 @@ func _grow(k: Vector2i) -> Dictionary:
+ func patches_in(rect: Rect2) -> Array:
+ 	var out: Array = []
+ 	var area := rect.grow(130.0)
+-	var c0 := Vector2i((area.position / T.GRASS_GRID).floor())
+-	var c1 := Vector2i((area.end / T.GRASS_GRID).floor())
++	var c0 := Vector2i((area.position / GG).floor())
++	var c1 := Vector2i((area.end / GG).floor())
+ 	for y in range(c0.y, c1.y + 1):
+ 		for x in range(c0.x, c1.x + 1):
+ 			var g := patch(Vector2i(x, y))
