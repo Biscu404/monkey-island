@@ -64,7 +64,17 @@ const BURNT_HALF := Vector2(720, 450)
 const REGROWTH := 0.0         # 0 burnt ... 1 grown back; nothing moves it yet
 const ASH := Color8(160, 150, 134)
 const START_CLEAR := 800.0      # world units of open ground round a start
-const TEX_PIXEL := 40.0       # plan units per pixel of the ground colour picture
+const TEX_PIXEL := 40.0       # plan units per pixel of the ground pictures (art/map/ground_ids.png)
+const STAGES := 8.0           # this and the three lists below are the same as in ground.gdshader
+# sand, then the areas in Areas.NAMES order, then ash
+const PAL: Array[Color] = [Color8(224, 200, 146), Color8(122, 124, 86), Color8(93, 117, 86), Color8(194, 180, 104), Color8(134, 168, 80),
+	Color8(76, 102, 64), Color8(163, 178, 114), Color8(111, 154, 92), Color8(143, 152, 146), Color8(214, 190, 138), Color8(234, 223, 180),
+	Color8(187, 167, 114), Color8(160, 150, 134)]
+const LAB: Array[Vector3] = [Vector3(0.8438, 0.0038, 0.0750), Vector3(0.5772, -0.0200, 0.0533), Vector3(0.5356, -0.0431, 0.0379), Vector3(0.7694, -0.0162, 0.0983),
+	Vector3(0.6907, -0.0747, 0.1003), Vector3(0.4778, -0.0506, 0.0487), Vector3(0.7409, -0.0434, 0.0775), Vector3(0.6429, -0.0744, 0.0707),
+	Vector3(0.6750, -0.0126, 0.0054), Vector3(0.8135, 0.0047, 0.0734), Vector3(0.9043, -0.0054, 0.0565), Vector3(0.7377, -0.0001, 0.0752),
+	Vector3(0.6817, 0.0046, 0.0257)]
+const RANK: Array[float] = [0.0, 5.0, 9.0, 6.0, 8.0, 10.0, 7.0, 8.5, 3.0, 1.0, 0.5, 2.0, 4.0]
 
 var scale := 1.0
 var sector := false           # false: only `ovals` are burnt (the small test island)
@@ -76,7 +86,6 @@ var _near := PackedByteArray()   # the area map with every gap given its nearest
 var _ages := {}               # age cell -> age, worked out for the forest patches at the start
 var _part_seeds := {}         # part cell -> its seed; both seed tables are only read after the start, by the
 var _age_seeds := {}          # threads that build map squares, to whom hashing nine cells a call is slow
-var _texture: ImageTexture
 
 
 func _init(map) -> void:
@@ -360,32 +369,149 @@ func material(p: Vector2, item: String) -> float:
 	return table(p).get("mats", {}).get(item, 1.0) if sector else 1.0
 
 
-## The ground's own colour at `p`, for what has to blend into it (tree feet).
+## The ground's own colour at `p`, for what has to blend into it (tree feet): what ground.gdshader draws there,
+## without the grain and without the small tufts and chips (a foot covers them). Only on the sector.
 func ground(p: Vector2) -> Color:
-	var sum := Color(0, 0, 0, 0)
-	for off in [Vector2(-110, -40), Vector2(110, 40), Vector2(-40, 110), Vector2(40, -110)]:
-		sum += _paint(p + off)
-	return sum / 4.0
+	var mix := _mix(p)
+	if mix.only >= 0:
+		var c: Color = PAL[mix.only]
+		return Color(c.r * mix.light, c.g * mix.light, c.b * mix.light)
+	return _rgb(mix.lab)
 
 
-func _paint(p: Vector2) -> Color:
-	if burnt(p):
-		return ASH
-	var t := table(p)
-	var light: float = part(p).get("light", 1.0)
-	var c: Color = t.ground
-	return Color(c.r * light, c.g * light, c.b * light)
+## Is sand the biggest share of what is drawn at `p`? The border wanders a long way from the line of the areas,
+## so what grows in sand asks this, not the areas. The server and every player get the same answer.
+func shown_sand(p: Vector2) -> bool:
+	var mix := _mix(p)
+	if mix.only >= 0:
+		return mix.only == 0
+	return mix.sand
 
 
-## The island's ground colours as one small picture, for ground.gdshader. [texture, world origin, world size]
-func picture() -> Array:
-	var size := Vector2(Areas.ROWS[0].length(), Areas.ROWS.size()) * Areas.PIXEL
-	if _texture == null:
-		var w := int(size.x / TEX_PIXEL)
-		var h := int(size.y / TEX_PIXEL)
-		var img := Image.create(w, h, false, Image.FORMAT_RGB8)
-		for y in h:
-			for x in w:
-				img.set_pixel(x, y, _paint((Areas.ORIGIN + Vector2(x + 0.5, y + 0.5) * TEX_PIXEL) * scale))
-		_texture = ImageTexture.create_from_image(img)
-	return [_texture, Areas.ORIGIN * scale, size * scale]
+# ---------------------------------------------------------------------------
+#  The sums of ground.gdshader, the same in GDScript. Keep the two together.
+# ---------------------------------------------------------------------------
+
+static var _pics := {}
+
+
+static func _pic(which: String) -> Image:
+	if not _pics.has(which):
+		_pics[which] = (load("res://art/map/ground_%s.png" % which) as Texture2D).get_image()
+	return _pics[which]
+
+
+## noise.rgb - 0.5, sampled smooth and repeating.
+static func _nz(p: Vector2) -> Vector3:
+	var img := _pic("noise")
+	var w := img.get_width()
+	var h := img.get_height()
+	var u := p.x / 2048.0 * w - 0.5
+	var v := p.y / 2048.0 * h - 0.5
+	var x := floori(u)
+	var y := floori(v)
+	var x0 := posmod(x, w)
+	var x1 := posmod(x + 1, w)
+	var y0 := posmod(y, h)
+	var y1 := posmod(y + 1, h)
+	var c := img.get_pixel(x0, y0).lerp(img.get_pixel(x1, y0), u - x).lerp(img.get_pixel(x0, y1).lerp(img.get_pixel(x1, y1), u - x), v - y)
+	return Vector3(c.r - 0.5, c.g - 0.5, c.b - 0.5)
+
+
+static func _nearest(img: Image, uv: Vector2) -> Color:
+	return img.get_pixel(posmod(floori(uv.x * img.get_width()), img.get_width()), posmod(floori(uv.y * img.get_height()), img.get_height()))
+
+
+static func _steps(id: int, light: float, n: float) -> float:
+	if id == 0 or id == 9 or id == 10:
+		light = maxf(light, 0.9)
+	return maxf(floorf((light + n * 0.03) / 0.015 + 0.5) * 0.015, 0.0)
+
+
+static func _rgb(l: Vector3) -> Color:
+	var a := pow(l.x + 0.3963 * l.y + 0.2158 * l.z, 3.0)
+	var b := pow(l.x - 0.1056 * l.y - 0.0639 * l.z, 3.0)
+	var c := pow(l.x - 0.0895 * l.y - 1.2915 * l.z, 3.0)
+	var out := Vector3(4.0767 * a - 3.3077 * b + 0.231 * c, -1.2685 * a + 2.6097 * b - 0.3413 * c, -0.0042 * a - 0.7034 * b + 1.7076 * c)
+	return Color(pow(maxf(out.x, 0.0), 1.0 / 2.2), pow(maxf(out.y, 0.0), 1.0 / 2.2), pow(maxf(out.z, 0.0), 1.0 / 2.2))
+
+
+## What the ground at `p` is made of. Inside an area: {only: its id, light}. At a border: {only: -1, lab, sand}.
+func _mix(p: Vector2) -> Dictionary:
+	var ids := _pic("ids")
+	var last := ids.get_size() - Vector2i.ONE
+	var art := (p / 2.0).floor()
+	var w := art * 2.0 + Vector2.ONE
+	var mid := _nz(w + Vector2(1200.0, 1200.0))
+	var n1 := _nz(w)
+	var n2 := _nz(Vector2(w.y, w.x) + Vector2(731.0, 317.0))
+	var t0 := (w + Vector2(n1.x, n2.x) * 330.0 + Vector2(n1.y, n2.y) * 90.0 - Areas.ORIGIN * scale) / (TEX_PIXEL * scale)
+	var b := Vector2i(t0.floor())
+	var a := _pic("around").get_pixelv(b.clamp(Vector2i.ZERO, last))
+	var who: Array = [a.r8, a.g8, a.b8, a.a8]
+	if who[1] > 200:
+		var q := t0 - Vector2(0.5, 0.5)
+		var c := Vector2i(q.floor())
+		q -= q.floor()
+		var p0 := c.clamp(Vector2i.ZERO, last)
+		var p1 := (c + Vector2i.ONE).clamp(Vector2i.ZERO, last)
+		var top := lerpf(ids.get_pixelv(p0).b, ids.get_pixel(p1.x, p0.y).b, q.x)
+		var low := lerpf(ids.get_pixel(p0.x, p1.y).b, ids.get_pixelv(p1).b, q.x)
+		return {"only": who[0], "light": _steps(who[0], lerpf(top, low, q.y) * 255.0 / 200.0, mid.y)}
+
+	var part := [0.0, 0.0, 0.0, 0.0]
+	var light := [0.0, 0.0, 0.0, 0.0]
+	var f := t0 - Vector2(b) - Vector2(0.5, 0.5)
+	for j in range(-2, 3):
+		var gy := exp(-0.55 * (j - f.y) * (j - f.y))
+		for i in range(-2, 3):
+			var g := maxf(gy * exp(-0.55 * (i - f.x) * (i - f.x)) - 0.033, 0.0)
+			var c := ids.get_pixelv((b + Vector2i(i, j)).clamp(Vector2i.ZERO, last))
+			for k in 4:
+				if who[k] == c.r8:
+					part[k] += g
+					light[k] += g * c.g8 / 200.0
+	var all: float = part[0] + part[1] + part[2] + part[3]
+	for k in 4:
+		light[k] /= maxf(part[k], 0.000001)
+		part[k] /= all
+
+	var wide := clampf(1.35 + _nz(w * 0.55 + Vector2(311.0, 97.0)).y * 2.6, 1.0, 2.7)
+	var below := 0.0
+	var col := Vector3.ZERO
+	var seen := {}   # id -> how much of what is drawn is that ground
+	for k in 4:
+		if who[k] > 200:
+			break
+		var id: int = who[k]
+		var r: float = RANK[id]
+		var mine: float = part[k]
+		var c: Vector3 = LAB[id] * pow(_steps(id, light[k], mid.y), 0.7333)
+		if k == 0:
+			col = c
+			below = mine
+			seen[id] = 1.0
+			continue
+		var t := mine / maxf(below + mine, 0.000001)
+		below += mine
+		if t < 0.004:
+			continue
+		var leafy := r >= 5.0
+		var o := Vector2(r * 173.0, r * 311.0)
+		var e := _nz(w + o)
+		var e2 := _nz(w * 1.7 + Vector2(o.y, o.x))
+		var sh_c := _nearest(_pic("shapes"), (w + o) / 1024.0)
+		var sh := Vector3(sh_c.r - 0.5, sh_c.g - 0.5, sh_c.b - 0.5)
+		var x := (t - 0.5) * wide + 0.5 + (e.y * 0.42 + e2.y * 0.22 + e.z * 0.16) * smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(0.75, 1.0, t))
+		x += (sh.z * 0.13 if leafy else sh.x * 0.17 + sh.y * 0.03) * smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.9, 1.0, t))
+		var patch := (_nearest(_pic("marks"), (w + o * 3.7) / 4300.0).b * 255.0 - 128.0) / 127.0 + e.z * 0.9 + sh.z * 0.25
+		x += clampf(patch * 1.6, 0.0, 1.0) * 0.55 * smoothstep(0.02, 0.12, t) * (1.0 - smoothstep(0.75, 0.95, t))
+		var s := clampf(floorf(x * STAGES + 0.5), 0.0, STAGES) / STAGES
+		var sl := pow(s, 1.7) if c.x < col.x else s
+		var sc := pow(s, 0.72)
+		col = Vector3(lerpf(col.x, c.x, sl), lerpf(col.y, c.y, sc), lerpf(col.z, c.z, sc))
+		for other in seen:
+			seen[other] *= 1.0 - s
+		seen[id] = seen.get(id, 0.0) + s
+	var sand: float = seen.get(0, 0.0)
+	return {"only": -1, "lab": col, "sand": sand > 0.0 and seen.values().all(func(v): return v <= sand)}

@@ -47,3 +47,14 @@ Nothing about the trees is stored or sent: every PC grows the same island from t
 
 ## Scenery, tall grass and flat rocks
 Ground patches, the carpet of small plants and the groups (`scripts/scenery.gd`, recipes in `scripts/islands/groups.gd`) and the tall grass (`scripts/tall_grass.gd`) are grown from the seed: nothing is stored or sent. An island's data may add `scenery_areas` ([x, y, radius, mix]), `flat_rocks`, `grass_patches` (by hand, [pos, rx, ry]), `wreck_parts`, `scrap_trail`, `scenery_scenes` and `hide_marks`. Only burnt patches are saved (`S.burnt`) and sent, on joining and on change.
+
+## How the big island's ground is coloured (soft borders)
+
+`scripts/ground.gdshader` paints every ground pixel of sector 1 from five small pictures in `art/map/`: which ground and how much light (`ground_ids.png`), how far the nearest border is (`ground_around.png`), the noise that bends borders, and the shapes and marks of tufts and chips. `zones.ground(p)` does the same sum in code for the foot of a tree, and `zones.shown_sand(p)` says whether a place looks like sand (planting uses it). Change one and change the other: `godot --screen 0 -s tests/ground_look.gd` compares them.
+
+**After changing where an area lies**, rebuild the pictures, or `tools/check.py` fails:
+
+    godot --headless -s tools/dump_ground_ids.gd -- raw.png
+    python tools/gen_ground_ids.py raw.png art/map/ground_ids.png art/map/ground_around.png
+
+The tuft and chip pictures come from `tools/gen_ground_marks.py`. The sea and wet sand are drawn over the ground.

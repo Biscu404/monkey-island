@@ -692,12 +692,19 @@ func _build_layers() -> void:
 			for k in range(-4, 5):
 				for side in [-1.0, 1.0]:
 					_stones.append(c.pos + c.n * (k * c.hl / 5.0) + c.t * c.hw * 0.55 * side)
+	var draw_grass := grass
+	var draw_meadow := meadow
+	var draw_forest := forest
+	if zones != null and zones.sector:   # the ground pictures colour the sand under them: draw only what sticks out of it
+		draw_grass = _outside(grass, sand)
+		draw_meadow = _outside(meadow, sand)
+		draw_forest = _outside(forest, sand)
 	_layers = [
 		{"polys": halo, "color": C_HALO, "edge": Color(0, 0, 0, 0)},
-		{"polys": sand, "color": C_SAND, "edge": sand_edge},
-		{"polys": grass, "color": _marked(C_GRASS, 254), "edge": Color(0, 0, 0, 0)},
-		{"polys": meadow, "color": _marked(C_MEADOW, 254), "edge": Color(0, 0, 0, 0)},
-		{"polys": forest, "color": _marked(C_FOREST, 252), "edge": Color(0, 0, 0, 0)},
+		{"polys": sand, "color": _marked(C_SAND, 254), "edge": sand_edge},
+		{"polys": grass, "draw": draw_grass, "color": _marked(C_GRASS, 254), "edge": Color(0, 0, 0, 0)},
+		{"polys": meadow, "draw": draw_meadow, "color": _marked(C_MEADOW, 254), "edge": Color(0, 0, 0, 0)},
+		{"polys": forest, "draw": draw_forest, "color": _marked(C_FOREST, 252), "edge": Color(0, 0, 0, 0)},
 		{"polys": trails, "color": C_TRAIL, "edge": Color(0, 0, 0, 0)},
 		{"polys": ridge, "color": C_RIDGE, "edge": Color8(78, 76, 68)},
 		{"polys": volcano, "color": C_VOLCANO, "edge": Color8(90, 62, 50)},
@@ -710,6 +717,25 @@ func _build_layers() -> void:
 		{"polys": shallow, "color": Color8(112, 150, 140), "edge": Color(0, 0, 0, 0)},
 		{"polys": deck, "color": Color8(112, 88, 60), "edge": Color8(66, 48, 32)},
 	]
+
+
+## The parts of `polys` that lie outside every one of `under`.
+func _outside(polys: Array, under: Array) -> Array:
+	var out := []
+	for poly in polys:
+		var rest: Array = [poly]
+		for u in under:
+			var next: Array = []
+			for r in rest:
+				if not _entry(r).rect.intersects(_entry(u).rect):
+					next.append(r)
+					continue
+				for piece in Geometry2D.clip_polygons(r, u):
+					if not Geometry2D.is_polygon_clockwise(piece):
+						next.append(piece)
+			rest = next
+		out.append_array(rest)
+	return out
 
 
 ## The flat colour of the ground at `p` as it is drawn: the top layer there, under the grain.
@@ -726,12 +752,12 @@ func _plain_colour(p: Vector2) -> Color:
 			if _in(_entry(poly), p):
 				var c: Color = _layers[i].color
 				if c.a < 1.0:
-					c = zones.ground(p) * (0.8 if c.a < 0.992 else 1.0)
+					c = zones.ground(p)
 				return Color(c.r * GRAIN_MEAN, c.g * GRAIN_MEAN, c.b * GRAIN_MEAN)
 	return SEA
 
 
-## On the sector, grass and forest floor are coloured by area (ground.gdshader reads the mark in the alpha).
+## On the sector, all land is coloured by area, with soft borders (ground.gdshader reads the mark in the alpha).
 func _marked(c: Color, mark: int) -> Color:
 	return Color(c.r, c.g, c.b, mark / 255.0) if zones != null and zones.sector else c
 
@@ -741,12 +767,12 @@ func _terrain(ci: CanvasItem) -> RID:
 	if zones == null or not zones.sector:
 		return ci.get_canvas_item()
 	if not _ground_item.is_valid():
-		var pic: Array = zones.picture()
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://scripts/ground.gdshader")
-		mat.set_shader_parameter("zones", pic[0])
-		mat.set_shader_parameter("origin", pic[1])
-		mat.set_shader_parameter("size", pic[2])
+		for pic in ["ids", "around", "noise", "shapes", "marks"]:
+			mat.set_shader_parameter(pic, load("res://art/map/ground_%s.png" % pic))
+		mat.set_shader_parameter("origin", zones.Areas.ORIGIN * scale)
+		mat.set_shader_parameter("texel", zones.TEX_PIXEL * scale)
 		_ground_material = mat
 		_ground_item = RenderingServer.canvas_item_create()
 		RenderingServer.canvas_item_set_material(_ground_item, mat.get_rid())
@@ -882,7 +908,7 @@ func _mesh(rect: Rect2, origin: Vector2, edges: bool) -> ArrayMesh:
 	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
 	for layer in _layers:
-		for poly in layer.polys:
+		for poly in layer.get("draw", layer.polys):
 			var pr: Rect2 = _entry(poly).rect
 			if not pr.intersects(rect):
 				continue

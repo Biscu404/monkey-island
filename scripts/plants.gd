@@ -49,6 +49,9 @@ static func shade_at(w, at: Vector2) -> bool:
 static func soil_at(w, at: Vector2) -> String:
 	if w.map.decor._near(at, "water", T.PLANT_WET):
 		return "wet"
+	var zones = w.map.zones
+	if zones != null and zones.sector:   # the soil the player sees: the soft border wanders off the areas' line
+		return "sand" if zones.shown_sand(at) else "earth"
 	return "sand" if w.map.decor.ground_at(at) == "sand" else "earth"
 
 
