@@ -48,6 +48,7 @@ const Sounds = preload("res://scripts/noise.gd")
 const DebugMenu = preload("res://scripts/debug_menu.gd")
 const Animals = preload("res://scripts/animals.gd")
 const Chickens = preload("res://scripts/chickens.gd")
+const Lizards = preload("res://scripts/lizards.gd")
 const ChickenView = preload("res://scripts/chicken_view.gd")
 const Night = preload("res://scripts/night.gd")
 const Shots = preload("res://scripts/shots.gd")
@@ -162,6 +163,7 @@ var snap_timer := 0.0
 var parts := Parts.new()   # what is only sent when it changes
 var land_timer := 0.0      # until the next look at which land will be needed soon
 var save_timer := 0.0
+var spoil_at := -1.0   # world time of the last _spoil, for a lizard in a stash
 var spoil_timer := 0.0
 var bot_timer := 0.0
 var bot_dir := Vector2.ZERO
@@ -1988,6 +1990,9 @@ func _rotten(it) -> bool:
 
 
 func _spoil() -> void:
+	if spoil_at >= 0.0:
+		Lizards.keep_food(self, S.time - spoil_at)
+	spoil_at = S.time
 	for p in S.players.values():
 		for i in p.slots.size():
 			if _rotten(p.slots[i]):
@@ -2151,6 +2156,11 @@ func _first_filled(p: Dictionary) -> int:
 
 
 func _drop_at(pos: Vector2, it: Dictionary) -> void:
+	if it.type == "lizard":   # never an item on the ground, however it gets there
+		Lizards.loose(self, pos, it)
+		return
+	if it.type == "lizard_tail":
+		it["landed"] = S.time
 	if map.swimming(pos):   # lost at sea: the water brings it in later
 		_adrift(pos, it)
 		return
@@ -2341,6 +2351,10 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		bd = ashore.far
 		best = ashore
 	if not me.is_empty() and _held_type(me) == "":   # a crab is caught with an empty hand
+		var lizard := Lizards.near(self, pos)
+		if not lizard.is_empty() and pos.distance_to(lizard.pos) < bd:
+			bd = pos.distance_to(lizard.pos)
+			best = {"kind": "lizard", "id": lizard.id, "pos": lizard.pos}
 		var crab := Animals.crab_near(self, pos)
 		if not crab.is_empty() and pos.distance_to(crab.pos) < bd:
 			bd = pos.distance_to(crab.pos)
@@ -2645,7 +2659,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			if t.kind == "wreck" and _held_type(p) == "torch" and Fire.plane_smoulders(self):
 				_start(p, "torch_plane", T.TIME_ADD, "Lighting the torch", t)
 				return
-			if t.kind not in ["water", "build", "tree", "table", "alarm", "downed", "dig", "earth", "hole", "body", "plant", "hen"] and _free_slot(p) < 0:   # logs fall on the ground
+			if t.kind not in ["water", "build", "tree", "table", "alarm", "downed", "dig", "earth", "hole", "body", "plant", "hen", "lizard"] and _free_slot(p) < 0:   # logs fall on the ground
 				_tell(p, "Your hands are full! (%d slots) Eat something, drop it or stash it." % p.slots.size())
 				return
 			match t.kind:
@@ -2684,6 +2698,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 				"build": _use_build(p, _find_by_id(S.builds, t.id))
 				"hen": _start(p, "hen_pick", T.HEN_PICK_SECS, Chickens.ACTS.hen_pick, {"id": t.id})
 				"crab": Animals.press_crab(self, p, t.id)
+				"lizard": Lizards.press(self, p, t.id)
 				"alarm":
 					var u := Traps.use(self, p, _find_by_id(S.alarms, t.id))
 					if not u.is_empty():
@@ -3527,6 +3542,9 @@ func _finish(p: Dictionary) -> void:
 				return
 		"catch":
 			if not Animals.finish_catch(self, p, t.id):
+				return
+		"lizard_catch":
+			if not Lizards.finish(self, p, t.id):
 				return
 		"snare_take", "snare_set", "snare_bait":
 			if not Animals.finish_snare(self, p, kind, t.id):
@@ -5432,7 +5450,10 @@ func _draw() -> void:
 			if g.item.type == "branch":
 				Art.spot(self, Vector2.ZERO, "branch")   # as big as the ones that grew there
 			else:
-				Art.item(self, Vector2.ZERO, g.item.type)
+				var wriggle := Vector2.ZERO
+				if g.item.type == "lizard_tail" and S.time - float(g.item.get("landed", g.item.born)) < T.LIZARD_WRIGGLE_SECS:
+					wriggle = Vector2(roundf(sin(clock * 22.0) * 1.5) * 2.0, 0)
+				Art.item(self, wriggle, Art.pic(g.item))
 			if map.in_water(g.pos):   # lying on the bottom
 				Art.ellipse(self, Vector2.ZERO, 13, 10, Color(WATER_TINT, 0.5))
 			_local(Vector2.ZERO)
@@ -5684,6 +5705,9 @@ func _draw_animal(e: Dictionary, ci: CanvasItem = null) -> void:
 		_local(d.draw)
 		Art.ellipse(self, Vector2(0, 1), 9, 3, Art.SHADOW)
 		_local(Vector2.ZERO)
+	var lizard: bool = e.kind == "lizard"
+	if lizard and e.st == "sleep":
+		return   # under its stone
 	var tag := Animals.tag_of(e.kind, e.st)
 	var t: float = clock - d.since
 	if tag == "idle" or tag == "perch":
@@ -5692,7 +5716,7 @@ func _draw_animal(e: Dictionary, ci: CanvasItem = null) -> void:
 		t = idle[1]
 	if e.kind == "crab" and (tag == "idle" or tag == "hide") and hash(e.id) % 2 == 1:
 		tag += "_d"   # its look at you, for life: half the crabs have the tall eyes
-	Animals.draw_frame(ci, e.kind, tag, t, at + up, e.face)
+	Animals.draw_frame(ci, Lizards.sheet(e.look, e.tail or e.st == "shed") if lizard else e.kind, tag, t, at + up, e.face)
 	if e.kind == "chicken" and e.st == "sleep":
 		ci.draw_set_transform(Vector2.ZERO)
 		ChickenView.zed(ci, at, clock + e.id)
@@ -5747,10 +5771,10 @@ func _draw_build(b: Dictionary) -> void:
 func _draw_table_top(b: Dictionary) -> void:
 	var on: Array = b.get("on", [])
 	for i in on.size():
-		Art.item(self, Vector2((i - (on.size() - 1) / 2.0) * 12.0, -18), on[i].type, 0.8)
+		Art.item(self, Vector2((i - (on.size() - 1) / 2.0) * 12.0, -18), Art.pic(on[i]), 0.8)
 	var ready: Array = b.get("ready", [])
 	for i in ready.size():
-		Art.item(self, Vector2((i - (ready.size() - 1) / 2.0) * 18.0, -34 + sin(clock * 3.0 + i) * 2.0), ready[i].type, 1.1)
+		Art.item(self, Vector2((i - (ready.size() - 1) / 2.0) * 18.0, -34 + sin(clock * 3.0 + i) * 2.0), Art.pic(ready[i]), 1.1)
 
 
 ## Clay and resin on a wall.
@@ -6147,6 +6171,18 @@ func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 		draw_rect(Rect2(on + Vector2(-8 if p.face > 0 else 6, -6), Vector2(2, 7)), tone)
 	_draw_dust(p, at)
 	var held := "" if Chickens.carrying(p) else _fight_item(p)   # everyone sees what you have in your hand
+	var in_hand = p.slots[_sel(p)] if held in ["lizard", "lizard_tail"] and _sel(p) >= 0 else null
+	if held == "lizard" and in_hand != null and p.cs != "throw":   # alive in the hand
+		var hand := Vector2(14.0 * p.face, -12)
+		if not pose.is_empty():
+			var h: Vector2i = Pose.hand(pose)
+			hand = Vector2((h.x * 2.0 - 11.0) * p.face, h.y * 2.0 - 33.0)
+		var body: Vector2 = disp.get(p.name, p.pos)
+		Animals.draw_frame(self, Lizards.sheet(Lizards.look_of(in_hand), Lizards.tailed(in_hand, S.time)), "held", clock, body + hand + Vector2(0, 8), p.face)   # draw_frame sets its own transform
+		_local(body)
+		held = ""
+	elif held == "lizard_tail" and in_hand != null:
+		held = Art.pic(in_hand)
 	if p.cs == "throw":   # drawn back over the shoulder, further as it gets ready
 		var drawn := clampf(p.cs_t / maxf(p.cs_len, 0.01), 0.0, 1.0)
 		Art.held(self, at + Vector2(0, -34) - p.aim * (6.0 + 12.0 * drawn), held, p.face, 1.1, false)
@@ -6345,6 +6381,7 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"spot": return t.pos + Vector2(0, -16)
 		"dig", "earth", "hole", "body": return t.pos + Vector2(0, -16)
 		"crab": return t.pos + Vector2(0, -24)
+		"lizard": return t.pos + Vector2(0, -24)
 		"tree": return t.pos + Vector2(0, -84 if t.size in ["big", "medium"] else -48)
 		"rock": return map.rocks[t.id] + Vector2(0, -24)
 		"grass": return map.decor.grass.patch(t.key).pos + Vector2(0, -40)
@@ -6420,7 +6457,7 @@ func _draw_dug(seen_rect: Rect2) -> void:
 		if h.open:
 			Art.thing(self, Vector2.ZERO, Art.HOLE)
 			for i in h.items.size():
-				Art.item(self, Vector2((i - 1) * 9, 0), h.items[i].type, 0.6)
+				Art.item(self, Vector2((i - 1) * 9, 0), Art.pic(h.items[i]), 0.6)
 		if h.owner == my_name and me.distance_to(h.pos) < T.HOLE_MARK:   # only its owner sees this
 			draw_colored_polygon(PackedVector2Array([Vector2(-4, -16), Vector2(4, -16), Vector2(0, -10)]), Color(1, 0.95, 0.7, 0.9))
 		_local(Vector2.ZERO)
@@ -6464,6 +6501,7 @@ func _target_hint(me: Dictionary) -> String:
 		"build": return _build_hint(me, _find_by_id(S.builds, t.id))
 		"table": return "E: use the crafting table"
 		"crab": return "E: catch the crab"
+		"lizard": return "E: catch the lizard" if me.get("sneaking", false) else "E: grab the lizard"
 		"downed":
 			var q: Dictionary = S.players[t.name]
 			if Traps.tied(q):
@@ -6737,7 +6775,7 @@ func _draw_hud_now() -> void:
 		if it != null and drag_slot != i:
 			if r.has_point(mouse) and drag_slot < 0:
 				card = item_card(it.type, it)
-			Art.item(hud, c + Vector2(0, -1), it.type, lerpf(2.6, 2.9, k) * T.UI_SCALE)
+			Art.item(hud, c + Vector2(0, -1), Art.pic(it), lerpf(2.6, 2.9, k) * T.UI_SCALE)
 			_wear_bar(it, r)
 			if _going_off(it):   # a small mark, so the warning stays without words
 				hud.draw_circle(r.position + Vector2(r.size.x - 11, 11), 5.0, Color("8a7a2a"))
@@ -6779,7 +6817,7 @@ func _draw_hud_now() -> void:
 				Hud.message(hud, size, y, msg)
 				y -= 4.0
 	if drag_slot >= 0 and drag_slot < count and me.slots[drag_slot] != null:
-		Art.item(hud, mouse, me.slots[drag_slot].type, 2.9 * T.UI_SCALE)
+		Art.item(hud, mouse, Art.pic(me.slots[drag_slot]), 2.9 * T.UI_SCALE)
 		card = []
 	_draw_card(card, mouse, size)
 
@@ -7027,12 +7065,19 @@ func _draw_stash_view(st: Dictionary, size: Vector2) -> void:
 		Art.round_rect(hud, r, Color(1, 0.97, 0.9, 0.9 if full else 0.14), 10)
 		if full:
 			var it = st.items[i]
-			Art.item(hud, r.get_center(), it.type, 2.8)
+			if it.type == "lizard":   # it blinks, and yawns now and then
+				var yawn := fmod(clock, 9.0)
+				Animals.draw_frame(hud, Lizards.sheet(Lizards.look_of(it), Lizards.tailed(it, S.time)), "yawn" if yawn < 2.2 else "idle", yawn, r.get_center() + Vector2(0, 16), 1.0, Color.WHITE, 1.6)
+			else:
+				Art.item(hud, r.get_center(), Art.pic(it), 2.8)
 			_wear_bar(it, r)
 			if _going_off(it):
 				hud.draw_circle(r.position + Vector2(VIEW_BOX - 10, 10), 5.0, Color("8a7a2a"))
 			if pointed.get("kind", "") == "stash" and pointed.i == i:
 				Art.round_rect(hud, r.grow(2.0), Color(1, 1, 1, 0.0), 10, Color.WHITE, 3)
+	if Lizards.in_stash(st):
+		var under: Rect2 = stash_view(st, size).rect
+		Art.text(hud, Vector2(under.get_center().x, under.end.y + 18.0), "Eats the flies. Food here keeps twice as long.", 14, Color.WHITE)
 
 
 ## My action points and the wait for the next refill, under the needs bars.

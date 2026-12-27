@@ -253,7 +253,7 @@ static func _tie_on(w, p: Dictionary, b: Dictionary, r: Dictionary) -> void:
 	for it in b.get("parts", []):
 		if it.type != r.onto:
 			continue
-		if r.id == "rod_lure":
+		if r.id in ["rod_lure", "rod_lure_tail"]:
 			it["lure"] = T.LURE_CASTS
 		var slot: int = w._free_slot(p)
 		if slot < 0:

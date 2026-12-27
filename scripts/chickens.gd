@@ -58,7 +58,7 @@ static func near(w, pos: Vector2, only := -1) -> Dictionary:
 				for a in home.a:
 					if float(a.back) <= w.S.time:
 						list.append(a)
-		list.append_array(w.S.get("loose", []))
+		list.append_array(w.S.get("loose", []).filter(func(a): return a.get("kind", "") == ""))
 	else:
 		list = w.seen.filter(func(e): return e.kind == "chicken")
 	for a in list:
@@ -238,6 +238,8 @@ static func tick(w, dt: float) -> void:
 			_tick_carry(w, p, dt)
 	var people: Array = w.S.players.values().filter(func(p): return not p.asleep and not p.get("down", false) and not Traps.tied(p))
 	for a in w.S.get("loose", []).duplicate():
+		if a.get("kind", "") == "lizard":
+			continue
 		_tick_loose(w, a, people, dt)
 	_alarms(w, people, dt)
 	if was == "night" and look != "night":
