@@ -5573,7 +5573,44 @@ static func reach_edge(r: float) -> Array:
 	return out.keys()
 
 
-## The outline under the mouse while building: green where it can go, red where it can't.
+# The look of what you are about to put down (docs/art-direction.md: light, shape and pose, never red against
+# green alone). -> [can stand, can't]; the second pair is for "Colorblind colours".
+const GHOST_TINT := [Color(0.95, 1.3, 0.9, 0.85), Color(0.45, 0.12, 0.12, 0.7)]
+const GHOST_TINT_BLUE := [Color(0.75, 1.0, 1.35, 0.85), Color(0.5, 0.27, 0.03, 0.7)]
+const GHOST_TIP := 14.0          # degrees a thing that can't stand tips over, round its foot
+const GHOST_LEAN_TIME := 0.1     # seconds to get there; at once with Calm effects
+const RING_REFUSED := [Color(1.0, 0.35, 0.35), Color("e05a00")]   # [usual, Colorblind colours]
+const RING_HAPPY := [Color(0.45, 1.0, 0.45), Color("3d8fe0")]
+const RING_POOR := Color(1.0, 0.85, 0.2)
+const SEEDLING_ALPHA := 0.85
+
+var ghost_lean := 0.0            # 0 upright .. 1 fully tipped
+var ghost_lean_at := 0.0
+
+
+static func ghost_tint(ok: bool) -> Color:
+	var pair: Array = GHOST_TINT_BLUE if Settings.get_value("access.colours") else GHOST_TINT
+	return pair[0 if ok else 1]
+
+
+## Whether this one tips over when it can't go there. Flat things only go dark.
+static func ghost_tips(kind: String, ok: bool) -> bool:
+	return not ok and not Craft.def(kind).has("deck")
+
+
+## Can what `me` is building go at `at`? For a line, its second end once the first is set.
+func ghost_ok(me: Dictionary, kind: String, at: Vector2) -> bool:
+	var paid := Debug.on(me, "ap") or Debug.on(me, "free")
+	if not (paid or Craft.points(self, kind) <= maxi(0, shown_points())):
+		return false
+	if not Craft.def(kind).has("line"):
+		return place_error(me, kind, at) == ""
+	if line_from.is_finite():
+		return Traps.line_error(self, me, line_from, at) == ""
+	return me.pos.distance_to(at) <= T.BUILD_REACH and map.walkable(at)
+
+
+## The outline under the mouse while building: upright and bright where it can go, dark and tipping where it can't.
 func _draw_ghost() -> void:
 	var me: Dictionary = S.players.get(my_name, {})
 	if me.is_empty():
@@ -5581,44 +5618,64 @@ func _draw_ghost() -> void:
 	if build_mode == "plant":
 		_draw_plant_ghost(me)
 		return
-	var at := snap_build(build_mode, get_global_mouse_position())
-	var paid := Debug.on(me, "ap") or Debug.on(me, "free")
-	var ok := (paid or Craft.points(self, build_mode) <= maxi(0, shown_points()))
-	if Craft.def(build_mode).has("line"):
-		at = get_global_mouse_position()
-		if line_from.is_finite():
-			ok = ok and Traps.line_error(self, me, line_from, at) == ""
-			_local(line_from)
-			draw_dashed_line(Vector2.ZERO, at - line_from, Color(0.6, 1.0, 0.6, 0.9) if ok else Color(1.0, 0.4, 0.4, 0.8), 2.0, 6.0)
-			Art.alarm_part(self, Vector2.ZERO, "alarm_post")
-			_local(Vector2.ZERO)
-		else:
-			ok = ok and me.pos.distance_to(at) <= T.BUILD_REACH and map.walkable(at)
-	else:
-		ok = ok and place_error(me, build_mode, at) == ""
-	_local(at)
-	Art.build(self, Vector2.ZERO, build_mode, Color(0.6, 1.0, 0.6, 0.7) if ok else Color(1.0, 0.4, 0.4, 0.55))
+	var line: bool = Craft.def(build_mode).has("line")
+	var at := get_global_mouse_position() if line else snap_build(build_mode, get_global_mouse_position())
+	var ok := ghost_ok(me, build_mode, at)
+	var tint := ghost_tint(ok)
+	if line and line_from.is_finite():
+		_local(line_from)
+		draw_polyline(ghost_line(at - line_from, ok), Color(tint, 0.9), 2.0)
+		Art.alarm_part(self, Vector2.ZERO, "alarm_post")
+	var target := 1.0 if ghost_tips(build_mode, ok) else 0.0
+	var step := 1.0 if Settings.get_value("access.calm") else (clock - ghost_lean_at) / GHOST_LEAN_TIME
+	ghost_lean = move_toward(ghost_lean, target, step)
+	ghost_lean_at = clock
+	var foot := Vector2(0, Art.BUILD_FOOT[build_mode])
+	draw_set_transform(at + foot, deg_to_rad(GHOST_TIP) * smoothstep(0.0, 1.0, ghost_lean))
+	Art.build(self, -foot, build_mode, tint)
 	if build_mode == "chicken_pen":
-		Art.build_layer(self, Vector2.ZERO, build_mode, "chicken_pen_front", Color(0.6, 1.0, 0.6, 0.7) if ok else Color(1.0, 0.4, 0.4, 0.55))
+		Art.build_layer(self, -foot, build_mode, "chicken_pen_front", tint)
 	_local(Vector2.ZERO)
 
 
-## Where the plant would go: red where it can't; else green, white or yellow for what you know about it
-## (only after you have grown one of its kind to full), white otherwise.
+## The alarm line to be strung: tight where it's allowed, sagging where it isn't. From its first end.
+static func ghost_line(to: Vector2, ok: bool) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var sag := 0.0 if ok else clampf(to.length() * 0.18, 8.0, 28.0)
+	for i in 13:
+		var k := i / 12.0
+		out.append(to * k + Vector2(0, sag * 4.0 * k * (1.0 - k)))
+	return out
+
+
+## The preview of a plant: which seedling and what ring. Flat on the ground where it can't go; else standing tall
+## or drooping for what you know about it (only after you have grown one of its kind to full), plain otherwise.
+func plant_look(me: Dictionary, kind: String, at: Vector2, ok: bool) -> Dictionary:
+	var strong := 1 if Settings.get_value("access.colours") else 0
+	if not ok:
+		return {"art": "sprout_flat", "ring": RING_REFUSED[strong]}
+	if kind != "strange" and me.get("learned", {}).has(kind):
+		var mood := Plants.mood(self, kind, at)
+		if mood == Plants.HAPPY:
+			return {"art": "sprout_good", "ring": RING_HAPPY[strong]}
+		if mood == Plants.SAD:
+			return {"art": "sprout_poor", "ring": RING_POOR}
+	return {"art": "sprout", "ring": Color.WHITE}
+
+
+## Where the plant would go: the seedling says it by its pose, the ring under it by its colour.
 func _draw_plant_ghost(me: Dictionary) -> void:
 	var at := get_global_mouse_position().round()
 	var item := _held_type(me)
 	var kind := Plants.kind_of(item)
 	var paid := Debug.on(me, "ap") or Debug.on(me, "free")
 	var ok := kind != "" and (paid or Craft.points(self, "plant") <= maxi(0, shown_points())) and Plants.place_error(self, me, at, item) == ""
-	var col := Color(1.0, 0.35, 0.35)
-	if ok:
-		col = Color.WHITE
-		if kind != "strange" and me.get("learned", {}).has(kind):
-			col = [Color(1.0, 0.85, 0.2), Color.WHITE, Color(0.45, 1.0, 0.45)][Plants.mood(self, kind, at)]
+	var look := plant_look(me, kind, at, ok)
 	_local(at)
-	draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 24, col, 2.0)
-	Plants.draw(self, {"id": 0, "pos": at, "kind": "strange", "stage": 0, "mood": -1, "water": false}, Vector2.INF, Color(col, 0.7))
+	draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 24, look.ring, 2.0)
+	var tex: Texture2D = Art.PLANT_ART[look.art]
+	var size := tex.get_size() * 2.0
+	draw_texture_rect(tex, Rect2(Vector2(-size.x / 2.0, 6.0 - size.y).round(), size), false, Color(1, 1, 1, SEEDLING_ALPHA))
 	_local(Vector2.ZERO)
 
 

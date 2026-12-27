@@ -97,6 +97,10 @@ const PLACE_ART := {
 # planted things, drawn standing on their spot (plants.gd); all made by tools/plant_art.lua
 const PLANT_ART := {
 	"sprout": preload("res://art/plants/sprout.png"),
+	# only the preview while planting (world.gd plant_look): tall, drooping, lying flat
+	"sprout_good": preload("res://art/plants/sprout_good.png"),
+	"sprout_poor": preload("res://art/plants/sprout_poor.png"),
+	"sprout_flat": preload("res://art/plants/sprout_flat.png"),
 	"berry_young": preload("res://art/plants/berry_young.png"),
 	"berry_young_sad": preload("res://art/plants/berry_young_sad.png"),
 	"berry_full": preload("res://art/plants/berry_full.png"),

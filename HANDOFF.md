@@ -13,7 +13,7 @@ For any Claude or ChatGPT chat that only sees this repository. Read this first, 
 4. Only after Biscu's yes: normal exe, itch zips for Windows and Linux, and the server update at the same moment. Tell Biscu before anything on the server gets wiped.
 
 ## Next update, in this order
-1. Colorblind help, approved: docs/plans/colorblind/build-prompt-colorblind.md, its pictures in docs/plans/colorblind/art/.
+1. Colorblind help, approved: docs/plans/colorblind/build-prompt-colorblind.md, its pictures in docs/plans/colorblind/art/. Built: draft pull request on top of the hills branch; no exe exported yet (waits until the hills are tested).
 2. Lizards, approved: docs/plans/animals/build-prompt-2-lizards.md, pictures in art-lab/animals/lizard-turtle/lizard-opus/.
 3. New plants in the areas: pictures in art-lab/flora/*-opus/ and art-lab/forests/. Biscu's picks so far: Palm Coast = all spider lilies, all vines, sea grapes A and B (not C), the new sunflower, four palms on stilts. The rest is not picked yet.
 4. Parrots that act one by one (PR 65): its check fails, needs a small fix.

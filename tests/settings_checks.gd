@@ -159,6 +159,10 @@ func _file() -> void:
 	Settings.load_file()
 	check(Keys.binding("use") == KEY_F and Settings.get_value("access.calm") == true, "settings: kept after a restart")
 	Settings.set_value("access.calm", false)
+	_write("[access]\ncolours=true\n")   # written while the choice was still called "Stronger colours"
+	Settings.load_file()
+	check(Settings.get_value("access.colours") == true, "settings: the colour choice of an old file is kept")
+	Settings.set_value("access.colours", false)
 	Settings.reset_keys()
 
 

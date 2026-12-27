@@ -38,7 +38,7 @@ settings.access.shake_full,Full
 settings.access.shake_half,Half
 settings.access.shake_off,Off
 settings.access.calm,Calm effects
-settings.access.colours,Stronger colours
+settings.access.colours,Colorblind colours
 settings.access.guard_toggle,Guard
 settings.access.sprint_toggle,Sprint
 settings.access.hold,Hold
@@ -126,7 +126,7 @@ settings.screen.show_fps.sub,A small number in the corner
 settings.access.ui_scale.sub,For the menus and the panels
 settings.access.shake.sub,When you are hit
 settings.access.calm.sub,Less moving and flashing
-settings.access.colours.sub,Easier to tell things apart
+settings.access.colours.sub,Blue and orange instead of green and red
 settings.access.guard_toggle.sub,How the guard button works
 settings.access.sprint_toggle.sub,How the sprint button works
 title.name,Your name
