@@ -92,10 +92,11 @@ OUT OF STAMINA
 DEEP SEA (Biscu, 27 December; replaces the gentle current that pushes you back)
 - It is a funny mini game that teaches people not to go there: the currents push in all directions. Example code
   that Biscu played: art-lab/swimming/swirls.js. Copy its numbers into tune.gd and its rules exactly.
-- BEFORE THE DARK WATER, 1,000 to 1,750 units: invisible squares of 170 units. One pushes you towards the beach, the
-  next one deeper (56% deeper), and each changes its mind every 5 to 9 s, blended over 1.2 s. The push starts at nothing at
-  1,000. Towards the beach it grows to 80 units a second at 1,750; deeper it grows faster and faster, to 145 (Biscu:
-  the further out, the harder). It fades out by 2,100.
+- BEFORE THE DARK WATER, 1,000 to 1,750 units: invisible squares of 170 units. 85 of 100 push you
+  deeper, the rest towards the beach, and each changes its mind every 5 to 9 s, blended over 1.2 s. The push starts at
+  nothing at 1,000. Deeper it grows faster and faster, to 145 units a second at 1,750. Towards the beach it never gets above
+  35, less than swimming speed, so nobody thinks that the way out is a wall. It fades out by 2,100. Biscu wants: "oh no,
+  you got into that point, you're kind of screwed".
   NOTHING on the screen shows the squares: no lines, no foam, no text. Players only feel that something is wrong.
 - WAVES in the whole middle water, 350 to 1,720 units: only a look. They are the `mid` lines of the sea shader in
   art-lab/swimming/page.html, longer and calmer than the ones at the beach. The waves near the beach stay as they are.
@@ -125,7 +126,9 @@ TESTS
   everywhere along sector 1's coast (try 200 random places) and never past the border.
 - Every blocked action is really refused by the server while swimming.
 - The deep sea can't be crossed, not even with endless stamina (try 200 swimmers for 200 s).
-- At least 75 of 100 swimmers who start 250 to 650 units inside the deep water and swim for the shore are out within 45 s.
+- Swimming straight out from 900 units always reaches the dark water. Swimming home from 1,400 always works, from 1,600
+  only about 1 time in 10.
+- About 38 of 100 swimmers who start 250 to 650 units inside the deep water and swim for the shore reach its edge within 45 s.
 - Server and player work out the same push for the same place and time. The lake islet can't be reached by swimming.
 - Items waiting to wash ashore survive saving and loading.
 

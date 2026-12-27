@@ -2,7 +2,7 @@
 // and every player work out the same swirls without sending anything.
 const SW={from:1750, cell:270, rMin:130, rMax:190, lifeMin:7, lifeMax:13, grow:1.6, spin:360, drift:38, flat:.75, most:300,
   pull:4, pullMore:.045, calmFrom:900, calmTo:1300,
-  tile:170, tileFrom:1000, tilePush:80, tileDeep:145, tileOut:.56, tileMin:5, tileMax:9, tileGone:350,
+  tile:170, tileFrom:1000, tilePush:35, tileDeep:145, tileOut:.85, tileMin:5, tileMax:9, tileGone:350,
   smallOne:.00022, smallR:[62,86], smallFrom:650, smallTo:1600, smallSpin:190};
 // 0..1 from four whole numbers (32-bit; in GDScript: multiply, then & 0xffffffff after every step)
 function rnd(i,j,n,k){let h=(Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(n,1274126177)+Math.imul(k,1103515245))>>>0;
@@ -23,8 +23,8 @@ function smallOf(i,j,t,coast){const life=10+4*rnd(i,j,0,31),clock=t+life*rnd(i,j
   return{x,y,R:SW.smallR[0]+(SW.smallR[1]-SW.smallR[0])*rnd(i,j,n,35),s:Math.min(1,age/SW.grow,(life-age)/SW.grow),turn:rnd(i,j,n,36)<.5?-1:1,end:life-age,id:rnd(i,j,n,37),small:true}}
 function swirlsNear(x,y,wx,wy,t,coast){const out=[],c=SW.cell;
   for(let j=Math.floor((y-wy)/c)-1;j<=Math.floor((y+wy)/c)+1;j++)for(let i=Math.floor((x-wx)/c)-1;i<=Math.floor((x+wx)/c)+1;i++){const s=swirlOf(i,j,t,coast)||smallOf(i,j,t,coast);if(s&&s.s>0)out.push(s)}return out}
-// Before the dark water: invisible squares. One pushes you back to the beach, the next one deeper, and they change
-// their mind. Nothing on the screen shows them. -1 .. 1, above 0 = deeper.
+// Before the dark water: invisible squares. Most push you deeper, a few back to the beach (always weaker than
+// your swimming, so nobody thinks that it is a wall), and they change their mind. Nothing on the screen shows them. -1 .. 1, above 0 = deeper.
 function tileOf(i,j,t){const life=SW.tileMin+(SW.tileMax-SW.tileMin)*rnd(i,j,0,21),clock=t+life*rnd(i,j,0,22),n=Math.floor(clock/life);
   const v=m=>(rnd(i,j,m,23)<SW.tileOut?1:-1)*(.55+.45*rnd(i,j,m,24)),k=Math.min(1,(clock-n*life)/1.2);return v(n-1)*(1-k)+v(n)*k}
 function tilePush(x,y,t,d){if(d<=SW.tileFrom||d>=SW.from+SW.tileGone)return 0;
