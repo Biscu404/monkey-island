@@ -29,6 +29,9 @@ func run(selftest) -> void:
 	_offline()
 	_saving()
 	_close()
+	_world("sector1")
+	_bushes()
+	_close()
 
 
 func _world(which: String) -> void:
@@ -93,13 +96,9 @@ func _empty_food() -> void:
 # --- checks ---------------------------------------------------------------------
 
 func _big_places() -> void:
-	check(_keys("coconut").is_empty() and _keys("berries").size() == 21 and _keys("fish").size() == 5, "big island: the planned food places, two berry patches by each of the 8 starts, and no coconut stocks")
+	check(_keys("coconut").is_empty() and _keys("berries").is_empty() and _keys("fish").size() == 5, "big island: the planned food places, and no coconut or berry stocks")
 	check(w.map.spawns.all(func(s): return not w.map.decor.palms_near(s, 2500.0).is_empty()), "there are palms near every start")
 	check(_keys("water").size() == 11, "big island: all 11 planned drinking spots work (%d)" % _keys("water").size())
-	var bushes := 0.0
-	for k in _keys("berries"):
-		bushes += w.map.stocks[k].portions
-	check(bushes == (28 + 8 * 7) * T.PORTIONS.berries * T.FOOD_PLENTY, "berry patches are sized by their planned bushes, times the plenty dial")
 	check(w.map.usable.filter(func(th): return th.use == "fish").size() == 10, "all 10 planned fishing spots can be fished")
 	var stuck: Array = []
 	for th in w.map.usable:
@@ -132,25 +131,13 @@ func _supply() -> void:
 
 
 func _small_places() -> void:
-	for res in ["berries", "fish", "water"]:
+	for res in ["fish", "water"]:
 		check(not _keys(res).is_empty(), "the small test island has a %s spot" % res)
 	for k in w.map.stocks:
 		check(w.S.stock.get(k, 0.0) >= 1.0, "a new island starts with something at %s" % k)
 
 
 func _picking() -> void:
-	for res in [["berries", "berries", "berries"]]:
-		var th := _thing(res[0])
-		w.S.stock[th.key] = 2.0
-		w.points["Ann"] = 7
-		check(_press(th) == res[0], "E picks %s" % res[2])
-		w._finish(ann)
-		check(ann.slots[0] != null and ann.slots[0].type == res[1] and w.S.stock[th.key] == 1.0 and w.points["Ann"] == 7, "%s: one comes off the spot, free of points" % res[1])
-		w.S.stock[th.key] = 0.9
-		check(_press(th) == "", "%s: an empty spot gives nothing" % res[1])
-		_people_back()
-		w._grow(T.DAY * 0.5)
-		check(w.S.stock[th.key] >= 1.0, "%s: an empty spot fills up again" % res[1])
 	check(T.ITEMS.coconut.food == 20.0 and T.ITEMS.berries.food == 10.0 and T.ITEMS.berries.spoil_days == 2.0, "coconut 20 food, berries 10 food that spoils after 2 days")
 
 
@@ -226,7 +213,7 @@ func _offline() -> void:
 
 
 func _saving() -> void:
-	var k: String = _keys("berries")[0]
+	var k: String = _keys("fish")[0]
 	w.S.stock[k] = 3.5
 	w._save()
 	w.S = {}
@@ -237,3 +224,79 @@ func _saving() -> void:
 	w.S = {}
 	w._load_or_new()
 	check(w.S.has("stock") and w.S.stock.size() == w.map.stocks.size() and w.S.stock[k] >= 1.0, "an island saved before this update gets stocked spots")
+
+
+# --- berry bushes ----------------------------------------------------------------
+
+func _all_bushes() -> Array:
+	var out: Array = []
+	var box := Rect2(w.map.sector[0], Vector2.ZERO)
+	for p in w.map.sector:
+		box = box.expand(p)
+	var decor = w.map.decor
+	decor.ask(box)   # on the other threads: one at a time takes minutes
+	decor.finish()
+	for d in decor._cells_in(box):
+		out.append_array(d.get("bushes", []))
+	return out
+
+
+func _bushes() -> void:
+	var map = w.map
+	var all := _all_bushes()
+	var areas := {}
+	for b in all:
+		areas[map.zones.area(b[0])] = areas.get(map.zones.area(b[0]), 0) + 1
+	print("    bushes: %d %s" % [all.size(), areas])
+	check(all.size() >= 1800 and all.size() <= 2800, "sector 1 has %d berry bushes" % all.size())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var tries := 0
+	var fed := 0
+	var dry := ["Boulder Fields", "White Sands", "Crab Rocks"]
+	while tries < 200:
+		var p: Vector2 = map.bounds.position + Vector2(rng.randf(), rng.randf()) * map.bounds.size
+		if map.decor.ground_at(p) in ["", "ridge"] or not map.wild_ground(p) or map.zones.shown_sand(p) or map.zones.burnt(p) or map.zones.area(p) in dry or map.steep(p):
+			continue
+		tries += 1
+		if all.any(func(b): return p.distance_to(b[0]) < 1400.0):
+			fed += 1
+	check(fed >= 180, "a bush within 1400 of %d of 200 grass places" % fed)
+	var bad: Array = []
+	for b in all:
+		var p: Vector2 = b[0]
+		var d: Dictionary = map.decor.cell(map.decor._cell_of(p))
+		if map.zones.shown_sand(p) or map.is_water(p) or map.zones.burnt(p) or map.steep(p) or map.decor.near_crossing(p, 0.0) or map.decor._in_tree(d, p, 8.0):
+			bad.append(p)
+	check(bad.is_empty(), "no bush on sand, water, burnt ground, a slope, a crossing or a trunk %s" % str(bad.slice(0, 5)))
+	var again = w.map.decor.get_script().new(map)
+	check(all.all(func(b): return again.bush_cap(Vector2i(b[0])) == b[1]), "a second screen grows the same bushes with the same handfuls")
+
+	var near: Array = map.decor.bushes_near(map.spawns[0], 4000.0)
+	var b: Dictionary = near[0]
+	var other: Dictionary = near[1]
+	ann.pos = b.pos
+	ann.slots = [null, null]
+	var had: int = w.berries_on(b.key)
+	check(had == b.cap and w.find_target(b.pos).get("key") == b.key, "E at a bush finds that bush")
+	ann.act_target = w.find_target(b.pos)
+	ann.act = "berries"
+	w._finish(ann)
+	check(ann.slots[0] != null and ann.slots[0].type == "berries" and w.berries_on(b.key) == had - 1 and w.berries_on(other.key) == other.cap, "one handful off that bush only")
+	while w.berries_on(b.key) > 0:
+		w.take_coconut(b.key)
+	w._save()
+	w.S = {}
+	w._load_or_new()
+	check(w.berries_on(b.key) == 0, "a bare bush is saved")
+	w.coco = w.S.coco.duplicate(true)
+	check(w.coco.has(b.key), "and is in what a joiner is sent")
+	w.S.time += T.FOOD_REFILL_HOURS * 3600.0 / b.cap + 1.0
+	check(w.berries_on(b.key) == 1, "one handful is back first")
+	w.S.time += T.FOOD_REFILL_HOURS * 3600.0
+	w._refill_palms()
+	check(w.berries_on(b.key) == b.cap and not w.S.coco.has(b.key), "full after its hours, and forgotten")
+	w.S.stashes.append({"id": 999, "kind": "leaf_stash", "pos": b.pos + Vector2(20, 0), "owner": "Ann", "items": []})
+	check(w.bush_hidden(b.pos) and w.find_target(b.pos).get("key") != b.key, "a stash on it hides the bush")
+	w.S.stashes.pop_back()
+	check(not w.bush_hidden(b.pos) and w.find_target(b.pos).get("key") == b.key, "and it comes back")

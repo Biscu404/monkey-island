@@ -184,7 +184,12 @@ func known_places() -> Array:
 			near.sort_custom(func(a, b): return spawn.distance_squared_to(a.pos) < spawn.distance_squared_to(b.pos))
 			for t in near.slice(0, 4):
 				_places.append({"key": "palm:%d,%d" % [t.key.x, t.key.y], "kind": "coconut", "pos": t.pos + Vector2(0, 20)})
-		var kinds := {"berries": "berries", "water": "water", "wreck": "wreck"}
+		for spawn in w.map.spawns:   # and the nearest berry bushes to each
+			var bushes: Array = w.map.decor.bushes_near(spawn, 1500.0)
+			bushes.sort_custom(func(a, b): return spawn.distance_squared_to(a.pos) < spawn.distance_squared_to(b.pos))
+			for t in bushes.slice(0, 4):
+				_places.append({"key": "berries:%d,%d" % [t.key.x, t.key.y], "kind": "berries", "pos": t.pos})
+		var kinds := {"water": "water", "wreck": "wreck"}
 		for th in w.map.usable:
 			if th.use in kinds and w.map.inside(th.stand):
 				_places.append({"key": "%s:%d" % [th.use, th.id], "kind": kinds[th.use], "pos": th.stand})
