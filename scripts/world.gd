@@ -6177,8 +6177,9 @@ func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 		if not pose.is_empty():
 			var h: Vector2i = Pose.hand(pose)
 			hand = Vector2((h.x * 2.0 - 11.0) * p.face, h.y * 2.0 - 33.0)
-		Animals.draw_frame(self, Lizards.sheet(Lizards.look_of(in_hand), Lizards.tailed(in_hand, S.time)), "held", clock, at + hand + Vector2(0, 8), p.face)
-		_local(p.pos)
+		var body: Vector2 = disp.get(p.name, p.pos)
+		Animals.draw_frame(self, Lizards.sheet(Lizards.look_of(in_hand), Lizards.tailed(in_hand, S.time)), "held", clock, body + hand + Vector2(0, 8), p.face)   # draw_frame sets its own transform
+		_local(body)
 		held = ""
 	elif held == "lizard_tail" and in_hand != null:
 		held = Art.pic(in_hand)
