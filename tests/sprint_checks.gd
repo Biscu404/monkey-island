@@ -241,8 +241,8 @@ func _walls() -> void:
 				if ann.cs == "" and ann.run and i % 7 == 0:
 					w._on_cmd(1, "step", 0)
 				w._tick_player(ann, dt, 0.0)
-				safe = safe and w.map.walkable(ann.pos, ann.pos)
-	check(safe, "sprinting and dashing never puts anyone into water, rock or a trunk, also at 5 ticks a second")
+				safe = safe and w.map.wadeable(ann.pos, ann.pos)
+	check(safe, "sprinting and dashing never puts anyone into deep water, rock or a trunk, also at 5 ticks a second")
 
 
 func _around() -> void:

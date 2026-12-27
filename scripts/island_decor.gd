@@ -77,6 +77,9 @@ var _water: Array = []              # lake and rivers, for material spots
 var _volcano: Array = []
 var _mountains: Array = []          # ridges and the volcano
 var _use_at: Array = []             # where you use a placed thing: material spots keep away
+var _bush_spots: Array = []         # where the hand-placed berry spots were
+var _old_made: Array = []           # ...and the four bushes each has now
+var _old_lock := Mutex.new()
 var _grass: Array = []
 var _ridge: Array = []
 var _land: Array = []
@@ -119,6 +122,10 @@ func _init(m) -> void:
 		_volcano.append(map._entry(map._poly(map.D.VOLCANO)))
 	for th in map.usable:
 		_use_at.append(th.stand)
+	for th in map.things:
+		if th.kind == "berry_bush" and map.inside(th.stand):
+			_bush_spots.append(th.stand)
+			_use_at.append(th.stand)
 	_bare = map.D.bare
 	_mat_spots = map.D.get("mat_spots", [])
 	for s in map.spawns:
@@ -548,7 +555,137 @@ func _build(k: Vector2i) -> Dictionary:
 	d.bits.sort_custom(func(a, b): return a[0].y < b[0].y)
 	scenery.fill(d, rect)
 	d["rocks"] = _solid_rocks(d)
+	d["bushes"] = _bushes(d, rect)   # last: nothing else moves for them
 	return d
+
+
+# --- berry bushes ------------------------------------------------------------
+# Scenery by the same fixed dice as the rest, so every screen has them; only the picked ones are remembered (world.gd).
+
+## The four feet where each old berry spot was. A spot that now looks like sand (or sea, or slope) moves to the
+## nearest ground that doesn't. Worked out once, when first needed.
+func _old_clumps() -> Array:
+	_old_lock.lock()
+	if _old_made.is_empty():
+		for at in _bush_spots:
+			for k in 600:
+				var c: Vector2 = at + Vector2.from_angle(TAU * (k % 12) / 12.0) * 40.0 * (k / 12)
+				var made: Array = []
+				for i in 4:
+					var p := (c + Vector2.from_angle(TAU * i / 4.0 + 0.4) * 44.0).round()
+					if _old_can_grow(p):
+						made.append(p)
+				if made.size() == 4:
+					_old_made.append(made)
+					break
+	_old_lock.unlock()
+	return _old_made
+
+
+func _old_can_grow(p: Vector2) -> bool:
+	if not map.wild_ground(p) or map.is_water(p) or _is_bare(p):
+		return false
+	if zones != null and zones.sector and (zones.shown_sand(p) or zones.burnt(p)):
+		return false
+	return not _in_tree(_standing(_cell_of(p)), p, T.BUSH_ROOM)
+
+
+## [foot, handfuls when full] of every bush in this square.
+func _bushes(d: Dictionary, rect: Rect2) -> Array:
+	var out: Array = []
+	var old := _old_clumps()
+	for made in old:   # four where each old berry spot was
+		for p in made:
+			if rect.has_point(p):
+				out.append([p, T.BUSH_OLD])
+	var shapes := shapes_in(d)
+	var reach := 150.0
+	var salt := 500
+	for kind in T.BUSH_CLUMPS:
+		var row: Array = T.BUSH_CLUMPS[kind]
+		var grid: float = row[0]
+		salt += 10
+		for y in range(floori((rect.position.y - reach) / grid), ceili((rect.end.y + reach) / grid)):
+			for x in range(floori((rect.position.x - reach) / grid), ceili((rect.end.x + reach) / grid)):
+				var c := (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * grid
+				if not rect.grow(reach).has_point(c) or _bush_ground(c) != kind:
+					continue
+				var area: String = zones.area(c) if zones != null else ""
+				if _rand(x, y, salt + 2) >= row[1] * T.BUSH_AREA.get(area, 1.0):
+					continue
+				var n: int = row[2] + mini(int(_rand(x, y, salt + 3) * (row[3] - row[2] + 1)), row[3] - row[2])
+				if T.BUSH_LOOSE.has(area):
+					n = mini(n, 2)
+				var ring: float = [0.0, 30.0, 36.0, 44.0][n - 1] * T.BUSH_LOOSE.get(area, 1.0)
+				for i in n:
+					var p := (c + Vector2.from_angle(TAU * (float(i) / n + _rand(x, y, salt + 4))) * ring).round()
+					if rect.has_point(p) and _bush_can_grow(d, shapes, p) and not out.any(func(b): return p.distance_to(b[0]) < 45.0):
+						var h := Vector2i(p)
+						var least: int = T.BUSH_HANDFULS[0]
+						var most: int = T.BUSH_HANDFULS[1]
+						out.append([p, least + mini(int(_rand(h.x, h.y, 160) * (most - least + 1)), most - least)])
+	return out
+
+
+## Which clump rule a place falls under: "meadow", "forest", "grass", or "" where no berries grow.
+func _bush_ground(p: Vector2) -> String:
+	var g := ground_at(p)
+	if g == "" or g == "ridge":
+		return ""
+	var big: bool = zones != null and zones.sector
+	if g == "sand" and not big:   # on the big island's areas what is drawn decides (zones.shown_sand)
+		return ""
+	if big and zones.area(p) == "Berry Meadow":
+		return "meadow"
+	if not big:
+		for poly in map.D.MEADOW:
+			if Geometry2D.is_point_in_polygon(p, map._poly(poly)):
+				return "meadow"
+	return "forest" if g == "forest" else "grass"
+
+
+func _bush_can_grow(d: Dictionary, shapes: Array, p: Vector2) -> bool:
+	if _bush_ground(p) == "" or not map.wild_ground(p) or near_crossing(p, 40.0) or _is_bare(p):
+		return false
+	if map.test_ground != Vector2.ZERO and p.distance_to(map.test_ground) < 320.0:
+		return false
+	if zones != null and (zones.burnt(p) or (zones.sector and zones.shown_sand(p))):
+		return false
+	if map.shore != null and map.shore.coast(p) > -T.BUSH_SHORE:
+		return false
+	for side in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		if map.is_water(p + side * 30.0):
+			return false
+	for at in _use_at:
+		if p.distance_squared_to(at) < T.MAT_CLEAR * T.MAT_CLEAR:
+			return false
+	for made in _old_clumps():
+		if made.any(func(q): return p.distance_to(q) < 110.0):
+			return false
+	if _in_tree(d, p, T.BUSH_ROOM) or d.mats.any(func(m): return p.distance_to(m[0]) < 40.0):
+		return false
+	for s in shapes:
+		if Geometry2D.get_closest_point_to_segment(p, s.a, s.b).distance_to(p) < s.r + T.BUSH_ROOM:
+			return false
+	return true
+
+
+## Handfuls the bush at `key` holds when full, 0 where there is none.
+func bush_cap(key: Vector2i) -> int:
+	for b in cell(_cell_of(Vector2(key))).get("bushes", []):
+		if Vector2i(b[0]) == key:
+			return b[1]
+	return 0
+
+
+## The bushes within `radius` of `p`: {pos, key, cap}.
+func bushes_near(p: Vector2, radius: float) -> Array:
+	var out: Array = []
+	for d in _cells_in(Rect2(p, Vector2.ZERO).grow(radius)):
+		for b in d.get("bushes", []):
+			if p.distance_squared_to(b[0]) < radius * radius:
+				out.append({"pos": b[0], "key": Vector2i(b[0]), "cap": b[1]})
+	return out
 
 
 # --- what may not lie across what ---------------------------------------------
@@ -708,6 +845,8 @@ func in_rock(p: Vector2) -> bool:
 
 
 func _is_bare(p: Vector2) -> bool:
+	if map.hills != null and map.hills.keeps_off(p):
+		return true
 	for b in _bare:
 		if p.distance_squared_to(b[0]) < b[1] * b[1]:
 			return true
@@ -1405,6 +1544,9 @@ func gather(view: Rect2, things: Array) -> void:
 		for t in d.young:
 			if view.has_point(t[0]) and not gone.has(Vector2i(t[0])):
 				things.append([t[0].y, "young", t])
+		for b in d.get("bushes", []):
+			if view.has_point(b[0]):
+				things.append([b[0].y + 12.0, "berry_bush", b])
 
 
 ## The colour of the ground under the grass at a tree's foot, with the patches on it and the leaves' shade.

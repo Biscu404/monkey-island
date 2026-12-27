@@ -40,7 +40,8 @@ func _init(d) -> void:
 	var s: float = map.scale
 	for a in map.D.get("scenery_areas", []):
 		_areas.append([Vector2(a[0], a[1]) * s, a[2] * s, a[3]])
-	_plan_edges(map.D.GRASS + map.D.MEADOW)
+	if decor.zones == null or not decor.zones.sector:   # the sector has soft borders in the ground itself
+		_plan_edges(map.D.GRASS + map.D.MEADOW)
 	_plan_shore(map.D.LAND)
 	for e in map.D.get("scenery_scenes", []):
 		_put_in(_scenes, e[0], e[1])
@@ -215,11 +216,35 @@ func fill(d: Dictionary, rect: Rect2) -> void:
 	d["big_pieces"] = list.filter(func(e): return e[0] == 3 and regions[e[2]].size.x >= 16.0).map(func(e): return [e[2], e[3]])
 	for e in _scenes.get(decor._cell_of(rect.position + Vector2.ONE), []):
 		list.append([1 if e[0] == "burn_mark" else 3, e[1].y, e[0], e[1], false])
+	if map.shore != null:
+		list = _off_the_water(list)
 	list.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
 	d["big_rocks"] = list.filter(func(e): return e[2].begins_with("rock_group")).map(func(e): return [e[2], e[3]])
 	d["flats"] = list.filter(func(e): return e[0] <= 1).map(func(e): return [e[2], e[3]])
 	d["scenery"] = _arrays(list)
 	d.scenery["square"] = decor._cell_of(rect.position + Vector2.ONE)
+
+
+## Flat ground patches never lie on the sea. Shells, pebbles and most seaweed lie above where the waves reach.
+func _off_the_water(list: Array) -> Array:
+	var out: Array = []
+	for e in list:
+		var piece: String = e[2]
+		var p: Vector2 = e[3]
+		var litter := piece.begins_with("shells") or piece.begins_with("pebbles") or piece.begins_with("seaweed")
+		if litter and not (piece.begins_with("seaweed") and hash(Vector2i(p)) % 3 == 0):
+			var d: float = map.shore.look(p)
+			if d > -T.WAVE_REACH - 14.0:
+				var g := Vector2(map.shore.look(p + Vector2(32, 0)) - map.shore.look(p - Vector2(32, 0)), map.shore.look(p + Vector2(0, 32)) - map.shore.look(p - Vector2(0, 32)))
+				var to: Vector2 = p - g.normalized() * (d + T.WAVE_REACH + 14.0)
+				if d > 120.0 or not map.natural_ground(to):
+					continue
+				e[1] += to.y - p.y
+				e[3] = to
+		elif not litter and e[0] <= 1 and map.shore.coast(p - Vector2(0, regions[piece].size.y)) > -regions[piece].size.x - 8.0:
+			continue
+		out.append(e)
+	return out
 
 
 func _patches(list: Array, rect: Rect2) -> void:
@@ -394,7 +419,9 @@ func moved(people: Dictionary, clock: float) -> void:
 			var last: Array = _print_at.get(nm, [p, 1.0])
 			if not _print_at.has(nm) or p.distance_to(last[0]) >= T.PRINT_EVERY:
 				var side: float = -last[1]
-				prints.append([p + (p - was).normalized().orthogonal() * 4.0 * side + Vector2(0, 8), clock])
+				var at: Vector2 = p + (p - was).normalized().orthogonal() * 4.0 * side + Vector2(0, 8)
+				var until: float = map.shore.next_wave(at, clock) if map.shore != null and map.shore.washed(at) else INF
+				prints.append([at, clock, until])
 				_print_at[nm] = [p, side]
 	while not prints.is_empty() and (clock - prints[0][1] > T.PRINT_FADE or prints.size() > T.PRINT_MOST):
 		prints.pop_front()
@@ -437,9 +464,12 @@ func _sway_tick(clock: float) -> void:
 
 func draw_prints(ci: CanvasItem, view: Rect2, clock: float) -> void:
 	for e in prints:
-		if view.has_point(e[0]):
+		if view.has_point(e[0]) and clock < e[2]:
 			var a: float = 0.34 * (1.0 - (clock - e[1]) / T.PRINT_FADE)
 			ci.draw_rect(Rect2(e[0] - Vector2(3, 2), Vector2(5, 4)), Color(0.25, 0.18, 0.08, a))
+
+
+const CLOUD := preload("res://art/fx/cloud_shadow.png")
 
 
 ## Slow faint cloud shadows, drawn over the ground (leaves above cover them).
@@ -454,7 +484,7 @@ func draw_clouds(ci: CanvasItem, view: Rect2, clock: float) -> void:
 			if _rand(x, y, 360) < 0.5:
 				var at := Vector2(x + _rand(x, y, 361), y + _rand(x, y, 362)) * grid + drift
 				var size := shade.size * (8.0 if _rand(x, y, 363) < 0.5 else 6.0)
-				ci.draw_texture_rect_region(atlas, Rect2(at, size), shade, Color(0, 0, 0, T.CLOUD_DARK))
+				ci.draw_texture_rect(CLOUD, Rect2(at, size), false, Color(0, 0, 0, T.CLOUD_DARK))
 
 
 ## What lives over grid square (x, y): [kind, home]. Worked out once: asking the ground every frame is slow.

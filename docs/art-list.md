@@ -230,6 +230,7 @@ Every animal faces **right**; mirror it to face left. No ground shadow is drawn 
 | Sheet | Frame (px) | Animations (frames) |
 |---|---|---|
 | `chicken` | 20x16 | idle 2, walk 4, peck 5, flap 4 (running away), sleep 2 (in its tree), dead 1, preen 5, shake 6, happy_hop 5, wiggle 4 (eyes shut, head going left and right; being petted) |
+| `lizard_<colour>`, `lizard_<colour>_notail` | see json | four colours (grey, sand, blue, slate), with and without the tail; approved drafts from art-lab/animals/lizard-turtle |
 | `crab` | 18x14 | idle 2, walk 4 (sideways, works both ways), eat 2, pinch 3, hide 3 (ends as eyes only; play backwards to come out), held 2, wave 6, dance 4, bubbles 4 |
 | `boar` | 34x24 | idle 2, walk 4, graze 4, mud_roll 4, warn 5 (exactly 1 second), charge 4, stunned 3, dead 1 |
 | `boar_fat` | 38x24 | the same animations, for a boar left alone long enough to fatten |

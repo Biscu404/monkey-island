@@ -39,13 +39,14 @@ static func look(b, p: Dictionary) -> void:
 	for palm in w.map.decor.palms_near(p.pos, T.BOT_SIGHT):
 		if w.map.decor.coconut_cap([palm.pos, "palm", palm.look]) > 0:
 			b.mem.see_place("palm:%d,%d" % [palm.key.x, palm.key.y], "coconut", palm.pos + Vector2(0, 20), w.coconuts(palm.key) > 0, now)
+	for bush in w.map.decor.bushes_near(p.pos, T.BOT_SIGHT):
+		if not w.bush_hidden(bush.pos):
+			b.mem.see_place("berries:%d,%d" % [bush.key.x, bush.key.y], "berries", bush.pos, w.berries_on(bush.key) > 0, now)
 	for th in w.map.usable:
-		if not (th.use in ["water", "berries", "wreck"]) or p.pos.distance_to(th.stand) > T.BOT_SIGHT:
+		if not (th.use in ["water", "wreck"]) or p.pos.distance_to(th.stand) > T.BOT_SIGHT:
 			continue
 		var key := "%s:%d" % [th.use, th.id]
 		match th.use:
-			"berries":
-				b.mem.see_place(key, "berries", th.stand, w.stock_left(th.key) > 0, now)
 			"water":
 				b.mem.see_place(key, "water", th.stand, w.stock_left(th.key) > 0, now)
 			"wreck":

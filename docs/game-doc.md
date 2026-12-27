@@ -34,6 +34,11 @@ The old first pillar, "Too little to share", no longer fits now that food is ple
 - **BUILT, Sector 1:** the closed southwest of the big island, where friends play. **BUILT, small test island:** one of every kind of object, about 30 seconds across.
 - **EXPERIMENTAL:** seven start points in Sector 1, four by the sea and three inland. After a death you start at least 12,000 units from your body.
 - **EXPERIMENTAL, washing ashore:** now and then a piece of the plane lands on a random beach. Gulls and junk lead people there; nobody is told.
+- **Sea and beaches:** the sea has three depths from the coast: wade to 350 units, swim to 1750, deep beyond. You can swim the sea while your stamina lasts; currents and swirls keep it from being crossed. Sheltered Hook Bay and West Bay have wider shallows.
+- **Waves:** about every 5 seconds waves run up the sand, leaving foam and wet sand, never onto grass. Footprints vanish with the next wave. A "Waves: moving / still" setting exists.
+- **Wading:** slows you smoothly from 100% at the edge to about 60% at 350 units; you sink to the hips. Lakes and rivers can be waded 80 units from the bank. Planks over water are boarded or left only at a support. Nothing can be built where the waves reach.
+- **In water:** if you are knocked down or asleep, your body drifts to dry sand in 2 to 4 seconds while your screen fades to black; nobody can touch you. A death in water leaves the body on dry sand at once. Water steps are heard at twice the range.
+- **Seawater:** with empty hands, E at the sea drinks seawater: -10 health and double thirst for one game hour.
 - There are no drawn paths. Players find their way by what they see.
 - **PROPOSED:** [landmarks and a sun board that tells where you are](https://claude.ai/artifact/PeM8MacHoHP2qtLsKr6uMb); [forest patches, vines on trunks, biome edges and lake plants](https://claude.ai/artifact/UURVrcu9PX3tf4TTJF4ggB); [the sea: waves, wading, swimming, fishing anywhere, ink](https://claude.ai/artifact/1GSmykUPgaSxAJybd1egNN); [walkable mountains](https://claude.ai/artifact/4QszNvhyPnZF2ntGWQ6xSX).
 
@@ -41,7 +46,7 @@ The old first pillar, "Too little to share", no longer fits now that food is ple
 
 - **BUILT:** hunger empties in one game day, thirst in half a day. Each empty bar takes 200 health a day; health heals 100 a day while both bars are above 30.
 - **BUILT:** every food place holds three times its planned amount and fills again in 6 game hours. Drinking places also refill in 6 game hours. Nothing counts how much the island eats.
-- **APPROVED:** most palms carry coconuts (few on young ones, most on the biggest), and every palm can be cut. **PROPOSED:** berry bushes nearly everywhere on grass and in forests.
+- **APPROVED:** most palms carry coconuts (few on young ones, most on the biggest), and every palm can be cut. **APPROVED:** berry bushes nearly everywhere on grass and in forests.
 - **BUILT:** at 0 health from hunger or thirst an awake survivor collapses. Others have 180 s to save them with food or water (C); then 90 and 45 s if it happens again within a game day.
 - **BUILT:** death is permanent. You drop what you carry, wait 2 real minutes and start a new survivor with 25% to 55% of skill XP, by the Survival level of who died (25% up to level 5, 35% at 10, 42% at 20, 50% at 30, 55% at 40). Action points survive, with at least 10. The body stays 2 game days.
 - **BUILT:** when you quit, your survivor sleeps where you left them and can't be hit. Hunger and thirst drop at a third of the speed and stop at 10.

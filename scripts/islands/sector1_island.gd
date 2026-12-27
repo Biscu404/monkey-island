@@ -76,6 +76,7 @@ static func data() -> Dictionary:
 	d["objects"] = objects
 	d["lake_water"] = T.SECTOR_LAKE
 	d["no_build_keys"] = T.SECTOR_OPEN_SPOTS
+	d["hills"] = true
 	_scenery(d)
 	d.objects.append({"kind": "fallen_tree", "pos": d.old_camp_log, "species": 0})   # someone's fallen tree at the old camp
 	d.erase("old_camp_log")

@@ -34,7 +34,7 @@ const KINDS := {
 	"fishing_spot": {"look": "fishing", "use": "fish", "res": "fish", "clear": 190.0},
 	"fishing_mark": {"look": "fishing", "use": "fish", "res": "fish", "clear": 90.0},     # the other planned fishing spots
 	"water_mark": {"look": "water", "use": "water", "res": "water", "clear": 90.0},       # the other planned drinking spots
-	"berry_bush": {"look": "berries", "use": "berries", "res": "berries", "clear": 90.0},
+	"berry_bush": {"look": "berries", "clear": 90.0},   # a clump of four bushes stands here (island_decor.gd)
 	"wreck": {"look": "wreck", "use": "wreck", "reach": 40.0, "clear": 280.0, "build_gap": T.STASH_GAP + 50.0},
 	"loose_branch": {"look": "item", "item": "branch"},
 	"loose_stone": {"look": "item", "item": "stone"},

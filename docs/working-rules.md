@@ -1,6 +1,6 @@
 # Working rules (how Biscu wants this project run)
 
-Updated 25 December 2026.
+Updated 27 December 2026.
 
 These apply to any agent or person working on the game.
 
@@ -24,13 +24,15 @@ These apply to any agent or person working on the game.
 - One fresh thread per task. Few steps, read only what you need, send long output to a file. Web search only when the task needs it.
 
 ## Testing and delivery
-- **Biscu tests only through the .exe**, never .bat scripts. His exe is D:\Monkey Island\build\MonkeyIsland.exe: **ask before replacing it**, and never make another one under a new name. Since 25 December new builds go into the experimental exe in D:\Monkey Island\experimental\, which has its own save folder.
+- **Biscu tests only through the .exe**, never .bat scripts. His exe is D:\Monkey Island\build\MonkeyIsland.exe: **ask before replacing it**, and never make another one under a new name. Between releases, test builds go into D:\Monkey Island\experimental\, which has its own save folder.
 - **Every export makes Windows and Linux (Biscu, 26 December 2026).** The same version for both systems: `python tools/export.py "D:/Monkey Island/experimental" BeyondTheReef-experimental-2` writes the .exe and the Linux .tar.gz (the archive keeps the program runnable). New content and systems go into both.
 - **Every new exe comes with a list of things to test.**
 - Merge a pull request only after Biscu has played it and likes it.
-- The public download is replaced only when Biscu asks. (MonkeyIsland-win.zip matches the online server: PRs 69 and 70, protocol 34.)
-- **Pass/fail check:** `python tools/check.py` (Windows: `tools\check.bat`), about 20 minutes, prints PASS or FAIL. While fixing, run only the affected test; run the full check once, at the end, and never inside a timeout (killing it leaves its servers running). Every build must show PASS before it is called done. Evidence before claims.
-- **No server redeploy** unless Biscu says so. (Last updated on 25 December: protocol 34.) The exe, the friend's zip and the server only work together on the same protocol.
+- The public download is replaced only when Biscu asks. The current release is Alpha 0.1.7 (protocol 53).
+- **Tests (Biscu, 27 December 2026).** A feature runs only its own tests and the tests of what it touched. The full check (`python tools/check.py`, Windows: `tools\check.bat`, about 20 minutes, prints PASS or FAIL) runs once before a release to friends, not after every feature. Never run it inside a timeout (killing it leaves its servers running). Evidence before claims.
+- **Long tests** run by themselves and write their result to a file. Nobody looks in while they run; afterwards a small fresh chat reads only the result and the failing lines.
+- **One small feature per chat**, then that chat ends. Bundle edits and tests into few steps.
+- **No server redeploy** unless Biscu says so. (Last updated on 27 December: Alpha 0.1.7, protocol 53.) The game files and the server only work together on the same protocol.
 - No CLAUDE.md in the repo, on purpose (Biscu's call; this docs/ folder is the shared knowledge instead).
 - Never install third-party skills unread; the plan is to copy vetted ideas into our own skills.
 

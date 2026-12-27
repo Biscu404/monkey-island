@@ -38,7 +38,10 @@ settings.access.shake_full,Full
 settings.access.shake_half,Half
 settings.access.shake_off,Off
 settings.access.calm,Calm effects
-settings.access.colours,Stronger colours
+settings.access.colours,Colorblind colours
+settings.access.waves,Waves
+settings.access.waves_moving,Moving
+settings.access.waves_still,Still
 settings.access.guard_toggle,Guard
 settings.access.sprint_toggle,Sprint
 settings.access.hold,Hold
@@ -87,7 +90,7 @@ keys.fixed.menu,"Esc: close what is open, or the menu"
 keys.fixed.talk,Enter: talk to the people nearby
 keys.fixed.full,Alt+Enter: full screen
 keys.fixed.f1,F1: player or admin mode
-keys.fixed.zoom,"Mouse wheel or - =: zoom one step out or in (admins: on out to the whole island, then click to go there)"
+keys.fixed.zoom,"Mouse wheel or - =: zoom one step out or in (admins: on out over the land)"
 keys.fixed.speed,T: time speed (admins)
 keys.fixed.points,"P: more action points, O: none (testing, admins)"
 keys.fixed.jump,J and Shift+J: jump between landing places (test build)
@@ -126,7 +129,7 @@ settings.screen.show_fps.sub,A small number in the corner
 settings.access.ui_scale.sub,For the menus and the panels
 settings.access.shake.sub,When you are hit
 settings.access.calm.sub,Less moving and flashing
-settings.access.colours.sub,Easier to tell things apart
+settings.access.colours.sub,Blue and orange instead of green and red
 settings.access.guard_toggle.sub,How the guard button works
 settings.access.sprint_toggle.sub,How the sprint button works
 title.name,Your name
@@ -135,8 +138,7 @@ title.solo,Practise alone
 title.settings,Settings
 title.leave,Leave
 title.friend,Play with a friend on this PC
-title.version,Early alpha 0.10
-title.experimental,Experimental: Play opens your own island on this PC.
+title.version,Alpha 0.1.7
 friend.mode,Mode
 friend.mode.ap,Action points
 friend.mode.real,Real time

@@ -213,7 +213,8 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 | Crab eyes that show where it looks | draft PR 85, to be toned down |
 | Carrying chickens, pen, eggs | experimental (PR 87) |
 | Palms you can cut, most with coconuts | built, awaiting playtest |
-| Berry bushes everywhere; crabs that stay alive; bigger map paper | planned, waiting for Biscu |
+| Berry bushes everywhere | built, waiting for playtest |
+| Crabs that stay alive; bigger map paper | planned, waiting for Biscu |
 | Forest patches and vines, biome edges, lake; landmarks; sea; cosy bases; houses with floors; machines and ranks; more items | planned, waiting for Biscu |
 | Armour, shields, bow, bolas | approved, one at a time |
 | Friendly play part 2 | waits for a test with a friend |
@@ -258,4 +259,42 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - Single crabs live along the coast: about one per six screens, about five times as many in Crab Rocks, none in Broken Wood. Chickens: ten flocks in Gold Plains and Berry Meadow.
 - Small and medium trees have a flat leafy shade at the foot. No loose crown shade hangs without a tree. Lying trunks have a shadow.
 - Network protocol is now 48. Save format unchanged. Old bases on an existing save may end up inside a forest, because trees and ground moved.
-- Not built yet: sand colour tones per beach, leaf roofs, light and seeing in forests, hills.
+- Not built yet: sand colour tones per beach, leaf roofs, light and seeing in forests, hills. (hills were built after this, see below)
+
+## Three hills and a small bank (27 December 2026)
+- Four height pieces in sector 1: Table Rock (Gold Plains), a rocky hill (Boulder Fields), a soft hill (Berry Meadow) and a small bank near the South Meadows start.
+- No height levels. Rock is blocked ground. The two ways up Table Rock and the rocky hill are slopes.
+- Slopes and the bank are walked at 0.6 of normal pace (walk, sprint, sprint dash), starting at the very bottom. Step, dodge and knockback are unchanged. The soft hill does not slow you.
+- Nothing is built, planted, dug or laid on or just beside a slope or the bank ("Too steep to build here."). Plants, loose things and tall grass keep off rock, slopes and the bank.
+- Old saves: once, on load, builds and stashes standing in rock or on steep ground are taken down with their materials beside them, and people, items and animals move to free ground.
+- The shadow under slopes was left out.
+- PROTOCOL 49, SAVE_VERSION unchanged (2).
+- Art is in art/hills/, places in scripts/hills_data.gd, code in scripts/hills.gd, test in tests/hill_checks.gd.
+
+## The sea (27 December 2026)
+- Three depths from the coast: wade up to 350 units, swim up to 1750, deep water beyond. The sea is swum (lakes and rivers are not).
+- Sheltered Hook Bay and West Bay have wider shallows.
+- Waves run up the sand about every 5 seconds and leave foam and wet sand. They never reach grass. Footprints on the sand vanish with the next wave. A "Waves: moving / still" setting turns the motion off.
+- Wading slows you smoothly, from 100% at the edge to about 60% at 350 units. You sink to the hips. Lakes and rivers can be waded 80 units from the bank.
+- Planks over water are either boarded or left only at a support.
+- Nothing can be built where the waves reach.
+- Knocked down or asleep in water: the body drifts to dry sand in 2 to 4 seconds. Your screen fades to black meanwhile, and nobody can touch you. A death in water leaves the body on dry sand at once.
+- Water steps are heard at twice the range.
+- Empty hands and E at the sea drink seawater: -10 health and double thirst for one game hour.
+- The server decides everything. Shore distances are computed in advance by `tools/gen_shore.gd` into `art/sea/shore_*.res`; run it again if the coast, grass or bays change.
+- Numbers are in `scripts/tune.gd`.
+
+## Swimming (27 December 2026)
+- Past 350 units you swim: you sink to head and shoulders by 600, speed keeps falling with the wading formula, no sprint.
+- A swimmer can talk, drop things and use the map. Everything else is refused. A torch goes out. Swimmers can be hit from the shallows and bridges.
+- Stamina drains 2 a second, moving or still, and never comes back in the water. Tired strokes from 30.
+- Out of stamina you go under, drift ashore and cough up there: -25 health, -20 water, 20 stamina. With 25 health or less you collapse instead; you never die of it. One thing you carried washes up nearby a minute later.
+- Things dropped at sea, and what the dead carried, wash up on the nearest beach after a minute. They are saved.
+- Currents (from `art-lab/swimming/swirls.js`): unseen squares from 1000 units push mostly outward, swirls from 1750, none past 3050, a rare small one in the middle water (admins can call one: F1, World). The server decides the push; positions follow from the server's clock, so screens draw the same swirls.
+- The new water (mid waves, swirls) is drawn only in sector 1 and about one screen past its line.
+- Bots swim straight out. Animals don't swim.
+- PROTOCOL 52.
+
+## Lizards (27 December 2026)
+- Built from the approved lizard plan, sector 1 homes only (all 16 planned homes are inside its border).
+- PROTOCOL 53. The save version is unchanged; old saves get their lizard homes on loading.

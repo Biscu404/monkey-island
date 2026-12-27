@@ -6,6 +6,7 @@ const T = preload("res://scripts/tune.gd")
 const Sk = preload("res://scripts/skills.gd")
 const Art = preload("res://scripts/art.gd")
 const Traps = preload("res://scripts/traps.gd")
+const Lizards = preload("res://scripts/lizards.gd")
 const Fire = preload("res://scripts/fire.gd")
 const Debug = preload("res://scripts/debug.gd")
 
@@ -91,6 +92,10 @@ static func tick(w, dt: float) -> void:
 			if _solid(w, next, s.pos):
 				done = true
 				break
+			if Lizards.shot(w, s.pos, next):
+				s.pos = next
+				done = true
+				break
 			var hit := _first_in_path(w, s, s.pos, next)
 			s.left -= move / steps
 			s.pos = next
@@ -153,6 +158,9 @@ static func _end(w, s: Dictionary) -> void:
 
 ## Puts `item` on the ground at `at`, or on the closest ground you can walk on.
 static func lay(w, at: Vector2, item: Dictionary) -> void:
+	if item.type == "lizard":   # never an item on the ground
+		Lizards.loose(w, at, item)
+		return
 	w.S.ground.append({"id": w.S.next_id, "pos": w.map.near_walkable(at, T.THROW_SHORE_STEP), "item": item})
 	w.S.next_id += 1
 

@@ -22,6 +22,16 @@ static var _canopy_img: Image
 
 # One image file per thing, so new art only means replacing the file (docs/art-list.md). 1 art pixel = 2 world units.
 const ITEM_ART := {
+	"lizard": preload("res://art/items/item_lizard_grey.png"),
+	"lizard_tail": preload("res://art/items/item_lizard_tail_grey.png"),
+	"lizard_grey": preload("res://art/items/item_lizard_grey.png"),
+	"lizard_sand": preload("res://art/items/item_lizard_sand.png"),
+	"lizard_blue": preload("res://art/items/item_lizard_blue.png"),
+	"lizard_slate": preload("res://art/items/item_lizard_slate.png"),
+	"lizard_tail_grey": preload("res://art/items/item_lizard_tail_grey.png"),
+	"lizard_tail_sand": preload("res://art/items/item_lizard_tail_sand.png"),
+	"lizard_tail_blue": preload("res://art/items/item_lizard_tail_blue.png"),
+	"lizard_tail_slate": preload("res://art/items/item_lizard_tail_slate.png"),
 	"sweet_potato": preload("res://art/items/sweet_potato.png"),
 	"cooked_sweet_potato": preload("res://art/items/cooked_sweet_potato.png"),
 	"carrot": preload("res://art/items/carrot.png"),
@@ -97,6 +107,10 @@ const PLACE_ART := {
 # planted things, drawn standing on their spot (plants.gd); all made by tools/plant_art.lua
 const PLANT_ART := {
 	"sprout": preload("res://art/plants/sprout.png"),
+	# only the preview while planting (world.gd plant_look): tall, drooping, lying flat
+	"sprout_good": preload("res://art/plants/sprout_good.png"),
+	"sprout_poor": preload("res://art/plants/sprout_poor.png"),
+	"sprout_flat": preload("res://art/plants/sprout_flat.png"),
 	"berry_young": preload("res://art/plants/berry_young.png"),
 	"berry_young_sad": preload("res://art/plants/berry_young_sad.png"),
 	"berry_full": preload("res://art/plants/berry_full.png"),
@@ -161,7 +175,7 @@ const BUILD_ART := {
 	"pen": preload("res://art/items/pen.png"), "pen_charcoal": preload("res://art/items/pen_charcoal.png"),
 	"plank_tile": preload("res://art/builds/plank_tile.png"), "bridge_support": preload("res://art/builds/bridge_support.png"),
 	"shell_alarm": preload("res://art/builds/rattle_shells.png"), "can_alarm": preload("res://art/builds/rattle_cans.png"),
-	"snare": preload("res://art/builds/snare.png"), "snare_sprung": preload("res://art/builds/snare_sprung.png"), "band_white": preload("res://art/builds/band_white.png"), "band_red": preload("res://art/builds/band_red.png"), "band_blue": preload("res://art/builds/band_blue.png"), "quill_pen": preload("res://art/items/pen_quill.png"), "rod_lure": preload("res://art/items/fishing_rod.png"), "snips": preload("res://art/items/snips.png"), "hook_rod": preload("res://art/items/hook_rod.png"), "pen_red": preload("res://art/items/pen_red.png"),
+	"snare": preload("res://art/builds/snare.png"), "snare_sprung": preload("res://art/builds/snare_sprung.png"), "band_white": preload("res://art/builds/band_white.png"), "band_red": preload("res://art/builds/band_red.png"), "band_blue": preload("res://art/builds/band_blue.png"), "quill_pen": preload("res://art/items/pen_quill.png"), "rod_lure": preload("res://art/items/fishing_rod.png"), "rod_lure_tail": preload("res://art/items/fishing_rod.png"), "snips": preload("res://art/items/snips.png"), "hook_rod": preload("res://art/items/hook_rod.png"), "pen_red": preload("res://art/items/pen_red.png"),
 	"flint_knife": preload("res://art/items/flint_knife.png"), "flint_spear": preload("res://art/items/flint_spear.png"),
 }
 # An unfinished build: a faint outline, plus one picture per material that has been put in. [material, which one],
@@ -202,6 +216,7 @@ const BUILD_PARTS := {
 	"snare": [["rope", 1], ["branch", 1]],
 	"quill_pen": [["feather_white", 1], ["charcoal", 1]],
 	"rod_lure": [["fishing_rod", 1], ["feather_white", 1]],
+	"rod_lure_tail": [["fishing_rod", 1], ["lizard_tail", 1]],
 	"snips": [["red_claw", 1], ["fibre", 1]],
 	"hook_rod": [["fishing_rod", 1], ["red_claw", 1]],
 	"pen_red": [["pen", 1], ["red_claw", 1]],
@@ -217,7 +232,7 @@ const BUILD_FOOT := {"chicken_pen": 34.0, "leaf_shade": 8.0, "campfire": 10.0, "
 	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0, "digging_stick": 16.0,
 	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,
 	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0,
-	"snare": 6.0, "snare_sprung": 6.0, "quill_pen": 16.0, "rod_lure": 16.0, "snips": 16.0, "hook_rod": 16.0, "pen_red": 16.0,
+	"snare": 6.0, "snare_sprung": 6.0, "quill_pen": 16.0, "rod_lure": 16.0, "rod_lure_tail": 16.0, "snips": 16.0, "hook_rod": 16.0, "pen_red": 16.0,
 	"band_white": 16.0, "band_red": 16.0, "band_blue": 16.0, "flint_knife": 16.0, "flint_spear": 16.0,
 	"flint_pickaxe": 16.0, "stone_pickaxe": 16.0}
 
@@ -587,6 +602,11 @@ static func charcoal_pile(ci: CanvasItem) -> void:
 static func thing(ci: CanvasItem, p: Vector2, tex: Texture2D) -> void:
 	var size := tex.get_size() * 2.0
 	ci.draw_texture_rect(tex, Rect2(p - size / 2.0, size), false)
+
+
+## Which picture an item has: a lizard and its tail have one per colour.
+static func pic(it: Dictionary) -> String:
+	return "%s_%s" % [it.type, it.look] if it.has("look") and it.type in ["lizard", "lizard_tail"] else it.type
 
 
 static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:

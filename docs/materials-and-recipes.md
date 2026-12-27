@@ -57,6 +57,7 @@ Picked up with **E**, free of action points, one per slot.
 | Quill pen | white feather + charcoal | ground | 0 | black, lasts twice as long |
 | Red pen | pen + red claw | ground | 0 | |
 | Rod lure | fishing rod + white feather | ground | 0 | next 10 casts catch 65% instead of 50% |
+| Tail lure | fishing rod + lizard tail | ground | 0 | the same lure as the feather: next 10 casts catch 65% |
 | Hook rod | fishing rod + red claw | ground | 0 | 60 casts |
 | Snips | red claw + fibre | ground | 0 | cut ties and take down traps fast and silently |
 | Plank (2) | log | table | 0 | |
@@ -159,6 +160,13 @@ Select an axe and swing at the trunk (left mouse). No bar: the tree shakes and t
 
 Boar and monkey are not built. Carrying chickens home, a pen and eggs are being built.
 
+## Lizards
+- 16 homes of 3 lizards, all inside sector 1, on rocks (or a fallen log) in the open. Colour (grey, sand, blue, slate) depends on the area.
+- Creep up and press E: the whole lizard (0.6 s). Grab it standing: only the tail, which grows back in a game day.
+- Walking within 110 or sprinting within 200 makes it run and hide. Standing still, creeping or hiding never does.
+- A lizard is never an item on the ground: put down, thrown, washed up or dropped at death, it walks off loose (20 at most).
+- In a stash, food rots half as fast (one lizard is enough). Cooked, it is cooked meat. The tail rots in a day and makes the tail lure.
+
 ## Food and water
 
 | Item | Food | Water | Keeps (game days) |
@@ -180,8 +188,8 @@ Boar and monkey are not built. Carrying chickens home, a pen and eggs are being 
 | Egg | 10 | 0 | 6 |
 | Cooked egg | 20 | 0 | 2 |
 
-- **Food is plentiful (Biscu, 24 December 2026).** Every coconut, berry and fishing place holds three times its planned amount (`FOOD_PLENTY`) and an empty one is full again after 6 game hours. There is no shared supply: nothing counts what the island eats.
-- Coconuts grow on the wild palms themselves; there are no coconut groves or coconut food spots. Young palms: 6 in 10 have 1 coconut. Medium: 9 in 10 have 2-3. Big: all have 4-6. A picked coconut comes back after 6 game hours. More berry bushes are planned.
+- **Food is plentiful (Biscu, 24 December 2026).** Every fishing place holds three times its planned amount (`FOOD_PLENTY`), and every empty food place, palm and bush is full again after 6 game hours. There is no shared supply: nothing counts what the island eats.
+- Coconuts grow on the wild palms themselves; there are no coconut groves or coconut food spots. Young palms: 6 in 10 have 1 coconut. Medium: 9 in 10 have 2-3. Big: all have 4-6. A picked coconut comes back after 6 game hours. Berry bushes grow in clumps over grass and forest, thickest in Berry Meadow: each holds 2 to 4 handfuls, one comes back at a time, and a build, stash or plant on one hides it until the place is free. None grow on sand, burnt ground, rock or hill slopes; few in Boulder Fields, loose ones in Gold Plains. The old berry spots are clumps of 4 full bushes.
 - Palms can be cut with an axe. A thin palm takes 24 chops (1 action point, 2 logs, 3-4 palm leaves, 1 axe wear, back in 3 days). A thick palm takes 40 chops (2 action points, 4 logs, 4-6 palm leaves, 2 axe wear, back in 5 days). Palms give no resin, and a falling palm hurts nobody. Its coconuts fall and split: half give a half coconut (food and water), the other half give shell and husk. Planted palms cannot be cut.
 - An empty drinking spot fills in 6 game hours, and a sip gives 25.
 - Drinking a water bottle leaves an empty bottle item on the ground.

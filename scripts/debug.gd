@@ -171,7 +171,7 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 				w._tell(p, "Only a test island you host can be reset.")
 			else:
 				_reset(w)
-		"animal_add", "animal_here", "animal_reset", "parrots_forget":
+		"animal_add", "animal_here", "animal_reset", "parrots_forget", "lizard_five", "lizard_notails", "lizard_startle":
 			w.Animals.debug(w, p, what, arg)
 		"regrow":
 			for key in w.S.cut.keys():

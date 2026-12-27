@@ -681,7 +681,7 @@ func _palms() -> void:
 		check([r.need, w.ap_cost(r.ap), r.logs, r.leaves[0], r.leaves[1], r.days, r.wear] == e and r.most == r.need and not r.resin, "%s: cutting, point, logs, leaves, days, wear" % size)
 	for size in ["small", "medium", "big"]:
 		check(T.TREE_SIZES[size].leaves == [2, 4], "%s trees still drop 2 to 4 leaves" % size)
-	check(T.COCONUT_SPILL == 0.5 and T.PROTOCOL == 48, "half the coconuts spill; the protocol went up")
+	check(T.COCONUT_SPILL == 0.5 and T.PROTOCOL >= 48, "half the coconuts spill; the protocol went up")
 
 	# each picture: its size, one survivor, the point at the fall, the drops
 	for look in 6:

@@ -477,7 +477,7 @@ func _sector_sources(s) -> Dictionary:
 		elif th.use == "water":
 			out["_water"] = true
 	for home in m.animal_homes:   # chickens drop feathers, crabs leave claws
-		out[{"chicken": "feather_white", "crab": "red_claw", "parrot_red": "feather_red", "parrot_blue": "feather_blue"}[home.kind]] = true
+		out[{"chicken": "feather_white", "crab": "red_claw", "parrot_red": "feather_red", "parrot_blue": "feather_blue", "lizard": "lizard_tail"}[home.kind]] = true
 	for k in T.WRECK_LOOT:
 		out[k] = true
 	for k in T.SECTOR_BAGS.values():

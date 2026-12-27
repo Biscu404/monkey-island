@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 48                # 48: the eleven areas on the ground (trees, forests, materials and animals moved), 47: three tree families by area, more trees on the small island, 46: axe sounds, 45: XP drops after three levels gained in a day, 44: 60% fewer palms, logs and rocks block their whole foot, some tall grass patches are large, 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 53                # 53: lizards, 52: swimming, strength in the water, currents, 51: berry bushes all over the island, each with its own handfuls, 50: the sea: wading, drifting ashore, seawater, 49: three hills and a small bank, 48: the eleven areas on the ground (trees, forests, materials and animals moved), 47: three tree families by area, more trees on the small island, 46: axe sounds, 45: XP drops after three levels gained in a day, 44: 60% fewer palms, logs and rocks block their whole foot, some tall grass patches are large, 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -90,6 +90,17 @@ const CORPSE_DAYS := 2.0            # a body stays this many world days (its ite
 # --- Food: plenty of it (Biscu, 2026-12-24: no more scarcity) --------------
 const FOOD_PLENTY := 3.0            # THE number: every coconut grove, berry patch and fishing place holds this times its planned amount
 const FOOD_REFILL_HOURS := 6.0      # game hours for an empty food spot to fill again
+# berry bushes grow in clumps all over (island_decor.gd). All first guesses.
+const BUSH_CLUMPS := {       # where the clump's middle is: [one try per this square, chance, fewest, most bushes]
+	"meadow": [500.0, 0.9, 2, 4], "forest": [800.0, 0.7, 1, 3], "grass": [700.0, 0.8, 2, 4]}
+const BUSH_AREA := {"Boulder Fields": 0.25, "Gold Plains": 0.4, "White Sands": 0.0, "Crab Rocks": 0.0}   # times the chance
+const BUSH_LOOSE := {"Gold Plains": 1.8}   # no crowded plants there: two at most, this much further apart
+const BUSH_HANDFULS := [2, 4]       # fewest and most on a bush, by its place
+const BUSH_OLD := 4                 # handfuls on each of the four bushes where a berry spot was
+const BUSH_ROOM := 18.0             # this much clear of trunks, logs and rocks
+const BUSH_SHORE := 60.0            # this far up from the sea's edge
+const BUSH_HIDE := 30.0             # a build, stash or plant this near hides the bush
+const BUSH_EMPTY_LAST := 40.0       # for E, a bare bush counts as this much further off than it is
 const PORTIONS := {"coconut": 2, "berries": 3, "fish": 1, "water": 1}   # per planned palm, bush, fish and sip
 # Extra food beside every beach start: [kind, turned this far from "straight inland" (radians), distance, name, planned size]
 const NEAR_START := [["palm", -0.6, 600.0, "Beach palm", "3"], ["berry_bush", 0.6, 900.0, "Beach berries", "3"],
@@ -156,6 +167,8 @@ const ITEMS := {
 	"egg": {"label": "Egg", "food": 10.0, "water": 0.0, "spoil_days": 6.0},
 	"cooked_egg": {"label": "Cooked egg", "food": 20.0, "water": 0.0, "spoil_days": 2.0},
 	"crab": {"label": "Live crab", "food": 10.5, "water": 0.0, "spoil_days": 2.0},
+	"lizard": {"label": "Lizard", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
+	"lizard_tail": {"label": "Lizard tail", "food": 0.0, "water": 0.0, "spoil_days": 1.0},
 	"cooked_crab": {"label": "Cooked crab", "food": 15.0, "water": 0.0, "spoil_days": 1.0},
 	"feather_white": {"label": "White feather", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
 	"red_claw": {"label": "Red claw", "food": 0.0, "water": 0.0, "spoil_days": 0.0},
@@ -205,7 +218,7 @@ const ITEM_USE := {
 	"fishing_rod": "Fishing.", "digging_stick": "{use} on soft ground digs. Buries the dead.",
 	"meat": "Food. Better cooked.", "cooked_meat": "A good meal.",
 	"egg": "A small meal. Better cooked.", "cooked_egg": "A good small meal.",
-	"crab": "Food, or a guard for your stash. Cook it on a campfire.", "cooked_crab": "A small meal. Leaves a claw.",
+	"crab": "Food, or a guard for your stash. Cook it on a campfire.", "lizard": "In a stash, keeps food twice as long. Or cook it.", "lizard_tail": "On a fishing rod, it lures fish.", "cooked_crab": "A small meal. Leaves a claw.",
 	"feather_white": "A quill pen, a rod lure or a head band.", "feather_red": "A red head band.", "feather_blue": "A blue head band.", "head_band": "Press its number again to wear it.", "red_claw": "Snips, a hook rod or red ink.",
 	"snips": "Cuts ties fast, takes traps down silently.", "hook_rod": "Fishing, and it lasts.",
 	"pen_quill": "Draws on your map and signs, on half the ink.", "pen_red": "Draws in red on your map and signs.",
@@ -219,7 +232,7 @@ const ITEM_USE := {
 const POINT_RANGE := 16.0           # the mouse this close to an item on the ground points at it
 const RENAMED_ITEMS := {"stick": "branch", "rock": "stone"}   # old saves are converted when they load
 ## Eggs, fish and meat cook over a fire.
-const COOKS_INTO := {"egg": "cooked_egg", "fish": "cooked_fish", "big_fish": "cooked_big_fish", "meat": "cooked_meat", "crab": "cooked_crab",
+const COOKS_INTO := {"egg": "cooked_egg", "fish": "cooked_fish", "big_fish": "cooked_big_fish", "meat": "cooked_meat", "crab": "cooked_crab", "lizard": "cooked_meat",
 	"sweet_potato": "cooked_sweet_potato", "pumpkin": "cooked_pumpkin", "taro": "cooked_taro"}
 
 # --- Materials: picked up by hand, free of action points, one per slot ---------
@@ -515,6 +528,46 @@ const CRABS_AT_HOME := 5
 const SHORE_CRAB_EVERY := 6000.0    # world units of coast per single crab (about six screens)
 const CRAB_ROCKS_MORE := 5.0       # times as many of them in Crab Rocks
 const CRAB_BACK_DAYS := 0.5         # game days until a caught crab is replaced
+
+# --- Lizards (lizards.gd): sunny stones, three to a home -----------------------
+const LIZARD_AT_HOME := 3
+# [area, x, y] in plan points; only those inside the sector get a home
+const LIZARD_HOMES := [["Boulder Fields", 5400, 11600], ["Boulder Fields", 6100, 11100], ["Boulder Fields", 5400, 12400], ["Boulder Fields", 5250, 12050],
+	["Gold Plains", 10100, 12700], ["Gold Plains", 9900, 13300], ["Crab Rocks", 2900, 14300], ["Crab Rocks", 4300, 14100],
+	["White Sands", 2600, 11800], ["White Sands", 4100, 11700], ["Palm Coast", 7600, 14400], ["Lakeside", 11300, 10000],
+	["Berry Meadow", 7700, 10700], ["Old Forest", 6700, 12700], ["Pale Wood", 6700, 9100], ["The Pines", 11700, 13500]]
+const LIZARD_COLOURS := ["grey", "sand", "blue", "slate"]
+const LIZARD_SHARES := {"Boulder Fields": [60, 0, 5, 35], "Gold Plains": [15, 75, 0, 10], "Crab Rocks": [0, 30, 40, 30],
+	"White Sands": [0, 70, 30, 0], "Palm Coast": [0, 45, 55, 0], "Lakeside": [30, 0, 60, 10], "Berry Meadow": [50, 20, 30, 0],
+	"Old Forest": [20, 0, 0, 80], "Pale Wood": [70, 0, 0, 30], "The Pines": [30, 0, 0, 70]}
+const LIZARD_BACK_DAYS := 0.5       # game days until a caught or killed one is replaced
+const LIZARD_STONES := 3
+const LIZARD_STONE_REACH := 300.0
+const LIZARD_STONE_FAR := 2400.0    # a home with no stone near moves this far at most
+const LIZARD_WALK := 40.0
+const LIZARD_WALK_MIN := 40.0
+const LIZARD_WALK_MAX := 80.0
+const LIZARD_WALK_PERCENT := 35     # after a rest it walks and snaps a fly this often
+const LIZARD_REST := [4.0, 10.0]
+const LIZARD_EAT_SECS := 1.4
+const LIZARD_RUN := 260.0
+const LIZARD_FLEE_AWAY := 220.0     # with no stone, this far from whoever frightened it
+const LIZARD_HIDE_SECS := 6.0       # quiet seconds before it comes out
+const LIZARD_NOTICE_WALK := 110.0
+const LIZARD_NOTICE_SPRINT := 200.0
+const LIZARD_NOTICE_HIDDEN := 40.0  # for somebody in tall grass or under leaves
+const LIZARD_GRAB := 40.0
+const LIZARD_CATCH_SECS := 0.6
+const LIZARD_SHED_SECS := 0.66
+const LIZARD_TAIL_DAYS := 1.0       # until the tail is back
+const LIZARD_DEAD_SECS := 20.0
+const LIZARD_LOOSE_STONE := 1500.0
+const LIZARD_LOOSE_ALONE := 900.0
+const LIZARD_LOOSE_GONE := 60.0
+const LIZARD_LOOSE_MAX := 20
+const LIZARD_WRIGGLE_SECS := 6.0    # a dropped tail on the ground
+const LIZARD_KEEP := 0.5            # in a stash, what rots gets back this share of the time gone by
+const LIZARD_DEBUG_REACH := 600.0
 # parrots: colour, name, x, y
 const PARROT_HOMES := [["red", "Grove spring", 6990, 12390], ["red", "Grove east", 7700, 12800], ["red", "Big Berry Meadow", 8300, 11100],
 	["blue", "Crash Beach palms", 9182, 14588], ["blue", "East palms", 11930, 11740], ["blue", "Hook Bay palms", 5600, 14600]]
@@ -545,7 +598,7 @@ const BAIT_RANGE := 320.0
 const BAIT_EAT_SECS := 5.0
 const IDLE_EVERY := 4.0             # a calm animal may start an extra idle this often
 const IDLE_EXTRA_PERCENT := 45
-const IDLE_EXTRAS := {"chicken": ["preen", "shake", "happy_hop"], "crab": ["wave", "dance", "bubbles"], "parrot_red": ["look", "tilt", "preen", "fluff", "dance"], "parrot_blue": ["look", "tilt", "preen", "fluff", "dance"]}   # rows of their sheets
+const IDLE_EXTRAS := {"chicken": ["preen", "shake", "happy_hop"], "crab": ["wave", "dance", "bubbles"], "parrot_red": ["look", "tilt", "preen", "fluff", "dance"], "parrot_blue": ["look", "tilt", "preen", "fluff", "dance"], "lizard": ["pushups", "tail_curl", "yawn"]}   # rows of their sheets
 const TIME_WEAR := 1.0              # putting on a head band
 const BAND_COLORS := {"white": Color("f0ead8"), "red": Color("c0392b"), "blue": Color("2e6fb5")}
 const CHICKEN_WALK := 35.0
@@ -629,6 +682,7 @@ const RECIPES := [
 	{"id": "quill_pen", "makes": "pen_quill", "at": "ground", "parts": {"feather_white": 1, "charcoal": 1}},
 	# "onto": the rod stays the same rod and gets something tied to it
 	{"id": "rod_lure", "makes": "fishing_rod", "onto": "fishing_rod", "label": "Rod lure", "at": "ground", "parts": {"fishing_rod": 1, "feather_white": 1}},
+	{"id": "rod_lure_tail", "makes": "fishing_rod", "onto": "fishing_rod", "label": "Tail lure", "at": "ground", "parts": {"fishing_rod": 1, "lizard_tail": 1}},
 	{"id": "snips", "makes": "snips", "at": "ground", "parts": {"red_claw": 1, "fibre": 1}},
 	{"id": "hook_rod", "makes": "hook_rod", "at": "ground", "parts": {"fishing_rod": 1, "red_claw": 1}},
 	{"id": "band_white", "makes": "head_band", "color": "white", "at": "ground", "parts": {"feather_white": 1, "fibre": 1}},
@@ -1039,7 +1093,7 @@ const NO_BUILD_START := 700.0       # world units around a start
 const NO_BUILD_SPOT := 220.0
 const SECTOR_OPEN_SPOTS := [        # by stock key, so a place that shares a name with another kind isn't caught
 	"water:Crash Beach rain pool", "water:South Beach rain pool", "water:Grove spring", "water:Ford 1",
-	"fish:West river mouth", "fish:Central Lake", "berries:Big Berry Meadow",
+	"fish:West river mouth", "fish:Central Lake",
 ]
 # smoke of a burning campfire that is off your screen, shown at the screen's edge
 const SMOKE_RANGE := 14000.0        # world units: it fades out to nothing at this distance
@@ -1130,6 +1184,7 @@ const NOISE_LOW_SECS := 0.4
 const ZOOM_OUT := 1.11             # the three views everyone has; NORMAL is what you start with
 const ZOOM_NORMAL := 1.5
 const ZOOM_IN := 2.0
+const ADMIN_ZOOM_FAR := 0.2       # admins only: the furthest view of the land itself
 const FX_VIEW := NOISE_VIEW * (ZOOM_NORMAL / ZOOM_OUT)   # chips and short effects: what the OUT view shows
 const NOISE_PLACE := 96.0           # noises this close count as one source
 const NOISE_MARKS := 5              # most marks at once
@@ -1210,3 +1265,56 @@ const WASH_GULL_RANGE_EASE := 500.0         # units a second between the two, so
 const WASH_GULL_FADE := 0.8                  # gulls a second, coming
 const WASH_GULL_LEAVE := 3.0                 # and leaving
 const WASH_SHADOWS := 700.0
+
+# --- hills (hills.gd) ---
+const SLOPE_PACE := 0.6      # walking and sprinting on a slope or bank
+
+# --- The sea (shore.gd, sea.gdshader). Starting guesses, to test ----------------------------------------------
+const SHORE_CELL := 32.0        # one texel of the shore picture
+const SHORE_MARGIN := 3600.0    # how far past the island's bounds the picture goes
+const SHORE_BAYS := [[Vector2(3000, 14400), 1500.0, 1.7], [Vector2(3400, 9900), 1600.0, 1.4]]   # [place, radius, times wider shallows]: Hook Bay, West Bay
+const WADE_DEPTH := 350.0       # from the coast: you stand
+const SWIM_DEPTH := 1750.0      # beyond it is deep
+const BANK_WADE := 80.0         # lake and rivers: wade this far from the bank
+const WADE_SLOW_LEAST := 0.25   # speed x (this + the rest * exp(-distance / WADE_SLOW_OVER))
+const WADE_SLOW_OVER := 460.0
+const SEA_EDGE := 16.0          # the picture's error at the water's edge: nothing slows before this
+const WAVE_PERIOD := 5.0        # seconds from wave to wave
+const WAVE_REACH := 46.0        # the furthest a wave runs up
+const WAVE_SAND_PART := 0.45    # and never over more of the sand than this
+const WAVE_NOISE := 1500.0      # size of the slow noise that keeps the waves from coming all at once
+const WAVE_FPS := 10.0          # the sea moves this many times a second
+const SINK_LEAST := 4.0         # how much of a wader the water hides at the edge, and at wade depth
+const SINK_MOST := 17.0
+const SINK_SWIM := 18.0         # only head and shoulders show,
+const SINK_SWIM_AT := 600.0     # this far from the coast
+const SHORE_FAR := 3600.0       # the shore picture tells distances up to here (the swirls end at SEA_SW.from + calmTo)
+
+# --- Swimming and the deep water (currents.gd, swim_view.gd) ------------------
+const SWIM_STAM := 2.0          # stamina a second, also when you hold still; none comes back
+const SWIM_TIRED := [30.0, 20.0, 10.0]   # the head dips under from here, more and more
+const FAINT_HP := 25.0          # going under: health lost,
+const FAINT_WATER := 20.0       # water lost,
+const FAINT_STAM := 20.0        # and the stamina you stand up with
+const UNDER_SECS := 1.5         # you go under this long before the body drifts
+const UNDER_DARK := 1.3         # and the screen starts to go black after this
+const WASH_BACK_SECS := 60.0    # real seconds until a thing lost at sea lies on the beach
+const WASH_ALONG := [300.0, 600.0]   # the item washed off you comes ashore this far along the coast
+const SEA_SCREEN := 1200.0      # the new water is drawn this far past the sector's line: one screen at the furthest view
+# The currents of the deepest water, numbers as approved (art-lab/swimming/swirls.js). World units and seconds.
+const SEA_SW := {"from": 1750.0, "cell": 270.0, "rMin": 130.0, "rMax": 190.0, "lifeMin": 7.0, "lifeMax": 13.0, "grow": 1.6,
+	"spin": 360.0, "drift": 38.0, "flat": 0.75, "most": 300.0, "pull": 4.0, "pullMore": 0.045, "calmFrom": 900.0, "calmTo": 1300.0,
+	"tile": 170.0, "tileFrom": 1000.0, "tilePush": 35.0, "tileDeep": 145.0, "tileOut": 0.85, "tileMin": 5.0, "tileMax": 9.0, "tileGone": 350.0,
+	"smallOne": 0.00022, "smallR": [62.0, 86.0], "smallFrom": 650.0, "smallTo": 1600.0, "smallSpin": 190.0}
+const TOSSED_ON := 130.0        # the thrown-about frames while the push is above this,
+const TOSSED_OFF := 90.0        # until it is below this
+const WATER_HEARD := 2.0        # steps in water carry this many times as far
+const DRIFT_SPEED := 160.0      # a body in the water drifts ashore, in DRIFT_LEAST to DRIFT_MOST seconds
+const DRIFT_LEAST := 2.0
+const DRIFT_MOST := 4.0
+const DRIFT_DARK := 0.5         # your screen fades to black this fast
+const DRIFT_LIGHT := 2.0        # and the colour comes back this slowly
+const SALT_HURT := 10.0         # drinking seawater: health lost,
+const SALT_HOURS := 1.0         # and thirst runs SALT_THIRST times as fast for this many game hours
+const SALT_THIRST := 2.0
+const SLOPE_CLEAR := 40.0    # nothing is built this close to a slope

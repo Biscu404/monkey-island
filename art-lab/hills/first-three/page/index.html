@@ -1,0 +1,25 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>The first three hills</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="The first hills of the game Beyond the Reef in pixel art, to walk over: red Table Rock, a grey rocky hill, a soft green hill and a small earth bank, on the game's real ground.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@700&family=Karla:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#cfd6cf,#1f2422);--ink:light-dark(#26201c,#e9e4dc);--rock:#5a2c1f;--foam:#fbf0e4}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Karla,sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin:auto;padding:24px 16px}h1,h2{font-family:Grandstander,sans-serif;line-height:1.05;margin:0 0 10px;font-weight:700}h1{font-size:clamp(32px,5vw,48px)}h2{font-size:26px}
+p{max-width:66ch;margin:0 0 12px}header,.walk{background:var(--rock);color:var(--foam)}.scene{background:var(--rock)}
+canvas{display:block;margin:auto;width:min(100%,calc(86vh*16/9));aspect-ratio:16/9;image-rendering:pixelated;touch-action:none;cursor:pointer}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}button{font:700 16px Karla,sans-serif;min-height:44px;padding:8px 14px;border:0;border-radius:4px;background:#eab98c;color:#2c150d;cursor:pointer}
+button:hover{background:#f6d2b0}button:focus-visible{outline:3px solid #fff;outline-offset:2px}button[aria-pressed=true]{background:#fff3e2}button:disabled{opacity:.45;cursor:default}
+ul{max-width:66ch;margin:0 0 12px;padding-left:22px}li{margin-bottom:6px}
+</style></head><body>
+<header><div class="in"><h1>The first three hills</h1><p>Walk around them, try to push through the rock, and find the ways up. This is the game's real ground, at the places where the hills will stand.</p>
+<p><b>Pick a hill, then a distance:</b></p>
+<div class="bar" id="go"><button type="button" data-k="table">Table Rock, front</button><button type="button" data-k="side">Table Rock, east side</button><button type="button" data-k="back">Table Rock, back</button><button type="button" data-k="rocky">Grey rocky hill</button><button type="button" data-k="soft">Soft green hill</button><button type="button" data-k="bank">Small bank</button></div>
+<div class="bar"><button type="button" id="near">Closer</button><button type="button" id="far">Further away</button><button type="button" id="all">See the whole place</button></div></div></header>
+<div class="scene"><canvas id="c" width="1280" height="720" aria-label="A part of the island with a hill that you can walk around and climb by its slopes"></canvas></div>
+<div class="walk"><div class="in"><p id="how"><b>Walk with WASD or the arrow keys, run with Shift.</b> On a phone, hold a finger where you want to go.</p>
+</div></div>
+<main class="in"><h2>What to try</h2><ul><li><b>Table Rock and the grey hill:</b> the rock stops you everywhere. Each has two earth slopes up to the flat top. A slope slows you down from its very bottom.</li><li><b>Soft green hill:</b> only light and shade. You walk straight over it at normal speed.</li><li><b>Small bank:</b> a low step in the earth. You can cross it anywhere, but it slows you for a moment.</li></ul>
+<h2>Good to know</h2><p>The small loose stones, bushes and logs don't stop you on this page. In the game, they work as they do now. Nothing has been added to the game yet.</p></main>
+<script src="walk-data.js"></script><script src="walk.js"></script></body></html>
