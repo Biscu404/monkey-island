@@ -12,7 +12,7 @@ const COVERS := ["moss", "dry_grass", "palm_leaf"]   # what hides fresh earth
 static func soft(w, at: Vector2) -> bool:
 	if not w.map.decor.ground_at(at) in ["sand", "grass", "forest"]:
 		return false
-	if not w.map.walkable(at) or w.map.is_water(at) or w.map.build_banned(at):
+	if not w.map.walkable(at) or w.map.is_water(at) or w.map.build_banned(at) or w.map.steep(at):
 		return false
 	if not w.map.deck.is_empty() and w.map.deck.has(w.Bridge.cell(at)):
 		return false

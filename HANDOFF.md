@@ -8,7 +8,7 @@ For any Claude or ChatGPT chat that only sees this repository. Read this first, 
 
 ## What is left for the release (alpha 0.2), strictly one after another
 1. Eleven areas, PART A: docs/plans/areas-plan/build-prompt-1-areas-on-the-ground.md. Being built. Half built in draft PR 98: finish it on that branch, never start it a second time.
-2. Three hills: docs/plans/elevation/build-prompt-1-three-hills.md. Approved. Starts on the branch of the finished areas. The drawing is done: tools/gen_hills.py, art/hills/ and scripts/hills_data.gd. tests/hill_ground.gd shows how to draw them. Next: steps 2 to 9 without the drawing.
+2. Three hills: docs/plans/elevation/build-prompt-1-three-hills.md. Built: draft pull request on top of the hills drawing branch, waits for Biscu's playtest.
 3. One full check, one experimental exe, Biscu plays it.
 4. Only after Biscu's yes: normal exe, itch zips for Windows and Linux, and the server update at the same moment. Tell Biscu before anything on the server gets wiped.
 
@@ -30,7 +30,7 @@ NOT approved yet, ask Biscu first: dangers (thorns, bees, wasps), areas PART B, 
 - Broken Wood: no animals and no plants in the burnt part, only burnt trees and crash pieces.
 - Show Biscu playable pages or pictures, not long papers. Plain words, no jargon.
 - Fixing: run only the affected test. Once at the end: `python tools/check.py` (about 20 minutes, never inside a timeout).
-- On Biscu's PC: test windows on `--screen 1`, their main monitor, or without a window (Biscu, 27 December 2026). This replaces "--screen 0" in every older build prompt. Write nothing to AppData.
+- On Biscu's PC: test windows on `--screen 0` (their first, main monitor; checked 27 December 2026, screen 1 is the second monitor), or without a window. Write nothing to AppData.
 
 ## Needed to work on it
 Godot 4.8 standard with its export templates, Git, Python. A chat without Biscu's PC can write code and run the tests without a window, but the exe has to be exported on a PC with Godot.

@@ -101,6 +101,8 @@ static func get_map(which := "big"):
 
 
 const Bridge = preload("res://scripts/bridge.gd")
+const Hills = preload("res://scripts/hills.gd")
+var hills: Hills = null   # sector 1's hills, null elsewhere
 var deck := {}      # square -> what is laid there (shared with the world: see bridge.gd)
 var lake := {}
 var islet := {}
@@ -123,6 +125,9 @@ func _init(which := "big") -> void:
 		lake = _entry(_poly(D.LAKE))
 	if not D.LAKE_ISLET.is_empty():
 		islet = _entry(_poly(D.LAKE_ISLET))
+	if D.get("hills", false):
+		hills = Hills.new()
+		blocks.append_array(hills.blocked)
 	for line in D.RIVERS:
 		var pts := PackedVector2Array()
 		for i in range(0, line.size(), 2):
@@ -305,6 +310,11 @@ func open_ground(p: Vector2) -> bool:
 ## May something be built at `p`?
 func build_banned(p: Vector2) -> bool:
 	return no_build.any(func(a): return p.distance_to(a[0]) < a[1])
+
+
+## Too steep to build, plant, dig or lay anything: a hill's slopes, their mouths and the slow strips.
+func steep(p: Vector2) -> bool:
+	return hills != null and hills.is_steep(p)
 
 
 ## The closest point of the lake's edge, and whether you can drink from there.
@@ -607,6 +617,11 @@ func _build_layers() -> void:
 
 ## The flat colour of the ground at `p` as it is drawn: the top layer there, under the grain.
 func ground_colour(p: Vector2) -> Color:
+	var c := _plain_colour(p)
+	return c if hills == null else hills.hill_light(p, c, _plain_colour)
+
+
+func _plain_colour(p: Vector2) -> Color:
 	if _layers.is_empty():
 		_build_layers()
 	for i in range(_layers.size() - 1, -1, -1):
@@ -647,6 +662,8 @@ func _terrain(ci: CanvasItem) -> RID:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and hills != null and hills.has_method("free_items"):   # gone already when the game closes
+		hills.free_items()
 	if what == NOTIFICATION_PREDELETE and _ground_item.is_valid():
 		RenderingServer.free_rid(_ground_item)
 
@@ -669,6 +686,8 @@ func draw_overview(ci: CanvasItem, view: Rect2, zoom: float) -> void:
 	var item := _terrain(ci)
 	RenderingServer.canvas_item_add_rect(item, view.grow(64.0), SEA)
 	RenderingServer.canvas_item_add_mesh(item, _overview.get_rid())
+	if hills != null:
+		hills.draw_overview(ci)
 	for t in D.TRAILS:
 		var pts := PackedVector2Array()
 		for i in range(0, t.size(), 2):
@@ -772,6 +791,8 @@ func draw(ci: CanvasItem, view: Rect2, t: float, sea := Rect2()) -> void:
 			if not chunks.has(k):
 				chunks[k] = _chunk_mesh(k)
 			RenderingServer.canvas_item_add_mesh(item, chunks[k].get_rid(), Transform2D(), Color.WHITE, DecorArt.GRAIN.get_rid())
+	if hills != null:
+		hills.draw(ci, view, _plain_colour)
 	decor.draw_ground(ci, view)
 	for at in _stones:
 		if w.has_point(at):

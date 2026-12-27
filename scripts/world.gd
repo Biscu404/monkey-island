@@ -37,6 +37,7 @@ const Drawing = preload("res://scripts/drawing.gd")
 const Flag = preload("res://scripts/flag.gd")
 const Bridge = preload("res://scripts/bridge.gd")
 const Traps = preload("res://scripts/traps.gd")
+const Hills = preload("res://scripts/hills.gd")
 const Graves = preload("res://scripts/graves.gd")
 const Holes = preload("res://scripts/holes.gd")
 const Sounds = preload("res://scripts/noise.gd")
@@ -1066,6 +1067,7 @@ func _new_world() -> Dictionary:
 	return {
 		"version": T.SAVE_VERSION,
 		"skills": 1,          # the eight skills: a save without this is converted once
+		"hills": 1,           # a save without this is moved off the new rock once (hills.gd)
 		"time": T.START_HOUR * 3600.0,
 		"speed": map.D.get("speed", T.DEFAULT_SPEED) if map else T.DEFAULT_SPEED,
 		"players": {},
@@ -1323,6 +1325,9 @@ func _load_save() -> void:
 		for nm in S.players:
 			_points_init(nm)
 		Sk.upgrade(self)
+		if not S.has("hills"):
+			Hills.migrate(self)
+			S["hills"] = 1
 		if S.ap_real > 0.0:   # the time the island was closed (a clock set backwards counts as nothing)
 			_advance_points(maxf(0.0, Time.get_unix_time_from_system() - S.ap_real))
 		print("[mi] loaded island, day ", int(S.time / T.DAY) + 1)
@@ -1819,7 +1824,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		if p.peer < 0:   # bots walk round burning fires
 			dir = Fire.round_fires(self, p.pos, dir.normalized())
 		var skill := 1.0 if p.run else Sk.pace(p)   # a sprint starts from the plain walk, not the Survival-raised one
-		_move(p, dir.normalized() * T.MOVE_SPEED * pace * skill * Debug.walk_mult(p) * mdt)
+		_move(p, dir.normalized() * T.MOVE_SPEED * pace * skill * _slope_mult(p) * Debug.walk_mult(p) * mdt)
 		if absf(dir.x) > 0.1 and (p.cs == "" or p.cs == "recover" and p.dash):
 			p.face = signf(dir.x)
 	if p.act == "fish" and p.pos.distance_to(map.thing("fish", p.act_target.id).stand) > T.FISH_AREA:
@@ -2085,7 +2090,10 @@ func _first_filled(p: Dictionary) -> int:
 
 
 func _drop_at(pos: Vector2, it: Dictionary) -> void:
-	S.ground.append({"id": S.next_id, "pos": pos + Vector2(randf_range(-14, 14), randf_range(-8, 8)), "item": it})
+	var at := pos + Vector2(randf_range(-14, 14), randf_range(-8, 8))
+	if map.hills != null and map.hills.in_rock(at):
+		at = map.near_walkable(at, 10.0)
+	S.ground.append({"id": S.next_id, "pos": at, "item": it})
 	S.next_id += 1
 
 
@@ -2819,6 +2827,8 @@ func snap_build(kind: String, at: Vector2) -> Vector2:
 func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 	if p.pos.distance_to(at) > T.BUILD_REACH:
 		return "Too far away: place it closer to you."
+	if map.steep(at) and not Debug.on(p, "free"):
+		return "Too steep to build here."
 	if kind == "grave_marker":
 		return "" if not Graves.free_mound(self, at).is_empty() else "A marker goes on a grave mound that has none."
 	if kind == "snare" and Animals.snares_of(self, p.name) >= T.SNARE_MAX:
@@ -3730,6 +3740,11 @@ func _set_aim(p: Dictionary, aim: Vector2) -> void:
 		p.aim = aim
 
 
+## Slopes and banks: walking and sprinting are slower, up and down alike. Step and knockback keep their speed.
+func _slope_mult(p: Dictionary) -> float:
+	return T.SLOPE_PACE if map.hills != null and map.hills.is_slow(p.pos) else 1.0
+
+
 func _move_mult(p: Dictionary) -> float:
 	match p.cs:
 		"guard": return T.MOVE_GUARD
@@ -3905,7 +3920,7 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 func _tick_dash(p: Dictionary, dt: float) -> void:
 	var left := clampf(p.cs_len - p.cs_t, 0.0, dt)
 	p.cs_t += dt
-	_move(p, p.step_dir * dash_speed(p) * left)
+	_move(p, p.step_dir * dash_speed(p) * left * (_slope_mult(p) if p.dash else 1.0))
 	if p.cs_t >= p.cs_len - 0.0001:
 		_enter(p, "recover", T.STEP_RECOVER)
 		p.carry = dt - left

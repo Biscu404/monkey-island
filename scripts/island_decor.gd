@@ -708,6 +708,8 @@ func in_rock(p: Vector2) -> bool:
 
 
 func _is_bare(p: Vector2) -> bool:
+	if map.hills != null and map.hills.keeps_off(p):
+		return true
 	for b in _bare:
 		if p.distance_squared_to(b[0]) < b[1] * b[1]:
 			return true
