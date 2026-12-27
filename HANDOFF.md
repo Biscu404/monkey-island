@@ -8,7 +8,7 @@ For any Claude or ChatGPT chat that only sees this repository. Read this first, 
 
 ## What is left for the release (alpha 0.2), strictly one after another
 1. Eleven areas, PART A: docs/plans/areas-plan/build-prompt-1-areas-on-the-ground.md. Being built. Half built in draft PR 98: finish it on that branch, never start it a second time.
-2. Three hills: docs/plans/elevation/build-prompt-1-three-hills.md. Approved. Starts on the branch of the finished areas.
+2. Three hills: docs/plans/elevation/build-prompt-1-three-hills.md. Approved. Starts on the branch of the finished areas. The drawing is done: tools/gen_hills.py, art/hills/ and scripts/hills_data.gd. tests/hill_ground.gd shows how to draw them. Next: steps 2 to 9 without the drawing.
 3. One full check, one experimental exe, Biscu plays it.
 4. Only after Biscu's yes: normal exe, itch zips for Windows and Linux, and the server update at the same moment. Tell Biscu before anything on the server gets wiped.
 
