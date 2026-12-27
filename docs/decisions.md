@@ -213,7 +213,8 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 | Crab eyes that show where it looks | draft PR 85, to be toned down |
 | Carrying chickens, pen, eggs | experimental (PR 87) |
 | Palms you can cut, most with coconuts | built, awaiting playtest |
-| Berry bushes everywhere; crabs that stay alive; bigger map paper | planned, waiting for Biscu |
+| Berry bushes everywhere | built, waiting for playtest |
+| Crabs that stay alive; bigger map paper | planned, waiting for Biscu |
 | Forest patches and vines, biome edges, lake; landmarks; sea; cosy bases; houses with floors; machines and ranks; more items | planned, waiting for Biscu |
 | Armour, shields, bow, bolas | approved, one at a time |
 | Friendly play part 2 | waits for a test with a friend |

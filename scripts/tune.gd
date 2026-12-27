@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 50                # 50: the sea: wading, drifting ashore, seawater, 49: three hills and a small bank, 48: the eleven areas on the ground (trees, forests, materials and animals moved), 47: three tree families by area, more trees on the small island, 46: axe sounds, 45: XP drops after three levels gained in a day, 44: 60% fewer palms, logs and rocks block their whole foot, some tall grass patches are large, 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 51                # 51: berry bushes all over the island, each with its own handfuls, 50: the sea: wading, drifting ashore, seawater, 49: three hills and a small bank, 48: the eleven areas on the ground (trees, forests, materials and animals moved), 47: three tree families by area, more trees on the small island, 46: axe sounds, 45: XP drops after three levels gained in a day, 44: 60% fewer palms, logs and rocks block their whole foot, some tall grass patches are large, 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -90,6 +90,17 @@ const CORPSE_DAYS := 2.0            # a body stays this many world days (its ite
 # --- Food: plenty of it (Biscu, 2026-12-24: no more scarcity) --------------
 const FOOD_PLENTY := 3.0            # THE number: every coconut grove, berry patch and fishing place holds this times its planned amount
 const FOOD_REFILL_HOURS := 6.0      # game hours for an empty food spot to fill again
+# berry bushes grow in clumps all over (island_decor.gd). All first guesses.
+const BUSH_CLUMPS := {       # where the clump's middle is: [one try per this square, chance, fewest, most bushes]
+	"meadow": [500.0, 0.9, 2, 4], "forest": [800.0, 0.7, 1, 3], "grass": [700.0, 0.8, 2, 4]}
+const BUSH_AREA := {"Boulder Fields": 0.25, "Gold Plains": 0.4, "White Sands": 0.0, "Crab Rocks": 0.0}   # times the chance
+const BUSH_LOOSE := {"Gold Plains": 1.8}   # no crowded plants there: two at most, this much further apart
+const BUSH_HANDFULS := [2, 4]       # fewest and most on a bush, by its place
+const BUSH_OLD := 4                 # handfuls on each of the four bushes where a berry spot was
+const BUSH_ROOM := 18.0             # this much clear of trunks, logs and rocks
+const BUSH_SHORE := 60.0            # this far up from the sea's edge
+const BUSH_HIDE := 30.0             # a build, stash or plant this near hides the bush
+const BUSH_EMPTY_LAST := 40.0       # for E, a bare bush counts as this much further off than it is
 const PORTIONS := {"coconut": 2, "berries": 3, "fish": 1, "water": 1}   # per planned palm, bush, fish and sip
 # Extra food beside every beach start: [kind, turned this far from "straight inland" (radians), distance, name, planned size]
 const NEAR_START := [["palm", -0.6, 600.0, "Beach palm", "3"], ["berry_bush", 0.6, 900.0, "Beach berries", "3"],
@@ -1039,7 +1050,7 @@ const NO_BUILD_START := 700.0       # world units around a start
 const NO_BUILD_SPOT := 220.0
 const SECTOR_OPEN_SPOTS := [        # by stock key, so a place that shares a name with another kind isn't caught
 	"water:Crash Beach rain pool", "water:South Beach rain pool", "water:Grove spring", "water:Ford 1",
-	"fish:West river mouth", "fish:Central Lake", "berries:Big Berry Meadow",
+	"fish:West river mouth", "fish:Central Lake",
 ]
 # smoke of a burning campfire that is off your screen, shown at the screen's edge
 const SMOKE_RANGE := 14000.0        # world units: it fades out to nothing at this distance

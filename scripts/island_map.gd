@@ -203,6 +203,9 @@ func _place(objects: Array) -> void:
 			if def.look == "marker":
 				_cell_add(mark_cells, th.pos, th)
 			continue
+		if th.kind == "berry_bush":
+			_ashore(th)
+			th.pos = th.stand
 		if def.look == "bag":
 			bags.append(th)
 		if def.has("res"):
@@ -284,14 +287,18 @@ func _stock(th: Dictionary, res: String) -> void:
 		stocks[key] = {"res": res, "portions": 0.0}
 	var plenty := T.FOOD_PLENTY if res in ["coconut", "berries", "fish"] else 1.0   # animals are counted as planned
 	stocks[key].portions = maxf(stocks[key].portions, float(th.get("cap", "0")) * T.PORTIONS[res] * plenty)
+	_ashore(th)
+
+
+## A planned spot out on the water: you stand on the nearest shore, and the bubbles or the pool are just off it.
+func _ashore(th: Dictionary) -> void:
 	if open_ground(th.stand):
 		return
-	# A planned spot out on the water: you stand on the nearest shore, and the bubbles or the pool are just off it.
 	var shore := near_ground(th.stand)
 	th.stand = shore + (shore - th.stand).normalized() * 12.0
 	if not open_ground(th.stand):
 		th.stand = shore
-	th.pos = th.stand if res == "berries" else th.stand.move_toward(th.pos, 90.0)
+	th.pos = th.stand.move_toward(th.pos, 90.0)
 
 
 ## The nearest ground to `p` that a survivor can stand on (trees aside).

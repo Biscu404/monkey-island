@@ -180,8 +180,8 @@ Boar and monkey are not built. Carrying chickens home, a pen and eggs are being 
 | Egg | 10 | 0 | 6 |
 | Cooked egg | 20 | 0 | 2 |
 
-- **Food is plentiful (Biscu, 24 December 2026).** Every coconut, berry and fishing place holds three times its planned amount (`FOOD_PLENTY`) and an empty one is full again after 6 game hours. There is no shared supply: nothing counts what the island eats.
-- Coconuts grow on the wild palms themselves; there are no coconut groves or coconut food spots. Young palms: 6 in 10 have 1 coconut. Medium: 9 in 10 have 2-3. Big: all have 4-6. A picked coconut comes back after 6 game hours. More berry bushes are planned.
+- **Food is plentiful (Biscu, 24 December 2026).** Every fishing place holds three times its planned amount (`FOOD_PLENTY`), and every empty food place, palm and bush is full again after 6 game hours. There is no shared supply: nothing counts what the island eats.
+- Coconuts grow on the wild palms themselves; there are no coconut groves or coconut food spots. Young palms: 6 in 10 have 1 coconut. Medium: 9 in 10 have 2-3. Big: all have 4-6. A picked coconut comes back after 6 game hours. Berry bushes grow in clumps over grass and forest, thickest in Berry Meadow: each holds 2 to 4 handfuls, one comes back at a time, and a build, stash or plant on one hides it until the place is free. None grow on sand, burnt ground, rock or hill slopes; few in Boulder Fields, loose ones in Gold Plains. The old berry spots are clumps of 4 full bushes.
 - Palms can be cut with an axe. A thin palm takes 24 chops (1 action point, 2 logs, 3-4 palm leaves, 1 axe wear, back in 3 days). A thick palm takes 40 chops (2 action points, 4 logs, 4-6 palm leaves, 2 axe wear, back in 5 days). Palms give no resin, and a falling palm hurts nobody. Its coconuts fall and split: half give a half coconut (food and water), the other half give shell and husk. Planted palms cannot be cut.
 - An empty drinking spot fills in 6 game hours, and a sip gives 25.
 - Drinking a water bottle leaves an empty bottle item on the ground.

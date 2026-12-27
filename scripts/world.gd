@@ -801,9 +801,32 @@ func _missing(rec: Dictionary, cap: int) -> float:
 	return maxf(0.0, rec.n - (S.time - rec.t) * cap / (T.FOOD_REFILL_HOURS * 3600.0))
 
 
-## Host: one is picked.
+# --- berry bushes: the same memory as the palms; a bush's key is its own foot, clear of every trunk ---
+
+## Handfuls on the bush at `key` now.
+func berries_on(key: Vector2i) -> int:
+	var cap: int = map.decor.bush_cap(key)
+	var rec: Dictionary = _coco_book().get(key, {})
+	return cap if cap == 0 or rec.is_empty() else cap - ceili(_missing(rec, cap) - 0.001)
+
+
+## Is something of a survivor's standing where the bush at `p` grows?
+func bush_hidden(p: Vector2) -> bool:
+	var near := func(e): return p.distance_to(e.pos) < T.BUSH_HIDE
+	return S.builds.any(func(b): return b.done and near.call(b)) or S.stashes.any(near) or plants.values().any(near)
+
+
+func _food_cap(key: Vector2i) -> int:
+	var cap: int = map.decor.bush_cap(key)
+	if cap > 0:
+		return cap
+	var t: Array = map.decor.tree_at(key)
+	return 0 if t.is_empty() else map.decor.coconut_cap(t)
+
+
+## Host: one coconut or one handful is picked.
 func take_coconut(key: Vector2i) -> void:
-	var cap: int = map.decor.coconut_cap(map.decor.tree_at(key))
+	var cap := _food_cap(key)
 	var missing: float = _missing(S.coco[key], cap) if S.coco.has(key) else 0.0
 	_set_coco(key, {"n": missing + 1.0, "t": S.time})
 
@@ -821,12 +844,12 @@ func _set_coco(key: Vector2i, rec: Dictionary) -> void:
 
 func _refill_palms() -> void:
 	for key in S.coco.keys():
-		var t: Array = map.decor.tree_at(key)
-		if t.is_empty() or _missing(S.coco[key], map.decor.coconut_cap(t)) <= 0.001:
+		var cap := _food_cap(key)
+		if cap == 0 or _missing(S.coco[key], cap) <= 0.001:
 			_set_coco(key, {})
 
 
-## Every palm that is not full, sent to someone who has just joined.
+## Every palm and bush that is not full, sent to someone who has just joined.
 @rpc("authority", "call_remote", "reliable")
 func cl_coco(all: Dictionary) -> void:
 	coco.clear()
@@ -2280,6 +2303,13 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 		if d < bd:
 			bd = d
 			best = {"kind": "palm", "id": 0, "key": tree.key, "pos": tree.pos}
+	for bush in map.decor.bushes_near(pos, T.INTERACT_RANGE):
+		var d := pos.distance_to(bush.pos)
+		if berries_on(bush.key) <= 0:
+			d += T.BUSH_EMPTY_LAST
+		if d < bd and not bush_hidden(bush.pos):
+			bd = d
+			best = {"kind": "berries", "id": 0, "key": bush.key, "pos": bush.pos}
 	for th in map.usable:    # the wreck, the spring, the fishing spot (objects.gd: reach)
 		var d: float = pos.distance_to(th.stand) - th.reach
 		if d < bd:
@@ -2641,8 +2671,8 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					else:
 						_start(p, "palm", Sk.pick_time(T.TIME_PICK, level(p, "foraging")), "Climbing palm", t)
 				"berries":
-					if stock_left(map.thing("berries", t.id).key) <= 0:
-						_tell(p, "These bushes are picked bare. Berries grow back over time.")
+					if berries_on(t.key) <= 0:
+						_tell(p, "This bush is picked bare. Berries grow back over time.")
 					else:
 						_start(p, "berries", Sk.pick_time(T.TIME_PICK, level(p, "foraging")), "Picking berries", t)
 				"wreck":
@@ -3528,11 +3558,10 @@ func _finish(p: Dictionary) -> void:
 			Sk.earn(self, p, "foraging", T.XP_FRUIT)
 			_tell(p, "Got a coconut!")
 		"berries":
-			var key: String = map.thing(kind, t.id).key
-			if stock_left(key) <= 0 or slot < 0:
+			if berries_on(t.key) <= 0 or slot < 0 or bush_hidden(t.pos):
 				_tell(p, "Someone got there first.")
 				return
-			_take_stock(key)
+			take_coconut(t.key)
 			p.slots[slot] = Sk.picked(p, _new_item("berries"))
 			Sk.earn(self, p, "foraging", T.XP_FRUIT)
 			_tell(p, "Got a handful of berries!")
@@ -5258,8 +5287,6 @@ func _draw() -> void:
 				_local(Vector2.ZERO)
 			"water":
 				_draw_place(th, "water_pool")
-			"berries":
-				_draw_place(th, "berry_bush")
 			"fishing":
 				if stock_left(th.key) > 0:
 					_draw_fish_spot(th.pos)
@@ -5363,6 +5390,12 @@ func _draw() -> void:
 			"decor_palm":
 				map.decor.draw_wild_palm(self, th[2], clock, mine)
 				_hanging(th[2])
+			"berry_bush":
+				var bush: Array = th[2]
+				if not bush_hidden(bush[0]):
+					_local(bush[0])
+					Art.place(self, Vector2.ZERO, "berry_bush" if berries_on(Vector2i(bush[0])) > 0 else "berry_bush_empty")
+					_local(Vector2.ZERO)
 			"young":
 				map.decor.draw_young(self, th[2], mine)
 			"landmark":
@@ -6210,7 +6243,7 @@ func _target_pos(t: Dictionary) -> Vector2:
 				return map.lake_edge(disp.get(my_name, S.players[my_name].pos))
 			return map.thing("water", t.id).stand + Vector2(0, -32)
 		"plant": return plants.get(t.id, {}).get("pos", Vector2.ZERO) + Vector2(0, -90 if plants.get(t.id, {}).get("kind", "") == "palm" else -30)
-		"berries": return map.thing("berries", t.id).stand + Vector2(0, -32)
+		"berries": return t.pos + Vector2(0, -32)
 		"bag": return map.thing("bag", t.id).pos + Vector2(0, -30)
 		"wreck": return map.wreck + Vector2(0, -36)
 		"wash": return S.wash.get("pos", Vector2.ZERO) + Vector2(0, -40)
@@ -6353,7 +6386,7 @@ func _target_hint(me: Dictionary) -> String:
 				hint += "  ·  Swing to chop" + _cost_note(T.TREE_SIZES[map.decor.size_of(tree)].ap)
 			return hint
 		"berries":
-			var n := stock_left(map.thing("berries", t.id).key)
+			var n := berries_on(t.key)
 			return "E: pick berries (%d)" % n if n > 0 else "Picked bare"
 		"wreck":
 			if _held_type(me) == "torch" and Fire.plane_smoulders(self):
