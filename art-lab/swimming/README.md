@@ -35,4 +35,5 @@ The strokes run on time, not on distance, because swimmers get slower further ou
 - No held item is drawn while swimming. The shadow on the ground is gone in water.
 - Checked by day, at night and in the colorblind views: the head, foam and rings read by light and dark alone.
 
-What happens in the deepest water isn't drawn: Biscu decides that later.
+## Deepest water: NOT APPROVED YET (27 December)
+Wild currents Biscu is trying out on the page: `swirls.js` (where the swirls are and how they push), `sim.js` (how hard it is), row 9 `tossed` (8 frames, 8 per second), and the swirl part of the sea shader in `page.html`. Don't build these before Biscu says yes.

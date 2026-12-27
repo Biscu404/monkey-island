@@ -261,6 +261,23 @@ def push(n):
     return f
 
 
+# --- thrown about by the currents of the deep water: no stroke any more, arms wherever the water takes them
+def tossed(n):
+    f = Frame()
+    dx = [0, 1, 1, 0, 0, -1, -1, 0][n]
+    dy = [0, -1, 1, 2, 0, -1, 1, 2][n]
+    upright(f, dy, [1, 3, 1, 0, 1, 3, 1, 0][n])
+    f.stamp(GASP if n % 4 < 2 else SHUT, dx, dy)
+    f.head = (dx, dy)
+    high, flat = [2, 8, 1, 7, 0, 6, -1, 5, -1, 4, -2, 3], [2, 8, 1, 7, 0, 7, -1, 6, -2, 6, -3, 6]
+    f.arm(high if n < 4 else flat, dx, dy // 2)
+    f.arm(mirror(flat if n < 4 else high), dx, dy // 2)
+    s = [12, 7, 14, 6, 15, 7, 13, 5]
+    if n % 4 in (2, 3):
+        f.foam(*(s if n < 4 else mirror(s)))
+    return f
+
+
 def walk(n):                   # today's own walk, only so the two can be laid side by side
     f = Frame()
     dy = -1 if n % 2 else 0
@@ -280,6 +297,7 @@ ANIMS = {
     "tired_2": (7, True, [tired(1, n) for n in range(8)]),
     "tired_3": (8, True, [tired(2, n) for n in range(8)]),
     "under": (8, False, [under(n) for n in range(12)]),
+    "tossed": (8, True, [tossed(n) for n in range(8)]),
 }
 
 PAL = {"O": (28, 24, 22), "H": (52, 40, 32), "S": (170, 128, 98), "s": (140, 102, 78), "e": (36, 30, 28), "B": (70, 54, 42),
