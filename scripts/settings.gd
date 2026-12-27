@@ -21,6 +21,7 @@ const DEFAULTS := {
 	"access.shake": ["full", SHAKES],
 	"access.calm": [false, []],
 	"access.colours": [false, []],
+	"access.waves": [true, []],   # moving, or still
 	"access.guard_toggle": [false, []],
 	"access.sprint_toggle": [false, []],
 	"sound.volume": [80, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]],

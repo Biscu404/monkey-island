@@ -31,6 +31,8 @@ const STEP_MAX := 6.0               # a move is checked in steps this small, so 
 const TRAIL_WIDTH := 90.0
 const CELL := 4096.0                # markers and trees are looked up in squares this big
 
+const Shore = preload("res://scripts/shore.gd")
+const SEA_COLOURS := [Color(0.392, 0.655, 0.624), Color(0.247, 0.502, 0.533), Color(0.133, 0.282, 0.376)]   # wade, swim, deep
 const TILE := 512.0                 # one repeat of the ground grain (256 art px)
 const WATER_TILE := 256.0
 
@@ -82,6 +84,11 @@ var decor                           # island_decor.gd: trees, palms, bushes, roc
 var stocks := {}                    # "res:group" -> {res, portions}: what each food or water place holds when full
 var border := PackedVector2Array()  # sector 1: the line nobody crosses
 var sector := PackedVector2Array()  # sector 1: the ground inside the line. Empty = the whole island.
+var shore                           # shore.gd: distance from the coast, or null on an island without one
+var _sea_item := RID()
+var _sea_mat: ShaderMaterial
+var _plain_sea: ImageTexture
+var waves := true                   # the "moving waves" setting
 var lake_key := ""                  # the water stock you drink from along the lake shore
 var bags: Array = []                # wreck bags to search
 var animal_homes: Array = []        # [{key, kind, pos, max}]: where flocks and crabs live (animals.gd)
@@ -110,6 +117,7 @@ var islet := {}
 
 func _init(which := "big") -> void:
 	id = which
+	shore = Shore.open(which)
 	D = ISLANDS[which].data()
 	scale = D.scale
 	border = D.get("border", PackedVector2Array())
@@ -384,6 +392,78 @@ func walkable(p: Vector2, from := Vector2.INF) -> bool:
 	return open_ground(p) and not decor.blocked(p, from) and not walled(p) and not _in_lone_tree(p)
 
 
+## Sea, lake or river under the feet (not planks over it).
+func in_water(p: Vector2) -> bool:
+	return shore != null and not natural_ground(p) and (deck.is_empty() or not deck.has(Bridge.cell(p))) and is_water(p)
+
+
+## Out at sea: water that is not the lake or a river.
+func _is_sea(p: Vector2) -> bool:
+	return not land.any(func(e): return _in(e, p))
+
+
+func _bank(p: Vector2) -> float:
+	var best := INF
+	var banks: Array = rivers.filter(func(e): return e.rect.grow(T.BANK_WADE * 4.0).has_point(p))
+	if not D.LAKE.is_empty() and lake.rect.grow(T.BANK_WADE * 4.0).has_point(p):
+		banks = banks + [lake]
+	for e in banks:
+		var poly: PackedVector2Array = e.poly
+		for i in poly.size():
+			best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])))
+	return best
+
+
+## How deep the water is at `p`: "land", "wade", "swim" or "deep". The same on the server and for players.
+func depth(p: Vector2) -> String:
+	if not in_water(p):
+		return "land"
+	if not _is_sea(p):
+		return "wade" if _bank(p) <= T.BANK_WADE else "swim"
+	var d: float = shore.coast(p)
+	return "wade" if d <= T.WADE_DEPTH else ("swim" if d <= T.SWIM_DEPTH else "deep")
+
+
+## Units from dry ground, for a wader's speed and how deep they stand. 0 out of the water.
+func water_dist(p: Vector2) -> float:
+	if shore == null or (not deck.is_empty() and deck.has(Bridge.cell(p))):
+		return 0.0
+	var d: float = maxf(0.0, shore.coast(p) - T.SEA_EDGE)   # one lookup, on land too: it is 0 there
+	if d == 0.0 and (not rivers.is_empty() or not D.LAKE.is_empty()) and not _is_sea(p) and in_water(p):
+		d = _bank(p)
+	return d
+
+
+## How much of their speed a survivor keeps at `p`. Falls smoothly with the distance from the water's edge.
+func wade_mult(p: Vector2) -> float:
+	var d := water_dist(p)
+	return 1.0 if d <= 0.0 else T.WADE_SLOW_LEAST + (1.0 - T.WADE_SLOW_LEAST) * exp(-d / T.WADE_SLOW_OVER)
+
+
+## May a survivor's own legs (or a blow) take them here? Dry ground, or water shallow enough to stand in.
+## Everything else (spawns, building, animals, materials) keeps asking walkable.
+func wadeable(p: Vector2, from := Vector2.INF) -> bool:
+	if walkable(p, from):
+		return true
+	return depth(p) == "wade" and inside(p) and not decor.blocked(p, from) and not walled(p)
+
+
+## The nearest dry ground to a body in the water.
+func ashore(p: Vector2) -> Vector2:
+	if walkable(p):
+		return p
+	if shore != null and _is_sea(p):
+		var q := p
+		for i in 80:
+			var g := Vector2(shore.look(q + Vector2(32, 0)) - shore.look(q - Vector2(32, 0)), shore.look(q + Vector2(0, 32)) - shore.look(q - Vector2(0, 32)))
+			if g == Vector2.ZERO:
+				break
+			q -= g.normalized() * 24.0
+			if walkable(q) and shore.look(q) < -24.0:
+				return q
+	return near_walkable(p, 16.0)
+
+
 func _in_lone_tree(p: Vector2) -> bool:
 	for th in landmarks:
 		if th.def.get("block", 0.0) > 0.0 and p.distance_to(th.pos) < th.def.block:
@@ -435,10 +515,20 @@ func is_water(p: Vector2) -> bool:
 func _no_step(a: Vector2, b: Vector2) -> bool:
 	if deck.is_empty():
 		return false
-	var dry := natural_ground(a)
-	if dry == natural_ground(b):
+	var ka := _footing(a)
+	var kb := _footing(b)
+	if ka == kb or ka + kb == 2:   # the same kind, or between dry ground and water
 		return false
-	return deck.get(Bridge.cell(a if dry else b), 0) != Bridge.SUPPORT   # the support has to be on the bank
+	if ka + kb == 1:   # dry ground and planks: the support has to be on the bank
+		return deck.get(Bridge.cell(a if ka == 0 else b), 0) != Bridge.SUPPORT
+	return deck.get(Bridge.cell(a if ka == 1 else b), 0) != Bridge.SUPPORT   # planks and water: only at a support
+
+
+## 0 dry ground, 1 planks over water, 2 water.
+func _footing(p: Vector2) -> int:
+	if natural_ground(p):
+		return 0
+	return 1 if deck.has(Bridge.cell(p)) else 2
 
 
 ## On land, not on a mountain, the volcano or the lake (its islet is land), and not in a river unless on a ford
@@ -464,27 +554,30 @@ func natural_ground(p: Vector2) -> bool:
 
 ## Walk from `from` by `delta`, stopping at (or sliding along) anything you can't cross. On clear ground the
 ## result is exactly from + delta, so a straight and a diagonal step cover the same distance.
-func move(from: Vector2, delta: Vector2) -> Vector2:
+func move(from: Vector2, delta: Vector2, wade := false) -> Vector2:
 	if delta == Vector2.ZERO:
 		return from
-	if not walkable(from, from):    # stuck somewhere odd (a teleport, an old save): let them walk out
+	var can := wadeable if wade else walkable
+	if not can.call(from, from):    # stuck somewhere odd (a teleport, an old save): let them walk out
 		var out := from + delta   # even then, never over the border
+		if wade and shore != null and depth(from) != "land" and shore.coast(out) > shore.coast(from):
+			return from   # out of their depth: only back toward the shore
 		return from if inside(from) and not inside(out) else out
 	var steps := maxi(1, ceili(delta.length() / STEP_MAX))
 	var step := delta / steps
 	var pos := from
 	for i in steps:
 		var nxt := pos + step
-		if walkable(nxt, pos) and not _no_step(pos, nxt):
+		if can.call(nxt, pos) and not _no_step(pos, nxt):
 			pos = nxt
 			continue
 		var along_x := Vector2(nxt.x, pos.y)
 		var along_y := Vector2(pos.x, nxt.y)
 		var first := along_x if absf(step.x) >= absf(step.y) else along_y
 		var second := along_y if absf(step.x) >= absf(step.y) else along_x
-		if first != pos and walkable(first, pos) and not _no_step(pos, first):
+		if first != pos and can.call(first, pos) and not _no_step(pos, first):
 			pos = first
-		elif second != pos and walkable(second, pos) and not _no_step(pos, second):
+		elif second != pos and can.call(second, pos) and not _no_step(pos, second):
 			pos = second
 		else:
 			break
@@ -545,6 +638,10 @@ func _build_layers() -> void:
 		sand.append(_poly(p))
 	for p in D.ISLETS:
 		sand.append(_poly(p))
+	var sand_edge := C_EDGE
+	if shore != null:   # no pale band or hard line: the sea shader draws the coast
+		halo = []
+		sand_edge = Color(0, 0, 0, 0)
 	var grass := []
 	for p in D.GRASS:
 		grass.append(_poly(p))
@@ -597,7 +694,7 @@ func _build_layers() -> void:
 					_stones.append(c.pos + c.n * (k * c.hl / 5.0) + c.t * c.hw * 0.55 * side)
 	_layers = [
 		{"polys": halo, "color": C_HALO, "edge": Color(0, 0, 0, 0)},
-		{"polys": sand, "color": C_SAND, "edge": C_EDGE},
+		{"polys": sand, "color": C_SAND, "edge": sand_edge},
 		{"polys": grass, "color": _marked(C_GRASS, 254), "edge": Color(0, 0, 0, 0)},
 		{"polys": meadow, "color": _marked(C_MEADOW, 254), "edge": Color(0, 0, 0, 0)},
 		{"polys": forest, "color": _marked(C_FOREST, 252), "edge": Color(0, 0, 0, 0)},
@@ -666,6 +763,59 @@ func _notification(what: int) -> void:
 		hills.free_items()
 	if what == NOTIFICATION_PREDELETE and _ground_item.is_valid():
 		RenderingServer.free_rid(_ground_item)
+	if what == NOTIFICATION_PREDELETE and _sea_item.is_valid():
+		RenderingServer.free_rid(_sea_item)
+
+
+## The sea: its own item over the ground and under everything else, hidden when no water is near.
+func _draw_sea(ci: CanvasItem, view: Rect2, t: float) -> void:
+	if shore == null:
+		return
+	if not _sea_item.is_valid():
+		_sea_mat = ShaderMaterial.new()
+		_sea_mat.shader = load("res://scripts/sea.gdshader")
+		var noise := ImageTexture.create_from_image(shore.noise)
+		var params := {"field": ImageTexture.create_from_image(shore.img), "noise": noise, "tile": DecorArt.WATER,
+			"field_from": shore.from, "field_size": Vector2(shore.w, shore.h) * shore.cell, "wade": T.WADE_DEPTH, "deep": T.SWIM_DEPTH,
+			"period": T.WAVE_PERIOD, "noise_size": T.WAVE_NOISE, "sand_part": T.WAVE_SAND_PART, "run_up": T.WAVE_REACH, "sand": C_SAND}
+		for key in params:
+			_sea_mat.set_shader_parameter(key, params[key])
+		_sea_item = RenderingServer.canvas_item_create()
+		RenderingServer.canvas_item_set_material(_sea_item, _sea_mat.get_rid())
+		RenderingServer.canvas_item_set_draw_behind_parent(_sea_item, true)
+	RenderingServer.canvas_item_set_parent(_sea_item, ci.get_canvas_item())   # after the ground's, so drawn over it
+	RenderingServer.canvas_item_clear(_sea_item)
+	if not sea_near(view):
+		return
+	_sea_mat.set_shader_parameter("t", floorf(t * T.WAVE_FPS) / T.WAVE_FPS if waves else 1.9)
+	RenderingServer.canvas_item_add_rect(_sea_item, view, Color.WHITE)
+
+
+## Is any sea (or wet sand) inside `view`? Looked at every 256 units, which is close enough.
+func sea_near(view: Rect2) -> bool:
+	var nx := mini(24, ceili(view.size.x / 256.0))
+	var ny := mini(24, ceili(view.size.y / 256.0))
+	var spare: float = 180.0 + maxf(view.size.x / nx, view.size.y / ny)
+	for y in ny + 1:
+		for x in nx + 1:
+			if shore.coast(view.position + view.size * Vector2(float(x) / nx, float(y) / ny)) > -spare:
+				return true
+	return false
+
+
+## The three depths as plain colours, for the zoomed-out map.
+func _plain_sea_picture() -> ImageTexture:
+	if _plain_sea == null:
+		var img := Image.create_empty(shore.w, shore.h, false, Image.FORMAT_RGBA8)
+		for y in shore.h:
+			for x in shore.w:
+				var d: float = shore.v.decode_half((y * shore.w + x) * 6 + 4)
+				if d > 0.0:
+					img.set_pixel(x, y, SEA_COLOURS[0 if d <= T.WADE_DEPTH else (1 if d <= T.SWIM_DEPTH else 2)])
+				else:
+					img.set_pixel(x, y, Color(0, 0, 0, 0))
+		_plain_sea = ImageTexture.create_from_image(img)
+	return _plain_sea
 
 
 ## A shape the island may not have: [] or [it].
@@ -685,6 +835,10 @@ func draw_overview(ci: CanvasItem, view: Rect2, zoom: float) -> void:
 	build_overview()
 	var item := _terrain(ci)
 	RenderingServer.canvas_item_add_rect(item, view.grow(64.0), SEA)
+	if shore != null:
+		RenderingServer.canvas_item_add_texture_rect(item, Rect2(shore.from, Vector2(shore.w, shore.h) * shore.cell), _plain_sea_picture().get_rid())
+	if _sea_item.is_valid():
+		RenderingServer.canvas_item_clear(_sea_item)
 	RenderingServer.canvas_item_add_mesh(item, _overview.get_rid())
 	if hills != null:
 		hills.draw_overview(ci)
@@ -781,6 +935,7 @@ func draw(ci: CanvasItem, view: Rect2, t: float, sea := Rect2()) -> void:
 	RenderingServer.canvas_item_add_set_transform(item, Transform2D(Vector2(2, 0), Vector2(0, 2), from))     # one art pixel = 2 world units
 	RenderingServer.canvas_item_add_texture_rect(item, Rect2(Vector2.ZERO, ((wet.end - from) / WATER_TILE).ceil() * WATER_TILE * 0.5), DecorArt.WATER.get_rid(), true)
 	RenderingServer.canvas_item_add_set_transform(item, Transform2D())
+	_draw_sea(ci, wet, t)
 	var c0 := Vector2i((view.position / CHUNK).floor())
 	var c1 := Vector2i((view.end / CHUNK).floor())
 	for cy in range(c0.y, c1.y + 1):
