@@ -1130,6 +1130,7 @@ const NOISE_LOW_SECS := 0.4
 const ZOOM_OUT := 1.11             # the three views everyone has; NORMAL is what you start with
 const ZOOM_NORMAL := 1.5
 const ZOOM_IN := 2.0
+const ADMIN_ZOOM_FAR := 0.2       # admins only: the furthest view of the land itself
 const FX_VIEW := NOISE_VIEW * (ZOOM_NORMAL / ZOOM_OUT)   # chips and short effects: what the OUT view shows
 const NOISE_PLACE := 96.0           # noises this close count as one source
 const NOISE_MARKS := 5              # most marks at once

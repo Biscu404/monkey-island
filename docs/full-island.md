@@ -31,7 +31,7 @@ Mountains, volcano, lake, sea and rivers block. Fords (320 wide) and bridges (14
 - Crab rocks, volcano, plane parts and the pirate camp are placeholder markers only.
 
 ## Test build (T.TEST_BUILD, tune.gd)
-- Admins and whoever hosts can zoom out: **M** shows the whole island and goes back, the mouse wheel or **- =** zoom in steps. Past 0.7 zoom the island is drawn as a plain map with only your own dot. **Left click** on that map teleports you there (checked by the server; water or rock lands on the nearest ground), and the S1 to S4 timer starts over. `--map-view` starts a test run like that.
+- Admins and whoever hosts, in admin mode, can zoom out over the land itself with the mouse wheel or **- =**, down to `ADMIN_ZOOM_FAR` (the camera stays on you). **M** opens the plain map of the whole island and goes back to the view you had. **Left click** on that map teleports you there (checked by the server; water or rock lands on the nearest ground), and the S1 to S4 timer starts over. `--map-view` starts a test run on the map, `--land-zoom=Z` with the land at zoom Z.
 - Top-centre box: area name, the S1 to S4 stopwatch, nearest spawn.
 - **J** jumps to the next spawn, **Shift+J** to the previous one. The timer arms when you stand at S1, starts when you walk away, and stops at S4.
 - `--walk-test` (command line, after `--`): the survivor walks the S1 to S4 route by itself and prints `[mi] WALK-TEST: <real s>, <sim s>, ...`.
