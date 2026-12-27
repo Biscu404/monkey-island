@@ -57,6 +57,7 @@ Picked up with **E**, free of action points, one per slot.
 | Quill pen | white feather + charcoal | ground | 0 | black, lasts twice as long |
 | Red pen | pen + red claw | ground | 0 | |
 | Rod lure | fishing rod + white feather | ground | 0 | next 10 casts catch 65% instead of 50% |
+| Tail lure | fishing rod + lizard tail | ground | 0 | the same lure as the feather: next 10 casts catch 65% |
 | Hook rod | fishing rod + red claw | ground | 0 | 60 casts |
 | Snips | red claw + fibre | ground | 0 | cut ties and take down traps fast and silently |
 | Plank (2) | log | table | 0 | |
@@ -158,6 +159,13 @@ Select an axe and swing at the trunk (left mouse). No bar: the tree shakes and t
 - **Guard crab:** store a live crab in your stash. It pinches the first other person who takes from it, who yelps, and it runs off. It needs food and water every 3 game days.
 
 Boar and monkey are not built. Carrying chickens home, a pen and eggs are being built.
+
+## Lizards
+- 16 homes of 3 lizards, all inside sector 1, on rocks (or a fallen log) in the open. Colour (grey, sand, blue, slate) depends on the area.
+- Creep up and press E: the whole lizard (0.6 s). Grab it standing: only the tail, which grows back in a game day.
+- Walking within 110 or sprinting within 200 makes it run and hide. Standing still, creeping or hiding never does.
+- A lizard is never an item on the ground: put down, thrown, washed up or dropped at death, it walks off loose (20 at most).
+- In a stash, food rots half as fast (one lizard is enough). Cooked, it is cooked meat. The tail rots in a day and makes the tail lure.
 
 ## Food and water
 

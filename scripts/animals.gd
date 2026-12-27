@@ -10,11 +10,20 @@ const T = preload("res://scripts/tune.gd")
 const Traps = preload("res://scripts/traps.gd")
 const Night = preload("res://scripts/night.gd")
 const Chickens = preload("res://scripts/chickens.gd")
+const Lizards = preload("res://scripts/lizards.gd")
 
-const SHEETS := {"chicken": preload("res://art/animals/chicken.png"), "crab": preload("res://art/animals/crab.png"), "parrot_red": preload("res://art/animals/parrot_red.png"), "parrot_blue": preload("res://art/animals/parrot_blue.png")}
-const META := {"chicken": preload("res://art/animals/chicken.json"), "crab": preload("res://art/animals/crab.json"), "parrot_red": preload("res://art/animals/parrot_red.json"), "parrot_blue": preload("res://art/animals/parrot_blue.json")}
-const KINDS := ["chicken", "crab", "parrot_red", "parrot_blue"]
-const STATES := ["rest", "walk", "flee", "hide", "sleep", "eat", "pinch", "talk", "fly"]
+const SHEETS := {"chicken": preload("res://art/animals/chicken.png"), "crab": preload("res://art/animals/crab.png"), "parrot_red": preload("res://art/animals/parrot_red.png"), "parrot_blue": preload("res://art/animals/parrot_blue.png"),
+	"lizard_grey": preload("res://art/animals/lizard_grey.png"), "lizard_grey_notail": preload("res://art/animals/lizard_grey_notail.png"),
+	"lizard_sand": preload("res://art/animals/lizard_sand.png"), "lizard_sand_notail": preload("res://art/animals/lizard_sand_notail.png"),
+	"lizard_blue": preload("res://art/animals/lizard_blue.png"), "lizard_blue_notail": preload("res://art/animals/lizard_blue_notail.png"),
+	"lizard_slate": preload("res://art/animals/lizard_slate.png"), "lizard_slate_notail": preload("res://art/animals/lizard_slate_notail.png")}
+const META := {"chicken": preload("res://art/animals/chicken.json"), "crab": preload("res://art/animals/crab.json"), "parrot_red": preload("res://art/animals/parrot_red.json"), "parrot_blue": preload("res://art/animals/parrot_blue.json"), "lizard": preload("res://art/animals/lizard_grey.json"),
+	"lizard_grey": preload("res://art/animals/lizard_grey.json"), "lizard_grey_notail": preload("res://art/animals/lizard_grey_notail.json"),
+	"lizard_sand": preload("res://art/animals/lizard_sand.json"), "lizard_sand_notail": preload("res://art/animals/lizard_sand_notail.json"),
+	"lizard_blue": preload("res://art/animals/lizard_blue.json"), "lizard_blue_notail": preload("res://art/animals/lizard_blue_notail.json"),
+	"lizard_slate": preload("res://art/animals/lizard_slate.json"), "lizard_slate_notail": preload("res://art/animals/lizard_slate_notail.json")}
+const KINDS := ["chicken", "crab", "parrot_red", "parrot_blue", "lizard"]
+const STATES := ["rest", "walk", "flee", "hide", "sleep", "eat", "pinch", "talk", "fly", "shed", "dead"]
 const UNIT := 4.0 / 3.0   # world units per sheet pixel
 
 
@@ -27,6 +36,8 @@ static func init_homes(w) -> void:
 	for h in w.map.animal_homes:
 		if not w.S.homes.has(h.key):
 			w.S.homes[h.key] = {"kind": h.kind, "pos": h.pos, "max": h.max, "a": []}
+			if h.kind == "lizard":   # "lizard:Old Forest 14": the row its colours come from
+				w.S.homes[h.key]["area"] = h.key.get_slice(":", 1).rsplit(" ", true, 1)[0]
 		var home: Dictionary = w.S.homes[h.key]
 		home["max"] = h.max
 		while home.a.size() < h.max:
@@ -45,6 +56,8 @@ static func _new_animal(w, home: Dictionary) -> Dictionary:
 		at = _perch(w, home, home.a.size())
 	var a := {"id": w.S.next_id, "pos": at, "st": "rest", "t": randf() * 2.0, "face": 1.0 if randf() < 0.5 else -1.0, "to": at, "back": 0.0}
 	w.S.next_id += 1
+	if home.kind == "lizard":
+		a.merge(Lizards.fresh(w, home))
 	return a
 
 
@@ -114,6 +127,7 @@ static func tick(w, dt: float, gdt: float) -> void:
 			if home.acc >= T.ANIMAL_STEP - 0.001:   # they think as often as they are sent, not every step
 				_tick_home(w, home, people, home.acc)
 				home.acc = 0.0
+	Lizards.tick(w, dt, people)
 	_tick_snares(w, gdt)
 	_tick_guards(w, gdt)
 
@@ -123,7 +137,9 @@ static func _wake(w, home: Dictionary) -> void:
 	for a in home.a:
 		if a.back > 0.0 and alive(w, a):
 			_respawn(w, home, a)
-	if is_parrot(home.kind):
+	if home.kind == "lizard":
+		Lizards.wake(w, home)
+	elif is_parrot(home.kind):
 		_feathers(w, home)
 	elif home.kind == "chicken" and night(w):   # nobody was looking: they are asleep already
 		home["up"] = 0.0
@@ -147,6 +163,9 @@ static func _tick_home(w, home: Dictionary, people: Array, dt: float) -> void:
 	for a in home.a:
 		if a.back > 0.0 and alive(w, a):
 			_respawn(w, home, a)
+	if home.kind == "lizard":
+		Lizards.tick_home(w, home, people, dt)
+		return
 	if is_parrot(home.kind):
 		_parrots(w, home, people, dt)
 		return
@@ -457,7 +476,7 @@ static func strike(w, p: Dictionary, reach: float, arc: float) -> bool:
 	var hit := false
 	for key in w.S.homes:
 		var home: Dictionary = w.S.homes[key]
-		if home.kind == "crab" or not home.awake:
+		if home.kind in ["crab", "lizard"] or not home.awake:
 			continue
 		for a in home.a:
 			if not alive(w, a) or a.st == "fly" or a.st == "sleep" and home.kind != "chicken":
@@ -477,6 +496,8 @@ static func strike(w, p: Dictionary, reach: float, arc: float) -> bool:
 			a.back = w.S.time + T.CHICKEN_BACK_DAYS * T.DAY
 			hit = true
 	for a in w.S.get("loose", []).duplicate():
+		if Lizards.is_loose(a):
+			continue
 		var v: Vector2 = a.pos - p.pos
 		var d := v.length()
 		if d > reach + T.ANIMAL_BODY or (d > 8.0 and absf(p.aim.angle_to(v)) > deg_to_rad(arc) * 0.5):
@@ -485,7 +506,7 @@ static func strike(w, p: Dictionary, reach: float, arc: float) -> bool:
 		_drop_chicken(w, a.pos)
 		w.S.loose.erase(a)
 		hit = true
-	return hit
+	return Lizards.strike(w, p, reach, arc) or hit
 
 
 static func _drop_chicken(w, at: Vector2) -> void:
@@ -791,17 +812,35 @@ static func view(w, at: Vector2) -> Array:
 			continue
 		var kind := KINDS.find(home.kind)
 		for a in home.a:
+			if home.kind == "lizard":
+				if alive(w, a) or float(a.get("dead", 0.0)) > w.S.time:
+					out.append(_lizard(w, a))
+				continue
 			if not alive(w, a):
 				continue
 			out.append([kind, a.id, a.pos.x, a.pos.y, STATES.find(a.st), int(a.face)])
 	for a in w.S.get("loose", []):
 		if at.distance_to(a.pos) <= T.HOME_WAKE:
+			if Lizards.is_loose(a):
+				out.append(_lizard(w, a))
+				continue
 			out.append([KINDS.find("chicken"), a.id, a.pos.x, a.pos.y, STATES.find(a.st), int(a.face)])
 	return out
 
 
+## A lizard also carries its colour and whether it has its tail.
+static func _lizard(w, a: Dictionary) -> Array:
+	return [KINDS.find("lizard"), a.id, a.pos.x, a.pos.y, STATES.find(a.st), int(a.face),
+		T.LIZARD_COLOURS.find(Lizards.look_of(a)), Lizards.tailed(a, w.S.time)]
+
+
 static func unpack(list: Array) -> Array:
-	return list.map(func(e): return {"kind": KINDS[e[0]], "id": e[1], "pos": Vector2(e[2], e[3]), "st": STATES[e[4]], "face": float(e[5])})
+	return list.map(func(e):
+		var d := {"kind": KINDS[e[0]], "id": e[1], "pos": Vector2(e[2], e[3]), "st": STATES[e[4]], "face": float(e[5])}
+		if e.size() > 6:
+			d["look"] = T.LIZARD_COLOURS[maxi(0, e[6])]
+			d["tail"] = e[7]
+		return d)
 
 
 # --- drawing --------------------------------------------------------------------
@@ -821,6 +860,8 @@ static func _frame(kind: String, tag: String, t: float) -> int:
 
 
 static func tag_of(kind: String, st: String) -> String:
+	if kind == "lizard":
+		return {"walk": "walk", "flee": "run", "hide": "hide", "sleep": "sleep", "eat": "eat", "shed": "shed", "dead": "dead"}.get(st, "idle")
 	if kind == "chicken":
 		return {"rest": "idle", "walk": "walk", "flee": "flap", "sleep": "sleep", "eat": "peck"}.get(st, "idle")
 	if is_parrot(kind):
@@ -846,12 +887,12 @@ static func idle_of(kind: String, id: int, t: float) -> Array:
 
 
 ## One animal frame with its feet on `at`.
-static func draw_frame(ci: CanvasItem, kind: String, tag: String, t: float, at: Vector2, face: float, tint := Color.WHITE) -> void:
+static func draw_frame(ci: CanvasItem, kind: String, tag: String, t: float, at: Vector2, face: float, tint := Color.WHITE, s := 1.0) -> void:
 	var meta: Dictionary = META[kind].data
 	var size := Vector2(meta.frame[0], meta.frame[1])
 	var foot := Vector2(meta.foot[0], meta.foot[1])
 	var src := Rect2(Vector2(_frame(kind, tag, t), meta.tags[tag].row) * size, size)
-	ci.draw_set_transform(at, 0.0, Vector2(face, 1.0))
+	ci.draw_set_transform(at, 0.0, Vector2(face * s, s))
 	ci.draw_texture_rect_region(SHEETS[kind], Rect2(-foot * UNIT, size * UNIT), src, tint)
 	ci.draw_set_transform(Vector2.ZERO)
 
@@ -887,6 +928,8 @@ static func debug(w, p: Dictionary, what: String, arg: Variant) -> void:
 			a.to = at
 			a.st = "rest"
 			a.t = 3.0
+		"lizard_five", "lizard_notails", "lizard_startle":
+			Lizards.debug(w, p, what)
 		"animal_reset":
 			w.S.homes.clear()
 			init_homes(w)

@@ -244,12 +244,17 @@ func _place_animals() -> void:
 			homes.append(["crab", "Beach %d" % (i + 1), near_walkable(T.CRAB_BEACHES[i] * scale, 10.0)])
 		for h in T.PARROT_HOMES:
 			homes.append(["parrot_" + h[0], h[1], Vector2(h[2], h[3]) * scale])
+		for i in T.LIZARD_HOMES.size():
+			var h: Array = T.LIZARD_HOMES[i]
+			var at := Vector2(h[1], h[2]) * scale
+			if inside(at):
+				homes.append(["lizard", "%s %d" % [h[0], i + 1], near_walkable(at, 10.0)])
 	if zones != null and zones.sector:
 		homes.append_array(_shore_crabs())
 	for h in homes:
 		if not inside(h[2]):
 			continue
-		var most: int = 1 if h.size() > 3 else T.FLOCK_SIZE if h[0] == "chicken" else (T.CRABS_AT_HOME if h[0] == "crab" else T.PARROTS_AT_HOME)
+		var most: int = 1 if h.size() > 3 else T.FLOCK_SIZE if h[0] == "chicken" else (T.CRABS_AT_HOME if h[0] == "crab" else T.LIZARD_AT_HOME if h[0] == "lizard" else T.PARROTS_AT_HOME)
 		var key := "%s:%s" % [h[0], h[1]]
 		animal_homes.append({"key": key, "kind": h[0], "pos": h[2], "max": most})
 

@@ -294,3 +294,7 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - The new water (mid waves, swirls) is drawn only in sector 1 and about one screen past its line.
 - Bots swim straight out. Animals don't swim.
 - PROTOCOL 52.
+
+## Lizards (27 December 2026)
+- Built from the approved lizard plan, sector 1 homes only (all 16 planned homes are inside its border).
+- PROTOCOL 53. The save version is unchanged; old saves get their lizard homes on loading.
