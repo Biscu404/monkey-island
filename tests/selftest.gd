@@ -700,6 +700,7 @@ func _run() -> void:
 	load("res://tests/tree_checks.gd").new().run(self)
 	load("res://tests/rock_checks.gd").new().run(self)
 	load("res://tests/scenery_checks.gd").run(World, check)
+	load("res://tests/ground_checks.gd").run(World, check)
 	load("res://tests/make_checks.gd").new().run(self)
 	await load("res://tests/feedback_checks.gd").new().run(self)
 	load("res://tests/debug_checks.gd").new().run(self)

@@ -1,0 +1,55 @@
+diff --git a/scripts/island_map.gd b/scripts/island_map.gd
+index d9cd946..52b07f1 100644
+--- a/scripts/island_map.gd
++++ b/scripts/island_map.gd
+@@ -597,7 +597,7 @@ func _build_layers() -> void:
+ 					_stones.append(c.pos + c.n * (k * c.hl / 5.0) + c.t * c.hw * 0.55 * side)
+ 	_layers = [
+ 		{"polys": halo, "color": C_HALO, "edge": Color(0, 0, 0, 0)},
+-		{"polys": sand, "color": C_SAND, "edge": C_EDGE},
++		{"polys": sand, "color": _marked(C_SAND, 254), "edge": C_EDGE},
+ 		{"polys": grass, "color": _marked(C_GRASS, 254), "edge": Color(0, 0, 0, 0)},
+ 		{"polys": meadow, "color": _marked(C_MEADOW, 254), "edge": Color(0, 0, 0, 0)},
+ 		{"polys": forest, "color": _marked(C_FOREST, 252), "edge": Color(0, 0, 0, 0)},
+@@ -644,12 +644,15 @@ func _terrain(ci: CanvasItem) -> RID:
+ 	if zones == null or not zones.sector:
+ 		return ci.get_canvas_item()
+ 	if not _ground_item.is_valid():
+-		var pic: Array = zones.picture()
+ 		var mat := ShaderMaterial.new()
+ 		mat.shader = load("res://scripts/ground.gdshader")
+-		mat.set_shader_parameter("zones", pic[0])
+-		mat.set_shader_parameter("origin", pic[1])
+-		mat.set_shader_parameter("size", pic[2])
++		mat.set_shader_parameter("ids", load("res://art/map/ground_ids.png"))
++		mat.set_shader_parameter("noise", load("res://art/map/ground_noise.png"))
++		mat.set_shader_parameter("around", load("res://art/map/ground_around.png"))
++		mat.set_shader_parameter("marks", load("res://art/map/ground_marks.png"))
++		mat.set_shader_parameter("shapes", load("res://art/map/ground_shapes.png"))
++		mat.set_shader_parameter("origin", preload("res://scripts/islands/areas.gd").ORIGIN * scale)
++		mat.set_shader_parameter("texel", 40.0 * scale)
+ 		_ground_material = mat
+ 		_ground_item = RenderingServer.canvas_item_create()
+ 		RenderingServer.canvas_item_set_material(_ground_item, mat.get_rid())
+@@ -728,6 +731,8 @@ func _mesh(rect: Rect2, origin: Vector2, edges: bool) -> ArrayMesh:
+ 	var cols := PackedColorArray()
+ 	var idx := PackedInt32Array()
+ 	for layer in _layers:
++		if zones != null and zones.sector and layer.color in [_marked(C_GRASS, 254), _marked(C_MEADOW, 254), _marked(C_FOREST, 252)]:
++			continue
+ 		for poly in layer.polys:
+ 			var pr: Rect2 = _entry(poly).rect
+ 			if not pr.intersects(rect):
+diff --git a/scripts/scenery.gd b/scripts/scenery.gd
+index a680856..15ef21a 100644
+--- a/scripts/scenery.gd
++++ b/scripts/scenery.gd
+@@ -116,7 +116,7 @@ func _plan_edges(polys: Array) -> void:
+ 				n += 1
+ 				var one: String = decor.ground_at(p + side * 18.0)
+ 				var other: String = decor.ground_at(p - side * 18.0)
+-				if (one == "sand") != (other == "sand") and one != "" and other != "":
++				if false and (one == "sand") != (other == "sand") and one != "" and other != "":
+ 					_put_in(_edges, "grass_edge_%d" % (1 + int(decor._rand(n, 1, 300) * 4.0)), p + Vector2(0, 8))
+ 
+ 

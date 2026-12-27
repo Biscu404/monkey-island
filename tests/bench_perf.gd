@@ -4,6 +4,7 @@ extends SceneTree
 ##   godot --screen 0 -s tests/bench_perf.gd -- --island=sector1          frame times (opens a window)
 ##   godot --headless -s tests/bench_perf.gd -- --sim --island=sector1    server step times
 ##   godot --screen 0 --fixed-fps 60 -s tests/bench_perf.gd -- --shots=DIR   one picture per scene, to compare two builds
+## Three places at a border between grounds: meet (three of them), stone (sand on stone), burnt. --zoom=1.5 picks the view.
 ## --scenes=forest,beach,fires,built,crowd,flags (40 drawn flags; compare with beach) grass,grove,pale,pines   --frames=600
 
 const World = preload("res://scripts/world.gd")
@@ -21,6 +22,9 @@ var island := "small"
 var frames := 600
 var shots := ""
 var current := ""
+var zoom := 0.0
+var at_point := Vector2.ZERO
+var hour := 12.0
 
 
 func _initialize() -> void:
@@ -36,6 +40,12 @@ func _initialize() -> void:
 			frames = int(a.get_slice("=", 1))
 		elif a.begins_with("--shots="):
 			shots = a.get_slice("=", 1)
+		elif a.begins_with("--at="):      # with --scenes=at
+			at_point = Vector2(float(a.get_slice("=", 1).get_slice(",", 0)), float(a.get_slice("=", 1).get_slice(",", 1)))
+		elif a.begins_with("--hour="):
+			hour = float(a.get_slice("=", 1))
+		elif a.begins_with("--zoom="):
+			zoom = float(a.get_slice("=", 1))
 		elif a == "--sim":
 			sim = true
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
@@ -66,7 +76,7 @@ func _open(scene: String) -> void:
 	root.add_child(w)
 	w.set_physics_process(false)   # stepped by hand, so the step can be timed and no key or mouse moves anyone
 	await process_frame
-	w.S.time = T.DAY * 2.0 + (0.0 if scene == "fires" else 12.0 * 3600.0)
+	w.S.time = T.DAY * 2.0 + (0.0 if scene == "fires" else hour * 3600.0)
 	var at := _place_for(scene)
 	var me: Dictionary = w.S.players["Ann"]
 	me.pos = at
@@ -82,6 +92,12 @@ func _open(scene: String) -> void:
 	elif scene == "poses":
 		_crowd(at)
 		_poses()
+	if hour == 0.0:
+		w.S["sky"] = preload("res://scripts/night.gd").starts().night + 600.0
+	if zoom > 0.0:
+		w.zoom_target = zoom
+		w.zoom_now = zoom
+		me.admin_mode = zoom < T.ZOOM_OUT - 0.001   # further out is for admins
 	w.cam.position = at
 	w.cam.reset_smoothing()
 
@@ -89,6 +105,11 @@ func _open(scene: String) -> void:
 ## Forest: the spot with the most trees around it. Every other scene: the first beach spawn.
 func _place_for(scene: String) -> Vector2:
 	var beach: Vector2 = w.map.spawns[0]
+	var borders := {"meet": Vector2(27474, 46644), "stone": Vector2(19565, 48655), "burnt": Vector2(44070, 57430)}
+	if scene == "at":
+		return at_point
+	if borders.has(scene):
+		return w.map.near_walkable(borders[scene])
 	if scene == "grass":    # open grass of the Central Plain
 		return w.map.near_walkable(Vector2(8199, 9202) * w.map.scale)
 	if scene == "grove":

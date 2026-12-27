@@ -40,7 +40,8 @@ func _init(d) -> void:
 	var s: float = map.scale
 	for a in map.D.get("scenery_areas", []):
 		_areas.append([Vector2(a[0], a[1]) * s, a[2] * s, a[3]])
-	_plan_edges(map.D.GRASS + map.D.MEADOW)
+	if decor.zones == null or not decor.zones.sector:   # the sector has soft borders in the ground itself
+		_plan_edges(map.D.GRASS + map.D.MEADOW)
 	_plan_shore(map.D.LAND)
 	for e in map.D.get("scenery_scenes", []):
 		_put_in(_scenes, e[0], e[1])
@@ -468,6 +469,9 @@ func draw_prints(ci: CanvasItem, view: Rect2, clock: float) -> void:
 			ci.draw_rect(Rect2(e[0] - Vector2(3, 2), Vector2(5, 4)), Color(0.25, 0.18, 0.08, a))
 
 
+const CLOUD := preload("res://art/fx/cloud_shadow.png")
+
+
 ## Slow faint cloud shadows, drawn over the ground (leaves above cover them).
 func draw_clouds(ci: CanvasItem, view: Rect2, clock: float) -> void:
 	var grid := T.CLOUD_GRID
@@ -480,7 +484,7 @@ func draw_clouds(ci: CanvasItem, view: Rect2, clock: float) -> void:
 			if _rand(x, y, 360) < 0.5:
 				var at := Vector2(x + _rand(x, y, 361), y + _rand(x, y, 362)) * grid + drift
 				var size := shade.size * (8.0 if _rand(x, y, 363) < 0.5 else 6.0)
-				ci.draw_texture_rect_region(atlas, Rect2(at, size), shade, Color(0, 0, 0, T.CLOUD_DARK))
+				ci.draw_texture_rect(CLOUD, Rect2(at, size), false, Color(0, 0, 0, T.CLOUD_DARK))
 
 
 ## What lives over grid square (x, y): [kind, home]. Worked out once: asking the ground every frame is slow.
