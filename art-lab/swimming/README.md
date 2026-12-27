@@ -35,5 +35,9 @@ The strokes run on time, not on distance, because swimmers get slower further ou
 - No held item is drawn while swimming. The shadow on the ground is gone in water.
 - Checked by day, at night and in the colorblind views: the head, foam and rings read by light and dark alone.
 
-## Deepest water: NOT APPROVED YET (27 December)
-Wild currents Biscu is trying out on the page: `swirls.js` (where the swirls are and how they push), `sim.js` (how hard it is), row 9 `tossed` (8 frames, 8 per second), and the swirl part of the sea shader in `page.html`. Don't build these before Biscu says yes.
+## Deepest water
+- `swirls.js`: how the water pushes, first the invisible squares, then the visible swirls. `sim.js` shows how hard it is (`node sim.js`).
+- Row 9 of the sheet, `tossed`: 8 frames, 8 per second, while a current is stronger than the swimmer.
+- The look of the swirls is in `page.html`'s sea shader: the loop over `sw`, the bent ripples (`w0`) and the lines with `arm`, `deepen` and `rim`. Everything else in it is the game's own `sea.gdshader`.
+- The invisible squares are never shown, not even by the wake. Marks of the wake drift only with the swirls.
+- Biscu: the swirls look about right (27 December); the invisible squares were added on Biscu's word right after.

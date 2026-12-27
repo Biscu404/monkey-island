@@ -26,7 +26,7 @@ figure{margin:0}figcaption p{margin:2px 0 0;font-size:15px}
 </style></head><body>
 <header>
 <h1>Swimming survivor</h1>
-<p>Walk from the beach into the sea and swim. Use WASD or the arrow keys, or hold the mouse or a finger where you want to go. In the deepest water the currents throw you around: try to get back out.</p>
+<p>Walk from the beach into the sea and swim. Use WASD or the arrow keys, or hold the mouse or a finger where you want to go. The further out you go, the less the sea lets you decide.</p>
 <canvas id="play" tabindex="0" aria-label="A beach and the sea with a survivor you can steer"></canvas>
 <div class="bar" id="place"><span style="margin:0">Go to</span></div>
 <div class="bar" id="strength"><span style="margin:0">Strength left</span></div>
@@ -155,7 +155,7 @@ const sinkAt=d=>d<=16?0:d<350?4+13*d/350:17+Math.min(1,(d-350)/250);
 
 // ---- the survivor you steer (world units, like the game) ----
 const cv=$('#play'),g=cv.getContext('2d'),keys={};let CW=0,CH=0,hand=null,auto=true;
-const P={x:1180,y:20,px:0,py:0,vx:0,vy:0,face:1,walk:0,at:0,push:-1,pdir:1,swim:false,st:100,under:-1,fade:0,ashore:-1,wake:new Wake(),dir:'side',mode:'tread'};
+const P={x:900,y:20,px:0,py:0,vx:0,vy:0,face:1,walk:0,at:0,push:-1,pdir:1,swim:false,st:100,under:-1,fade:0,ashore:-1,wake:new Wake(),dir:'side',mode:'tread'};
 const coast=(x,y)=>x-COAST(y);let list=[];
 const speed=d=>173*(d<=0?1:.25+.75*Math.exp(-d/460));
 const drops=[];
@@ -168,7 +168,7 @@ function step(dt,t){let ix=0,iy=0;
   list=swirlsNear(P.x,P.y,CW+240,CH+240,t,coast);const f=push(P.x,P.y,t,coast,list);P.px=f[0];P.py=f[1];const F=Math.hypot(...f);
   if(P.x<-420&&P.vx<0)P.vx=0;
   P.x+=(P.vx+P.px)*dt;P.y+=(P.vy+P.py)*dt;const moving=Math.hypot(P.vx,P.vy)>1;
-  if(F>70){if(Math.abs(P.px)>40)P.face=P.px>0?1:-1}else if(Math.abs(ix)>.15)P.face=ix>0?1:-1;if(moving)P.walk+=Math.hypot(P.vx,P.vy)*dt/16;
+  if(F>70&&d>1750){if(Math.abs(P.px)>40)P.face=P.px>0?1:-1}else if(Math.abs(ix)>.15)P.face=ix>0?1:-1;if(moving)P.walk+=Math.hypot(P.vx,P.vy)*dt/16;
   const side=Math.abs(ix)>Math.abs(iy)*.85;const was=P.swim;P.swim=d>(was?345:355);
   if(P.swim!=was&&moving&&side){P.push=0;P.pdir=P.swim?1:-1}
   if(P.push>=0){P.push+=dt;if(P.push>.5)P.push=-1}
@@ -177,7 +177,7 @@ function step(dt,t){let ix=0,iy=0;
   if(P.swim&&P.under<0){P.st=Math.max(0,P.st-2*dt);if(P.st<=0){P.under=0;P.at=0}}else if(P.under<0)P.st=Math.min(100,P.st+12*dt);
   if(P.under>=0){P.under+=dt;P.fade=Math.max(0,Math.min(1,(P.under-1.3)/.6));if(P.under>2.6){P.y=20+(P.y%2000)*.1;P.x=COAST(P.y)-70;P.under=-1;P.ashore=0;P.st=20;P.swim=false;P.wake.m=[]}}
   if(P.ashore>=0){P.ashore+=dt;P.fade=Math.max(0,1-P.ashore/2);if(P.ashore>2.4)P.ashore=-1}
-  P.wake.step(P.x/2,P.y/2-(FY-(FY-sinkAt(d)/2))+1,P.vx/2,P.vy/2,dt,d>60&&P.under<0,d>1600?(x,y)=>push(x,y,t,coast,list):null)}
+  P.wake.step(P.x/2,P.y/2-(FY-(FY-sinkAt(d)/2))+1,P.vx/2,P.vy/2,dt,d>60&&P.under<0,d>1750?(x,y)=>push(x,y,t,coast,list):null)}
 function level(st){return st>30?0:st>20?1:st>10?2:3}
 function draw(t){const ox=Math.round(P.x/2)-(CW>>1),oy=Math.round(P.y/2)-(CH>>1)-8;sea(g,CW,CH,ox,oy,t,0,list);
   const d=P.x-COAST(P.y),sink=sinkAt(d),x=Math.round(P.x/2)-ox,y=Math.round(P.y/2)-oy,wy=y-sink/2;let f;
@@ -233,7 +233,7 @@ const lv=n=>()=>(P.under>=0?4:level(P.st))==n;
 const setSt=v=>()=>{if(P.under>=0||P.ashore>=0)return;if(!P.swim){P.x=COAST(P.y)+640;auto=false;P.wake.m=[]}P.st=v;P.at=0};
 const go=x=>()=>{if(P.under>=0)return;auto=false;P.y=20;P.x=COAST(20)+x;P.st=100;P.ashore=-1;P.fade=0;P.wake.m=[]};
 const zone=()=>{const d=P.x-COAST(P.y);return d<350?0:d<1700?1:2};
-group('#place',[['Beach',()=>zone()==0,go(-70)],['Middle water',()=>zone()==1,go(700)],['Deepest water',()=>zone()==2,go(1720)]]);
+group('#place',[['Beach',()=>zone()==0,go(-70)],['Middle water',()=>zone()==1,go(950)],['Deepest water',()=>zone()==2,go(1720)]]);
 group('#strength',[['Rested',lv(0),()=>{if(P.under<0)P.st=100}],['30 left',lv(1),setSt(30)],['20 left',lv(2),setSt(20)],['10 left',lv(3),setSt(10)],['Go under',lv(4),setSt(.01)]]);
 let grey=false;
 group('#look',[['Day',()=>!night,()=>night=false],['Night',()=>night,()=>night=true],['Without colour',()=>grey,()=>document.body.classList.toggle('grey',grey=!grey)]]);

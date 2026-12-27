@@ -28,8 +28,8 @@ READ THIS FIRST (updated 25 December 2026). Where the prompt below differs, this
 PROMPT 3 OF 4: SWIMMING AND GETTING TIRED
 
 GOAL
-You can swim past the shallows, but every second costs strength, and the deep sea turns you
-back. Pillar: Challenge. Prompt 2 must be finished first. Plan: Claude Doc "Sea, beaches and
+You can swim past the shallows, but every second costs strength, and further out the currents
+throw you around. Pillar: Challenge. Prompt 2 must be finished first. Plan: Claude Doc "Sea, beaches and
 fishing plan", https://claude.ai/artifact/1GSmykUPgaSxAJybd1egNN
 
 HOW TO WORK
@@ -89,12 +89,24 @@ OUT OF STAMINA
   coast, 60 s later. If you carry nothing, nothing.
 - You stand up with 20 stamina. No text.
 
-DEEP SEA
-- Past 1,750 units the speed away from the shore falls gradually to nothing within 150
-  units, and a gentle current carries you back. No wall, no text, no damage of its own.
-- So nobody can faint in the deepest water yet. Biscu wants that to be different from the
-  first two depths: it is decided with the boat. Keep "what happens to a swimmer here" in one
-  function per depth, and leave the depth check so that a boat can later cross it.
+DEEP SEA (Biscu, 27 December; replaces the gentle current that pushes you back)
+- It is a funny mini game that teaches people not to go there: the currents push in all directions. Example code
+  that Biscu played: art-lab/swimming/swirls.js. Copy its numbers into tune.gd and its rules exactly.
+- BEFORE THE DARK WATER, 1,000 to 1,750 units: invisible squares of 170 units. One pushes you towards the beach, the
+  next one deeper (56% deeper), and each changes its mind every 5 to 9 s, blended over 1.2 s. The push starts at nothing at
+  1,000 and grows to about 90 units a second at 1,750, stronger than swimming there. It fades out by 2,100.
+  NOTHING on the screen shows the squares: no lines, no foam, no text. Players only feel that something is wrong.
+- FROM 1,750: visible swirls. They form at random places, turn either way, drift, live 7 to 13 s, carry you round and
+  throw you out when they die. At most 300 units a second. Your own swimming (27% speed) is added to the push, always.
+  Behind it a weak pull to the shore that grows further out, and no swirls past 3,050, so the sea can't be crossed.
+- The server decides the push. Where squares and swirls are follows only from whole numbers and the server's clock
+  (real seconds, not game hours), so every screen works out the same ones and nothing extra is sent. A player's
+  own screen must predict the same push, or swimming stutters. Do the 32-bit sums as swirls.js notes, and test that GDScript
+  gives the same numbers as the example for a few places and times.
+- Look: the swirl part of the sea shader in art-lab/swimming/page.html goes into sea.gdshader, only where swirls are.
+  The approved sea stays as it is. Measure the time per frame. `tossed` frames while the push is above 130, until it is below 90.
+- Out of stamina here: the same as in the middle water. Items dropped here wash ashore as below.
+- Keep "what happens to a swimmer here" in one function per depth, so that a boat can later cross it.
 
 THINGS THAT END UP IN SWIM OR DEEP WATER
 - Items dropped there, and what a dead survivor carried, wash up on the nearest beach after
@@ -107,12 +119,15 @@ TESTS
 - Going under never kills, never loses an item for good and always ends on dry, open sand,
   everywhere along sector 1's coast (try 200 random places) and never past the border.
 - Every blocked action is really refused by the server while swimming.
-- The deep sea can't be crossed. The lake islet can't be reached by swimming.
+- The deep sea can't be crossed, not even with endless stamina (try 200 swimmers for 200 s).
+- At least 85 of 100 swimmers who start 250 to 650 units inside the deep water and swim for the shore are out within 45 s.
+- Server and player work out the same push for the same place and time. The lake islet can't be reached by swimming.
 - Items waiting to wash ashore survive saving and loading.
 
 THINGS FOR BISCU TO TEST
 1. Swim out from Crash Beach and come back. Is the bar fair?
-2. Swim into the dark water. Does the push feel natural?
+2. Swim towards the dark water. Do you feel that something pushes you, before you see why?
+   Then get caught in the swirls. Is it funny, and can you get out again?
 3. Swim until you go under. What did you lose, and can you find the item again?
 4. Try the same when hungry.
 5. Have a friend chase you into the sea. Is swimming too good an escape?
