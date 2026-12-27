@@ -1,11 +1,10 @@
 extends SceneTree
-## Pictures of the real ground with the hills on it (drawn the way the game should), one picture pixel = one art pixel, for looking at hill art.
+## Pictures of the real ground with the hills on it (map.draw draws them), one picture pixel = one art pixel, for looking at hill art.
 ## Layers: ground (terrain), low (patches, shade, small plants), and every tree on its own. Not part of the checks.
-##   godot --screen 1 -s tests/hill_ground.gd -- --out=C:/folder
+##   godot --screen 0 -s tests/hill_ground.gd -- --out=C:/folder
 
 const IslandMap = preload("res://scripts/island_map.gd")
 const T = preload("res://scripts/tune.gd")
-const Hills = preload("res://scripts/hills_data.gd")
 ## name, middle in plan units, size in art pixels
 const PLACES := [
 	["table", Vector2(10560, 12100), Vector2i(3000, 1800)],
@@ -36,8 +35,6 @@ func _shot(size: Vector2i, at: Vector2, clear: bool, how: Callable) -> Image:
 	n.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	n.draw.connect(func(): how.call(n))
 	vp.add_child(n)
-	if not clear:
-		_hills(n)
 	root.add_child(vp)
 	for i in 3:
 		await process_frame
@@ -47,38 +44,12 @@ func _shot(size: Vector2i, at: Vector2, clear: bool, how: Callable) -> Image:
 	return img
 
 
-## The hills over the ground: their pictures, then their light, added on top in the ground's own colour.
-func _hills(n: Node2D) -> void:
-	for name in Hills.HILLS:
-		var h: Dictionary = Hills.HILLS[name]
-		var mid: Vector2 = (h.at * T.MAP_SCALE / 2.0).round() * 2.0
-		for p in h.pictures + [h.light]:
-			var s := Sprite2D.new()
-			s.texture = ImageTexture.create_from_image(Image.load_from_file(ProjectSettings.globalize_path("res://art/hills/" + p[0])))
-			s.centered = false
-			s.scale = Vector2(2, 2)
-			s.position = mid + Vector2(p[1], p[2])
-			if p == h.light:
-				var c: Color = map.ground_colour(mid)
-				s.material = CanvasItemMaterial.new()
-				s.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-				s.modulate = Color(c.r * Hills.LIGHT_GAIN, c.g * Hills.LIGHT_GAIN, c.b * Hills.LIGHT_GAIN)
-			n.add_child(s)
-
-
 func _go() -> void:
 	var out := "user://"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
 	map = IslandMap.get_map("sector1")
-	for name in Hills.HILLS:                                   # scenery keeps off the rock and the slopes, as in the game
-		var h: Dictionary = Hills.HILLS[name]
-		for poly in h.blocked + h.slopes:
-			var moved := PackedVector2Array()
-			for p in poly:
-				moved.append(p + h.at * T.MAP_SCALE)
-			map.blocks.append(map._entry(moved))
 	var info := {}
 	for place in PLACES:
 		var size: Vector2i = place[2]

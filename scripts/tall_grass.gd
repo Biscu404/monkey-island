@@ -54,6 +54,8 @@ func _grow(k: Vector2i) -> Dictionary:
 		grow = 1.0   # no room for a big one: a small one as before
 	if not _fits(p, rx * grow, ry * grow):
 		return {}
+	if map.hills != null and map.hills.touches(p, rx * grow, ry * grow):
+		return {}
 	return {"key": k, "pos": p, "rx": rx * grow, "ry": ry * grow}
 
 

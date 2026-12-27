@@ -258,4 +258,14 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - Single crabs live along the coast: about one per six screens, about five times as many in Crab Rocks, none in Broken Wood. Chickens: ten flocks in Gold Plains and Berry Meadow.
 - Small and medium trees have a flat leafy shade at the foot. No loose crown shade hangs without a tree. Lying trunks have a shadow.
 - Network protocol is now 48. Save format unchanged. Old bases on an existing save may end up inside a forest, because trees and ground moved.
-- Not built yet: sand colour tones per beach, leaf roofs, light and seeing in forests, hills.
+- Not built yet: sand colour tones per beach, leaf roofs, light and seeing in forests, hills. (hills were built after this, see below)
+
+## Three hills and a small bank (27 December 2026)
+- Four height pieces in sector 1: Table Rock (Gold Plains), a rocky hill (Boulder Fields), a soft hill (Berry Meadow) and a small bank near the South Meadows start.
+- No height levels. Rock is blocked ground. The two ways up Table Rock and the rocky hill are slopes.
+- Slopes and the bank are walked at 0.6 of normal pace (walk, sprint, sprint dash), starting at the very bottom. Step, dodge and knockback are unchanged. The soft hill does not slow you.
+- Nothing is built, planted, dug or laid on or just beside a slope or the bank ("Too steep to build here."). Plants, loose things and tall grass keep off rock, slopes and the bank.
+- Old saves: once, on load, builds and stashes standing in rock or on steep ground are taken down with their materials beside them, and people, items and animals move to free ground.
+- The shadow under slopes was left out.
+- PROTOCOL 49, SAVE_VERSION unchanged (2).
+- Art is in art/hills/, places in scripts/hills_data.gd, code in scripts/hills.gd, test in tests/hill_checks.gd.
