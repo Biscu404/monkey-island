@@ -16,6 +16,11 @@ uniform float noise_size = 1500.0;
 uniform float sand_part = 0.45;
 uniform float run_up = 46.0;
 uniform vec3 sand : source_color;
+uniform sampler2D near_mask : filter_linear, repeat_disable;   // white: the new water (sector 1 and one screen past it)
+uniform vec2 mask_span;
+uniform vec4 sw[24];   // the swirls on the screen: x, y, size, strength (its sign: which way it turns)
+uniform vec4 si[24];
+uniform int swn = 0;
 
 varying vec2 wp;
 
@@ -46,6 +51,47 @@ void fragment() {
 	float ph = fract(t / period + n1.g * 0.9);
 	float up = ph < 0.38 ? smoothstep(0.0, 0.38, ph) : 1.0 - smoothstep(0.38, 1.0, ph);
 	float front = 4.0 - (reach + 4.0) * up + (n2.g - 0.5) * 16.0;
+	// the swirls of the deep water: they bend the sea's own ripples and draw their arms
+	vec2 w0 = p;
+	float arm = 0.0;
+	float deepen = 0.0;
+	float rim = 0.0;
+	float calm = 0.0;
+	for (int i = 0; i < swn; i++) {
+		vec2 q = (p - sw[i].xy) / vec2(1.0, 0.75);
+		float R = sw[i].z;
+		float l = length(q) / R;
+		float S = abs(sw[i].w);
+		float tn = sign(sw[i].w);
+		if (l > 1.15) {
+			continue;
+		}
+		float k = 1.0 - smoothstep(0.1, 1.15, l);
+		calm = max(calm, S * (1.0 - smoothstep(0.8, 1.15, l)));
+		float an = -tn * S * k * 2.4;
+		float cn = cos(an);
+		float sn = sin(an);
+		w0 += (vec2(q.x * cn - q.y * sn, q.x * sn + q.y * cn) - q) * vec2(1.0, 0.75);
+		float an2 = atan(q.y, q.x) * tn / 6.2832;
+		float u = fract(an2 * 2.0 + l * 1.15 - t * 0.62 + si[i].x);
+		float big = 0.12 + 0.95 * S;
+		if (l > 0.10 && l < big) {
+			float ed = min(u, 1.0 - u);
+			float b = an2 - t * 0.31;
+			float st = texture(noise, vec2(b * 1.5 + l * 0.86, l * R / 75.0 + si[i].x)).g;
+			float fine = texture(noise, vec2(b * 4.0 + l * 2.3, l * R / 28.0)).r;
+			float f = (1.0 - smoothstep(0.0, 0.20 - 0.08 * l, ed)) * (1.05 - 0.6 * l) * S;
+			arm = max(arm, f * smoothstep(0.30, 0.62, st * 0.55 + fine * 0.45) * 1.5);
+			deepen = max(deepen, (1.0 - smoothstep(0.08, 0.24, abs(u - 0.22))) * (0.75 - 0.6 * l) * S);
+		}
+		float h = 0.13 * S * (1.0 + 0.25 * sin(an2 * 18.85 + t * 3.0));
+		if (l < h * 1.5) {
+			deepen = max(deepen, l < h ? 0.8 : 0.55);
+		}
+		if (l < h && l > h * 0.72 && q.y > 0.0) {
+			rim = 1.0;
+		}
+	}
 	vec4 c = vec4(0.0);
 	if (d < front) {
 		// sand the last waves wet: darkest near the water, dry again at the top of their reach
@@ -76,7 +122,7 @@ void fragment() {
 			alpha = 0.95;
 		}
 		// the sea's own small ripples, drifting
-		vec3 tl = texture(tile, (p + vec2(floor(t * 5.0) * 2.0, 0.0)) / 256.0).rgb;
+		vec3 tl = texture(tile, (w0 + vec2(floor(t * 5.0) * 2.0, 0.0)) / 256.0).rgb;
 		col += (tl - vec3(0.180, 0.310, 0.365)) * 0.55;
 		// swell rolling in, nearer the shore it rises and breaks
 		float sp = fract(d / 105.0 + t / period + n1.g * 0.9);
@@ -86,6 +132,25 @@ void fragment() {
 			col = mix(col, vec3(0.86, 0.94, 0.90), step(dith, sp > 0.97 ? 1.0 : 0.35 + 0.4 * near) * (0.45 + 0.55 * near));
 		} else if (sp < 0.10 && broken > 0.55 - 0.22 * near && d > 26.0 && near > 0.0) {
 			col *= 0.90;
+		}
+		col *= 1.0 - 0.30 * deepen;
+		if (arm > 0.30 + dith * 0.35) {
+			col = mix(col, vec3(0.62, 0.80, 0.79), arm > 0.62 + dith * 0.3 ? 0.80 : 0.38);
+		}
+		if (rim > 0.0 && dith < 0.7) {
+			col = mix(col, vec3(0.62, 0.80, 0.79), 0.45);
+		}
+		// the same waves further out, over the whole middle water: longer, calmer, and more broken
+		float mid = smoothstep(330.0, 520.0, d) * (1.0 - smoothstep(1500.0, 1720.0, d)) * (1.0 - calm)
+				* texture(near_mask, (p - field_from) / mask_span).r;
+		if (mid > 0.0) {
+			float sq = fract(d / 250.0 + t / 8.0 + texture(noise, p / 5200.0 + vec2(0.61, 0.23)).g * 1.3);
+			float ln = n2.g * 0.7 + n2.r * 0.3;
+			if (sq > 0.972 && ln > 0.50 + 0.10 * (1.0 - mid)) {
+				col = mix(col, vec3(0.72, 0.87, 0.84), step(dith, (sq > 0.984 ? 0.95 : 0.5) * mid) * 0.62);
+			} else if (sq < 0.075 && ln > 0.46 + 0.10 * (1.0 - mid)) {
+				col *= 1.0 - 0.11 * mid;
+			}
 		}
 		// foam on the front of the wash
 		float edge = d - front;

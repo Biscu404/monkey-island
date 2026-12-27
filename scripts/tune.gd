@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 51                # 51: berry bushes all over the island, each with its own handfuls, 50: the sea: wading, drifting ashore, seawater, 49: three hills and a small bank, 48: the eleven areas on the ground (trees, forests, materials and animals moved), 47: three tree families by area, more trees on the small island, 46: axe sounds, 45: XP drops after three levels gained in a day, 44: 60% fewer palms, logs and rocks block their whole foot, some tall grass patches are large, 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 52                # 52: swimming, strength in the water, currents, 51: berry bushes all over the island, each with its own handfuls, 50: the sea: wading, drifting ashore, seawater, 49: three hills and a small bank, 48: the eleven areas on the ground (trees, forests, materials and animals moved), 47: three tree families by area, more trees on the small island, 46: axe sounds, 45: XP drops after three levels gained in a day, 44: 60% fewer palms, logs and rocks block their whole foot, some tall grass patches are large, 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -1228,10 +1228,10 @@ const SLOPE_PACE := 0.6      # walking and sprinting on a slope or bank
 
 # --- The sea (shore.gd, sea.gdshader). Starting guesses, to test ----------------------------------------------
 const SHORE_CELL := 32.0        # one texel of the shore picture
-const SHORE_MARGIN := 2000.0    # how far past the island's bounds the picture goes
+const SHORE_MARGIN := 3600.0    # how far past the island's bounds the picture goes
 const SHORE_BAYS := [[Vector2(3000, 14400), 1500.0, 1.7], [Vector2(3400, 9900), 1600.0, 1.4]]   # [place, radius, times wider shallows]: Hook Bay, West Bay
 const WADE_DEPTH := 350.0       # from the coast: you stand
-const SWIM_DEPTH := 1750.0      # beyond it is deep. Swim depth stops you for now
+const SWIM_DEPTH := 1750.0      # beyond it is deep
 const BANK_WADE := 80.0         # lake and rivers: wade this far from the bank
 const WADE_SLOW_LEAST := 0.25   # speed x (this + the rest * exp(-distance / WADE_SLOW_OVER))
 const WADE_SLOW_OVER := 460.0
@@ -1243,6 +1243,28 @@ const WAVE_NOISE := 1500.0      # size of the slow noise that keeps the waves fr
 const WAVE_FPS := 10.0          # the sea moves this many times a second
 const SINK_LEAST := 4.0         # how much of a wader the water hides at the edge, and at wade depth
 const SINK_MOST := 17.0
+const SINK_SWIM := 18.0         # only head and shoulders show,
+const SINK_SWIM_AT := 600.0     # this far from the coast
+const SHORE_FAR := 3600.0       # the shore picture tells distances up to here (the swirls end at SEA_SW.from + calmTo)
+
+# --- Swimming and the deep water (currents.gd, swim_view.gd) ------------------
+const SWIM_STAM := 2.0          # stamina a second, also when you hold still; none comes back
+const SWIM_TIRED := [30.0, 20.0, 10.0]   # the head dips under from here, more and more
+const FAINT_HP := 25.0          # going under: health lost,
+const FAINT_WATER := 20.0       # water lost,
+const FAINT_STAM := 20.0        # and the stamina you stand up with
+const UNDER_SECS := 1.5         # you go under this long before the body drifts
+const UNDER_DARK := 1.3         # and the screen starts to go black after this
+const WASH_BACK_SECS := 60.0    # real seconds until a thing lost at sea lies on the beach
+const WASH_ALONG := [300.0, 600.0]   # the item washed off you comes ashore this far along the coast
+const SEA_SCREEN := 1200.0      # the new water is drawn this far past the sector's line: one screen at the furthest view
+# The currents of the deepest water, numbers as approved (art-lab/swimming/swirls.js). World units and seconds.
+const SEA_SW := {"from": 1750.0, "cell": 270.0, "rMin": 130.0, "rMax": 190.0, "lifeMin": 7.0, "lifeMax": 13.0, "grow": 1.6,
+	"spin": 360.0, "drift": 38.0, "flat": 0.75, "most": 300.0, "pull": 4.0, "pullMore": 0.045, "calmFrom": 900.0, "calmTo": 1300.0,
+	"tile": 170.0, "tileFrom": 1000.0, "tilePush": 35.0, "tileDeep": 145.0, "tileOut": 0.85, "tileMin": 5.0, "tileMax": 9.0, "tileGone": 350.0,
+	"smallOne": 0.00022, "smallR": [62.0, 86.0], "smallFrom": 650.0, "smallTo": 1600.0, "smallSpin": 190.0}
+const TOSSED_ON := 130.0        # the thrown-about frames while the push is above this,
+const TOSSED_OFF := 90.0        # until it is below this
 const WATER_HEARD := 2.0        # steps in water carry this many times as far
 const DRIFT_SPEED := 160.0      # a body in the water drifts ashore, in DRIFT_LEAST to DRIFT_MOST seconds
 const DRIFT_LEAST := 2.0
