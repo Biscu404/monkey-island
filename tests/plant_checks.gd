@@ -4,6 +4,8 @@ extends RefCounted
 
 const World = preload("res://scripts/world.gd")
 const Plants = preload("res://scripts/plants.gd")
+const Art = preload("res://scripts/art.gd")
+const Settings = preload("res://scripts/settings.gd")
 const T = preload("res://scripts/tune.gd")
 
 const SAVE := "user://selftest_plants.save"
@@ -50,6 +52,7 @@ func run(selftest) -> void:
 	_food()
 	_wild_spots()
 	_old_save()
+	_previews()
 	Plants.roll_override = -1.0
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
@@ -472,3 +475,52 @@ func _old_save() -> void:
 	w.S = {}
 	w._load_or_new()
 	check(w.S.plants == [] and w.S.players.has("Ann"), "a save from before planting loads, with no plants")
+
+
+## What you see before you put something down: shape, pose and light, never red against green alone.
+func _previews() -> void:
+	_reset()
+	var was_calm: bool = Settings.get_value("access.calm")
+	var was_colours: bool = Settings.get_value("access.colours")
+	Settings.set_value("access.colours", false)
+	for art in ["sprout", "sprout_good", "sprout_poor", "sprout_flat"]:
+		check(Art.PLANT_ART[art].get_size() == Vector2(28, 28), "%s is 28 by 28" % art)
+	for art in ["berry_bush", "berry_bush_empty"]:
+		check(Art.PLACE_ART[art].get_size() == Vector2(32, 24), "%s is 32 by 24" % art)
+	for art in ["berry_ripe", "berry_ripe_sad"]:
+		check(Art.PLANT_ART[art].get_size() == Vector2(32, 24), "%s is 32 by 24" % art)
+	for item in ["cooked_fish", "cooked_big_fish", "cooked_crab"]:
+		check(Art.ITEM_ART[item].get_size() == Vector2(16, 16), "%s is 16 by 16" % item)
+
+	ann.learned = {}
+	check(w.plant_look(ann, "carrot", earth, true).art == "sprout", "an unknown kind looks plain on any ground")
+	check(w.plant_look(ann, "carrot", earth, false).art == "sprout_flat", "where nothing can go the seedling lies flat")
+	ann.learned = {"carrot": true}
+	check(Plants.mood(w, "carrot", earth) == Plants.SAD and w.plant_look(ann, "carrot", earth, true).art == "sprout_poor", "poor ground droops")
+	var shade := {"id": w.S.next_id, "kind": "leaf_shade", "pos": earth, "owner": "Ann", "done": true, "cost": {}, "need": {}, "fuel": 0.0, "out": false, "paid": 0, "placed": w.S.time}
+	w.S.next_id += 1
+	w.S.builds.append(shade)
+	check(w.plant_look(ann, "carrot", earth, true).art == "sprout_good", "good ground stands tall")
+	check(w.plant_look(ann, "strange", earth, true).art == "sprout", "a strange seed gives nothing away")
+	Settings.set_value("access.colours", true)
+	check(w.plant_look(ann, "carrot", earth, true).ring == World.RING_HAPPY[1] and w.plant_look(ann, "carrot", earth, false).ring == World.RING_REFUSED[1],
+		"Colorblind colours: blue and orange rings")
+	check(World.ghost_tint(true).b > World.ghost_tint(true).r and World.ghost_tint(false).r > World.ghost_tint(false).b,
+		"Colorblind colours: a blue and an orange ghost")
+	Settings.set_value("access.colours", false)
+	w.S.builds.erase(shade)
+
+	w.points.Ann = 40
+	w.my_name = "Ann"
+	for at in [ann.pos + Vector2(40, 0), ann.pos + Vector2(T.BUILD_REACH + 50.0, 0)]:
+		var ok: bool = w.ghost_ok(ann, "leaf_wall", at)
+		check(ok == (w.place_error(ann, "leaf_wall", at) == ""), "the ghost says what placing says")
+		check(World.ghost_tips("leaf_wall", ok) == not ok, "a wall tips over exactly when it can't stand there")
+		check(not World.ghost_tips("plank_tile", ok), "a floor only goes dark")
+	check(World.ghost_tint(true).get_luminance() > 2.0 * World.ghost_tint(false).get_luminance(), "bright where it can, dark where it can't")
+	var tight := World.ghost_line(Vector2(120, 0), true)
+	var slack := World.ghost_line(Vector2(120, 0), false)
+	check(tight[6].y == 0.0 and slack[6].y > 6.0 and slack[0] == Vector2.ZERO and slack[12] == Vector2(120, 0), "the alarm line sags when it isn't allowed")
+	ann.learned = {}
+	Settings.set_value("access.colours", was_colours)
+	Settings.set_value("access.calm", was_calm)

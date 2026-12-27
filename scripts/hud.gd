@@ -18,7 +18,7 @@ const GOLD := Color("ffd884")
 const BED := Color("2b1c12")
 const WARN := Color("7a2f24")
 const FILL := {"food": Color("c58a3a"), "water": Color("5a98b4"), "heart": Color("b8504a"), "stam": Color("8fb060")}
-## "Stronger colours": blue and orange, brighter, nothing that leans on red against green.
+## "Colorblind colours": blue and orange, brighter, nothing that leans on red against green.
 const STRONG := {"food": Color("f2c230"), "water": Color("2f8ff0"), "heart": Color("f2761c"), "stam": Color("6fd6ff")}
 
 
