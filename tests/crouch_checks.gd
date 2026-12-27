@@ -169,3 +169,16 @@ func _zoom() -> void:
 	for t in [20000, 21000, 22000]:
 		w.zoom_wheel(1, 1.0, t)
 	check(w.zoom_target == T.ZOOM_NORMAL, "notches far apart don't add up")
+
+	w._on_debug(1, "mode", true)
+	for i in 20:
+		w.zoom_step(-1)
+	check(w.zoom_target == T.ADMIN_ZOOM_FAR and not w.admin_map, "an admin zooms far out and still sees the land")
+	w.toggle_map()
+	check(w.admin_map and w.zoom_target == w._zoom_whole(), "M opens the admin map on the whole island")
+	w.toggle_map()
+	check(not w.admin_map and w.zoom_now == T.ADMIN_ZOOM_FAR, "M again goes back to the view of the land you had")
+	w.toggle_map()
+	w._on_debug(1, "mode", false)
+	w._zoom_tick(0.1, ann.pos)
+	check(not w.admin_map and w.zoom_target == T.ZOOM_NORMAL, "leaving admin mode closes the map and the far view")

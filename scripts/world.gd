@@ -202,7 +202,9 @@ var roof_key: Array = []     # ...and everything else that decides how it looks
 var flyer_node: Node2D
 var hidden_node: Node2D     # your own survivor, faded, while the tall grass hides them
 var reveal := 0.0            # 0..1, how open the see-through circle is
-var zoom_target := ZOOM_PLAY # one of the three views; admins may go on out to see the island
+var zoom_target := ZOOM_PLAY # one of the three views; admins may go on out to see more of the land
+var admin_map := false       # admins: the plain map of the whole island, opened and closed with M only
+var zoom_land := ZOOM_PLAY   # the view of the land to go back to when the admin map closes
 var zoom_admin := false      # was admin mode on last frame? Leaving it goes back to the normal view
 # this screen's Ctrl: is it held, were you down when it went down, when, and what you asked for last
 var crouch_held := false
@@ -212,7 +214,7 @@ var my_crouch := false
 var my_crouch_until := -1.0
 var zoom_now := ZOOM_PLAY
 const ZOOM_PLAY := T.ZOOM_NORMAL   # the view you start with
-const ZOOM_SIMPLE := 0.7     # further out than this, the island is drawn as a plain map
+const ZOOM_MAP_MAX := 0.69    # the closest the admin map zooms in
 const ZOOM_STEP := 1.35      # one step of the view
 const ZOOM_NOTCHES := 3       # wheel notches for one step, so a brushed wheel does nothing
 const ZOOM_PAUSE := 600       # ms: notches further apart than this don't add up
@@ -290,7 +292,7 @@ func _ready() -> void:
 	flyer_node = Node2D.new()   # insects and falling leaves, over the leaf roof
 	flyer_node.z_index = 5
 	flyer_node.draw.connect(func():
-		if zoom_now >= ZOOM_SIMPLE:
+		if not admin_map:
 			map.decor.scenery.draw_flyers(flyer_node, _view_rect(), clock)
 			for e in seen:   # parrots sit in the tree tops, so they are over the leaves too
 				if Animals.is_parrot(e.kind) and anims.has(e.id):
@@ -4366,7 +4368,12 @@ func _debug_jump() -> void:
 	disp[my_name] = me.pos
 	if OS.get_cmdline_user_args().has("--map-view"):
 		_on_debug(1, "mode", true)
-		_set_zoom(_zoom_whole())
+		toggle_map()
+	for a in OS.get_cmdline_user_args():
+		if T.TEST_BUILD and a.begins_with("--land-zoom="):   # see the land from this far out (with --fps-test)
+			_on_debug(1, "mode", true)
+			zoom_target = float(a.get_slice("=", 1))
+			zoom_now = zoom_target
 
 
 func _mmss(t: float) -> String:
@@ -4466,12 +4473,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			zoom_wheel(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, event.factor, Time.get_ticks_msec())
 			get_viewport().set_input_as_handled()
 			return
-		if zoom_now < ZOOM_SIMPLE and can_zoom() and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if admin_map and can_zoom() and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			_send_teleport(make_input_local(event).position)
 			walk_state = 0   # a teleport is never part of a timed walk
 			walk_msg = ""
-			zoom_target = ZOOM_PLAY   # straight back down to look, without gliding over the island
-			zoom_now = ZOOM_PLAY
+			_close_admin_map()
 			get_viewport().set_input_as_handled()
 			return
 		if _craft_click(event):
@@ -4592,8 +4598,8 @@ func _act(id: String, _event: InputEvent) -> void:
 		"step": _send_cmd("step")
 		"revive": _send_cmd("revive")
 		"finish": _send_cmd("finish")
-		"map":   # your own map; from the zoomed-out island (admins: - and =) it takes you back
-			if zoom_now < ZOOM_SIMPLE:
+		"map":   # your own map; in admin mode, the admin map
+			if can_zoom():
 				toggle_map()
 			else:
 				drawing.ask_map()
@@ -4715,7 +4721,7 @@ func _world_to_hud() -> Transform2D:
 ## this click was for that, so it is not also a strike or a placed blueprint.
 func _craft_click(event: InputEventMouseButton) -> bool:
 	var me: Dictionary = S.players.get(my_name, {}) if not S.is_empty() else {}
-	if me.is_empty() or zoom_now < ZOOM_SIMPLE or skill_ui.visible:
+	if me.is_empty() or admin_map or skill_ui.visible:
 		return false
 	var left := event.button_index == MOUSE_BUTTON_LEFT
 	if left and not event.pressed and drag_slot >= 0:
@@ -4895,8 +4901,19 @@ func toggle_debug() -> void:
 
 
 func toggle_map() -> void:
-	if can_zoom():
-		_set_zoom(_zoom_whole() if zoom_target > _zoom_whole() * 1.01 else ZOOM_PLAY)
+	if admin_map:
+		_close_admin_map()
+	elif can_zoom():
+		zoom_land = zoom_target
+		admin_map = true
+		_set_zoom(_zoom_whole())
+
+
+## Straight back to the view you had, without gliding over the island.
+func _close_admin_map() -> void:
+	admin_map = false
+	zoom_target = zoom_land
+	zoom_now = zoom_land
 
 
 func jump_beach(step: int) -> void:
@@ -4995,7 +5012,7 @@ func _process(dt: float) -> void:
 	floats = floats.filter(func(f): return clock - f.t0 < 1.0)
 	queue_redraw()
 	overlay.queue_redraw()
-	overlay.visible = zoom_now >= ZOOM_SIMPLE
+	overlay.visible = not admin_map
 	canopy_node.visible = overlay.visible
 	fall_view.visible = overlay.visible
 	glow_node.visible = overlay.visible
@@ -5051,7 +5068,7 @@ func _update_pointing() -> void:
 				table_id = 0
 	var was := looked_id
 	looked_id = 0
-	if S.is_empty() or not S.players.has(my_name) or zoom_now < ZOOM_SIMPLE or build_mode != "" or wheel_open or table_id != 0 or skill_ui.visible or drawing.is_open():
+	if S.is_empty() or not S.players.has(my_name) or admin_map or build_mode != "" or wheel_open or table_id != 0 or skill_ui.visible or drawing.is_open():
 		return
 	var me: Dictionary = S.players[my_name]
 	var mouse := hud.get_local_mouse_position()
@@ -5145,7 +5162,7 @@ func _draw() -> void:
 	if dedicated:
 		return
 	var view := _view_rect()
-	if zoom_now < ZOOM_SIMPLE:
+	if admin_map:
 		_draw_far(view)
 		return
 	# `view` reaches far past the screen. What only has to look right is drawn from how far its own picture reaches.
@@ -5751,7 +5768,7 @@ func admin_on() -> bool:
 	return may_admin() and S.get("players", {}).get(my_name, {}).get("admin_mode", false)
 
 
-## Zooming out past the three views (and clicking the map to teleport) is for admin mode.
+## Zooming out past the three views, and the admin map with its teleport, are for admin mode.
 func can_zoom() -> bool:
 	return admin_on()
 
@@ -5769,7 +5786,8 @@ func zoom_wheel(dir: int, factor: float, now: int) -> void:
 		zoom_step(dir)
 
 
-## One step of the view (- and =, or enough of the wheel): the next of the three views. Admins go on outwards from OUT.
+## One step of the view (- and =, or enough of the wheel): the next of the three views. Admins go on outwards from OUT
+## over the land, as far as ADMIN_ZOOM_FAR. On the admin map the same keys zoom the map.
 func zoom_step(dir: int) -> void:
 	var z := zoom_target
 	if dir > 0:
@@ -5793,16 +5811,20 @@ func _zoom_whole() -> float:
 
 
 func _set_zoom(z: float) -> void:
-	zoom_target = clampf(z, _zoom_whole() if can_zoom() else T.ZOOM_OUT, T.ZOOM_IN)
+	if admin_map:
+		zoom_target = clampf(z, _zoom_whole(), maxf(_zoom_whole(), ZOOM_MAP_MAX))
+	else:
+		zoom_target = clampf(z, T.ADMIN_ZOOM_FAR if can_zoom() else T.ZOOM_OUT, T.ZOOM_IN)
 
 
-## Glide to the wanted zoom. The camera slides from you towards the middle of the island as you zoom out, so the
-## whole of it fits at the far end while you never leave the screen.
+## Glide to the wanted zoom. The camera stays on you over the land. On the admin map it slides towards the middle
+## of the island as you zoom out, so the whole of it fits at the far end.
 func _zoom_tick(dt: float, me: Vector2) -> void:
 	var admin := can_zoom()
 	if not admin:
 		dbg_info = false
-		if zoom_admin or zoom_target < T.ZOOM_OUT - 0.001:
+		if zoom_admin or admin_map or zoom_target < T.ZOOM_OUT - 0.001:
+			admin_map = false
 			zoom_target = ZOOM_PLAY
 			zoom_now = ZOOM_PLAY   # no gliding over the island on the way down
 	zoom_admin = admin
@@ -5811,8 +5833,8 @@ func _zoom_tick(dt: float, me: Vector2) -> void:
 		zoom_now = zoom_target
 	cam.zoom = Vector2(zoom_now, zoom_now)
 	var f := clampf((1.0 / zoom_now - 1.0 / T.ZOOM_OUT) / (1.0 / _zoom_whole() - 1.0 / T.ZOOM_OUT), 0.0, 1.0)
-	cam.position_smoothing_enabled = zoom_now >= T.ZOOM_OUT - 0.001
-	cam.position = me.lerp(map.bounds.get_center(), f)
+	cam.position_smoothing_enabled = not admin_map
+	cam.position = me.lerp(map.bounds.get_center(), f) if admin_map else me
 
 
 ## The coconuts on a palm that grows here: as many as can be picked, swinging with its leaves and with each chop.
@@ -6460,7 +6482,7 @@ func _draw_hud_now() -> void:
 		Art.text(hud, size / 2.0, wait, 22, Color.WHITE)
 		return
 	var me: Dictionary = S.players[my_name]
-	if zoom_now < ZOOM_SIMPLE:   # the map view: nothing in the way but how to get back
+	if admin_map:   # the map view: nothing in the way but how to get back
 		Art.text(hud, Vector2(size.x / 2.0, size.y - 16), Keys.fill("Click to teleport     {map}  back to your survivor     mouse wheel or - =  zoom"), 13, Color.WHITE)
 		return
 
@@ -6583,7 +6605,7 @@ func _draw_panels() -> void:
 	if admin_on():
 		_pill(panels, Vector2(70, _debug_y()), "ADMIN", T.ADMIN_LABEL_SIZE, T.ADMIN_LABEL_COLOR)
 
-	if zoom_now < ZOOM_SIMPLE or hide_boxes:
+	if admin_map or hide_boxes:
 		return
 
 	Hud.needs(panels, {"food": me.hunger, "water": me.thirst, "heart": me.hp}, me.stam, _stam_cap(me), stam_max(me),
@@ -6632,7 +6654,7 @@ func _warn_tick() -> void:
 	if bad != low_bars:
 		low_bars = bad
 		blink.queue_redraw()
-	blink.visible = not bad.is_empty() and not hide_boxes and zoom_now >= ZOOM_SIMPLE and (fmod(clock, 1.6) < 0.8 or Settings.get_value("access.calm"))
+	blink.visible = not bad.is_empty() and not hide_boxes and not admin_map and (fmod(clock, 1.6) < 0.8 or Settings.get_value("access.calm"))
 
 
 func _draw_blink() -> void:
@@ -6650,7 +6672,7 @@ func _panels_key() -> Array:
 	var points: Array = []
 	if S.ap_on:
 		points = [shown_points(), Debug.on(me, "ap"), _refill_in()]
-	return [hud.size, zoom_now < ZOOM_SIMPLE, admin_on(), points, snappedf(me.hunger, PANEL_STEP), snappedf(me.thirst, PANEL_STEP),
+	return [hud.size, admin_map, admin_on(), points, snappedf(me.hunger, PANEL_STEP), snappedf(me.thirst, PANEL_STEP),
 		snappedf(me.hp, PANEL_STEP), snappedf(me.stam, PANEL_STEP), snappedf(_stam_cap(me), PANEL_STEP), int(S.time / 60.0), Night.sky_step(S),
 		S.get("paused", false), S.speed, show_ip, ips, clock < 20.0, hide_boxes, admin_on(), _numbered()]
 
