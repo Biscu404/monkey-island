@@ -123,11 +123,12 @@ func stepped(p: Dictionary) -> void:
 	if now < step_next.get(p.name, 0.0) - 0.001:
 		return
 	step_next[p.name] = now + 0.25   # the leaf roof is not looked up 60 times a second
-	if not w.map.decor.under_canopy(p.pos + Vector2(0, -16)):
+	var wet: bool = w.map.in_water(p.pos)   # splashing carries, leaves or no leaves
+	if not wet and not w.map.decor.under_canopy(p.pos + Vector2(0, -16)):
 		return
 	step_next[p.name] = now + T.NOISE.step.again
 	var id := _key("step", p.name)
-	var far := range_of("step", p)
+	var far := range_of("step", p) * (T.WATER_HEARD if w.map.in_water(p.pos) else 1.0)
 	for q in w.S.players.values():
 		if q.asleep or q.name == p.name or q.peer == 0 or q.pos.distance_to(p.pos) > far:
 			continue

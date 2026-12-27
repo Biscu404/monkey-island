@@ -281,6 +281,7 @@ func _access_tab() -> void:
 	_choice("access.shake", Settings.SHAKES, Settings.SHAKES.map(func(s): return Lang.t("settings.access.shake_" + s)))
 	_on_off("access.calm")
 	_on_off("access.colours")
+	_choice("access.waves", [true, false], [Lang.t("settings.access.waves_moving"), Lang.t("settings.access.waves_still")])
 	var how := [Lang.t("settings.access.hold"), Lang.t("settings.access.toggle")]
 	_choice("access.guard_toggle", [false, true], how)
 	_choice("access.sprint_toggle", [false, true], how)

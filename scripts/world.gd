@@ -125,6 +125,7 @@ var sounds: Node         # who hears what, and the marks on screen (noise.gd)
 var near_fx: Array = []  # client: markers sent only to me, waiting to be shown
 var toasts := []        # [{text, until}]
 var warned := {}        # client: how far each low bar has warned (Hud.warning)
+var drift_dark: ColorRect  # black while you drift ashore
 var blink: Control      # the slow blink over a bar that is nearly empty
 var low_bars: Array = []   # the rows of the needs board under T.WARN_BAD
 var map                 # the island: where you can walk, what places are called, how they are drawn (scripts/island_map.gd)
@@ -349,6 +350,11 @@ func _ready() -> void:
 	panels.draw.connect(_draw_panels)
 	panels.use_parent_material = true
 	hud.add_child(panels)
+	drift_dark = ColorRect.new()
+	drift_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	drift_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drift_dark.color = Color(0, 0, 0, 0)
+	layer.add_child(drift_dark)
 	blink = Control.new()
 	blink.set_anchors_preset(Control.PRESET_FULL_RECT)
 	blink.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -458,6 +464,7 @@ func _on_peer_disconnected(id: int) -> void:
 		xp_log.flush_player(p.name)
 	p.asleep = true
 	p.peer = 0
+	_wash_up(p)
 	p.input = Vector2.ZERO
 	p.shift = false
 	p.run = false
@@ -1797,6 +1804,9 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 	if snared > 0.0:
 		p["snared"] = snared - dt
 	Sk.sneak_tick(p, dt)
+	if p.has("drift"):   # carried ashore: nothing else happens to them, and the bleeding waits
+		_drift(p, dt)
+		return
 	var needs: float = Sk.need_mult(level(p, "survival"))
 	if p.asleep:   # offline: hungry and thirsty at a third of the speed, never below the floor, never fatal
 		var k: float = T.OFFLINE_RATE / T.DAY * gdt * needs
@@ -1826,7 +1836,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		if p.peer < 0:   # bots walk round burning fires
 			dir = Fire.round_fires(self, p.pos, dir.normalized())
 		var skill := 1.0 if p.run else Sk.pace(p)   # a sprint starts from the plain walk, not the Survival-raised one
-		_move(p, dir.normalized() * T.MOVE_SPEED * pace * skill * _slope_mult(p) * Debug.walk_mult(p) * mdt)
+		_move(p, dir.normalized() * T.MOVE_SPEED * pace * skill * _slope_mult(p) * map.wade_mult(p.pos) * Debug.walk_mult(p) * mdt)
 		if absf(dir.x) > 0.1 and (p.cs == "" or p.cs == "recover" and p.dash):
 			p.face = signf(dir.x)
 	if p.act == "fish" and p.pos.distance_to(map.thing("fish", p.act_target.id).stand) > T.FISH_AREA:
@@ -1849,7 +1859,10 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 	if not fed:
 		p.hunger = maxf(0.0, p.hunger - T.HUNGER_PER_DAY / T.DAY * gdt * needs)
 	if not watered:
-		p.thirst = maxf(0.0, p.thirst - T.THIRST_PER_DAY / T.DAY * gdt * needs)
+		var salty := float(p.get("salt", 0.0))
+		if salty > 0.0:
+			p["salt"] = salty - gdt
+		p.thirst = maxf(0.0, p.thirst - T.THIRST_PER_DAY / T.DAY * gdt * needs * (T.SALT_THIRST if salty > 0.0 else 1.0))
 	if p.down:
 		return
 	var empty := int(p.hunger <= 0.0 and not fed) + int(p.thirst <= 0.0 and not watered)
@@ -1900,6 +1913,11 @@ func _fill_new_spots() -> void:
 	for key in map.stocks:
 		if not S.stock.has(key):
 			S.stock[key] = stock_cap(key)
+
+
+## Empty hands at the sea's edge, or standing in it: the only water there is the salt kind.
+func at_sea(p: Dictionary) -> bool:
+	return map.shore != null and _held_type(p) == "" and map.shore.coast(p.pos) > -40.0 and not map.at_lake(p.pos)
 
 
 ## The stock a drinking place draws from. -1 is the lake shore.
@@ -2112,7 +2130,7 @@ func _die(p: Dictionary, cause: String) -> void:
 	if p.get("dummy", false):
 		S.players.erase(p.name)
 		return
-	S.corpses.append({"id": S.next_id, "name": p.name, "pos": p.pos, "color": p.color, "died": S.time, "bot": p.get("bot", false),
+	S.corpses.append({"id": S.next_id, "name": p.name, "pos": map.ashore(p.pos) if map.in_water(p.pos) else p.pos, "color": p.color, "died": S.time, "bot": p.get("bot", false),
 		"days": int((S.time - p.born) / T.DAY) + 1 if p.has("born") else 0})
 	S.next_id += 1
 	var peer: int = p.peer
@@ -2448,7 +2466,7 @@ func _start(p: Dictionary, kind: String, secs: float, label: String, target := {
 ## `arg` is a number, except "interact" with something pointed at: {kind, id or key, i}.
 func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 	var p := _player_of(peer)
-	if p.is_empty() or p.asleep:
+	if p.is_empty() or p.asleep or p.has("drift"):
 		return
 	if p.down:
 		if cmd == "revive":
@@ -2558,6 +2576,8 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 				return
 			var t := find_target(p.pos, p.name, arg if arg is Dictionary else {})
 			if t.is_empty():
+				if at_sea(p):
+					_start(p, "seawater", T.TIME_SPRING, "Drinking seawater")
 				return
 			if t.kind == "stash" and not t.has("i"):
 				var burn_st := _find_by_id(S.stashes, t.id)
@@ -2861,6 +2881,8 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 		return "You can't build here: this place stays open for everyone."
 	if not map.walkable(at):
 		return "Nothing can stand there."
+	if map.shore != null and map.shore.washed(at):
+		return "The waves would wash it away."
 	var gap: float = def.gap
 	if not small:
 		if map.decor.near_trunk(at, maxf(16.0, T.WALL_BLOCK + 2.0)):
@@ -3574,6 +3596,10 @@ func _finish(p: Dictionary) -> void:
 			p.slots[slot] = _new_item(T.SECTOR_BAGS[bag])
 			_tell(p, "Found: %s!" % T.ITEMS[T.SECTOR_BAGS[bag]].label)
 			Sk.earn(self, p, "foraging", T.XP_WRECK)
+		"seawater":
+			p.hp = maxf(1.0, p.hp - T.SALT_HURT)
+			p["salt"] = T.SALT_HOURS * T.DAY / 24.0
+			_tell(p, "Salt. That was a bad idea.")
 		"water":
 			var key := water_key(t.id)
 			if stock_left(key) <= 0:
@@ -3803,7 +3829,7 @@ func _pace(p: Dictionary, walking: bool, dt: float) -> float:
 
 ## A step by a survivor: stopped by the island, unless "walk through walls" is on.
 func _move(p: Dictionary, delta: Vector2) -> void:
-	p.pos = (p.pos + delta).clamp(map.bounds.position, map.bounds.end) if Debug.on(p, "noclip") else map.move(p.pos, delta)
+	p.pos = (p.pos + delta).clamp(map.bounds.position, map.bounds.end) if Debug.on(p, "noclip") else map.move(p.pos, delta, true)
 
 
 func _enter(p: Dictionary, state: String, secs: float) -> void:
@@ -3897,7 +3923,7 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 				_tick_dash(p, dt)
 			else:
 				p.cs_t += dt
-				_move(p, p.step_dir * (T.STEP_DIST / T.STEP_TIME) * dt)
+				_move(p, p.step_dir * (T.STEP_DIST / T.STEP_TIME) * map.wade_mult(p.pos) * dt)
 				if p.cs_t >= p.cs_len:
 					_enter(p, "recover", T.STEP_RECOVER)
 		"guard":
@@ -3922,7 +3948,7 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 func _tick_dash(p: Dictionary, dt: float) -> void:
 	var left := clampf(p.cs_len - p.cs_t, 0.0, dt)
 	p.cs_t += dt
-	_move(p, p.step_dir * dash_speed(p) * left * (_slope_mult(p) if p.dash else 1.0))
+	_move(p, p.step_dir * dash_speed(p) * left * (_slope_mult(p) if p.dash else 1.0) * map.wade_mult(p.pos))
 	if p.cs_t >= p.cs_len - 0.0001:
 		_enter(p, "recover", T.STEP_RECOVER)
 		p.carry = dt - left
@@ -4055,7 +4081,7 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool, flight := Vect
 		var cost: float = Sk.block_cost(T.BLOCK_COST, level(t, "defence"))
 		if not heavy and t.stam > cost:
 			_spend(t, cost)
-			t.pos = map.move(t.pos, -dir * T.BLOCK_PUSH * push)
+			t.pos = map.move(t.pos, -dir * T.BLOCK_PUSH * push, true)
 			_fx("block", spot)
 			Sk.earn(self, t, "defence", T.XP_BLOCK, a.name)
 			return
@@ -4073,7 +4099,7 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool, flight := Vect
 	t.hp -= amount
 	t.hurt = T.HURT_FLASH
 	drawing.interrupt(t, a.name)
-	t.pos = map.move(t.pos, -dir * T.KNOCKBACK * push * (T.HEAVY_KNOCK_MULT if heavy else 1.0))
+	t.pos = map.move(t.pos, -dir * T.KNOCKBACK * push * (T.HEAVY_KNOCK_MULT if heavy else 1.0), true)
 	if t.act != "":
 		_tell(t, "%s hit you! Your %s was interrupted." % [a.name, String(t.act_label).to_lower()])
 		t.act = ""
@@ -4121,6 +4147,24 @@ func _knock(t: Dictionary, by: String) -> void:
 	t.want_guard = false
 	t.buf = ""
 	t.input = Vector2.ZERO
+	_wash_up(t)
+
+
+## In the water and unable to stand: the body drifts to the nearest dry sand. Nobody can touch it on the way.
+func _wash_up(p: Dictionary) -> void:
+	if not map.in_water(p.pos):
+		return
+	var to: Vector2 = map.ashore(p.pos)
+	p["drift"] = {"from": p.pos, "to": to, "t": 0.0, "len": clampf(p.pos.distance_to(to) / T.DRIFT_SPEED, T.DRIFT_LEAST, T.DRIFT_MOST)}
+
+
+func _drift(p: Dictionary, dt: float) -> void:
+	var d: Dictionary = p.drift
+	d.t += dt
+	p.pos = d.from.lerp(d.to, smoothstep(0.0, 1.0, d.t / d.len))
+	if d.t >= d.len:
+		p.pos = d.to
+		p.erase("drift")
 
 
 static func starving(p: Dictionary) -> bool:
@@ -4169,7 +4213,7 @@ func downed_near(p: Dictionary) -> Dictionary:
 	var best := {}
 	var bd: float = T.INTERACT_RANGE
 	for q in S.players.values():
-		if q.name == p.name or not (q.get("down", false) or Traps.tied(q)):
+		if q.name == p.name or q.has("drift") or not (q.get("down", false) or Traps.tied(q)):
 			continue
 		var d: float = p.pos.distance_to(q.pos)
 		if d < bd:
@@ -5158,6 +5202,30 @@ func _collect_fx() -> void:
 		fx_seen.clear()
 
 
+const WATER_TINT := Color(0.47, 0.71, 0.66)
+
+
+## Water over the legs: a little at the edge, up to the hips at wade depth. A ring round them, splashes when moving.
+func _draw_wading(p: Dictionary, at: Vector2, lying: bool, moving: bool) -> void:
+	var far: float = map.water_dist(at)
+	if far <= 0.0 and not (map.shore != null and map.in_water(at)):
+		return
+	if lying or p.has("drift"):
+		Art.ellipse(self, Vector2(0, -2), 22, 9, Color(WATER_TINT, 0.55))
+		return
+	var sink := lerpf(T.SINK_LEAST, T.SINK_MOST, clampf(far / T.WADE_DEPTH, 0.0, 1.0))
+	var top := 2.0 - sink
+	draw_rect(Rect2(-13, top, 26, sink + 2.0), Color(WATER_TINT, 0.82))
+	Art.ellipse(self, Vector2(0, 4), 13, 3, Color(WATER_TINT, 0.82))
+	var wob := 2.0 if fmod(clock, 0.8) < 0.4 else 0.0
+	draw_rect(Rect2(-13 - wob, top - 1, 26 + wob * 2.0, 2), Color(0.93, 0.97, 0.93, 0.85))
+	if moving:
+		var k := int(clock * 10.0)
+		for i in 4:
+			var q := Vector2((hash(k + i * 37) % 33) - 16, top - 3 - hash(k * 3 + i) % 7)
+			draw_rect(Rect2(q.snapped(Vector2(2, 2)), Vector2(2, 2)), Color(0.93, 0.97, 0.93, 0.8))
+
+
 func _draw() -> void:
 	if dedicated:
 		return
@@ -5167,6 +5235,7 @@ func _draw() -> void:
 		return
 	# `view` reaches far past the screen. What only has to look right is drawn from how far its own picture reaches.
 	var screen := view.grow(-VIEW_MARGIN)
+	map.waves = Settings.get_value("access.waves")
 	map.draw(self, screen.grow(GROUND_REACH), clock, view)
 	map.decor.scenery.draw_clouds(self, view, clock)
 	map.decor.scenery.draw_prints(self, view, clock)
@@ -5229,6 +5298,8 @@ func _draw() -> void:
 				Art.spot(self, Vector2.ZERO, "branch")   # as big as the ones that grew there
 			else:
 				Art.item(self, Vector2.ZERO, g.item.type)
+			if map.in_water(g.pos):   # lying on the bottom
+				Art.ellipse(self, Vector2.ZERO, 13, 10, Color(WATER_TINT, 0.5))
 			_local(Vector2.ZERO)
 	# y-sorted props and survivors (only the ones near the screen)
 	var things := []
@@ -5370,6 +5441,7 @@ func _draw() -> void:
 				var pose := _pose(th[2], p, moving, tied)
 				var lying: bool = p.asleep or tied or p.down and pose.is_empty()
 				Art.survivor(self, Vector2.ZERO, p.color, p.face, lying, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied, pose)
+				_draw_wading(p, at, lying, moving)
 				_local(at)
 				_draw_combat(p, Vector2.ZERO, pose)
 				ChickenView.held(self, self, p, at)
@@ -6225,6 +6297,8 @@ func _hint(me: Dictionary) -> String:
 
 func _target_hint(me: Dictionary) -> String:
 	var t := _my_target(me)
+	if t.is_empty() and not Chickens.carrying(me) and at_sea(me):
+		return "E: drink seawater (bad idea)"
 	if Chickens.carrying(me):
 		if not t.is_empty():
 			var pen := Chickens.pen_of(self, t)
@@ -6654,6 +6728,9 @@ func _warn_tick() -> void:
 	if bad != low_bars:
 		low_bars = bad
 		blink.queue_redraw()
+	var dark := drift_dark.color.a
+	drift_dark.color.a = move_toward(dark, 1.0 if me.has("drift") else 0.0, get_process_delta_time() / (T.DRIFT_DARK if me.has("drift") else T.DRIFT_LIGHT))
+	drift_dark.visible = drift_dark.color.a > 0.0
 	blink.visible = not bad.is_empty() and not hide_boxes and not admin_map and (fmod(clock, 1.6) < 0.8 or Settings.get_value("access.calm"))
 
 

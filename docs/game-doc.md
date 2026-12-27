@@ -34,6 +34,11 @@ The old first pillar, "Too little to share", no longer fits now that food is ple
 - **BUILT, Sector 1:** the closed southwest of the big island, where friends play. **BUILT, small test island:** one of every kind of object, about 30 seconds across.
 - **EXPERIMENTAL:** seven start points in Sector 1, four by the sea and three inland. After a death you start at least 12,000 units from your body.
 - **EXPERIMENTAL, washing ashore:** now and then a piece of the plane lands on a random beach. Gulls and junk lead people there; nobody is told.
+- **Sea and beaches:** the sea has three depths from the coast: wade to 350 units, swim to 1750, deep beyond. Swim depth stops you for now. Sheltered Hook Bay and West Bay have wider shallows.
+- **Waves:** about every 5 seconds waves run up the sand, leaving foam and wet sand, never onto grass. Footprints vanish with the next wave. A "Waves: moving / still" setting exists.
+- **Wading:** slows you smoothly from 100% at the edge to about 60% at 350 units; you sink to the hips. Lakes and rivers can be waded 80 units from the bank. Planks over water are boarded or left only at a support. Nothing can be built where the waves reach.
+- **In water:** if you are knocked down or asleep, your body drifts to dry sand in 2 to 4 seconds while your screen fades to black; nobody can touch you. A death in water leaves the body on dry sand at once. Water steps are heard at twice the range.
+- **Seawater:** with empty hands, E at the sea drinks seawater: -10 health and double thirst for one game hour.
 - There are no drawn paths. Players find their way by what they see.
 - **PROPOSED:** [landmarks and a sun board that tells where you are](https://claude.ai/artifact/PeM8MacHoHP2qtLsKr6uMb); [forest patches, vines on trunks, biome edges and lake plants](https://claude.ai/artifact/UURVrcu9PX3tf4TTJF4ggB); [the sea: waves, wading, swimming, fishing anywhere, ink](https://claude.ai/artifact/1GSmykUPgaSxAJybd1egNN); [walkable mountains](https://claude.ai/artifact/4QszNvhyPnZF2ntGWQ6xSX).
 
