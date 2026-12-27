@@ -21,7 +21,7 @@ static func run(World, check: Callable) -> void:
 		var view := Rect2(p - Vector2(426, 240), Vector2(853, 480))
 		var grass := true
 		for c in [view.position, view.end, p, Vector2(view.end.x, view.position.y), Vector2(view.position.x, view.end.y)]:
-			grass = grass and a.decor.ground_at(c) == "grass" and a.wild_ground(c)
+			grass = grass and a.decor.ground_at(c) == "grass" and a.wild_ground(c) and not a.decor.is_burnt(c)   # nothing grows on burnt ground
 		if not grass:
 			continue
 		seen += 1

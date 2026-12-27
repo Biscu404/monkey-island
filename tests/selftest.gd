@@ -712,6 +712,7 @@ func _run() -> void:
 	load("res://tests/overlap_checks.gd").new().run(self)
 	load("res://tests/flag_checks.gd").new().run(self)
 	await load("res://tests/sector_checks.gd").new().run(self)
+	load("res://tests/area_checks.gd").new().run(self)
 	load("res://tests/trap_checks.gd").new().run(self)
 	load("res://tests/animal_checks.gd").new().run(self)
 	load("res://tests/chicken_checks.gd").new().run(self)

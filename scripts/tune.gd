@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 47                # 47: three tree families by area, more trees on the small island, 46: axe sounds, 45: XP drops after three levels gained in a day, 44: 60% fewer palms, logs and rocks block their whole foot, some tall grass patches are large, 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 48                # 48: the eleven areas on the ground (trees, forests, materials and animals moved), 47: three tree families by area, more trees on the small island, 46: axe sounds, 45: XP drops after three levels gained in a day, 44: 60% fewer palms, logs and rocks block their whole foot, some tall grass patches are large, 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -227,7 +227,7 @@ const COOKS_INTO := {"egg": "cooked_egg", "fish": "cooked_fish", "big_fish": "co
 # regrow = game days until a picked spot has something again (MAT_REGROW_DAYS if not given).
 const MATERIALS := {
 	"branch": {"secs": 2.0}, "stone": {"secs": 3.0}, "palm_leaf": {"secs": 3.0, "regrow": 0.25},
-	"vine": {"secs": 4.0, "regrow": 0.25}, "moss": {"secs": 2.5}, "dry_grass": {"secs": 2.0}, "flint": {"secs": 3.0}, "clay": {"secs": 4.0},
+	"vine": {"secs": 4.0, "regrow": 0.25}, "moss": {"secs": 2.5}, "resin": {"secs": 2.0}, "dry_grass": {"secs": 2.0}, "flint": {"secs": 3.0}, "clay": {"secs": 4.0},
 	"carrot": {"secs": 2.0, "regrow": 3.0}, "pumpkin": {"secs": 3.0, "regrow": 3.0},   # wild ones, rare
 }
 const FLINT_SHARE := 1.0 / 3.0      # of the stone spots on beach sand: this share is flint instead
@@ -323,14 +323,18 @@ const TREE_SIZES := {
 	"thick_palm": {"need": 40, "most": 40, "logs": 4, "days": 5.0, "wear": 2, "ap": "chop_medium", "room": 45.0, "leaves": [4, 6], "resin": false},
 }
 # How close to each size the foot of a tree may stand (the rules in islands/rules.gd grow the biggest first).
-const TREE_OWN_FAMILY := 0.85   # share of trees of their area's family; the rest are one of the other two (to test)
+const TREE_OWN_FAMILY := 0.9   # share of trees of their area's family; the rest are one of the other two (to test)
+const FOREST_RIM := 120.0          # a forest's outer strip: no big trees and no loose crowns
+const HEART_GAP := 0.75            # trunks this much closer deep inside four forest patches
+const GROVE_PALMS := 0.55          # chance of a palm per square in a palm grove
+const PALM_ELSEWHERE := 0.6        # palms outside the groves, against before (Palm Coast makes up for it)
 const TREE_APART := {
 	"big": {},
 	"medium": {"big": 110.0},
 	"small": {"big": 70.0, "medium": 70.0},
 	"fallen": {"big": 130.0, "medium": 110.0, "small": 100.0},   # a log is long: it never closes a way through
 }
-const TREE_LAYOUT := 1              # raise when trees move: an older island then has all its trees stand again
+const TREE_LAYOUT := 2              # raise when trees move: an older island then has all its trees stand again
 const SPAWN_LOGS := 3               # fallen dry trees by every start point...
 const SPAWN_LOG_RING := [320.0, 1100.0]   # ...this far from it
 const FALLEN_UNSEEN := 1000.0       # a fallen tree comes back only with every awake survivor at least this far
@@ -385,6 +389,13 @@ const MAT_RULES := [
 	{"item": "moss", "salt": 71, "at": "rock", "near": "water", "within": 320.0, "chance": 0.6},
 	{"item": "dry_grass", "salt": 69, "grid": 160.0, "ground": ["sand"], "near": "inland", "within": 150.0, "chance": 0.4},
 	{"item": "dry_grass", "salt": 70, "grid": 180.0, "ground": ["grass", "sand"], "near": "volcano", "within": 500.0, "chance": 0.4},
+	# sector 1: a thin scatter of what an area would otherwise not have at all
+	{"item": "branch", "salt": 500, "grid": 420.0, "ground": ["grass", "sand"], "areas": ["White Sands", "Crab Rocks"], "chance": 0.3},
+	{"item": "vine", "salt": 505, "grid": 420.0, "ground": ["grass", "sand"], "areas": ["White Sands", "Crab Rocks"], "chance": 0.25},
+	{"item": "resin", "salt": 510, "grid": 420.0, "ground": ["grass", "sand"], "areas": ["White Sands", "Crab Rocks"], "chance": 0.15},
+	{"item": "flint", "salt": 515, "grid": 420.0, "ground": ["grass", "forest", "sand"], "areas": ["Berry Meadow", "Old Forest", "Gold Plains", "Lakeside"], "chance": 0.2},
+	{"item": "dry_grass", "salt": 520, "grid": 420.0, "ground": ["grass", "forest", "sand"], "areas": ["Old Forest", "Berry Meadow", "Lakeside", "Boulder Fields", "White Sands"], "chance": 0.25},
+	{"item": "dry_grass", "salt": 525, "grid": 250.0, "ground": ["grass"], "areas": ["Gold Plains"], "chance": 0.5},
 ]
 
 # --- Planting (scripts/plants.gd). Every number is a first guess to test -----------
@@ -492,18 +503,21 @@ const PEN_FEATHER_CHANCE := 1.0 / 3.0
 const PEN_FEATHERS := 2
 const PEN_ICON_DIST := 200.0
 const PEN_ALARM_SECS := 6.0
-const CHICKEN_HOMES := [["South Meadows", 10700, 12500], ["Berry Meadow edge", 9500, 11900], ["Big Berry Meadow", 8400, 11000],
-	["Grove edge", 8700, 13200], ["Crash Beach inland", 10300, 14100], ["East meadow", 12000, 11200], ["Lake side", 10900, 10200],
-	["Central Plain", 7600, 9700], ["West fields", 5400, 11200], ["Hook inland", 4700, 13500]]
+# chickens live on Gold Plains and in Berry Meadow only, five flocks each; no animal lives in Broken Wood
+const CHICKEN_HOMES := [["Gold north", 10700, 12850], ["Gold south", 10300, 14100], ["Gold top", 10450, 10900], ["Gold west", 9350, 12450],
+	["Gold east", 11550, 11900], ["Big Berry Meadow", 8400, 11000], ["Berry north", 7600, 9700], ["Berry west", 7100, 11550],
+	["Berry east", 9500, 11400], ["Berry far north", 7450, 10650]]
 const FLOCK_SIZE := 6
 const CRAB_HOMES := ["Southwest hook", "South beach"]   # names of the "Crab rocks" places
-const CRAB_BEACHES := [Vector2(8450, 14500), Vector2(9350, 14800), Vector2(11300, 14950), Vector2(6200, 15400),
+const CRAB_BEACHES := [Vector2(8450, 14500), Vector2(9350, 14800), Vector2(6200, 15400),
 	Vector2(3350, 13900), Vector2(13250, 14350), Vector2(4100, 11050), Vector2(5750, 13750)]
 const CRABS_AT_HOME := 5
+const SHORE_CRAB_EVERY := 6000.0    # world units of coast per single crab (about six screens)
+const CRAB_ROCKS_MORE := 5.0       # times as many of them in Crab Rocks
 const CRAB_BACK_DAYS := 0.5         # game days until a caught crab is replaced
 # parrots: colour, name, x, y
 const PARROT_HOMES := [["red", "Grove spring", 6990, 12390], ["red", "Grove east", 7700, 12800], ["red", "Big Berry Meadow", 8300, 11100],
-	["blue", "Crash Beach palms", 9182, 14588], ["blue", "East palms", 10900, 14700], ["blue", "Hook Bay palms", 5600, 14600]]
+	["blue", "Crash Beach palms", 9182, 14588], ["blue", "East palms", 11930, 11740], ["blue", "Hook Bay palms", 5600, 14600]]
 const PARROTS_AT_HOME := 3
 const PARROT_TREE_RANGE := 350.0    # they sit in trees this close to their home
 const PARROT_SEATS := [Vector2(-22, 2), Vector2(2, -12), Vector2(24, 4)]   # where each sits in their tree

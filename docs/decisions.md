@@ -247,4 +247,15 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 
 - Decided (Biscu): three families, each in small, medium and big. Pale (tall narrow, pale tree, great pale tree), pine (young pine, island pine, great pine), leafy (young round and twin stem, sea almond, kapok and strangler fig). The trumpet tree left the game; every one became a medium pale tree.
 - The area decides the family: The Pines grows pines, Pale Wood pale trees, everywhere else (and between areas) leafy. 85% of trees take their area's family and 15% one of the other two, fixed by where the tree stands (T.TREE_OWN_FAMILY). Areas come from scripts/islands/areas.gd.
-- Trees stand where they stood and keep their size. Roots are soft folds. The small test island has one of each new tree. PROTOCOL 47, SAVE_VERSION unchanged.
+- Trees stand where they stood and keep their size. Roots are soft folds. The small test island has one of each new tree. PROTOCOL 47, SAVE_VERSION unchanged (now 48, see Eleven areas on the ground below).
+
+## Eleven areas on the ground (27 December 2026)
+
+- The big island (Sector 1) has eleven areas that look different: Broken Wood, The Pines, Gold Plains, Berry Meadow, Old Forest, Pale Wood, Lakeside, Boulder Fields, Palm Coast, White Sands, Crab Rocks. The area table (ground colour, trees per size, palms, tall grass, low plants, groups, material multipliers, parts) is in `scripts/islands/zones.gd`; forests and palm groves in `scripts/islands/forest_data.gd`. Server and client read the same table.
+- Forests have patches of four ages (clearing, young, old, grown). 90% of a forest's trees are of its own family. No forest stands within 800 units of a start point.
+- Broken Wood has a burnt patch: no plants inside, charred trees and wreck pieces drawn from drafts in `art/burnt`. No animals there.
+- Every basic material (wood, stone, flint, vines, fibre, resin) grows in every area. Logs 3x in Broken Wood and The Pines; stone and flint 3x in Boulder Fields and 1.5x in Crab Rocks; vines 3x in Old Forest; tall dry grass 3x in Gold Plains. Food and water stocks are unchanged, so some areas have no water of their own.
+- Single crabs live along the coast: about one per six screens, about five times as many in Crab Rocks, none in Broken Wood. Chickens: ten flocks in Gold Plains and Berry Meadow.
+- Small and medium trees have a flat leafy shade at the foot. No loose crown shade hangs without a tree. Lying trunks have a shadow.
+- Network protocol is now 48. Save format unchanged. Old bases on an existing save may end up inside a forest, because trees and ground moved.
+- Not built yet: sand colour tones per beach, leaf roofs, light and seeing in forests, hills.

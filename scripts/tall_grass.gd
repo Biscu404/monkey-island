@@ -39,7 +39,10 @@ func _grow(k: Vector2i) -> Dictionary:
 		if Vector2i((placed[0] / T.GRASS_GRID).floor()) == k:
 			return {"key": k, "pos": placed[0], "rx": placed[1], "ry": placed[2]}
 	var p: Vector2 = (Vector2(k) + Vector2(0.2, 0.2) + Vector2(decor._rand(k.x, k.y, 380), decor._rand(k.x, k.y, 381)) * 0.6) * T.GRASS_GRID
-	if decor._rand(k.x, k.y, 382) > T.GRASS_CHANCE or decor.ground_at(p) != "grass" or decor._is_bare(p):
+	var share := 1.0
+	if decor.zones != null and decor.zones.sector:
+		share = 0.0 if decor.zones.burnt(p) else decor.zones.table(p).tall * decor.zones.part(p).get("tall", 1.0)
+	if decor._rand(k.x, k.y, 382) > T.GRASS_CHANCE * share or decor.ground_at(p) != "grass" or decor._is_bare(p):
 		return {}
 	var rx: float = 55.0 + 55.0 * decor._rand(k.x, k.y, 383)
 	var ry: float = 38.0 + 27.0 * decor._rand(k.x, k.y, 384)

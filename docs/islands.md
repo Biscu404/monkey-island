@@ -5,7 +5,9 @@ Both islands are built from the same pieces.
 | File | What is in it |
 |---|---|
 | `scripts/objects.gd` | every kind of object, defined once: how it looks, what it blocks, what E does there |
-| `scripts/islands/rules.gd` | what grows where ("forest: one giant tree per 64 units, never closer than 96") |
+| `scripts/islands/zones.gd` | the eleven areas of the big island: ground colour, trees per size, palms, tall grass, low plants, groups, material multipliers, parts. Server and client read the same table |
+| `scripts/islands/forest_data.gd` | the forests (patches of four ages) and palm groves |
+| `scripts/islands/rules.gd` | what grows where ("forest: one giant tree per 64 units, never closer than 96"); the area table itself is now in `zones.gd` |
 | `scripts/islands/big_island.gd` | the big island: the shape from `map_data.gd` plus the list of placed objects |
 | `scripts/islands/small_island.gd` | the small test island (about 30 s across), one of every kind near the spawn |
 | `scripts/islands/sector1_island.gd` | sector 1: the big island closed along the red line; border, start, bags and places are numbers in `tune.gd` |

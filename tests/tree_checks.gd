@@ -681,7 +681,7 @@ func _palms() -> void:
 		check([r.need, w.ap_cost(r.ap), r.logs, r.leaves[0], r.leaves[1], r.days, r.wear] == e and r.most == r.need and not r.resin, "%s: cutting, point, logs, leaves, days, wear" % size)
 	for size in ["small", "medium", "big"]:
 		check(T.TREE_SIZES[size].leaves == [2, 4], "%s trees still drop 2 to 4 leaves" % size)
-	check(T.COCONUT_SPILL == 0.5 and T.PROTOCOL == 47, "half the coconuts spill; the protocol went up")
+	check(T.COCONUT_SPILL == 0.5 and T.PROTOCOL == 48, "half the coconuts spill; the protocol went up")
 
 	# each picture: its size, one survivor, the point at the fall, the drops
 	for look in 6:
@@ -863,9 +863,9 @@ func _sector_palms(m, again) -> void:
 	var ok := true
 	var same := true
 	var seen := {}
-	for y in range(0, 40):
-		for x in range(0, 40):
-			var p: Vector2 = m.bounds.position + m.bounds.size * Vector2(x, y) / 40.0
+	for y in range(0, 80):
+		for x in range(0, 80):
+			var p: Vector2 = m.bounds.position + m.bounds.size * Vector2(x, y) / 80.0
 			var k: Vector2i = m.decor._cell_of(p)
 			if seen.has(k):
 				continue
