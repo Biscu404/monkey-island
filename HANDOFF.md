@@ -19,6 +19,7 @@ For any Claude or ChatGPT chat that only sees this repository. Read this first, 
 3. New plants in the areas: pictures in art-lab/flora/*-opus/ and art-lab/forests/. Biscu's picks so far: Palm Coast = all spider lilies, all vines, sea grapes A and B (not C), the new sunflower, four palms on stilts. The rest is not picked yet.
 4. Parrots that act one by one (PR 65): its check fails, needs a small fix.
 Approved for later: berry bushes, monkeys, living crabs, bigger map paper, boar (docs/plans/berries, monkeys, crabs, bigger-map, animals).
+Skills book (K), look approved: docs/plans/skills-screen/build-prompt-skills-book.md, pictures in art-lab/skills-book/.
 NOT approved yet, ask Biscu first: dangers (thorns, bees, wasps), areas PART B, turtles, ponds.
 
 ## Rules Biscu set
