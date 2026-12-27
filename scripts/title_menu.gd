@@ -62,7 +62,6 @@ var status_text: Widgets.Text
 var name_paper: PanelContainer
 var planks: Array[Widgets.Plank] = []
 var link: Button
-var note: Widgets.Text
 var version: Widgets.Text
 var dim: ColorRect
 var friend: Control
@@ -111,9 +110,6 @@ func _ready() -> void:
 	ropes = _layer(_draw_ropes)
 	logo = _layer(_draw_logo)
 	_build_stack()
-	note = Widgets.Text.new(Lang.t("title.experimental"), Widgets.LIGHT)
-	note.edge = true
-	add_child(note)
 	version = Widgets.Text.new(Lang.t("title.version"), Widgets.LIGHT)
 	version.edge = true
 	add_child(version)
@@ -297,7 +293,7 @@ func cover(on: bool) -> void:
 
 func _show_parts() -> void:
 	var away := _covered or friend.visible
-	for c in [stack, logo, ropes, note, version]:
+	for c in [stack, logo, ropes, version]:
 		c.visible = not away
 	dim.visible = away
 
@@ -352,7 +348,6 @@ func _place() -> void:
 		b.size = b.custom_minimum_size
 		y += 48.0 + gap
 	link.position = Vector2(0, y - gap + 12.0)
-	note.position = Vector2(12.0 + Pix.width(version.text) + 24.0, view.y - 30.0)
 	version.position = Vector2(12, view.y - 30.0)
 	var fk := minf(f, minf(view.x / 612.0, view.y / 572.0))
 	friend.scale = Vector2(fk, fk)

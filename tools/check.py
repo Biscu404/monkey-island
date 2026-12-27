@@ -123,13 +123,15 @@ def main():
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
         save = os.path.join(tmp, "check.save")
-        srv = subprocess.Popen([godot, "--headless", "--path", ROOT, "--", "--server", "--port", str(port), "--save", save],
+        srv = subprocess.Popen([godot, "--headless", "--path", ROOT, "--", "--server", "--port", str(port), "--island", "sector1", "--save", save],
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=env)
         lines = []
         # Read the server's output as it arrives: on Windows terminate() is a hard kill and would lose buffered output.
         threading.Thread(target=lambda: [lines.append(l) for l in srv.stdout], daemon=True).start()
         time.sleep(3)
-        rc, cout = run(godot, [], 60, env, log, ["--connect", f"127.0.0.1:{port}", "--name", "CheckBot", "--bot", "--quit-after", "6"])
+        rc, cout = run(godot, [], 120, env, log, ["--connect", f"127.0.0.1:{port}", "--name", "CheckBot", "--bot", "--quit-after", "25"])
+        if "left the island" in cout:   # a client dropped after joining looks like a clean run otherwise
+            rc = rc or 1
         step("client joins server", rc, cout)
         if rc != 0 or errors(cout):
             keep("server side of that join", "".join(lines))

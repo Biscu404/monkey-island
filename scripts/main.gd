@@ -210,10 +210,13 @@ func _build_menu(forced := "") -> void:
 		menu.say("The island server isn't set up yet. You can practice offline for now.")
 
 
-## "Wake up on the island". The online server runs an older version, so it hosts your own island here;
-## at a release, change this one line.
+## "Wake up on the island": everyone joins the shared island on the online server.
 func _wake_up() -> void:
-	_start("host", "", false, menu.island_pick.value)
+	# building the island freezes the game for a while: say so, and let that reach the screen first
+	menu.say("Waking up... this takes a little while.")
+	for i in 2:
+		await get_tree().process_frame
+	_start("join", server_addr)
 
 
 func _open_options() -> void:
@@ -275,6 +278,10 @@ func _start(mode: String, addr: String, as_bot := false, island := "big") -> voi
 	world.name = "World"
 	world.setup(mode != "join", nm, networked, as_bot)
 	world.player_key = player_key
+	if mode == "join":
+		# build the island the server runs before connecting: built afterwards, it froze the game long
+		# enough for the server to drop the player
+		world.island_id = "sector1"
 	if mode != "join":
 		world.ap_choice = _island_choice()
 		world.bots_wanted = bots_arg
@@ -287,6 +294,8 @@ func _start(mode: String, addr: String, as_bot := false, island := "big") -> voi
 
 
 func _on_leave(reason: String) -> void:
+	if reason != "":
+		print("[mi] left the island: ", reason)
 	_remember_sky()
 	if world:
 		world.queue_free()

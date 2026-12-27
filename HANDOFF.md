@@ -1,39 +1,34 @@
-# HANDOFF: how to continue Beyond the Reef in another chat (26 December 2026, 20:40)
+# HANDOFF: how to continue Beyond the Reef in another chat (27 December 2026)
 For any Claude or ChatGPT chat that only sees this repository. Read this first, then docs/working-rules.md and docs/decisions.md.
 
 ## Where things stand
-- `main` has everything finished up to the new trees (PR 96), full check passed.
-- PR 97 (keep more XP at death) sits on top. Then comes the areas build, draft PR 98, on top of PR 97: its description lists done, in progress, still to do and what was tested. Before you touch it, check that nobody else is working on it.
-- The online server still runs an old version that can't talk to the new one.
+- **Alpha 0.1.7 is released** (protocol 53): Windows, Linux and the online server match. The online island is sector 1 and was started fresh.
+- It holds everything up to lizards (PRs 101 to 108 and 110 to 112). PR 109 (skill book) is not in it.
+- "Wake up on the island" joins the online server. "Practise alone" is offline.
+- A joining game builds sector 1 before it connects (main.gd). That takes about 15 to 30 seconds on a fast PC, and the window does not respond meanwhile. If the server ever runs another island, change that line too.
 
-## What is left for the release (alpha 0.2), strictly one after another
-1. Eleven areas, PART A: docs/plans/areas-plan/build-prompt-1-areas-on-the-ground.md. Being built. Half built in draft PR 98: finish it on that branch, never start it a second time.
-2. Three hills: docs/plans/elevation/build-prompt-1-three-hills.md. Built: draft pull request on top of the hills drawing branch, waits for Biscu's playtest.
-3. One full check, one experimental exe, Biscu plays it.
-4. Only after Biscu's yes: normal exe, itch zips for Windows and Linux, and the server update at the same moment. Tell Biscu before anything on the server gets wiped.
+## Releasing
+- Version text: `title.version` in lang/game.csv.
+- Export both systems: `python tools/export.py "<folder>" MonkeyIsland`, then pack the Windows exe with a how-to-play text.
+- Server: `server\deploy.ps1` (see server/README.md). Server and games need the same PROTOCOL (scripts/tune.gd).
+- Test that a joined game STAYS connected for at least a minute, not only that it gets in.
 
-## Next update, in this order
-1. Colorblind help, approved: docs/plans/colorblind/build-prompt-colorblind.md, its pictures in docs/plans/colorblind/art/. Built: draft pull request on top of the hills branch; no exe exported yet (waits until the hills are tested).
-1. Colorblind help, approved: docs/plans/colorblind/build-prompt-colorblind.md, its pictures in docs/plans/colorblind/art/.
-   Then soft borders between the areas (after the admin zoom and the sea, before the release): docs/plans/borders-plan/build-prompt-borders.md. The look is picked by Biscu, the shader and pictures lie next to it; drawing board in art-lab/borders/ (open index.html, press 7).
-2. Lizards, approved: docs/plans/animals/build-prompt-2-lizards.md, pictures in art-lab/animals/lizard-turtle/lizard-opus/.
-3. New plants in the areas: pictures in art-lab/flora/*-opus/ and art-lab/forests/. Biscu's picks so far: Palm Coast = all spider lilies, all vines, sea grapes A and B (not C), the new sunflower, four palms on stilts. The rest is not picked yet.
-4. Parrots that act one by one (PR 65): its check fails, needs a small fix.
-Approved for later: berry bushes, monkeys, living crabs, bigger map paper, boar (docs/plans/berries, monkeys, crabs, bigger-map, animals).
-NOT approved yet, ask Biscu first: dangers (thorns, bees, wasps), areas PART B, turtles, ponds.
+## Next, only when Biscu picks it
+- Make joining faster: building an island takes too long, and the window should not freeze while it does.
+- Coast drawings (land meets sea), skill book (draft PR 109), monkeys and the other approved plans in docs/plans/.
 
 ## Rules Biscu set
-- Discuss first, Biscu approves each build. One build at a time, each on the newest branch, own branch, draft pull request.
+- Discuss first, Biscu approves each build. One small feature per chat, on its own branch, with a pull request.
+- All new work is for sector 1. The rest of the island is frozen.
 - Food is plentiful. Never limit it. Water is a bit scarce. Actions are quick; action points are the limit, not waiting.
-- Every version is made for Windows AND Linux. Never a new separately named exe: update experimental\ only. build\MonkeyIsland.exe, the zip and the server only on Biscu's word.
-- With every new exe give Biscu a short list of things to test, in plain words.
-- Drawing: only with Opus 5.6 (Claude). First check whether the picture already exists. No strong dark outlines, one asset set. Pieces differ in lightness and shape, not only colour. Every plant and tree has a shadow. Every tree can be cut.
+- Every version is made for Windows AND Linux, never as a new separately named exe.
+- A feature runs only its own tests and those of what it touched. The full check runs once before a release. Long tests run by themselves into a file, and nobody looks in.
+- With every new build give Biscu a short list of things to test, in plain words.
+- Drawing: only with Opus 5.6 (Claude). First check whether the picture already exists. No strong dark outlines, one asset set. Every plant and tree has a shadow. Every tree can be cut.
 - Sizes: plants, trees and rocks 1 art pixel = 2 world units (survivor about 17 px); people and animals 4/3 units (survivor 26 px).
-- Broken Wood: no animals and no plants in the burnt part, only burnt trees and crash pieces.
 - Show Biscu playable pages or pictures, not long papers. Plain words, no jargon.
-- Fixing: run only the affected test. Once at the end: `python tools/check.py` (about 20 minutes, never inside a timeout).
-- On Biscu's PC: test windows on `--screen 0` (their first, main monitor; checked 27 December 2026, screen 1 is the second monitor), or without a window. Write nothing to AppData.
+- On Biscu's PC: test windows on `--screen 0`, or without a window.
 
 ## Needed to work on it
-Godot 4.8 standard with its export templates, Git, Python. A chat without Biscu's PC can write code and run the tests without a window, but the exe has to be exported on a PC with Godot.
+Godot 4.8 standard with its export templates, Git, Python. A chat without Biscu's PC can write code and run the tests without a window, but releases are exported on a PC with Godot.
 Plans in docs/plans/ that start with "HISTORY" are finished or replaced. The newest message from Biscu wins over any file.
