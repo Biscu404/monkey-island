@@ -74,6 +74,8 @@ var groves: Array = []        # the same for palm groves (no number)
 var spawns := PackedVector2Array()
 var _near := PackedByteArray()   # the area map with every gap given its nearest area
 var _ages := {}               # age cell -> age, worked out for the forest patches at the start
+var _part_seeds := {}         # part cell -> its seed; both seed tables are only read after the start, by the
+var _age_seeds := {}          # threads that build map squares, to whom hashing nine cells a call is slow
 var _texture: ImageTexture
 
 
@@ -94,6 +96,7 @@ func _init(map) -> void:
 		var poly: PackedVector2Array = map._poly(flat)
 		groves.append([0, poly, _rect(poly)])
 	_fill_near()
+	_keep_seeds(map.bounds)
 	_plan_ages()
 
 
@@ -113,6 +116,20 @@ func _clear_of_spawns(poly: PackedVector2Array) -> PackedVector2Array:
 		if not best.is_empty():
 			poly = best
 	return poly
+
+
+func _keep_seeds(bounds: Rect2) -> void:
+	for pair in [[_part_seeds, PART_CELL * scale], [_age_seeds, AGE_CELL]]:
+		var from := Vector2i((bounds.position / pair[1]).floor()) - Vector2i(3, 3)
+		var to := Vector2i((bounds.end / pair[1]).floor()) + Vector2i(3, 3)
+		for y in range(from.y, to.y + 1):
+			for x in range(from.x, to.x + 1):
+				var c := Vector2i(x, y)
+				pair[0][c] = _part_seed(c) if pair[0] == _part_seeds else _age_seed_of(c)
+
+
+func _part_seed(c: Vector2i) -> Vector2:
+	return Vector2(c) + Vector2(_hash(c.x, c.y, 401), _hash(c.x, c.y, 402))
 
 
 func _rect(poly: PackedVector2Array) -> Rect2:
@@ -176,7 +193,8 @@ func part(p: Vector2) -> Dictionary:
 	for j in range(-1, 2):
 		for i in range(-1, 2):
 			var c := Vector2i(floori(q.x) + i, floori(q.y) + j)
-			var d := q.distance_squared_to(Vector2(c) + Vector2(_hash(c.x, c.y, 401), _hash(c.x, c.y, 402)))
+			var at: Variant = _part_seeds.get(c)
+			var d := q.distance_squared_to(at if at != null else _part_seed(c))
 			if d < best:
 				best = d
 				seed_cell = c
@@ -246,6 +264,11 @@ func _age_cell(p: Vector2) -> Vector2i:
 
 
 func _age_seed(c: Vector2i) -> Vector2:
+	var at: Variant = _age_seeds.get(c)
+	return at if at != null else _age_seed_of(c)
+
+
+func _age_seed_of(c: Vector2i) -> Vector2:
 	return (Vector2(c) + Vector2(0.2, 0.2) + Vector2(_hash(c.x, c.y, 404), _hash(c.x, c.y, 405)) * 0.6) * AGE_CELL
 
 

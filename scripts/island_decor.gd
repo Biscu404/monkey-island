@@ -321,9 +321,11 @@ func _candidate(x: int, y: int, rule: Dictionary, memo: Dictionary) -> Array:
 	var p: Vector2 = (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * rule.grid
 	var g := ground_at(p)
 	var chance: float = _pick(rule.chance.get(g, []), rule.noise, p, 0.0)
-	if zones != null and zones.sector:
+	var roll := _rand(x, y, salt + 2)
+	# the area table is only asked where it can still matter: a tree never grows where the ground gives it none
+	if zones != null and zones.sector and (O.KINDS[rule.kind].look == "palm" or (chance > 0.0 and roll < 0.95)):
 		chance = _area_chance(rule.kind, p, g, chance)
-	var out := [chance > 0.0 and _rand(x, y, salt + 2) < chance, p, _rand(x, y, salt + 3)]
+	var out := [chance > 0.0 and roll < chance, p, _rand(x, y, salt + 3)]
 	memo[key] = out
 	_cands_lock.lock()
 	_cands[key] = out
@@ -854,34 +856,46 @@ func _roof_look(p: Vector2, r: float) -> int:
 func _fill_roof(d: Dictionary, rect: Rect2, rule: Dictionary) -> void:
 	var grid: float = rule.grid
 	var salt: int = rule.salt
+	var memo := {}   # the covering test walks the same neighbours over and over
 	for y in range(floori(rect.position.y / grid), ceili(rect.end.y / grid)):
 		for x in range(floori(rect.position.x / grid), ceili(rect.end.x / grid)):
 			var p := (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * grid
-			if not rect.has_point(p) or ground_at(p) != rule.ground or near_crossing(p, 90.0) or _is_bare(p):
-				continue
-			if zones != null and (zones.burnt(p) or family_of(p) == "pine" or zones.age(p) in ["clearing", "young"] or zones.depth(p) < T.FOREST_RIM):
-				continue
-			var clear := false
-			for k in _keep_clear:
-				if p.distance_squared_to(k[0]) < pow(k[1] + 40.0, 2):
-					clear = true
-			if not clear and _covered(p, rule, 2):
+			if rect.has_point(p) and _crown_wanted(Vector2i(x, y), p, rule, memo) and _covered(p, rule, 2, memo):
 				d.roof.append([p, rule.kind, _roof_look(p, _rand(x, y, salt + 2))])
+
+
+## May a loose crown of this grid square be there at all?
+func _crown_wanted(cell: Vector2i, p: Vector2, rule: Dictionary, memo: Dictionary) -> bool:
+	if memo.has(cell):
+		return memo[cell]
+	var wanted: bool = ground_at(p) == rule.ground and not near_crossing(p, 90.0) and not _is_bare(p)
+	if wanted and zones != null and (zones.burnt(p) or family_of(p) == "pine" or zones.age(p) in ["clearing", "young"] or zones.depth(p) < T.FOREST_RIM):
+		wanted = false
+	if wanted:
+		wanted = not _keep_clear.any(func(k): return p.distance_squared_to(k[0]) < pow(k[1] + 40.0, 2))
+	memo[cell] = wanted
+	return wanted
 
 
 ## Is the lower edge of a loose crown at `p` hidden by crowns in front of it? If not it would hang in the air
 ## with no tree under it, so it is left out. Trunked trees count, and other loose crowns that are covered too.
-func _covered(p: Vector2, rule: Dictionary, deep: int) -> bool:
+func _covered(p: Vector2, rule: Dictionary, deep: int, memo: Dictionary) -> bool:
+	var key := Vector3i(int(p.x), int(p.y), deep)
+	if memo.has(key):
+		return memo[key]
 	var half: float = Trees.TREES.big[0].crowns[0][0].size.x * U * 0.45
 	var hidden := 0
 	for side in [-0.5, 0.0, 0.5]:
 		var at: Vector2 = p + ROOF_UP + Vector2(side * half, half * 0.62)
-		if _hides(at, p, rule, deep):
+		if _hides(at, p, rule, deep, memo):
 			hidden += 1
+			if hidden == 2:
+				break
+	memo[key] = hidden >= 2
 	return hidden >= 2
 
 
-func _hides(at: Vector2, above: Vector2, rule: Dictionary, deep: int) -> bool:
+func _hides(at: Vector2, above: Vector2, rule: Dictionary, deep: int, memo: Dictionary) -> bool:
 	var half: float = Trees.TREES.big[0].crowns[0][0].size.x * U * 0.45
 	var c := _cell_of(at)
 	for j in range(0, 2):   # trunked big trees stand below their crowns
@@ -894,9 +908,9 @@ func _hides(at: Vector2, above: Vector2, rule: Dictionary, deep: int) -> bool:
 	for y in range(int(from.y) - 1, int(from.y) + 2):
 		for x in range(int(from.x) - 1, int(from.x) + 2):
 			var q := (Vector2(x, y) + Vector2(_rand(x, y, salt), _rand(x, y, salt + 1))) * grid
-			if q.y <= above.y + 20.0 or at.distance_squared_to(q + ROOF_UP) >= half * half or ground_at(q) != rule.ground:
+			if q.y <= above.y + 20.0 or at.distance_squared_to(q + ROOF_UP) >= half * half:
 				continue
-			if deep == 0 or _covered(q, rule, deep - 1):
+			if _crown_wanted(Vector2i(x, y), q, rule, memo) and (deep == 0 or _covered(q, rule, deep - 1, memo)):
 				return true
 	return false
 
