@@ -36,6 +36,10 @@ const TallGrass = preload("res://scripts/tall_grass.gd")
 const Drawing = preload("res://scripts/drawing.gd")
 const Flag = preload("res://scripts/flag.gd")
 const Bridge = preload("res://scripts/bridge.gd")
+const Currents = preload("res://scripts/currents.gd")
+const SwimView = preload("res://scripts/swim_view.gd")
+## All a swimmer can still ask for (chat has its own door). Picking another slot is allowed too.
+const SWIM_CMDS := ["drop", "speed", "tp", "ap_give", "ap_zero", "strike_up", "guard_up", "unhold"]
 const Traps = preload("res://scripts/traps.gd")
 const Hills = preload("res://scripts/hills.gd")
 const Graves = preload("res://scripts/graves.gd")
@@ -126,6 +130,8 @@ var near_fx: Array = []  # client: markers sent only to me, waiting to be shown
 var toasts := []        # [{text, until}]
 var warned := {}        # client: how far each low bar has warned (Hud.warning)
 var drift_dark: ColorRect  # black while you drift ashore
+var _sea_got := 0.0        # `clock` when the last state came
+var swimmers := {}         # name -> how this screen is drawing them in the water (swim_view.gd)
 var blink: Control      # the slow blink over a bar that is nearly empty
 var low_bars: Array = []   # the rows of the needs board under T.WARN_BAD
 var map                 # the island: where you can walk, what places are called, how they are drawn (scripts/island_map.gd)
@@ -547,7 +553,7 @@ func _on_throw(peer: int, at: Vector2) -> void:
 	var p := _player_of(peer)
 	if not p.is_empty() and Chickens.carrying(p):
 		_tell(p, "Your hands are full.")
-	elif not p.is_empty():
+	elif not p.is_empty() and not map.swimming(p.pos):
 		Shots.press(self, p, at)
 
 
@@ -591,6 +597,7 @@ func cl_state(packed: PackedByteArray) -> void:
 		print("[mi] got island state: ", state.players.size(), " survivors")
 		_use_island(state.get("island", "big"))
 	S = state
+	_sea_got = clock
 	map.decor.cut = felled
 	map.decor.big = felled_big
 	map.decor.broken = broken
@@ -911,6 +918,7 @@ func snapshot() -> PackedByteArray:
 	out.erase("cut")
 	out.erase("big")
 	out.erase("broken")
+	out.erase("flotsam")   # what the sea holds is nobody's business
 	out.erase("coco")
 	out.erase("burnt")
 	out.erase("wash_last")   # the host's own memory
@@ -1085,7 +1093,9 @@ func _on_debug(peer: int, what: String, arg: Variant) -> void:
 			Debug.set_mode(self, p, arg)
 		return
 	if _may_cheat(p, peer, refusal):
-		if what == "bots" or what == "bot_panel":
+		if what == "swirl":
+			S["called_swirl"] = {"x": p.pos.x + 180.0, "y": p.pos.y, "t0": float(S.get("sea_t", 0.0))}
+		elif what == "bots" or what == "bot_panel":
 			Bots.from_menu(self, p, peer, what, arg)
 		else:
 			Debug.run(self, p, what, arg)
@@ -1737,6 +1747,9 @@ func _simulate(dt: float) -> void:
 	_host_return()
 	var gdt: float = 0.0 if S.get("paused", false) else dt * S.speed
 	S.time += gdt
+	if not S.get("paused", false):
+		S["sea_t"] = float(S.get("sea_t", 0.0)) + dt   # the currents' clock: real seconds
+		_flotsam_tick(dt)
 	Night.tick(S, 0.0 if S.get("paused", false) else dt)
 	sounds.tick(dt)
 	Holes.tick(self, dt)
@@ -1845,8 +1858,13 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 			Felling.dummy_tick(self, p, dt)
 		else:
 			Debug.dummy_tick(self, p, dt)
+	_swim_tick(p, dt)
+	if p.has("drift"):
+		return
 	_tick_combat(p, dt)
 	var dir: Vector2 = p.input
+	if p.get("bot", false) and map.swimming(p.pos):
+		dir = (map.ashore(p.pos) - p.pos).normalized()   # bots don't swim: straight out
 	if p.down or p.cs == "step" or Traps.tied(p) or snared > 0.0:
 		dir = Vector2.ZERO
 	var walking := dir.length() > 0.1
@@ -2133,6 +2151,9 @@ func _first_filled(p: Dictionary) -> int:
 
 
 func _drop_at(pos: Vector2, it: Dictionary) -> void:
+	if map.swimming(pos):   # lost at sea: the water brings it in later
+		_adrift(pos, it)
+		return
 	var at := pos + Vector2(randf_range(-14, 14), randf_range(-8, 8))
 	if map.hills != null and map.hills.in_rock(at):
 		at = map.near_walkable(at, 10.0)
@@ -2505,6 +2526,8 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			return
 	if Traps.tied(p):
 		return
+	if map.swimming(p.pos) and cmd not in SWIM_CMDS and not (cmd == "slot" and arg != _sel(p)):
+		return   # your arms are busy keeping you up
 	if p.cs != "" and cmd not in ["strike_down", "strike_up", "guard_down", "guard_up", "step", "crouch", "slot", "speed", "tp", "ap_give", "ap_zero"]:
 		return   # busy fighting
 	if Chickens.carrying(p) and cmd not in ["tp", "crouch", "step", "interact", "hold", "unhold", "speed", "ap_give", "ap_zero", "guard_up", "strike_up"]:
@@ -3838,7 +3861,7 @@ func _pace(p: Dictionary, walking: bool, dt: float) -> float:
 	p.ease = maxf(0.0, p.ease - dt)
 	var mult := 1.0 if out else _move_mult(p)
 	var held: bool = p.shift and walking and (p.cs == "" or out) and not p.down and not Traps.tied(p) \
-		and p.act != "fish" and not p.get("sneaking", false)
+		and p.act != "fish" and not p.get("sneaking", false) and not p.get("swim", false)
 	if not held:
 		return mult
 	if p.stam > 0.0 and not p.winded:
@@ -3858,6 +3881,8 @@ func _pace(p: Dictionary, walking: bool, dt: float) -> float:
 
 ## A step by a survivor: stopped by the island, unless "walk through walls" is on.
 func _move(p: Dictionary, delta: Vector2) -> void:
+	if p.get("bot", false) and not map.swimming(p.pos) and map.swimming(p.pos + delta):
+		return
 	p.pos = (p.pos + delta).clamp(map.bounds.position, map.bounds.end) if Debug.on(p, "noclip") else map.move(p.pos, delta, true)
 
 
@@ -4190,10 +4215,107 @@ func _wash_up(p: Dictionary) -> void:
 func _drift(p: Dictionary, dt: float) -> void:
 	var d: Dictionary = p.drift
 	d.t += dt
-	p.pos = d.from.lerp(d.to, smoothstep(0.0, 1.0, d.t / d.len))
+	var wait: float = d.get("wait", 0.0)   # someone going under stays where they are first
+	p.pos = d.from.lerp(d.to, smoothstep(0.0, 1.0, maxf(0.0, d.t - wait) / (d.len - wait)))
 	if d.t >= d.len:
 		p.pos = d.to
 		p.erase("drift")
+		if d.get("faint", false):
+			_came_ashore(p)
+
+
+# --- Swimming ------------------------------------------------------------------
+
+## Stamina a second in the water. The one place for a later skill that makes it cheaper.
+func swim_cost(_p: Dictionary) -> float:
+	return T.SWIM_STAM
+
+
+func _swim_tick(p: Dictionary, dt: float) -> void:
+	var swim: bool = map.swimming(p.pos) and not Debug.on(p, "noclip")
+	if swim and not p.get("swim", false):
+		_start_swimming(p)
+	p["swim"] = swim
+	if not swim:
+		return
+	p.act = ""
+	if p.cs != "":
+		p.cs = ""
+		p.dash = false
+		p.want_guard = false
+	p.stam_wait = T.STAM_REGEN_DELAY   # nothing comes back in the water
+	p.stam = maxf(0.0, minf(p.stam, _stam_cap(p)) - swim_cost(p) * dt)
+	if not p.down:
+		_move(p, Currents.push(p.pos, S.get("sea_t", 0.0), map.shore.coast, S.get("called_swirl", {})) * dt)
+	if p.stam <= 0.0 and map.swimming(p.pos):
+		var to: Vector2 = map.ashore(p.pos)
+		p["drift"] = {"from": p.pos, "to": to, "t": 0.0, "wait": T.UNDER_SECS, "faint": true,
+			"len": T.UNDER_SECS + clampf(p.pos.distance_to(to) / T.DRIFT_SPEED, T.DRIFT_LEAST, T.DRIFT_MOST)}
+		p["swim"] = false
+
+
+## From wading to swimming: whatever you were doing stops, a torch goes out, a chicken gets away.
+func _start_swimming(p: Dictionary) -> void:
+	p.act = ""
+	p["drag"] = 0
+	Sk.break_sneak(p)
+	Chickens.jump(self, p)
+	for it in p.slots:
+		if it != null and it.type == "torch_lit":
+			it.type = "torch"
+			it.erase("left")
+
+
+## Washed up after going under.
+func _came_ashore(p: Dictionary) -> void:
+	var full: Array = range(p.slots.size()).filter(func(i): return p.slots[i] != null)
+	if not full.is_empty():
+		var i: int = full.pick_random()
+		_adrift(_along_coast(p.pos), p.slots[i])
+		p.slots[i] = null
+		_emptied(p, i)
+	p.thirst = maxf(0.0, p.thirst - T.FAINT_WATER)
+	p.stam = minf(T.FAINT_STAM, _stam_cap(p))
+	p.stam_wait = T.STAM_REGEN_DELAY
+	if p.hp <= T.FAINT_HP:
+		_collapse(p)   # never sudden death
+	else:
+		p.hp -= T.FAINT_HP
+
+
+## Dry sand by the water, a few hundred units along from `from`.
+func _along_coast(from: Vector2) -> Vector2:
+	for i in 200:
+		var q := from + Vector2.from_angle(randf() * TAU) * randf_range(T.WASH_ALONG[0], T.WASH_ALONG[1])
+		if map.walkable(q) and map.shore.coast(q) > -90.0:
+			return q
+	return from
+
+
+func _adrift(pos: Vector2, it: Dictionary) -> void:
+	if not S.has("flotsam"):
+		S["flotsam"] = []
+	S.flotsam.append({"t": T.WASH_BACK_SECS, "pos": pos, "item": it})
+
+
+## Things lost at sea come ashore on the nearest beach, a little spread out.
+func _flotsam_tick(dt: float) -> void:
+	var list: Array = S.get("flotsam", [])
+	for i in range(list.size() - 1, -1, -1):
+		var f: Dictionary = list[i]
+		f.t -= dt
+		if f.t > 0.0:
+			continue
+		var at: Vector2 = map.ashore(f.pos)
+		var spread := at + Vector2(randf_range(-40, 40), randf_range(-40, 40))
+		S.ground.append({"id": S.next_id, "pos": spread if map.walkable(spread) else at, "item": f.item})
+		S.next_id += 1
+		list.remove_at(i)
+
+
+## The currents' clock on this screen, between two words from the server.
+func sea_time() -> float:
+	return float(S.get("sea_t", 0.0)) + (0.0 if is_host or S.get("paused", false) else clock - _sea_got)
 
 
 static func starving(p: Dictionary) -> bool:
@@ -5234,25 +5356,10 @@ func _collect_fx() -> void:
 const WATER_TINT := Color(0.47, 0.71, 0.66)
 
 
-## Water over the legs: a little at the edge, up to the hips at wade depth. A ring round them, splashes when moving.
-func _draw_wading(p: Dictionary, at: Vector2, lying: bool, moving: bool) -> void:
-	var far: float = map.water_dist(at)
-	if far <= 0.0 and not (map.shore != null and map.in_water(at)):
-		return
-	if lying or p.has("drift"):
+## A body lying or drifting in the water (those standing and swimming are drawn by swim_view.gd).
+func _draw_wading(p: Dictionary, at: Vector2) -> void:
+	if map.water_dist(at) > 0.0 or p.has("drift") and map.in_water(at):
 		Art.ellipse(self, Vector2(0, -2), 22, 9, Color(WATER_TINT, 0.55))
-		return
-	var sink := lerpf(T.SINK_LEAST, T.SINK_MOST, clampf(far / T.WADE_DEPTH, 0.0, 1.0))
-	var top := 2.0 - sink
-	draw_rect(Rect2(-13, top, 26, sink + 2.0), Color(WATER_TINT, 0.82))
-	Art.ellipse(self, Vector2(0, 4), 13, 3, Color(WATER_TINT, 0.82))
-	var wob := 2.0 if fmod(clock, 0.8) < 0.4 else 0.0
-	draw_rect(Rect2(-13 - wob, top - 1, 26 + wob * 2.0, 2), Color(0.93, 0.97, 0.93, 0.85))
-	if moving:
-		var k := int(clock * 10.0)
-		for i in 4:
-			var q := Vector2((hash(k + i * 37) % 33) - 16, top - 3 - hash(k * 3 + i) % 7)
-			draw_rect(Rect2(q.snapped(Vector2(2, 2)), Vector2(2, 2)), Color(0.93, 0.97, 0.93, 0.8))
 
 
 func _draw() -> void:
@@ -5266,6 +5373,7 @@ func _draw() -> void:
 	var screen := view.grow(-VIEW_MARGIN)
 	map.waves = Settings.get_value("access.waves")
 	map.draw(self, screen.grow(GROUND_REACH), clock, view)
+	SwimView.swirls(self, screen)
 	map.decor.scenery.draw_clouds(self, view, clock)
 	map.decor.scenery.draw_prints(self, view, clock)
 	if S.is_empty():
@@ -5473,10 +5581,13 @@ func _draw() -> void:
 					continue   # drawn faded over the grass by hidden_node
 				var pose := _pose(th[2], p, moving, tied)
 				var lying: bool = p.asleep or tied or p.down and pose.is_empty()
-				Art.survivor(self, Vector2.ZERO, p.color, p.face, lying, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied, pose)
-				_draw_wading(p, at, lying, moving)
+				var wet := SwimView.draw(self, th[2], p, at, lying, moving, pose)
+				if not wet:
+					Art.survivor(self, Vector2.ZERO, p.color, p.face, lying, p.hurt, walk.get(th[2], 0.0), moving, 0.0, clock, false, p.down or tied, tied, pose)
+					_draw_wading(p, at)
 				_local(at)
-				_draw_combat(p, Vector2.ZERO, pose)
+				if not map.swimming(at):
+					_draw_combat(p, Vector2.ZERO, pose)
 				ChickenView.held(self, self, p, at)
 				_local(at)
 				if p.down and p.get("hand", 0.0) > 0.0:
@@ -6762,7 +6873,7 @@ func _warn_tick() -> void:
 		low_bars = bad
 		blink.queue_redraw()
 	var dark := drift_dark.color.a
-	drift_dark.color.a = move_toward(dark, 1.0 if me.has("drift") else 0.0, get_process_delta_time() / (T.DRIFT_DARK if me.has("drift") else T.DRIFT_LIGHT))
+	drift_dark.color.a = move_toward(dark, 1.0 if _going_dark(me) else 0.0, get_process_delta_time() / (T.DRIFT_DARK if _going_dark(me) else T.DRIFT_LIGHT))
 	drift_dark.visible = drift_dark.color.a > 0.0
 	blink.visible = not bad.is_empty() and not hide_boxes and not admin_map and (fmod(clock, 1.6) < 0.8 or Settings.get_value("access.calm"))
 
@@ -6994,3 +7105,8 @@ func _draw_test_hud(me: Dictionary, size: Vector2) -> void:
 	Hud.wood(hud, Rect2(cx - 148, 10, 296, 44))
 	Art.text(hud, Vector2(cx, 28), where if where != "" else "Open ground", 15, Ui.LIGHT)
 	Art.text(hud, Vector2(cx, 46), line, 12, Ui.GOLD)
+
+
+## Does my screen go black now? Going under, not for a moment yet.
+func _going_dark(me: Dictionary) -> bool:
+	return me.has("drift") and not (me.drift.get("faint", false) and me.drift.t < T.UNDER_DARK)

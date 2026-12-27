@@ -278,6 +278,7 @@ func _world_tab(box: VBoxContainer) -> void:
 		speed_buttons[s] = _button(speeds, "x%s" % speed_text(s), world._send_debug.bind("time", s))
 		speed_buttons[s].toggle_mode = true
 	pause_button = _switch(box, "Pause the world clock", func(v): world._send_debug("pause", v))
+	_button(box, "Call a small swirl", world._send_debug.bind("swirl", 0))
 	var hens := Label.new()
 	hens.text = "Chickens"
 	box.add_child(hens)

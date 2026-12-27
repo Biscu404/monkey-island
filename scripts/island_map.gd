@@ -87,6 +87,8 @@ var sector := PackedVector2Array()  # sector 1: the ground inside the line. Empt
 var shore                           # shore.gd: distance from the coast, or null on an island without one
 var _sea_item := RID()
 var _sea_mat: ShaderMaterial
+var _grown: Array = []
+var _mask_span := Vector2.ONE   # world size of the picture that says where the new water is
 var _plain_sea: ImageTexture
 var waves := true                   # the "moving waves" setting
 var lake_key := ""                  # the water stock you drink from along the lake shore
@@ -452,22 +454,36 @@ func wade_mult(p: Vector2) -> float:
 func wadeable(p: Vector2, from := Vector2.INF) -> bool:
 	if walkable(p, from):
 		return true
-	return depth(p) == "wade" and inside(p) and not decor.blocked(p, from) and not walled(p)
+	var d := depth(p)
+	return (d == "wade" or d != "land" and _is_sea(p)) and inside(p) and not decor.blocked(p, from) and not walled(p)
 
 
-## The nearest dry ground to a body in the water.
+## Past the shallows of the sea, where you can't stand. Lakes and rivers are not swum.
+func swimming(p: Vector2) -> bool:
+	if shore == null or shore.coast(p) <= T.WADE_DEPTH:
+		return false
+	return in_water(p) and _is_sea(p)
+
+
+## The nearest dry ground to a body in the water. Always inside the sector's line.
 func ashore(p: Vector2) -> Vector2:
 	if walkable(p):
 		return p
 	if shore != null and _is_sea(p):
 		var q := p
-		for i in 80:
+		for i in 220:
 			var g := Vector2(shore.look(q + Vector2(32, 0)) - shore.look(q - Vector2(32, 0)), shore.look(q + Vector2(0, 32)) - shore.look(q - Vector2(0, 32)))
 			if g == Vector2.ZERO:
 				break
 			q -= g.normalized() * 24.0
 			if walkable(q) and shore.look(q) < -24.0:
 				return q
+		# the way in led over the line or into something solid: the nearest open sand in rings
+		for ring in range(1, 80):
+			for k in 48:
+				var r := p + Vector2.from_angle(TAU * k / 48.0) * ring * 64.0
+				if walkable(r) and shore.look(r) < -24.0:
+					return r
 	return near_walkable(p, 16.0)
 
 
@@ -810,9 +826,11 @@ func _draw_sea(ci: CanvasItem, view: Rect2, t: float) -> void:
 		var noise := ImageTexture.create_from_image(shore.noise)
 		var params := {"field": ImageTexture.create_from_image(shore.img), "noise": noise, "tile": DecorArt.WATER,
 			"field_from": shore.from, "field_size": Vector2(shore.w, shore.h) * shore.cell, "wade": T.WADE_DEPTH, "deep": T.SWIM_DEPTH,
-			"period": T.WAVE_PERIOD, "noise_size": T.WAVE_NOISE, "sand_part": T.WAVE_SAND_PART, "run_up": T.WAVE_REACH, "sand": C_SAND}
+			"period": T.WAVE_PERIOD, "noise_size": T.WAVE_NOISE, "sand_part": T.WAVE_SAND_PART, "run_up": T.WAVE_REACH, "sand": C_SAND,
+			"near_mask": _near_mask()}
 		for key in params:
 			_sea_mat.set_shader_parameter(key, params[key])
+		_sea_mat.set_shader_parameter("mask_span", _mask_span)
 		_sea_item = RenderingServer.canvas_item_create()
 		RenderingServer.canvas_item_set_material(_sea_item, _sea_mat.get_rid())
 		RenderingServer.canvas_item_set_draw_behind_parent(_sea_item, true)
@@ -822,6 +840,44 @@ func _draw_sea(ci: CanvasItem, view: Rect2, t: float) -> void:
 		return
 	_sea_mat.set_shader_parameter("t", floorf(t * T.WAVE_FPS) / T.WAVE_FPS if waves else 1.9)
 	RenderingServer.canvas_item_add_rect(_sea_item, view, Color.WHITE)
+
+
+## Where the new water is drawn: the sector and one screen past its line. White = drawn. Elsewhere the sea stays as it was.
+func _near_mask() -> ImageTexture:
+	var cell := 256.0
+	var size: Vector2 = (Vector2(shore.w, shore.h) * shore.cell / cell).ceil()
+	var img := Image.create_empty(int(size.x), int(size.y), false, Image.FORMAT_R8)
+	if sector.is_empty():
+		img.fill(Color.WHITE)
+	else:
+		_grown = Geometry2D.offset_polygon(sector, T.SEA_SCREEN)
+		for y in int(size.y):
+			for x in int(size.x):
+				var p: Vector2 = shore.from + (Vector2(x, y) + Vector2(0.5, 0.5)) * cell
+				if new_water(p):
+					img.set_pixel(x, y, Color.WHITE)
+	_mask_span = size * cell
+	return ImageTexture.create_from_image(img)
+
+
+## The swirls on this screen, for the sea shader.
+func set_swirls(list: Array) -> void:
+	if _sea_mat == null:
+		return
+	var sw := PackedVector4Array()
+	var si := PackedVector4Array()
+	for s in list.slice(0, 24):
+		sw.append(Vector4(s.x, s.y, s.R, s.s * s.turn))
+		si.append(Vector4(s.id, 0, 0, 0))
+	_sea_mat.set_shader_parameter("swn", sw.size())
+	if not sw.is_empty():
+		_sea_mat.set_shader_parameter("sw", sw)
+		_sea_mat.set_shader_parameter("si", si)
+
+
+## Is `p` where the new water is drawn: in the sector or one screen past its line?
+func new_water(p: Vector2) -> bool:
+	return sector.is_empty() or _grown.any(func(poly): return Geometry2D.is_point_in_polygon(p, poly))
 
 
 ## Is any sea (or wet sand) inside `view`? Looked at every 256 units, which is close enough.

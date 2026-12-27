@@ -272,7 +272,7 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - Art is in art/hills/, places in scripts/hills_data.gd, code in scripts/hills.gd, test in tests/hill_checks.gd.
 
 ## The sea (27 December 2026)
-- Three depths from the coast: wade up to 350 units, swim up to 1750, deep water beyond. Swimming depth stops you for now.
+- Three depths from the coast: wade up to 350 units, swim up to 1750, deep water beyond. The sea is swum (lakes and rivers are not).
 - Sheltered Hook Bay and West Bay have wider shallows.
 - Waves run up the sand about every 5 seconds and leave foam and wet sand. They never reach grass. Footprints on the sand vanish with the next wave. A "Waves: moving / still" setting turns the motion off.
 - Wading slows you smoothly, from 100% at the edge to about 60% at 350 units. You sink to the hips. Lakes and rivers can be waded 80 units from the bank.
@@ -282,4 +282,15 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - Water steps are heard at twice the range.
 - Empty hands and E at the sea drink seawater: -10 health and double thirst for one game hour.
 - The server decides everything. Shore distances are computed in advance by `tools/gen_shore.gd` into `art/sea/shore_*.res`; run it again if the coast, grass or bays change.
-- Numbers are in `scripts/tune.gd`. PROTOCOL 50.
+- Numbers are in `scripts/tune.gd`.
+
+## Swimming (27 December 2026)
+- Past 350 units you swim: you sink to head and shoulders by 600, speed keeps falling with the wading formula, no sprint.
+- A swimmer can talk, drop things and use the map. Everything else is refused. A torch goes out. Swimmers can be hit from the shallows and bridges.
+- Stamina drains 2 a second, moving or still, and never comes back in the water. Tired strokes from 30.
+- Out of stamina you go under, drift ashore and cough up there: -25 health, -20 water, 20 stamina. With 25 health or less you collapse instead; you never die of it. One thing you carried washes up nearby a minute later.
+- Things dropped at sea, and what the dead carried, wash up on the nearest beach after a minute. They are saved.
+- Currents (from `art-lab/swimming/swirls.js`): unseen squares from 1000 units push mostly outward, swirls from 1750, none past 3050, a rare small one in the middle water (admins can call one: F1, World). The server decides the push; positions follow from the server's clock, so screens draw the same swirls.
+- The new water (mid waves, swirls) is drawn only in sector 1 and about one screen past its line.
+- Bots swim straight out. Animals don't swim.
+- PROTOCOL 52.

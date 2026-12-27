@@ -73,7 +73,7 @@ func _make(which: String) -> void:
 
 
 func _round_far(d: float) -> float:
-	d = clampf(d, -256.0, 2048.0)
+	d = clampf(d, -256.0, T.SHORE_FAR)
 	return snappedf(d, 1.0 if d < 420.0 else 16.0)
 
 

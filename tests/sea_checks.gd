@@ -64,9 +64,10 @@ func _island(id: String) -> void:
 		var now: float = map.wade_mult(p)
 		jump = maxf(jump, absf(now - was))
 		was = now
-	check(map.depth(p) == "wade" and map.shore.coast(p) > T.WADE_DEPTH - 20.0, id + ": you wade out and swim depth stops you (%d)" % roundi(map.shore.coast(p)))
+	check(map.swimming(p) and map.shore.coast(p) > T.WADE_DEPTH + 100.0, id + ": you wade out and on into swim depth (%d)" % roundi(map.shore.coast(p)))
 	check(jump <= 0.003, id + ": no 1-unit step changes speed more than 0.3%% (%.4f)" % jump)
-	check(was > 0.55 and was < 0.65, id + ": about 60%% speed at the deepest (%.2f)" % was)
+	var edge: float = map.wade_mult(at + WEST * T.WADE_DEPTH)
+	check(edge > 0.5 and edge < 0.7, id + ": about 60%% speed where your feet leave the ground (%.2f)" % edge)
 	check(map.walkable(map.ashore(p)), id + ": the sea gives a body back to dry ground")
 	for i in range(0, map.D.SPAWNS.size(), 2):
 		check(not map.in_water(Vector2(map.D.SPAWNS[i], map.D.SPAWNS[i + 1]) * map.scale), id + ": nobody wakes in the water")
