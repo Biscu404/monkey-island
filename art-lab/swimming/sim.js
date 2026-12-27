@@ -2,6 +2,8 @@
 const {push,SW}=require('./swirls.js');const C=(x,y)=>x-60*Math.sin(y/430)-26*Math.sin(y/170+1);
 if(process.argv[2])Object.assign(SW,JSON.parse(process.argv[2]));
 const sp=d=>173*(.25+.75*Math.exp(-Math.max(0,d)/460));
+// how often a swim from the shallows to the dark water shows a small one (the game's normal view, 1280 x 720 units)
+{let met=0,N=6000;const {swirlsNear}=require('./swirls.js');for(let k=0;k<N;k++){let x=350,y=k*911,hit=0;for(let t=0;t<30&&!hit;t+=2){x+=2*sp(x);if(swirlsNear(x,y,640,360,k*41+t,x=>x).some(s=>s.small))hit=1}met+=hit}console.log('small one on the screen in',(met/N*100).toFixed(2)+'% of swims')}
 // the invisible squares: 300 swimmers who start in the middle water
 for(const [name,from,dir] of [['hold still at 1500',1500,0],['hold still at 1250',1250,0],['swim home from 1600',1600,-1],['swim out from 900',900,1]]){let deep=0,home=0,T=[],flips=0;
  for(let k=0;k<300;k++){const y0=k*137;let y=y0,x=from+60*Math.sin(y/430)+26*Math.sin(y/170+1),was=0,end=0;

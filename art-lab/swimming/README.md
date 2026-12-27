@@ -40,4 +40,5 @@ The strokes run on time, not on distance, because swimmers get slower further ou
 - Row 9 of the sheet, `tossed`: 8 frames, 8 per second, while a current is stronger than the swimmer.
 - The look of the swirls is in `page.html`'s sea shader: the loop over `sw`, the bent ripples (`w0`) and the lines with `arm`, `deepen` and `rim`. Everything else in it is the game's own `sea.gdshader`.
 - The invisible squares are never shown, not even by the wake. Marks of the wake drift only with the swirls.
+- Added for Biscu at 20:53: deeper pushes that grow harder further out, waves over the whole middle water (`mid` in the shader; calm inside a swirl), and a small swirl about once in 100 swims (`smallOf`).
 - Biscu: the swirls look about right (27 December); the invisible squares were added on Biscu's word right after.
