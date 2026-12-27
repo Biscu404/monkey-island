@@ -126,6 +126,7 @@ func _draw() -> void:
 		_soft(at + Vector2(0, 48), "A refill gives %d. %s" % [Sk.refill(slv), Sk.next_reward(slv)])
 		at.y += 84.0
 		_table(at, Sk.bonuses(slv), Sk.bonuses(slv + 1) if slv < T.SURVIVOR_MAX else [])
+		_soft(p + Vector2(292, SIZE.y - 58), "If you die, you keep %d%% of your XP." % roundi(Sk.keep_share(sxp) * 100.0))
 		_soft(p + Vector2(292, SIZE.y - 34), "Rises with every skill.")
 	else:
 		_text(at, "%s %d" % [Sk.SKILLS[skill].name, Sk.skill_level(xp, skill)])

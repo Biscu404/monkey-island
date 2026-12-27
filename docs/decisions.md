@@ -19,7 +19,7 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - Godot 4.8 on main since PR 8 (Compatibility renderer).
 
 ## Death and respawn (2026-12-16, firm)
-- Permadeath (PR 6): fainting = death, make a new character. Respawn after a cooldown at random preset spawn points. New survivor keeps about 25% of skill XP. Death must have real consequences.
+- Permadeath (PR 6): fainting = death, make a new character. Respawn after a cooldown at random preset spawn points. New survivor keeps 25% to 55% of skill XP, by the Survival level of who died (25% up to level 5, 35% at 10, 42% at 20, 50% at 30, 55% at 40) (changed 2026-12-26). Death must have real consequences.
 - PvP knockouts are OK; knocked-out players can be revived; revived players are immune to that attacker. (Replaced 2026-12-23: a revive gives no immunity.)
 - No death or theft notices by default (maybe a skill perk).
 - Sleepers get hungry slower. Better need warnings ("getting tired").

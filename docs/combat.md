@@ -15,7 +15,7 @@ Status: BUILT (PR 10, tuned since). Updated 2026-12-25 against PR 84. All number
 - Crouch (Ctrl, 2026-12-25): fighting stands you up, and crouching wins over sprint. See [decisions.md](decisions.md).
 - Sprint dash: a step taken while sprinting goes the way you run, at least 1.35 x sprint speed, and with Shift held you sprint straight on. No strike, guard or new step for the usual 0.30 s. Step cost and dodge window are unchanged.
 - 0 HP in a fight = downed. You bleed out in 90 s the first time, then 60 s, then 30 s, and 90 s again after 10 minutes without a fight. A revive gives no immunity (changed 2026-12-23). From hunger or thirst you collapse in the same way, with 180, 90 and 45 s to be saved with food or water.
-- Death is permanent (see decisions.md): a new survivor starts after a cooldown at a random spawn point and keeps about 25% of skill XP.
+- Death is permanent (see decisions.md): a new survivor starts after a cooldown at a random spawn point and keeps 25% to 55% of skill XP, by the Survival level of who died (25% up to level 5, 35% at 10, 42% at 20, 50% at 30, 55% at 40).
 
 ## Flint knife and flint spear (2026-12-24, every number a first guess)
 | Weapon | Reach / arc | Wind-up / recover | Quick / heavy | Notes |

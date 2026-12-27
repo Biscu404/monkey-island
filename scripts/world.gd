@@ -1409,7 +1409,7 @@ func _join_player(peer: int, want: String, key := "") -> String:
 		if not book.is_empty():
 			np.known = book.known
 			np.made = book.made
-		if S.legacy.has(nm):   # a respawn: random beach, a quarter of the old skills
+		if S.legacy.has(nm):   # a respawn: random beach, part of the old skills
 			Sk.inherit(np, S.legacy[nm])
 			S.legacy.erase(nm)
 		_tell_all(("%s survived the crash." if first else "%s turned up on the island.") % nm)   # never where
@@ -2106,7 +2106,7 @@ func _die(p: Dictionary, cause: String) -> void:
 		"days": int((S.time - p.born) / T.DAY) + 1 if p.has("born") else 0})
 	S.next_id += 1
 	var peer: int = p.peer
-	var msg := "You died: %s. A new survivor keeps a quarter of your XP. Press Play to start one." % cause
+	var msg := "You died: %s. A new survivor keeps %d%% of your XP. Press Play to start one." % [cause, roundi(Sk.keep_share(int(p.get("sxp", 0))) * 100.0)]
 	if peer != 0:
 		drawing.close(peer)
 		peer_names.erase(peer)

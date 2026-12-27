@@ -218,6 +218,29 @@ static func run(World, root: Node, check: Callable) -> void:
 	Sk.earn(w, ann, "foraging", 50)
 	check.call(int(w.points["Ann"]) == had, "a level paid before death is not paid again")
 
+	# the share kept at death grows with the Survival level, inside a level too
+	var at := func(lv: float) -> int:
+		var low := int(lv)
+		return Sk.survivor_xp_for(low) + roundi((lv - low) * (Sk.survivor_xp_for(low + 1) - Sk.survivor_xp_for(low)))
+	var wrong: Array = []
+	for row in [[0, 25.0], [5, 25.0], [10, 35.0], [15, 38.5], [20, 42.0], [30, 50.0], [40, 55.0]]:
+		if absf(Sk.keep_share(at.call(row[0])) * 100.0 - row[1]) > 0.01:
+			wrong.append(row[0])
+	check.call(wrong.is_empty() and is_equal_approx(Sk.keep_share(999999), 0.55), "25%% kept up to level 5, then 35, 38.5, 42, 50 and 55%% %s" % [wrong])
+	var most := 0
+	var drops := 0
+	for sxp in range(0, 43001, 50):
+		var lost: int = sxp - Sk.kept(sxp, Sk.keep_share(sxp))
+		if lost < most - 1:
+			drops += 1
+		most = maxi(most, lost)
+	check.call(drops == 0, "the XP lost never goes down as the Survival XP goes up (%d)" % drops)
+	var five: Dictionary = Sk.legacy({"sxp": 1000, "xp": {}})
+	var forty: Dictionary = Sk.legacy({"sxp": 43000, "xp": {"fishing": 5750}})
+	check.call(five._sxp == 250 and Sk.survivor_level(five._sxp) == 2 and forty._sxp == 23650 and Sk.survivor_level(forty._sxp) == 29 and Sk.level_of(forty.fishing) == 14, "dying at level 5 leaves 2, at 40 leaves 29, and a skill at 20 leaves 14")
+	var twice: Dictionary = Sk.legacy({"sxp": forty._sxp, "xp": {}})
+	check.call(twice._sxp == Sk.kept(23650, Sk.keep_share(23650)) and twice._sxp < int(23650 * 0.55), "a second death uses the lower level's share")
+
 	# refill: by level, and 15 survival XP for having played
 	ann.sxp = Sk.survivor_xp_for(10)
 	ann.xp = {}
