@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Swimming survivor</title>
+<meta name="claude:search" content="Pixel art swimming animations for a top-down island survival game. Walk a survivor from the beach into the sea and swim with the keys or by holding the mouse, and see every swimming animation playing side by side, by day, at night and without colour.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--sand:#e0c892;--ink:#17303a;--sea:#2c5f69;--foam:#edf7ed}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sea);color:var(--foam);font:16px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--sand);color:var(--ink);padding:20px 16px 22px}
+header>*,main{max-width:1240px;margin-inline:auto}
+h1,h2,h3{font-family:"Pixelify Sans","Nunito Sans",sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:30px;margin:34px 0 4px}h3{font-size:19px;margin:8px 0 0}
+p{margin:6px 0 14px;max-width:68ch}
+canvas{display:block;width:100%;image-rendering:pixelated;background:#3f8088}
+#play{touch-action:none;cursor:crosshair;outline-offset:3px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 10px;margin-top:12px;align-items:center}
+.bar span{font-weight:700;margin-inline-start:8px}
+button{font:700 16px "Nunito Sans",system-ui,sans-serif;min-height:44px;padding:0 16px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--sand)}
+button:focus-visible,#play:focus-visible{outline:3px solid #b2452f}
+main{padding:0 16px 48px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:22px 18px}
+figure{margin:0}figcaption p{margin:2px 0 0;font-size:15px}
+.grey canvas{filter:grayscale(1)}
+</style></head><body>
+<header>
+<h1>Swimming survivor</h1>
+<p>Walk from the beach into the sea and swim. Use WASD or the arrow keys, or hold the mouse or a finger where you want to go.</p>
+<canvas id="play" tabindex="0" aria-label="A beach and the sea with a survivor you can steer"></canvas>
+<div class="bar" id="strength"><span style="margin:0">Strength left</span></div>
+<div class="bar" id="look"><span style="margin:0">Look</span></div>
+</header>
+<main>
+<h2>Every animation</h2>
+<p>The moving ones really move, so you see the wake too.</p>
+<div id="grid"></div>
+</main>
+<script>
+{
+const D=/*DATA*/, IMG=/*IMG*/;
+const $=s=>document.querySelector(s), A=D.anims, FX=D.foot[0], FY=D.foot[1], W=D.size[0], H=D.size[1];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PAL={O:[28,24,22],H:[52,40,32],S:[170,128,98],s:[140,102,78],e:[36,30,28],B:[70,54,42],b:[90,70,54],P:[82,86,92],p:[62,66,72],F:[44,36,30],m:[60,28,26],q:[98,72,57]};
+const FOAM=[237,247,237], LIGHT=[158,208,200], SEA=[58,120,128];
+const SHIRTS=['#ff8fa3','#7ec8ff','#ffd166','#9be38c','#c3a6ff','#ffab76','#6ee7d8','#f7a8e0'];
+const BANDS={white:[240,234,216],red:[192,57,43],blue:[46,111,181]};
+let night=false;
+const css=(c,a=1)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`, mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+const hash=(a,b=0)=>{const x=Math.sin(a*127.1+b*311.7)*43758.5453;return x-Math.floor(x)};
+// the game's muted shirt: hsv(h, s*.45, v*.62)
+function shirt(hex){const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255),v=Math.max(...c),m=Math.min(...c),s=(v-m)/v,V=v*.62,S=s*.45;
+  const T=c.map(x=>255*V*(1-S*(v-x)/(v-m||1)));return{T,t:T.map(x=>x*.78)}}
+
+// ---- the sea: the game's own shader (scripts/sea.gdshader), one art pixel per pixel ----
+const gc=document.createElement('canvas'), gl=gc.getContext('webgl2',{premultipliedAlpha:false,preserveDrawingBuffer:true});
+let prog,U={};
+const FS=`#version 300 es
+precision highp float;precision highp int;out vec4 o;
+uniform vec2 from,size;uniform float t,flatd;uniform sampler2D noise,tile,grain;
+const float wade=350.,deep=1750.,period=5.,noise_size=1500.,sand_part=.45,run_up=46.;const vec3 sand=vec3(224.,200.,146.)/255.;
+float bayer(vec2 p){ivec2 i=ivec2(mod(p,4.));int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);return(float(m[i.x+i.y*4])+.5)/16.;}
+float coast(vec2 p){return p.x-60.*sin(p.y/430.)-26.*sin(p.y/170.+1.);}
+void main(){vec2 a=floor(from/2.)+vec2(floor(gl_FragCoord.x),floor(size.y-gl_FragCoord.y));vec2 p=a*2.+1.;
+ float D=flatd>0.?flatd:coast(p);vec3 f=vec3(D,420.,D);vec3 ground=sand*texture(grain,a/256.).rgb;
+ bool afloat=f.r>-3.;if(!afloat&&(f.b<-110.)){o=vec4(ground,1.);return;}
+ vec2 n1=texture(noise,p/noise_size).rg,n2=texture(noise,p/420.+vec2(.37,.11)).rg;
+ float d=f.b+(n1.r-.5)*70.+(n2.r-.5)*30.-26.,dith=bayer(a),reach=clamp(f.g*sand_part,0.,run_up),ph=fract(t/period+n1.g*.9);
+ float up=ph<.38?smoothstep(0.,.38,ph):1.-smoothstep(.38,1.,ph);float front=4.-(reach+4.)*up+(n2.g-.5)*16.;vec4 c=vec4(0.);
+ if(d<front){float w=clamp((d+reach+12.)/(reach+12.),0.,1.);float dry=ph>.38?1.-.45*(ph-.38)/.62:.55;float k=floor(w*3.*dry+dith)/3.;
+  c=vec4(.45,.34,.22,k*.52);if(ph>.38&&ph<.85&&abs(d+reach-(n2.g-.5)*16.)<2.5&&n2.r>.35+(ph-.38)*.7)c=vec4(.9,.95,.9,.8);}
+ else{vec3 shallow=vec3(.545,.765,.690),wading=vec3(.392,.655,.624),swim=vec3(.247,.502,.533),dark=vec3(.133,.282,.376);
+  float j=dith-.5,dd=d+(n1.r-.5)*60.;vec3 col=mix(shallow,wading,step(70.,dd+j*60.));col=mix(col,mix(wading,swim,.5),step(wade-60.,dd+j*50.));
+  col=mix(col,swim,step(wade,dd+j*40.));col=mix(col,mix(swim,dark,.45),step(deep-260.,dd+j*120.));col=mix(col,dark,step(deep,dd+j*60.));
+  float al=1.;if(d<60.)al=mix(.62,.95,clamp(floor((d/60.)*3.+dith)/3.,0.,1.));else if(d<100.)al=.95;
+  vec3 tl=texture(tile,(p+vec2(floor(t*5.)*2.,0.))/256.).rgb;col+=(tl-vec3(.180,.310,.365))*.55;
+  float sp=fract(d/105.+t/period+n1.g*.9),near=1.-smoothstep(90.,520.,d),br=n2.g;
+  if(sp>.955-.045*near&&br>.60-.20*near&&d>30.&&near>0.)col=mix(col,vec3(.86,.94,.90),step(dith,sp>.97?1.:.35+.4*near)*(.45+.55*near));
+  else if(sp<.10&&br>.55-.22*near&&d>26.&&near>0.)col*=.90;
+  float edge=d-front;if(edge<5.){col=vec3(.93,.97,.93);al=1.;}else if(edge<26.&&n2.r>.50+edge*.006+(ph>.38?0.:.05)&&dith>.3){col=vec3(.86,.94,.90);al=1.;}
+  c=vec4(col,al);}
+ o=vec4(mix(ground,c.rgb,c.a),1.);}`;
+function tex(unit,src,w){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);
+  if(w)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,w,0,gl.RGBA,gl.UNSIGNED_BYTE,src);else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
+  const f=w?gl.LINEAR:gl.NEAREST;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,f);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,f)}
+function noise(){const N=256,out=new Uint8Array(N*N*4);
+  for(let ch=0;ch<2;ch++){const v=new Float32Array(N*N);let lo=9,hi=-9;
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){let s=0,amp=1,per=5;
+      for(let o=0;o<4;o++){const X=x/N*per,Y=y/N*per,i=Math.floor(X),j=Math.floor(Y),u=X-i,w=Y-j,g=(a,b)=>{const h=hash((a%per)+ch*91+o*17,(b%per)+7)*6.283;return Math.cos(h)*(X-a)+Math.sin(h)*(Y-b)};
+        const fu=u*u*u*(u*(u*6-15)+10),fw=w*w*w*(w*(w*6-15)+10);s+=amp*((g(i,j)*(1-fu)+g(i+1,j)*fu)*(1-fw)+(g(i,j+1)*(1-fu)+g(i+1,j+1)*fu)*fw);amp*=.5;per*=2}
+      v[y*N+x]=s;lo=Math.min(lo,s);hi=Math.max(hi,s)}
+    for(let i=0;i<N*N;i++){out[i*4+ch]=(v[i]-lo)/(hi-lo)*255;out[i*4+3]=255}}
+  return out}
+function setup(ims){if(!gl)return;const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(x));return x};
+  prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}'));
+  gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog);
+  for(const n of['from','size','t','flatd','noise','tile','grain'])U[n]=gl.getUniformLocation(prog,n);
+  tex(0,noise(),256);tex(1,ims[0]);tex(2,ims[1]);gl.uniform1i(U.noise,0);gl.uniform1i(U.tile,1);gl.uniform1i(U.grain,2)}
+function sea(g,w,h,x,y,t,flat=0){if(!gl){g.fillStyle='#3f8088';g.fillRect(0,0,w,h);return}
+  if(gc.width!=w||gc.height!=h){gc.width=w;gc.height=h}gl.viewport(0,0,w,h);
+  gl.uniform2f(U.from,x*2,y*2);gl.uniform2f(U.size,w,h);gl.uniform1f(U.t,Math.floor(t*10)/10);gl.uniform1f(U.flatd,flat);gl.drawArrays(gl.TRIANGLES,0,3);g.drawImage(gc,0,0)}
+
+// ---- the survivor in the water. Everything below is what the game has to do too (README.md) ----
+const px=(g,x,y,c,a=1)=>{g.fillStyle=css(c,a);g.fillRect(x,y,1,1)};
+// rings spreading from the body; half = -1 behind it, 1 in front of it
+function rings(g,x,y,t,half,o={}){const n=o.n||2,most=o.most||8,sp=o.speed||.55;
+  for(let k=0;k<n;k++){const ph=(t*sp+k/n)%1,id=Math.floor(t*sp+k/n)+k*9,rx=8+most*ph,ry=2.4+most*.36*ph,m=Math.ceil(rx*5);let last='';
+    for(let i=0;i<m;i++){const a=i/m*6.2832,X=Math.round(x+Math.cos(a)*rx),Y=Math.round(y+Math.sin(a)*ry);if((Y>y?1:-1)!=half||X+','+Y==last)continue;last=X+','+Y;
+      if(hash(Math.floor(a*3.2),id)<ph*.6+.38)continue;
+      px(g,X,Y,LIGHT,.75-.5*ph);px(g,X,Y+1,[20,60,72],.2*(1-ph))}}}
+function figure(g,rs,x,y,sink,o={}){const flip=o.face<0,wl=Math.round(FY-sink/2),t=o.t||0,sc=o.shirt||shirt(SHIRTS[0]),wet=sink>0;x=Math.round(x);y=Math.round(y);
+  const at=(i,j)=>(rs[j]&&rs[j][i])||'.',X=i=>x+(flip?FX-i-1:i-FX);
+  const hd=o.head||[0,0],band=o.band&&BANDS[o.band];
+  if(!wet){g.fillStyle='rgba(0,0,0,.22)';for(const[a,b,w]of[[-4,-1,8],[-6,0,12],[-6,1,12],[-4,2,8]])g.fillRect(x+a,y+b,w,1)}
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){let ch=at(i,j),c;
+    const bi=i-10-hd[0],bj=j-7-hd[1];
+    if(band&&((bj==2&&bi>=3&&bi<9)||(bi==2&&bj>=-1&&bj<3)))c=band;
+    else if(ch=='.')continue;else if(ch=='W'||ch=='w'){if(wet)px(g,X(i),y+j-FY+(wl-D.water_row),ch=='W'?FOAM:LIGHT,ch=='W'?.95:.8);continue}
+    else c=sc[ch]||PAL[ch];
+    if(o.hurt)c=mix(c,[204,38,26],o.hurt);
+    if(wet&&j>=wl){const k=j-wl,a=(ch=='O'||ch=='q'?.42:.64)-.04*k;if(a<=.02)continue;
+      const wob=k>1?Math.round(Math.sin(t*2.3+j*.75)*.62):0;px(g,X(i)+wob,y+j-FY,mix(c,SEA,.3),a);continue}
+    px(g,X(i),y+j-FY,c)}
+  if(wet)for(let i=0;i<W;i++){ // the bright line where the water touches the body
+    const solid=(a,b)=>!'.Ww'.includes(at(a,b));
+    if(solid(i,wl-1)){const s=hash(i,Math.floor(t*3));if(s>.2)px(g,X(i),y+wl-FY,s>.85?FOAM:LIGHT,s>.85?.75:.6);
+      if(!solid(i-1,wl-1))px(g,X(i-1),y+wl-FY,LIGHT,.55);if(!solid(i+1,wl-1))px(g,X(i+1),y+wl-FY,LIGHT,.55)}}}
+// the wake: marks left on the water that drift apart and fade. Works for every direction and for turns.
+class Wake{constructor(){this.m=[];this.far=0}
+  step(x,y,vx,vy,dt,on){const v=Math.hypot(vx,vy);for(const m of this.m)m.a+=dt;this.m=this.m.filter(m=>m.a<1.5);
+    if(on&&v>5){this.far+=v*dt;if(this.far>1.2){this.far=0;this.m.push({x,y,nx:-vy/v,ny:vx/v,a:0,id:Math.random()})}}}
+  draw(g,ox,oy){for(const m of this.m){const k=m.a/1.5,s=4+8*k;if(m.id<k*.75)continue;
+    for(const q of[-1,1]){const X=Math.round(m.x+m.nx*s*q-ox),Y=Math.round(m.y+m.ny*s*q*.62-oy);const c=k<.2?FOAM:LIGHT,a=.75*(1-k*.75);px(g,X,Y,c,a);px(g,X+(Math.abs(m.nx)>.7?q:1),Y,LIGHT,a*.7);px(g,X,Y+1,[20,60,72],.16*(1-k))}
+    if(k<.5&&hash(m.id*99)<.6)px(g,Math.round(m.x+(hash(m.id*7)-.5)*7*Math.abs(m.nx)-ox),Math.round(m.y+(hash(m.id*5)-.5)*4-oy),LIGHT,.7*(1-k))}}}
+const NC={};
+function dark(g,w,h,flat){if(!night)return;const key=w+'x'+h+flat;let n=NC[key];
+  if(!n){n=NC[key]=document.createElement('canvas');n.width=w;n.height=h;const q=n.getContext('2d'),im=q.createImageData(w,h),B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){let k=flat?0:Math.hypot(x-w/2,y-h/2)*2;k=Math.max(0,Math.min(1,(k-70)/330));k=k*k*(3-2*k);k=Math.min(1,Math.floor(k*12+(B[(y&3)*4+(x&3)]+.5)/16)/12);
+      const c=mix([107,133,184],[20,33,64],k);im.data.set([...c,255],(y*w+x)*4)}q.putImageData(im,0,0)}
+  g.globalCompositeOperation='multiply';g.drawImage(n,0,0);g.globalCompositeOperation='source-over'}
+const fr=(name,t)=>{const a=A[name],i=a.loop?Math.floor(t*a.fps)%a.frames.length:Math.min(a.frames.length-1,Math.floor(t*a.fps));return{rows:a.frames[i],head:a.head[i],i}};
+const COAST=y=>60*Math.sin(y/430)+26*Math.sin(y/170+1);
+const sinkAt=d=>d<=16?0:d<350?4+13*d/350:17+Math.min(1,(d-350)/250);
+
+// ---- the survivor you steer (world units, like the game) ----
+const cv=$('#play'),g=cv.getContext('2d'),keys={};let CW=0,CH=0,hand=null,auto=true;
+const P={x:-170,y:20,vx:0,vy:0,face:1,walk:0,at:0,push:-1,pdir:1,swim:false,st:100,under:-1,fade:0,ashore:-1,wake:new Wake(),dir:'side',mode:'tread'};
+const route=[[900,30],[900,-160],[640,-160],[640,60],[640,60,3],[-170,20],[-170,20,1.2]];let leg=0,rest=0;
+const speed=d=>173*(d<=0?1:.25+.75*Math.exp(-d/460));
+const drops=[];
+function step(dt,t){let ix=0,iy=0;
+  if(P.under<0&&P.ashore<0){
+    if(auto){const r=route[leg];const dx=r[0]-P.x,dy=r[1]-P.y,l=Math.hypot(dx,dy);if(l<10||r[2]){rest+=dt;if(rest>(r[2]||0)){rest=0;leg=(leg+1)%route.length}}else{ix=dx/l;iy=dy/l}}
+    else if(hand){const dx=hand[0]-CW/2,dy=hand[1]-CH/2,l=Math.hypot(dx,dy);if(l>6){ix=dx/l;iy=dy/l}}
+    else{ix=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);iy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);const l=Math.hypot(ix,iy)||1;ix/=l;iy/=l}}
+  const d=P.x-COAST(P.y),v=speed(d);P.vx=ix*v;P.vy=iy*v;
+  if(d>1450&&P.vx>0)P.vx=0;if(P.x<-420&&P.vx<0)P.vx=0;
+  P.x+=P.vx*dt;P.y+=P.vy*dt;const moving=Math.hypot(P.vx,P.vy)>1;
+  if(Math.abs(ix)>.15)P.face=ix>0?1:-1;if(moving)P.walk+=Math.hypot(P.vx,P.vy)*dt/16;
+  const side=Math.abs(ix)>Math.abs(iy)*.85;const was=P.swim;P.swim=d>(was?345:355);
+  if(P.swim!=was&&moving&&side){P.push=0;P.pdir=P.swim?1:-1}
+  if(P.push>=0){P.push+=dt;if(P.push>.5)P.push=-1}
+  const mode=!moving?'tread':side?'side':'front';if(mode!=P.mode){P.mode=mode;P.at=0}
+  P.at+=dt;
+  if(P.swim&&P.under<0){P.st=Math.max(0,P.st-2*dt);if(P.st<=0){P.under=0;P.at=0}}else if(P.under<0)P.st=Math.min(100,P.st+12*dt);
+  if(P.under>=0){P.under+=dt;P.fade=Math.max(0,Math.min(1,(P.under-1.3)/.6));if(P.under>2.6){P.x=COAST(P.y)-70;P.under=-1;P.ashore=0;P.st=20;P.swim=false;P.wake.m=[]}}
+  if(P.ashore>=0){P.ashore+=dt;P.fade=Math.max(0,1-P.ashore/2);if(P.ashore>2.4)P.ashore=-1}
+  P.wake.step(P.x/2,P.y/2-(FY-(FY-sinkAt(d)/2))+1,P.vx/2,P.vy/2,dt,d>60&&P.under<0)}
+function level(st){return st>30?0:st>20?1:st>10?2:3}
+function draw(t){const ox=Math.round(P.x/2)-(CW>>1),oy=Math.round(P.y/2)-(CH>>1)-8;sea(g,CW,CH,ox,oy,t);
+  const d=P.x-COAST(P.y),sink=sinkAt(d),x=Math.round(P.x/2)-ox,y=Math.round(P.y/2)-oy,wy=y-sink/2;let f;
+  P.wake.draw(g,ox,oy);
+  if(P.ashore>=0){lying(x,y)}
+  else{const moving=Math.hypot(P.vx,P.vy)>1;
+    if(P.under>=0)f=fr('under',P.under);
+    else if(P.push>=0){const a=A.push,i=Math.min(3,Math.floor(P.push*8)),k=P.pdir>0?i:3-i;f={rows:a.frames[k],head:a.head[k]}}
+    else if(P.swim){const l=level(P.st);const n=l>1||(l==1&&Math.floor(P.at*6/8)%2)?'tired_'+l:P.mode;f=fr(n,P.at)}
+    else{const i=moving?Math.floor(P.walk)%4:0;f={rows:A.walk.frames[i],head:A.walk.head[i]}}
+    const o={face:P.face,t,head:f.head,shirt:look.shirt,band:look.band},cx=P.swim&&P.mode=='side'&&moving?x+P.face:x;
+    if(sink)rings(g,cx,wy,t,-1,{most:level(P.st)&&P.swim?11:7,speed:level(P.st)&&P.swim?.9:.5});
+    figure(g,f.rows,x,y,sink,o);
+    if(sink)rings(g,cx,wy,t,1,{most:level(P.st)&&P.swim?11:7,speed:level(P.st)&&P.swim?.9:.5})}
+  dark(g,CW,CH);if(P.fade){g.fillStyle=`rgba(0,0,0,${P.fade})`;g.fillRect(0,0,CW,CH)}}
+function lying(x,y){const rs=A.walk.frames[0],sc=look.shirt; // on its side, as today's sleeping survivor
+  g.fillStyle='rgba(0,0,0,.22)';g.fillRect(x-9,y-1,19,3);
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){const ch=rs[j][i];if(ch=='.')continue;px(g,x-8+(j-7),y+2-(i-10),sc[ch]||PAL[ch])}}
+const look={shirt:shirt(SHIRTS[0]),band:null};
+
+// ---- the panels ----
+const PW=70,PH=46,panels=[];
+function panel(name,text,fn){const f=document.createElement('figure'),c=document.createElement('canvas');c.width=PW;c.height=PH;f.append(c);
+  const cap=document.createElement('figcaption');cap.innerHTML=`<h3>${name}</h3><p>${text}</p>`;f.append(cap);$('#grid').append(f);
+  panels.push({c,g:c.getContext('2d'),fn,wake:new Wake(),x:panels.length*173,y:panels.length*61,seen:true})}
+function swimmer(name,vx,vy,o={}){return(p,t,dt)=>{p.x+=vx*dt;p.y+=vy*dt;const X=o.at||PW/2,Y=o.y||32,s=o.sink??18;sea(p.g,PW,PH,Math.round(p.x)-X,Math.round(p.y)-Y,t,o.d||800);
+  p.wake.step(p.x,p.y-s/2+1,vx,vy,dt,true);p.wake.draw(p.g,Math.round(p.x)-X,Math.round(p.y)-Y);
+  const f=fr(name,o.pause?t%(A[name].frames.length/A[name].fps+o.pause):t),q={face:vx<0||o.left?-1:1,t,head:f.head,shirt:shirt(SHIRTS[o.c||0]),band:o.band},r={most:o.big?11:7,speed:o.big?.9:.5};
+  rings(p.g,X,Y-s/2,t,-1,r);figure(p.g,f.rows,X,Y,s,q);rings(p.g,X,Y-s/2,t,1,r)}}
+panel('Into the water','From the sand to the shoulders. The water climbs, nothing jumps.',(p,t)=>{const k=t%9,d=k<6.6?-60+k*100:600,x=d,sw=d>350;sea(p.g,PW,PH,Math.round(x/2)-35,-32,t);const s=sinkAt(d);
+  let f;if(sw){const q=(d-350)/173/.5;const kk=Math.floor((k-4.1)*8);f=d<600?(kk<4?{rows:A.push.frames[Math.max(0,kk)],head:A.push.head[Math.max(0,kk)]}:fr('side',k-4.6)):fr('tread',k)}else{const i=Math.floor(k*4)%4;f={rows:A.walk.frames[i],head:A.walk.head[i]}}
+  if(s)rings(p.g,35,32-s/2,t,-1);figure(p.g,f.rows,35,32,s,{face:1,t,head:f.head});if(s)rings(p.g,35,32-s/2,t,1)});
+panel('Swimming right','Arms come over one after the other. The legs kick under the surface.',swimmer('side',34,0));
+panel('Swimming left','The same, turned round.',swimmer('side',-34,0));
+panel('Swimming down the screen','Both arms sweep out together.',swimmer('front',0,30,{y:34}));
+panel('Swimming up the screen','The wake falls behind on this side.',swimmer('front',0,-30,{y:28}));
+panel('Holding still','Hands and feet keep the head up.',swimmer('tread',0,0));
+panel('Getting tired','30 strength left. The chin dips, a gasp for air.',swimmer('tired_1',0,0));
+panel('Very tired','20 left. The face goes under each time.',swimmer('tired_2',0,0,{big:1}));
+panel('Nearly gone','10 left. Mostly under, the hands beat the water.',swimmer('tired_3',0,0,{big:1}));
+panel('Going under','A last breath, one hand, then only rings and bubbles.',swimmer('under',0,0,{pause:1.2,big:1}));
+panel('Other shirts','Every shirt colour works.',(p,t)=>{sea(p.g,PW,PH,900,400,t,800);[[2,17,24],[1,51,24],[3,17,42],[4,51,42]].forEach(([c,x,y],i)=>{const f=fr('tread',t+i*.37),q={face:i%2?-1:1,t,head:f.head,shirt:shirt(SHIRTS[c])};rings(p.g,x,y-9,t+i*.4,-1,{most:5});figure(p.g,f.rows,x,y,18,q);rings(p.g,x,y-9,t+i*.4,1,{most:5})})});
+panel('With a headband','It dips under with the head.',(p,t)=>{sea(p.g,PW,PH,300,800,t,800);[['white',18,34,'tread',1],['red',52,26,'tired_2',2],['blue',50,43,'tread',5]].forEach(([b,x,y,n,c],i)=>{const f=fr(n,t+i*.4),q={face:1,t,head:f.head,band:b,shirt:shirt(SHIRTS[c])};rings(p.g,x,y-9,t+i*.4,-1,{most:5});figure(p.g,f.rows,x,y,18,q);rings(p.g,x,y-9,t+i*.4,1,{most:5})})});
+
+// ---- controls ----
+const group=(id,list)=>{for(const[label,on,fn]of list){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-pressed',on());b.onclick=()=>{fn();sync()};b._on=on;$(id).append(b)}};
+const sync=()=>document.querySelectorAll('button').forEach(b=>{const v=String(b._on());if(b.getAttribute('aria-pressed')!=v)b.setAttribute('aria-pressed',v)});
+const lv=n=>()=>(P.under>=0?4:level(P.st))==n;
+const setSt=v=>()=>{if(P.under>=0||P.ashore>=0)return;if(!P.swim){P.x=COAST(P.y)+640;auto=false;P.wake.m=[]}P.st=v;P.at=0};
+group('#strength',[['Rested',lv(0),()=>{if(P.under<0)P.st=100}],['30 left',lv(1),setSt(30)],['20 left',lv(2),setSt(20)],['10 left',lv(3),setSt(10)],['Go under',lv(4),setSt(.01)]]);
+let grey=false;
+group('#look',[['Day',()=>!night,()=>night=false],['Night',()=>night,()=>night=true],['Without colour',()=>grey,()=>document.body.classList.toggle('grey',grey=!grey)]]);
+const K=e=>e.key.toLowerCase(),used=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||!used.includes(K(e)))return;keys[K(e)]=1;auto=false;if(K(e).startsWith('arrow')&&document.activeElement==cv)e.preventDefault()});
+addEventListener('keyup',e=>{keys[K(e)]=0});addEventListener('blur',()=>{for(const k in keys)keys[k]=0;hand=null});
+const pt=e=>{const r=cv.getBoundingClientRect();hand=[(e.clientX-r.left)/r.width*CW,(e.clientY-r.top)/r.height*CH]};
+cv.addEventListener('pointerdown',e=>{auto=false;cv.focus({preventScroll:true});cv.setPointerCapture(e.pointerId);pt(e)});cv.addEventListener('pointermove',e=>{if(hand)pt(e)});
+for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>hand=null);
+const fit=()=>{const w=cv.clientWidth,s=w>700?4:3;CW=Math.round(w/s/2)*2;CH=w>700?112:120;cv.width=CW;cv.height=CH};
+const sizer=new ResizeObserver(fit);sizer.observe(cv);
+const io=new IntersectionObserver(es=>es.forEach(e=>{const p=panels.find(p=>p.c==e.target);if(p)p.seen=e.isIntersecting}));panels.forEach(p=>io.observe(p.c));
+let T=0,last=0,acc=0,tick=0;
+function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;advance(dt)}
+function advance(dt){T+=dt;step(dt,T);draw(T);acc+=dt;if(acc>.066){for(const p of panels)if(p.seen){p.fn(p,T,acc);dark(p.g,PW,PH,true)}acc=0;if(++tick%5==0)sync()}}
+const load=s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=s});
+Promise.all(IMG.map(load)).then(ims=>{setup(ims);fit();if(reduce)auto=false;
+  if(location.hash=='#still'){window.dbg={advance,P,look,panels,setAuto:v=>auto=v,night:v=>night=v,keys};return}
+  const loop=n=>{frame(n);requestAnimationFrame(loop)};requestAnimationFrame(loop)});
+}
+</script></body></html>

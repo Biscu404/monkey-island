@@ -1,4 +1,9 @@
 READ THIS FIRST (updated 25 December 2026). Where the prompt below differs, this part wins.
+- THE DRAWINGS ARE READY (approved by Biscu, 27 December): art-lab/swimming/ in the repository, from the draft
+  pull request "Swimming drawings" (make sure your branch contains it). Read its README.md first: frames, foot
+  point, which animation when, waterline, rings, wake. Match the approved page
+  https://claude.ai/artifact/Y6JPkbvnLA6ts97PuukA9V. Don't draw anything new. The see-through body under water
+  also replaces the flat box of water round a wader.
 - FOOD IS PLENTIFUL (Biscu, 24 December). There is no food scarcity, no supply formula, no shared
   supply and no SUPPLY_SHARE. Never limit food because it is "scarce".
 - START FROM the newest experimental branch: ask the coordinator which one. Older pull requests named
@@ -59,8 +64,7 @@ SWIMMING
 - Speed keeps falling gradually with the formula from prompt 2: 45% at 600 units, 34% at
   1,000, 27% at 1,750. No sprint. Nothing changes suddenly where swimming begins.
 - The body keeps sinking gradually, until only the head and shoulders show at 600 units,
-  with a ring and a small wake. A few frames of arm
-  movement, drawn in the style of the present survivor.
+  with a ring and a small wake. The frames are in art-lab/swimming/.
 - While swimming you can't strike, guard, dodge, eat, drink, build, fish, pick up, give or
   use an item. You can talk, drop an item and use the map. Items stay in your slots. A
   burning torch goes out and becomes a normal torch.
