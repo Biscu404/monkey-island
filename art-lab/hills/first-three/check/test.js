@@ -9,7 +9,7 @@ const size=(w,h)=>S('Emulation.setDeviceMetricsOverride',{width:w,height:h,devic
 const png=async(n,clip)=>fs.writeFileSync(`${dir}/${n}.png`,Buffer.from((await S('Page.captureScreenshot',{format:'png',...(clip?{clip:{...clip,scale:1},captureBeyondViewport:true}:{})})).result.data,'base64'));
 const shot=async n=>{await E("document.getElementById('c').scrollIntoView()");await png('s_'+n)};
 const key=async(code,ms)=>{await E(`dispatchEvent(new KeyboardEvent('keydown',{code:'${code}'}))`);await sl(ms);await E(`dispatchEvent(new KeyboardEvent('keyup',{code:'${code}'}))`)};
-await S('Runtime.enable');await S('Page.enable');await size(1300,900);const url='file:///D:/Monkey%20Island/art-lab/hills/first-three/page/index.html';
+await S('Runtime.enable');await S('Page.enable');await size(1300,900);const url=''+'file:///'+require('path').resolve(__dirname,'../page/index.html').replace(/\\/g,'/').replace(/ /g,'%20')+'';
 const load=async()=>{await S('Page.navigate',{url});for(let i=0;i<100;i++){await sl(200);if(await E('!!window.M'))return true}return false};
 const r={loaded:await load()};if(!r.loaded){console.log('NOT LOADED',err);ch.kill();process.exit(1)}
 // pictures: at the four hills
@@ -23,7 +23,7 @@ await E("M.go('rocky')");await sl(200);r.rockyTop=await E(`[(${flood})(0,[800,85
 const walk=async(k,x,y,code,ms)=>{await E(`M.go('${k}')`);await sl(150);await E(`M.me.x=${x};M.me.y=${y}`);let slow=0;await E(`window.SL=0;window.TI=setInterval(()=>{if(M.slow())SL+=20},20)`);await key(code,ms);return E('(()=>{clearInterval(TI);return[Math.round(M.me.x),Math.round(M.me.y),SL]})()')};
 r.intoRock=await walk('table',1700,1215,'KeyW',2500);r.upSlope=await walk('table',1583,1200,'KeyW',4000);r.rockySlope=await walk('rocky',800,850,'KeyW',3500);r.overSoft=await walk('soft',560,300,'KeyS',4000);r.overBank=await walk('bank',150,1440,'KeyW',1500);
 r.fps=await E('(async()=>{let n=0,t=performance.now();while(performance.now()-t<1500){await new Promise(requestAnimationFrame);n++}return n/1.5})()');
-await E('M.zoom(1)');await sl(200);await shot('near');await E('M.zoom(-2)');await sl(200);await shot('far');
+await E('M.zoom(1)');await sl(200);await shot('near');for(const k of['table','rocky','soft']){await E(`M.go('${k}')`);await E('M.zoom(-5)');await sl(300);await shot('far_'+k)}await E('M.zoom(1)');await sl(200);await shot('far2');r.sideSlope=await walk('table',2850,745,'KeyA',4500);
 await png('full',{x:0,y:0,width:1300,height:await E('document.documentElement.scrollHeight')});
 await size(390,844);r.again=await load();await sl(400);r.phoneWidth=await E('document.documentElement.scrollWidth');await png('phone');r.err=err;console.log(JSON.stringify(r));
 await S('Browser.close');await sl(1500);try{fs.rmSync(prof,{recursive:true,force:true,maxRetries:5,retryDelay:400})}catch{};process.exit()})().catch(e=>{console.log(e);ch.kill();process.exit(1)})

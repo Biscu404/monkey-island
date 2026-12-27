@@ -40,11 +40,11 @@ HILLS = {
     "table_rock": dict(kind="rock", at=(10750, 12020), size=(1733, 857), seed=41, square=.56, wobble=.075, ramp=RED, earth=EARTH,
         layers=[(20, 0, 0, (1.03, .95, .93)), (13, 5, 9, (1.07, 1.04, .88)), (19, 6, 12, (.98, .90, .92)), (11, 6, 11, (1.05, 1.03, .90)), (15, 8, 13, (.90, .89, .95))],
         blades=[(188, 170, 92), (206, 188, 108), (150, 136, 74)], moss=0.0, round=3.0, rough=1.2, blocks=(18, 84), stones=1.0,
-        slopes=[dict(at=(-.36, 1), way=(-.10, 1), length=38, half=28), dict(at=(1, -.02), way=(1, .06), length=84, half=36)]),
+        slopes=[dict(at=(-.36, 1), way=(-.10, 1), length=38, half=28), dict(at=(1, -.02), way=(1, .13), length=93, half=36)]),
     "rocky_hill": dict(kind="rock", at=(5750, 11850), size=(697, 478), seed=12, square=.72, wobble=.09, ramp=GREY, earth=GRIT,
         layers=[(17, 0, 0, (1.0, 1.0, 1.0)), (22, 5, 13, (.96, .97, 1.01)), (19, 7, 15, (1.02, 1.0, .95))],
         blades=[(100, 118, 70), (122, 138, 84), (78, 94, 58)], moss=.40, round=8.0, rough=1.8, blocks=(15, 84), stones=1.0,
-        slopes=[dict(at=(.30, 1), way=(.16, 1), length=42, half=27), dict(at=(-1, -.12), way=(-1, .04), length=76, half=35)]),
+        slopes=[dict(at=(.30, 1), way=(.16, 1), length=42, half=27), dict(at=(-1, -.12), way=(-1, .04), length=82, half=35)]),
     "soft_hill": dict(kind="soft", at=(7200, 11250), size=(837, 558), seed=5),
     "small_bank": dict(kind="bank", at=(9950, 12350), size=(498, 12), seed=8, blades=[(188, 170, 92), (206, 188, 108), (150, 136, 74)]),
 }
@@ -458,8 +458,8 @@ def rock(name, e):
         t, ac = sl["t"][at], sl["ac"][at]
         m = (K == 3) & (np.abs(ac) < sl["half"] * 1.4) & (t > -.05) & (t < 1.05)
         ramp_seen |= m
-        slow_seen |= m & (t > .27) & (t < .73)
-        gone = np.clip(np.minimum((t + .02) * 8, (1 - t) * 6) + .1, 0, 1)
+        slow_seen |= m & (t > .27)                                # slow from the very bottom to near the top
+        gone = np.clip(np.minimum((t + .02) * 8, (1 - t) * 4.5) + .06, 0, 1)
         trod = np.clip(1 - np.abs(ac) / (sl["half"] * .62), 0, 1)                                 # worn light in the middle
         k = np.clip(np.floor(1.55 + 1.5 * trod + (noise(w, h, 7, s + 90) - .5) * 1.7 + (D - .5) * .9 - 1.0 * SH + .5 * (1 - t) - .8 * sl["way"][0]), 0, 4).astype(int)
         keep = m & (D < gone + .04)
@@ -514,13 +514,16 @@ def rock(name, e):
             tuft(pic, int(xs[q]), int(ys[q]) + 2, rnd.choice(e["blades"]), rnd)
 
     # --- the shadow on the ground, and the rim's own shade on the top: see-through, no ground colour
-    print_ = (z > 2) & (kind != 3) | (z > 8)
+    print_ = (z > 2) & (kind != 3)                              # a slope lies on the ground: it throws no shadow
     sh = np.zeros((h, w))
     m = print_.copy()
     for q in range(1, 17):
-        m |= move(print_, q, int(q * .8))
+        m |= move(print_ & (~bat | (z > q * 2.2)), q, int(q * .8))      # the low rock beside a slope: a short one
     sh = blur((m & ~print_ | print_).astype(float), 3)
     sh = np.clip(sh * 1.15, 0, 1) * .36
+    for sl in slopes:                                          # and none on the ground around a slope's foot
+        off = np.hypot(np.maximum(np.abs(sl["ac"]) - sl["half"], 0), np.maximum(sl["a"] - sl["length"], 0))
+        sh *= np.where(sl["t"] > .45, np.clip((off - 24) / 28, 0, 1), 1)
     sh[hill] = 0
     m = np.zeros((h, w), bool)
     for q in range(1, 8):

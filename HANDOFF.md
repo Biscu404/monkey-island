@@ -30,7 +30,7 @@ NOT approved yet, ask Biscu first: dangers (thorns, bees, wasps), areas PART B, 
 - Broken Wood: no animals and no plants in the burnt part, only burnt trees and crash pieces.
 - Show Biscu playable pages or pictures, not long papers. Plain words, no jargon.
 - Fixing: run only the affected test. Once at the end: `python tools/check.py` (about 20 minutes, never inside a timeout).
-- On Biscu's PC: test windows on `--screen 0`, write nothing to AppData.
+- On Biscu's PC: test windows on `--screen 1`, their main monitor, or without a window (Biscu, 27 December 2026). This replaces "--screen 0" in every older build prompt. Write nothing to AppData.
 
 ## Needed to work on it
 Godot 4.8 standard with its export templates, Git, Python. A chat without Biscu's PC can write code and run the tests without a window, but the exe has to be exported on a PC with Godot.

@@ -13,11 +13,13 @@ canvas{display:block;margin:auto;width:min(100%,calc(86vh*16/9));aspect-ratio:16
 button:hover{background:#f6d2b0}button:focus-visible{outline:3px solid #fff;outline-offset:2px}button[aria-pressed=true]{background:#fff3e2}button:disabled{opacity:.45;cursor:default}
 ul{max-width:66ch;margin:0 0 12px;padding-left:22px}li{margin-bottom:6px}
 </style></head><body>
-<header><div class="in"><h1>The first three hills</h1><p>Walk around them, try to push through the rock, and find the ways up. This is the game's real ground, at the places where the hills will stand.</p></div></header>
+<header><div class="in"><h1>The first three hills</h1><p>Walk around them, try to push through the rock, and find the ways up. This is the game's real ground, at the places where the hills will stand.</p>
+<p><b>Pick a hill, then a distance:</b></p>
+<div class="bar" id="go"><button type="button" data-k="table">Table Rock, front</button><button type="button" data-k="side">Table Rock, east side</button><button type="button" data-k="back">Table Rock, back</button><button type="button" data-k="rocky">Grey rocky hill</button><button type="button" data-k="soft">Soft green hill</button><button type="button" data-k="bank">Small bank</button></div>
+<div class="bar"><button type="button" id="near">Closer</button><button type="button" id="far">Further away</button><button type="button" id="all">See the whole place</button></div></div></header>
 <div class="scene"><canvas id="c" width="1280" height="720" aria-label="A part of the island with a hill that you can walk around and climb by its slopes"></canvas></div>
 <div class="walk"><div class="in"><p id="how"><b>Walk with WASD or the arrow keys, run with Shift.</b> On a phone, hold a finger where you want to go.</p>
-<div class="bar" id="go"><button type="button" data-k="table">Table Rock, front</button><button type="button" data-k="side">Table Rock, east side</button><button type="button" data-k="back">Table Rock, back</button><button type="button" data-k="rocky">Grey rocky hill</button><button type="button" data-k="soft">Soft green hill</button><button type="button" data-k="bank">Small bank</button></div>
-<div class="bar"><button type="button" id="near">Closer</button><button type="button" id="far">Further away</button></div></div></div>
-<main class="in"><h2>What to try</h2><ul><li><b>Table Rock and the grey hill:</b> the rock stops you everywhere. Each has two earth slopes up to the flat top. The steep middle of a slope slows you down.</li><li><b>Soft green hill:</b> only light and shade. You walk straight over it at normal speed.</li><li><b>Small bank:</b> a low step in the earth. You can cross it anywhere, but it slows you for a moment.</li></ul>
+</div></div>
+<main class="in"><h2>What to try</h2><ul><li><b>Table Rock and the grey hill:</b> the rock stops you everywhere. Each has two earth slopes up to the flat top. A slope slows you down from its very bottom.</li><li><b>Soft green hill:</b> only light and shade. You walk straight over it at normal speed.</li><li><b>Small bank:</b> a low step in the earth. You can cross it anywhere, but it slows you for a moment.</li></ul>
 <h2>Good to know</h2><p>The small loose stones, bushes and logs don't stop you on this page. In the game, they work as they do now. Nothing has been added to the game yet.</p></main>
 <script src="walk-data.js"></script><script src="walk.js"></script></body></html>

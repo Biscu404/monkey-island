@@ -1,7 +1,7 @@
 extends SceneTree
 ## Pictures of the real ground with the hills on it (drawn the way the game should), one picture pixel = one art pixel, for looking at hill art.
 ## Layers: ground (terrain), low (patches, shade, small plants), and every tree on its own. Not part of the checks.
-##   godot --screen 0 -s tests/hill_ground.gd -- --out=C:/folder
+##   godot --screen 1 -s tests/hill_ground.gd -- --out=C:/folder
 
 const IslandMap = preload("res://scripts/island_map.gd")
 const T = preload("res://scripts/tune.gd")

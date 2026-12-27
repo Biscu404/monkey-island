@@ -15,7 +15,7 @@ Plan: https://claude.ai/artifact/Fr69Vnx3E6dEjRJ7N6HhWR. Folder names here are p
 
 STANDING RULES
 - Read docs/working-rules.md, then docs/decisions.md. Start from the newest experimental branch (ask the coordinator). Own git worktree,
-  one branch, one draft pull request into that branch, never merged by you. Test windows on --screen 0 or without a window.
+  one branch, one draft pull request into that branch, never merged by you. Test windows on --screen 1 or without a window.
 - EVERY build makes the WINDOWS AND the LINUX version, the same way the newest branch does it. Update only the experimental files in
   D:\Monkey Island\experimental\ and its WHAT-TO-TEST.txt. Never a new exe name. Leave build\, the server and the friends' zip alone.
 - SAVE_VERSION stays 2. PROTOCOL goes up by one: server and players must agree where the rock is.
