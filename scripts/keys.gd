@@ -13,8 +13,8 @@ const TABLE := [
 	["down", "moving", KEY_S, KEY_DOWN], ["right", "moving", KEY_D, KEY_RIGHT],
 	["sprint", "moving", KEY_SHIFT, 0], ["step", "moving", KEY_SPACE, 0],
 	["crouch", "moving", KEY_CTRL, 0],
-	["use", "hands", KEY_E, 0], ["store", "hands", KEY_R, 0], ["drop", "hands", KEY_Q, 0],
-	["give", "hands", KEY_G, 0], ["wheel", "hands", KEY_B, 0],
+	["use", "hands", KEY_E, 0], ["store", "hands", KEY_R, 0], ["drop", "hands", KEY_G, 0],
+	["give", "hands", KEY_Q, 0], ["wheel", "hands", KEY_B, 0],
 	["slot1", "hands", KEY_1, 0], ["slot2", "hands", KEY_2, 0], ["slot3", "hands", KEY_3, 0],
 	["slot4", "hands", KEY_4, 0], ["slot5", "hands", KEY_5, 0], ["slot6", "hands", KEY_6, 0],
 	["slot7", "hands", KEY_7, 0], ["slot8", "hands", KEY_8, 0], ["slot9", "hands", KEY_9, 0],
@@ -145,6 +145,15 @@ static func restore(saved: Dictionary) -> void:
 			continue
 		taken[code] = true
 		_put(str(id), code)
+	# drop and give traded their normal keys (G and Q). A key chosen earlier may sit on one of the new ones: it
+	# stays, and drop or give takes whichever of the two is free
+	for id in ["drop", "give"]:
+		if custom.has(id) or not custom.values().has(normal(id)):
+			continue
+		for code in [KEY_Q, KEY_G]:
+			if not TABLE.any(func(r): return r[0] != id and binding(r[0]) == code):
+				_put(id, code)
+				break
 	# two actions on one key (a file edited by hand): that file is not believed
 	var seen := {}
 	for r in TABLE:

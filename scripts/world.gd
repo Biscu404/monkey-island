@@ -1307,6 +1307,13 @@ func _load_save() -> void:
 			p.erase("snared")
 			p.erase("throw_item")
 		S.erase("paused")
+		# coconuts are cracked by hand now: a blueprint for it left in an old save gives its parts back
+		for b in S.builds.filter(func(x): return x.kind == "half_coconut"):
+			for k in b.cost:
+				for n in b.cost[k] - b.need.get(k, 0):
+					S.ground.append({"id": S.next_id, "pos": b.pos, "item": _new_item(k)})
+					S.next_id += 1
+			S.builds.erase(b)
 		Debug.remove_dummies(self)
 		for p in S.players.values():
 			Debug.set_mode(self, p, false)
@@ -1960,11 +1967,13 @@ func _fill_new_spots() -> void:
 
 ## Empty hands at the sea's edge, or standing in it: the only water there is the salt kind.
 func at_sea(p: Dictionary) -> bool:
-	return map.shore != null and _held_type(p) == "" and map.shore.coast(p.pos) > -40.0 and not map.at_lake(p.pos)
+	return map.shore != null and _held_type(p) == "" and map.shore.coast(p.pos) > -40.0 and not map.at_lake(p.pos) and not map.at_river(p.pos)
 
 
-## The stock a drinking place draws from. -1 is the lake shore.
+## The stock a drinking place draws from. -1 is the lake shore, -2 any river bank.
 func water_key(id: int) -> String:
+	if id == -2:
+		return map.river_key
 	return map.lake_key if id < 0 else map.thing("water", id).key
 
 
@@ -2366,8 +2375,10 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 	for i in map.rocks.size():
 		if pos.distance_to(map.rocks[i]) < T.INTERACT_RANGE and (best.is_empty() or (best.kind == "spot" and not me.is_empty() and drawing.pen_slot(me) >= 0)):
 			return {"kind": "rock", "id": i}
-	var lake := {"kind": "water", "id": -1}   # id -1: the lake shore, not a spot of its own
-	if best.is_empty() and map.at_lake(pos) and (me.is_empty() or not _fishes(_tool(me))):
+	var at_shore: bool = map.at_lake(pos)   # fresh water anywhere along the lake or a river, not a spot of its own
+	var lake := {"kind": "water", "id": -1 if at_shore else -2}
+	at_shore = at_shore or map.at_river(pos)
+	if best.is_empty() and at_shore and (me.is_empty() or not _fishes(_tool(me))):
 		return lake
 	# anywhere round a fishing spot. With a rod in hand, fishing also beats the clay and moss growing on the bank
 	if best.is_empty() or (best.kind == "spot" and not me.is_empty() and _fishes(_held_type(me))):
@@ -2375,7 +2386,7 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 			if th.use == "fish" and pos.distance_to(th.stand) < T.FISH_AREA:
 				return {"kind": "fish", "id": th.id}
 	# a shell in hand, like a rod, beats what grows on the bank
-	if (best.is_empty() or (best.kind == "spot" and not me.is_empty() and _held_type(me) == "shell")) and map.at_lake(pos):
+	if (best.is_empty() or (best.kind == "spot" and not me.is_empty() and _held_type(me) == "shell")) and at_shore:
 		return lake
 	# the crafting table last, so nothing lying by it is hidden by it. But what you couldn't pick up anyway, or
 	# don't need while you carry something for the table, doesn't stand in its way
@@ -2619,7 +2630,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 				return
 			var it = p.slots[arg]
 			if it != null and T.ITEMS[it.type].get("crack", false):
-				_tell(p, "Split it first: coconut halves, under Camp on your wheel.")
+				_tell(p, "Put it down and hit it with a stone first.")
 			if it != null and it.type == "head_band" and p.cs == "":
 				_start(p, "wear", T.TIME_WEAR, "Putting it on", {"slot": arg, "item": it})
 			elif not _usable(it):
@@ -4117,8 +4128,37 @@ func _resolve_strike(p: Dictionary) -> void:
 	if _is_axe(p.swing_item) and not chopped and not any:
 		Plants.swung_at_palm(self, p, reach)
 	var mined: bool = T.TOOLS.get(p.swing_item, {}).has("mine") and Mining.strike(self, p, any)
-	if not any and not chopped and not mined:
+	var cracked: bool = p.swing_item == "stone" and not any and _crack_coconut(p, reach, w.arc)
+	if not any and not chopped and not mined and not cracked:
 		_fx("miss", p.pos + aim * reach * 0.8)
+
+
+## A stone in the hand breaks the coconut on the ground in front of you into two halves, and an empty shell
+## into husk. Nothing else opens them by hitting.
+func _crack_coconut(p: Dictionary, reach: float, arc: float) -> bool:
+	var best := {}
+	var bd := reach
+	for g in S.ground:
+		if g.item.type not in ["coconut", "shell"]:
+			continue
+		var v: Vector2 = g.pos - p.pos
+		var d := v.length()
+		if d <= bd and (d <= T.AT_FEET or absf(p.aim.angle_to(v)) <= deg_to_rad(arc) * 0.5):
+			bd = d
+			best = g
+	if best.is_empty():
+		return false
+	S.ground.erase(best)
+	var side: Vector2 = p.aim.orthogonal() * 9.0
+	for piece in ([["husk", Vector2.ZERO]] if best.item.type == "shell" else [["half_coconut", -side], ["half_coconut", side]]):
+		var it := _new_item(piece[0])
+		if piece[0] == "half_coconut":
+			it.born = best.item.born   # cracking a coconut doesn't make it keep longer
+		var at: Vector2 = best.pos + piece[1]
+		_drop_at(at if map.walkable(at) else best.pos, it)
+	_fx("crack", best.pos)
+	noise("crack", best.pos)
+	return true
 
 
 ## One strike reaching one target. guard beats strike, heavy beats guard, step beats heavy.
@@ -5446,16 +5486,16 @@ func _draw() -> void:
 	for g in S.ground:
 		if littered.has_point(g.pos) and not _concealed(g.pos):
 			_local(g.pos)
-			Art.ellipse(self, Vector2(0, 7), 7, 3, Art.SHADOW)
+			Art.ellipse(self, Vector2(0, 11), 11, 4, Art.SHADOW)
 			if g.item.type == "branch":
 				Art.spot(self, Vector2.ZERO, "branch")   # as big as the ones that grew there
 			else:
 				var wriggle := Vector2.ZERO
 				if g.item.type == "lizard_tail" and S.time - float(g.item.get("landed", g.item.born)) < T.LIZARD_WRIGGLE_SECS:
 					wriggle = Vector2(roundf(sin(clock * 22.0) * 1.5) * 2.0, 0)
-				Art.item(self, wriggle, Art.pic(g.item))
+				Art.item(self, wriggle, Art.pic(g.item), T.GROUND_ITEM_SCALE)
 			if map.in_water(g.pos):   # lying on the bottom
-				Art.ellipse(self, Vector2.ZERO, 13, 10, Color(WATER_TINT, 0.5))
+				Art.ellipse(self, Vector2.ZERO, 17, 14, Color(WATER_TINT, 0.5))
 			_local(Vector2.ZERO)
 	# y-sorted props and survivors (only the ones near the screen)
 	var things := []
@@ -6388,7 +6428,8 @@ func _target_pos(t: Dictionary) -> Vector2:
 		"palm": return t.pos + Vector2(0, -88)
 		"water":
 			if t.id < 0:
-				return map.lake_edge(disp.get(my_name, S.players[my_name].pos))
+				var me_at: Vector2 = disp.get(my_name, S.players[my_name].pos)
+				return map.lake_edge(me_at) if t.id == -1 else map.river_edge(me_at)
 			return map.thing("water", t.id).stand + Vector2(0, -32)
 		"plant": return plants.get(t.id, {}).get("pos", Vector2.ZERO) + Vector2(0, -90 if plants.get(t.id, {}).get("kind", "") == "palm" else -30)
 		"berries": return t.pos + Vector2(0, -32)
@@ -6472,7 +6513,7 @@ func _hint(me: Dictionary) -> String:
 	var held := _held_type(me)
 	var q := give_target(me)
 	if held != "" and not q.is_empty():
-		return "G: give %s to %s" % [T.ITEMS[held].label.to_lower(), q.name]
+		return Keys.fill("{give}: give %s to %s") % [T.ITEMS[held].label.to_lower(), q.name]
 	return ""
 
 

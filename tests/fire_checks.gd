@@ -96,7 +96,18 @@ func _coconuts() -> void:
 	ann.thirst = 40.0
 	w._on_cmd(1, "slot", 0)
 	w._finish(ann)
-	check(ann.hunger == 40.0 + half.food and ann.thirst == 40.0 + half.water and _kind(0) == "shell" and _ground() == ["husk"], "eating a half leaves a shell and husk")
+	check(ann.hunger == 40.0 + half.food and ann.thirst == 40.0 + half.water and _kind(0) == "shell" and _ground() == [], "eating a half leaves a shell and no husk")
+	for wrong in ["", "flint", "flint_knife"]:
+		_reset(wrong)
+		_hit("coconut")
+		check(_ground() == ["coconut"], "a coconut doesn't break under %s" % (wrong if wrong != "" else "a fist"))
+	_reset("stone")
+	_hit("coconut")
+	check(_ground() == ["half_coconut", "half_coconut"] and w.points["Ann"] == 40, "a stone breaks a coconut into two halves, for no points")
+	_reset("stone")
+	_hit("shell")
+	check(_ground() == ["husk"], "a stone breaks an empty shell into husk")
+	_reset("shell")
 	ann.pos = w.map.thing("water", 0).stand
 	var key: String = w.map.thing("water", 0).key
 	w.S.stock[key] = 5.0
@@ -114,6 +125,16 @@ func _coconuts() -> void:
 	ann.thirst = 10.0
 	Fire.consume(w, ann, 0)
 	check(ann.thirst == 68.0 and ann.slots[0] == null and w.S.ground.filter(func(g): return g.item.type == "empty_bottle").size() == left + 1, "a bottle gives 58 water and leaves itself empty")
+
+
+## One strike at a thing lying just ahead.
+func _hit(kind: String) -> void:
+	ann.aim = Vector2.RIGHT
+	w._drop_at(ann.pos + Vector2(24, 0), w._new_item(kind))
+	ann.swing_item = w._held_type(ann)
+	ann.heavy = false
+	w._resolve_strike(ann)
+	ann.cs = ""
 
 
 func _lighting() -> void:

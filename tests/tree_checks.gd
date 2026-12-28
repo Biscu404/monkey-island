@@ -797,7 +797,7 @@ func _palm_coconuts() -> void:
 
 func _palm_falling() -> void:
 	# held or spilled
-	for case in [[0.9, 2, 0, 0], [0.1, 0, 1, 1]]:
+	for case in [[0.9, 2, 0, 0], [0.1, 0, 2, 0]]:
 		_reset("flint_axe")
 		var tree := _palm(2, 2)
 		w.S.coco[tree.key] = {"n": 1.0, "t": w.S.time}

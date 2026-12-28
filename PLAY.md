@@ -16,8 +16,8 @@ The real island server is explained in `server/README.md`.
 | R | store the selected item in the stash you're next to |
 | B | the wheel: everything you can make, in six groups (Tools, Fire, Camp, Building, Animals, Fight). Pick one, then click the ground to put its blueprint down (right click or Esc cancels). Mouse wheel or the tabs change group |
 | X | break a campfire or wall you're next to (slow and loud), or remove your own unfinished blueprint (points come back, the parts drop) |
-| Q | drop the selected item |
-| G | give the selected item to the nearest survivor (1.5 s, they see it coming) |
+| G | drop the selected item |
+| Q | give the selected item to the nearest survivor (1.5 s, they see it coming) |
 | Left mouse (or F) | strike where you aim: tap = light; keep holding ~0.75 s (an orange ring fills) and it charges into a heavy (red wedge, "HEAVY!" pop), let go and it swings at once; breaks guard |
 | Right mouse (or V) | guard (hold): you walk slowly; raise it just as a hit lands = parry |
 | Space | step: quick dodge in your move direction (backwards if you stand still), costs stamina; while sprinting it is a dash |
@@ -43,7 +43,7 @@ The real island server is explained in `server/README.md`.
 
 **Materials and building:** branches, stones, palm leaves, vines, moss and dry grass lie around the island; picking one up takes a few seconds and is free. One per slot. Anyone can add to a blueprint. Only its owner can remove it, which drops the parts. The blueprint fills in as materials go in, and standing close shows what is still missing. A raw fish feeds 70% of what a cooked one does.
 
-**Coconuts:** put down the coconut halves blueprint (B, Camp) and add a coconut and a stone. One half goes in your hand, one drops, and you get the stone back. A half gives 10 food and a little water and leaves a shell and some husk. An empty shell held at a drinking spot fills with two drinks; after the second it cracks.
+**Coconuts:** put the coconut down (G) and hit it with a stone in your hand: it breaks into two halves. Flint, a knife or fists don't open it. A half gives 10 food and a little water and leaves an empty shell. Hit a shell with a stone for husk. An empty shell held at a drinking spot fills with two drinks; after the second it cracks.
 
 **Fire:** a finished campfire has its wood laid but is not lit. Make tinder (B, Fire: husk, dry grass or a branch, plus a stone you get back) and put it on the fire with E. Then light it with a fire bow (branch and fibre; good for 5 fires) or with flint and a piece of plane steel from the wreck (never wears out). Lighting always works and costs 1 point. A branch burns 1 minute and a log 5, in real time. A well fed fire grows big; a hungry one sinks to embers, and a branch on embers brings it back for free. Standing in the flames hurts.
 
@@ -53,7 +53,7 @@ The real island server is explained in `server/README.md`.
 
 **Drawing:** make a pen (B, Tools: branch and flint; you get the flint back), then dip it in charcoal. Charcoal comes from logs: after 2 minutes in the flames a log breaks into a black pile with glowing edges. Put the fire out with water, then press E with an empty hand to take a piece (two per log), or E holding a dry pen to dip it straight in the pile. A pen draws 5000 pixels and then breaks; erasing is free. **M** opens your own map, which takes no slot, is yours alone and stays with you when you die. Without a dipped pen in your selected slot you can only look. A **sign** (B, two planks) is drawn on the same way with E; everyone sees it, one person draws at a time. A hit closes the drawing screen.
 
-**Food and water:** there is plenty of food. Coconuts give 20, berries 10 (they spoil after 2 game days), fish 25 when cooked and 17.5 raw. A place can be picked or fished empty and is full again after 6 game hours. Drinking is free, and an empty drinking spot also fills in 6 game hours.
+**Food and water:** there is plenty of food. Coconuts give 20, berries 10 (they spoil after 2 game days), fish 25 when cooked and 17.5 raw. A place can be picked or fished empty and is full again after 6 game hours. Drinking is free: press E at the lake shore or any river bank (the sea is salt), or at a spring or rain pool. An empty drinking spot also fills in 6 game hours.
 
 **Offline:** while your survivor sleeps, hunger and thirst drop at a third of the speed and stop at 10. Time only passes while the island is running (the server, or whoever hosts).
 
@@ -125,5 +125,5 @@ Small and medium trees fall away from you and hurt nobody. A big one falls to th
 - **Hide:** stand still in tall grass for a second and you are hidden from anyone more than a few steps away. Moving, hitting, talking or a lit torch gives you away.
 - **Stashes and items** lying in tall grass can only be seen from close by. You always see a faint ring round your own.
 - **Burn it:** E with a lit torch. The fire spreads to patches close by and takes leaf walls and leaf stashes inside. It grows back in 2 game days.
-- **Flat rock:** E with a dipped pen draws on it like a sign. A coconut half or tinder laid close by needs no stone.
+- **Flat rock:** E with a dipped pen draws on it like a sign. Tinder laid close by needs no stone.
 - **Testing alone (F1):** "Regrow grass" (World tab).

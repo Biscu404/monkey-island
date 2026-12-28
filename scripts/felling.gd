@@ -246,7 +246,7 @@ static func land(w, f: Dictionary, live: bool) -> void:
 
 
 ## Every coconut that still hung comes down where the crown lands and splits: it holds, and gives two halves, or
-## the water runs out and only the shell and husk are left.
+## the water runs out and only two empty shells are left.
 static func _coconuts_fall(w, f: Dictionary, foot: Vector2, length: float, live: bool) -> void:
 	w._set_coco(f.key, {})   # it grows back full
 	var spilled := false
@@ -254,7 +254,7 @@ static func _coconuts_fall(w, f: Dictionary, foot: Vector2, length: float, live:
 		var lost := spills()
 		spilled = spilled or lost
 		var want := foot + Vector2(f.side * length * randf_range(0.7, 1.05), randf_range(-32.0, 32.0))
-		for kind in (["shell", "husk"] if lost else ["half_coconut", "half_coconut"]):
+		for kind in (["shell", "shell"] if lost else ["half_coconut", "half_coconut"]):
 			var at := _free_spot(w, foot, want + Vector2(randf_range(-9.0, 9.0), randf_range(-6.0, 6.0)))
 			w.S.ground.append({"id": w.S.next_id, "pos": at, "item": w._new_item(kind)})
 			w.S.next_id += 1

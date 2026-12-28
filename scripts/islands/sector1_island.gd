@@ -75,6 +75,7 @@ static func data() -> Dictionary:
 		objects.append({"kind": kind, "pos": T.SECTOR_LANDMARKS[kind] * s, "name": kind})
 	d["objects"] = objects
 	d["lake_water"] = T.SECTOR_LAKE
+	d["river_water"] = T.SECTOR_RIVERS
 	d["no_build_keys"] = T.SECTOR_OPEN_SPOTS
 	d["hills"] = true
 	_scenery(d)

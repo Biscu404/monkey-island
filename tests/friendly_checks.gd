@@ -175,7 +175,7 @@ func _saving_someone() -> void:
 	_hold(ann, "half_coconut")
 	_cmd(ann, "revive")
 	_wait(4.2)
-	check(not bob.down and ann.slots[0] != null and ann.slots[0].type == "shell" and _count("husk") == 1, "half a coconut leaves the shell and husk")
+	check(not bob.down and ann.slots[0] != null and ann.slots[0].type == "shell" and _count("husk") == 0, "half a coconut leaves the shell")
 
 	_reset()
 	_starve(bob)

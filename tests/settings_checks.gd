@@ -167,8 +167,15 @@ func _file() -> void:
 
 
 func _keys() -> void:
-	check(Keys.bind("use", KEY_Q) == "drop" and Keys.binding("use") == KEY_Q and Keys.binding("drop") == KEY_E,
+	check(Keys.bind("use", KEY_Q) == "give" and Keys.binding("use") == KEY_Q and Keys.binding("give") == KEY_E,
 		"keys: a used key swaps")
+	Keys.reset()
+	check(Keys.binding("drop") == KEY_G and Keys.binding("give") == KEY_Q, "keys: G drops, Q gives")
+	Keys.restore({"strike": KEY_G, "give": -MOUSE_BUTTON_LEFT})
+	check(Keys.binding("strike") == KEY_G and Keys.binding("drop") == KEY_Q, "keys: a chosen G stays, drop takes Q")
+	Keys.restore({"use": KEY_Q, "drop": KEY_E})
+	check(Keys.binding("use") == KEY_Q and Keys.binding("drop") == KEY_E and Keys.binding("give") == KEY_G,
+		"keys: a chosen Q stays, give takes G")
 	Keys.reset()
 	Keys.bind("strike", KEY_G)
 	Keys.bind("use", -MOUSE_BUTTON_LEFT)

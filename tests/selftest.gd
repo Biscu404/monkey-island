@@ -94,7 +94,7 @@ func _slot_checks(ann: Dictionary, bob: Dictionary) -> void:
 	bob.sel = 1
 	var on_ground: int = w.S.ground.size()
 	w._on_cmd(99, "drop", 0)
-	check(bob.slots[1] == null and bob.slots[0] != null and w.S.ground.size() == on_ground + 1, "Q drops the selected item")
+	check(bob.slots[1] == null and bob.slots[0] != null and w.S.ground.size() == on_ground + 1, "G drops the selected item")
 	bob.sel = 1
 	w._on_cmd(99, "give", 0)
 	check(bob.act == "", "an empty selected slot has nothing to give")
@@ -564,7 +564,7 @@ func _run() -> void:
 	ann.slots = [{"type": "coconut", "born": w.S.time}, null]
 	bob.pos = ann.pos + Vector2(26, 0)
 	w._on_cmd(1, "give", 0)
-	check(ann.act == "give" and ann.act_label == "Giving to Bob", "G starts a visible give to Bob")
+	check(ann.act == "give" and ann.act_label == "Giving to Bob", "Q starts a visible give to Bob")
 	await wait(T.TIME_GIVE + 0.3)
 	check(ann.slots[0] == null and bob.slots[0] != null and bob.slots[0].type == "coconut", "Bob gets the coconut")
 	bob.pos = ann.pos + Vector2(400, 0)
