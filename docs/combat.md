@@ -5,6 +5,8 @@ Status: BUILT (PR 10, tuned since). Updated 2026-12-25 against PR 84. All number
 ## Controls
 - Strike: left mouse or F. Hold 0.75 s and it charges into a heavy; let go to swing (it swings by itself after 2.35 s).
 - Guard: right mouse or V. Step: Space. Sprint: hold Shift while moving. Aim with the mouse.
+- Dash mid-charge (2026-12-29): Space during a wind-up dashes and the attack keeps charging (the dash counts toward the charge, a tap lands as the dash ends). Not once it is a heavy. A hit after the dodge window still breaks it.
+- Call off (2026-12-29): right mouse during any attack or throw, up to the moment it lands or leaves the hand, drops it for the guard. Stamina already spent stays spent. It replaces the planned "Feint at Fighting level 5".
 - On a downed player: E = rob (or tie up, with rope selected), C = revive, X = finish.
 
 ## Rules

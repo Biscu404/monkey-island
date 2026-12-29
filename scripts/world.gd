@@ -481,8 +481,9 @@ func _on_peer_disconnected(id: int) -> void:
 	p.want_guard = false
 	p.buf = ""
 	Debug.set_mode(self, p, false)
-	if p.cs in ["guard", "wind", "throw"]:
+	if p.cs in ["guard", "wind", "throw"] or charging(p):
 		p.cs = ""
+		p.charge = -1.0
 	_tell_all("%s fell asleep." % p.name)
 	print("[mi] ", p.name, " left")
 	peer_names.erase(id)
@@ -2136,7 +2137,7 @@ func _held_type(p: Dictionary) -> String:
 
 ## What `p` fights with. A swing under way keeps the item it started with.
 func _fight_item(p: Dictionary) -> String:
-	if p.get("cs", "") in ["wind", "throw"] or p.get("swing", 0.0) > 0.0:
+	if p.get("cs", "") in ["wind", "throw"] or charging(p) or p.get("swing", 0.0) > 0.0:
 		return p.get("swing_item", "")
 	return _held_type(p)
 
@@ -2572,6 +2573,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			p.want_strike = false
 		"guard_down":
 			p.want_guard = true
+			_cancel_attack(p)
 			if p.cs == "" and p.guard_cd <= 0.0:
 				_raise_guard(p)
 		"crouch":
@@ -3788,7 +3790,7 @@ func _land_fish(p: Dictionary, slot: int, key: String) -> void:
 func _combat_defaults() -> Dictionary:
 	return {
 		"cs": "", "cs_t": 0.0, "cs_len": 0.0, "heavy": false,
-		"want_strike": false, "want_guard": false, "guard_t": 0.0, "guard_cd": 0.0,
+		"want_strike": false, "want_guard": false, "guard_t": 0.0, "guard_cd": 0.0, "charge": -1.0,
 		"shift": false, "run": false, "winded": false, "dash": false, "ease": 0.0, "carry": -1.0,
 		"stam": stam_max({}), "stam_wait": 0.0, "aim": Vector2(1, 0), "step_dir": Vector2.ZERO,
 		"buf": "", "buf_t": 0.0,
@@ -3845,7 +3847,7 @@ func bleed_time(p: Dictionary) -> float:
 ## anything else at once. The server turns them, so a quick mouse or a good ping buys nothing.
 func _set_aim(p: Dictionary, aim: Vector2) -> void:
 	p["want_aim"] = aim
-	if not p.get("cs", "") in ["guard", "wind", "recover"]:
+	if not p.get("cs", "") in ["guard", "wind", "recover"] and not charging(p):
 		p.aim = aim
 
 
@@ -3921,7 +3923,9 @@ func _enter(p: Dictionary, state: String, secs: float) -> void:
 	p.cs_len = secs
 	if state != "recover":
 		p.dash = false
-	if not state in ["guard", "recover"]:
+	if not state in ["step", "wind"]:
+		p.charge = -1.0
+	if not state in ["guard", "recover"] and float(p.get("charge", -1.0)) < 0.0:
 		_face_wanted(p)
 
 
@@ -4007,8 +4011,13 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 			else:
 				p.cs_t += dt
 				_move(p, p.step_dir * (T.STEP_DIST / T.STEP_TIME) * map.wade_mult(p.pos) * dt)
+				if charging(p):
+					_turn(p, T.STRIKE_TURN, dt)
 				if p.cs_t >= p.cs_len:
-					_enter(p, "recover", T.STEP_RECOVER)
+					if charging(p):
+						_resume_charge(p)
+					else:
+						_enter(p, "recover", T.STEP_RECOVER)
 		"guard":
 			if not p.want_guard:
 				_lower_guard(p)
@@ -4052,8 +4061,37 @@ func _lower_guard(p: Dictionary) -> void:
 	_face_wanted(p)
 
 
+## A dash taken out of a wind-up: the attack is still charging under it.
+func charging(p: Dictionary) -> bool:
+	return p.get("cs", "") == "step" and float(p.get("charge", -1.0)) >= 0.0
+
+
+## The dash is over: back to the wind-up, with the time spent dashing counted toward the charge.
+func _resume_charge(p: Dictionary) -> void:
+	var charged: float = p.charge + p.cs_len
+	_enter(p, "wind", T.WEAPONS.get(p.swing_item, T.FIST).wind)
+	p.cs_t = charged
+	p.charge = -1.0
+
+
+## Right click: an attack that has not landed yet is dropped for the shield. The stamina it took stays spent.
+func _cancel_attack(p: Dictionary) -> void:
+	if p.cs in ["wind", "throw"]:
+		p.cs = ""
+		_face_wanted(p)
+	elif charging(p):
+		p.charge = -1.0   # the dash finishes, then the shield comes up
+	else:
+		return
+	p.heavy = false
+	p.want_strike = false
+	p.buf = ""
+
+
 func _press_strike(p: Dictionary) -> void:
 	p.want_strike = true
+	if charging(p):
+		return   # holding again: the same attack goes on
 	if p.cs != "" and p.cs != "guard":
 		p.buf = "strike"
 		p.buf_t = T.INPUT_BUFFER
@@ -4071,11 +4109,12 @@ func _begin_strike(p: Dictionary) -> void:
 	p.act = ""
 	p.heavy = false
 	p.swing_item = _held_type(p)   # changing slot mid-swing only counts from the next one
+	p.charge = -1.0
 	_enter(p, "wind", T.WEAPONS.get(p.swing_item, T.FIST).wind)
 
 
 func _press_step(p: Dictionary) -> void:
-	if p.cs != "" and p.cs != "guard":
+	if p.cs != "" and p.cs != "guard" and not (p.cs == "wind" and not p.heavy):
 		p.buf = "step"
 		p.buf_t = T.INPUT_BUFFER
 		return
@@ -4090,7 +4129,8 @@ func _begin_step(p: Dictionary) -> void:
 	_spend(p, T.STEP_COST)
 	p.act = ""
 	p.step_dir = p.input.normalized() if p.input.length() > 0.1 else -p.aim
-	var sprinting: bool = p.run
+	p.charge = p.cs_t if p.cs == "wind" else -1.0   # a dash mid-charge keeps the attack
+	var sprinting: bool = p.run and p.charge < 0.0
 	_enter(p, "step", T.STEP_TIME)
 	p.dash = sprinting
 	Chickens.dashed(self, p)
@@ -4215,7 +4255,7 @@ func _land(a: Dictionary, t: Dictionary, dmg: float, heavy: bool, flight := Vect
 	if t.act != "":
 		_tell(t, "%s hit you! Your %s was interrupted." % [a.name, String(t.act_label).to_lower()])
 		t.act = ""
-	if t.cs in ["wind", "guard", "throw"]:   # a hit interrupts a wind-up (and punishes a guard that faced away)
+	if t.cs in ["wind", "guard", "throw"] or charging(t):   # a hit interrupts a wind-up (and punishes a guard that faced away)
 		_enter(t, "stagger", T.HEAVY_HIT_STUN if heavy else T.HIT_STUN)
 		t.want_strike = false
 		t.buf = ""
@@ -6259,12 +6299,14 @@ func _draw_signs(ci: CanvasItem, p: Dictionary, at: Vector2) -> void:
 	var aim: Vector2 = p.aim
 	var a0 := aim.angle()
 	var w := _weapon(p)
-	match p.cs:
+	var dashing_charge := charging(p)   # a dash mid-charge: the wedge stays up, so it can still be read
+	var held: float = p.charge + p.cs_t if dashing_charge else p.cs_t
+	match "wind" if dashing_charge else p.cs:
 		"wind":
 			# The wedge is the hit area. Its fill grows from you to the edge as the strike gets ready;
 			# red and pulsing = a charged heavy. The little weapon marks where the hit will land.
 			var half := deg_to_rad(w.arc) * 0.5
-			var k := 1.0 if p.heavy else clampf(p.cs_t / maxf(w.wind, 0.01), 0.0, 1.0)
+			var k := 1.0 if p.heavy else clampf(held / maxf(w.wind, 0.01), 0.0, 1.0)
 			var col := Color(1.0, 0.3, 0.15) if p.heavy else Color(1.0, 0.93, 0.6)
 			var pulse := (0.5 if Settings.get_value("access.calm") else 0.5 + 0.5 * sin(clock * 22.0)) if p.heavy else 0.0
 			if Settings.get_value("access.colours") and p.heavy:
@@ -6282,16 +6324,16 @@ func _draw_signs(ci: CanvasItem, p: Dictionary, at: Vector2) -> void:
 					ci.draw_line(c + tooth * w.reach, c + tooth * (w.reach + 11.0), Color(col.r, col.g, col.b, 0.9), 3.0)
 			ci.draw_line(c, c + Vector2.from_angle(a0 - half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
 			ci.draw_line(c, c + Vector2.from_angle(a0 + half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
-			if not p.heavy and p.cs_t > 0.2 and p.get("want_strike", true):   # how close the heavy is
-				var charge := clampf(p.cs_t / T.HEAVY_HOLD, 0.0, 1.0)
+			if not p.heavy and held > 0.2 and p.get("want_strike", true):   # how close the heavy is
+				var charge := clampf(held / T.HEAVY_HOLD, 0.0, 1.0)
 				ci.draw_arc(at + Vector2(0, -18), 18.0, -PI / 2.0, -PI / 2.0 + TAU * charge, 24, Color(1.0, 0.55, 0.2, 0.9), 3.0)
 			var hold_item := _fight_item(p)
 			if T.WEAPONS.has(hold_item):
 				Art.item(ci, c + aim * (w.reach * 0.6) - Vector2(0, 2), hold_item, 1.1)
 			else:
 				ci.draw_circle(c + aim * (w.reach * 0.6), 5.0, Color(1, 0.85, 0.7))
-			if p.heavy and p.cs_t - T.HEAVY_HOLD < 0.3:   # the "charged!" burst
-				var bk: float = (p.cs_t - T.HEAVY_HOLD) / 0.3
+			if p.heavy and held - T.HEAVY_HOLD < 0.3:   # the "charged!" burst
+				var bk: float = (held - T.HEAVY_HOLD) / 0.3
 				ci.draw_arc(at + Vector2(0, -18), 14.0 + bk * 40.0, 0.0, TAU, 24, Color(1.0, 0.45, 0.2, 1.0 - bk), 4.0)
 		"guard":
 			var half := deg_to_rad(guard_arc(p)) * 0.5

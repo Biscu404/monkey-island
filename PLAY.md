@@ -19,8 +19,8 @@ The real island server is explained in `server/README.md`.
 | G | drop the selected item |
 | Q | give the selected item to the nearest survivor (1.5 s, they see it coming) |
 | Left mouse (or F) | strike where you aim: tap = light; keep holding ~0.75 s (an orange ring fills) and it charges into a heavy (red wedge, "HEAVY!" pop), let go and it swings at once; breaks guard |
-| Right mouse (or V) | guard (hold): you walk slowly; raise it just as a hit lands = parry |
-| Space | step: quick dodge in your move direction (backwards if you stand still), costs stamina; while sprinting it is a dash |
+| Right mouse (or V) | guard (hold): you walk slowly; raise it just as a hit lands = parry. Pressed during your own attack or throw, it calls it off (the stamina stays spent) |
+| Space | step: quick dodge in your move direction (backwards if you stand still), costs stamina; while sprinting it is a dash. Also works while an attack is charging (not once it is heavy): you dash and keep charging |
 | Shift (hold) | sprint, uses the same stamina bar as fighting |
 | Ctrl | crouch: tap to switch, or hold. Half speed, almost silent |
 | Z (hold) | aim and throw the selected item; right click calls it off |

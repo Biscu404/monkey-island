@@ -30,6 +30,7 @@ func run(selftest) -> void:
 	_throwing()
 	_throw_stops()
 	_throw_items()
+	_charge_moves()
 	_saving()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
@@ -414,3 +415,78 @@ func _saving() -> void:
 	w.S = {}
 	w._load_save()
 	check(w.S.has("shots"), "an old save gets the new fields")
+
+
+## Dash while charging (not once it is heavy), and right click to drop an attack for the shield.
+func _charge_moves() -> void:
+	_reset()
+	w._press_strike(ann)
+	_sim(0.6)
+	var stam: float = ann.stam
+	ann.input = Vector2.UP
+	w._on_cmd(1, "step", 0)
+	ann.input = Vector2.ZERO
+	w._set_aim(ann, Vector2.DOWN)
+	check(ann.cs == "step" and w.charging(ann) and ann.stam < stam and ann.aim.angle_to(Vector2.DOWN) > 1.0,
+		"space mid-charge dashes and keeps the attack, without a free spin")
+	_sim(T.STEP_TIME + 0.02)
+	check(ann.cs == "wind" and ann.cs_t > 0.8 and not ann.heavy, "the dash counts toward the charge")
+	_sim(T.HEAVY_HOLD - ann.cs_t + 0.05)
+	check(ann.heavy, "and it still charges into a heavy")
+	w._on_cmd(1, "step", 0)
+	check(ann.cs == "wind" and ann.buf == "step", "no dash once it is heavy")
+
+	_reset(20.0)   # a tap, then a dash: the hit lands when the dash ends
+	_tap(ann)
+	ann.input = Vector2.UP
+	w._on_cmd(1, "step", 0)
+	ann.input = Vector2.ZERO
+	ann.pos = at + Vector2(0, T.STEP_DIST)
+	_sim(T.STEP_TIME + 0.06)
+	check(ann.cs == "recover" and bob.hp < 100.0, "a tap carried through a dash still swings")
+
+	for heavy in [false, true]:
+		_reset(20.0)
+		w._press_strike(ann)
+		_sim(T.HEAVY_HOLD + 0.05 if heavy else 0.1)
+		stam = ann.stam
+		w._on_cmd(1, "guard_down", 0)
+		check(ann.cs == "guard" and not ann.heavy and ann.stam == stam and bob.hp == 100.0,
+			"right click turns a %s wind-up into a guard; the stamina stays spent" % ("heavy" if heavy else "light"))
+		_sim(T.HEAVY_MAX_HOLD)
+		check(bob.hp == 100.0, "and the dropped attack never lands")
+
+	_reset(20.0)   # a released heavy, a moment before it lands
+	w._press_strike(ann)
+	_sim(T.HEAVY_HOLD + 0.05)
+	ann.want_strike = false
+	_sim(0.1)
+	w._on_cmd(1, "guard_down", 0)
+	_sim(1.0)
+	check(ann.cs == "guard" and bob.hp == 100.0, "a released heavy can still be called off")
+
+	_reset()
+	w._press_strike(ann)
+	_sim(0.1)
+	w._on_cmd(1, "step", 0)
+	w._on_cmd(1, "guard_down", 0)
+	_sim(T.STEP_TIME + T.STEP_RECOVER + 0.05)
+	check(ann.cs == "guard", "right click during a mid-charge dash: the shield comes up after it")
+
+	_reset(150.0)
+	_give(ann, "stone")
+	w._on_throw(1, bob.pos)
+	_sim(0.1)
+	w._on_cmd(1, "guard_down", 0)
+	_sim(1.0)
+	check(ann.cs == "guard" and ann.slots[0] != null and bob.hp == 100.0, "right click calls off a throw; the item stays in hand")
+
+	_reset(20.0)   # a hit still breaks a charge carried through a dash
+	w._press_strike(ann)
+	w._on_cmd(1, "step", 0)
+	ann.cs_t = T.STEP_IFRAMES
+	ann.pos = at
+	_tap(bob)
+	bob.cs_t = bob.cs_len
+	w._tick_combat(bob, 0.001)
+	check(ann.cs == "stagger" and not w.charging(ann), "a hit after the dodge window breaks a dashing charge")
