@@ -16,7 +16,13 @@ settings.tab.access,Accessibility
 settings.tab.language,Language
 settings.tab.sound,Sound
 settings.sound.volume,Volume
-settings.sound.volume.sub,How loud the sounds are
+settings.sound.volume.sub,How loud everything is
+settings.sound.effects,Effects
+settings.sound.effects.sub,"Axes, animals and other things that happen"
+settings.sound.background,Background
+settings.sound.background.sub,"Wind, waves and leaves"
+settings.sound.music,Music
+settings.sound.music.sub,There is no music yet
 settings.sound.mute,Mute
 settings.sound.mute.sub,No sound at all
 settings.back,Back
