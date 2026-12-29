@@ -33,7 +33,7 @@ Picked up with **E**, free of action points, one per slot.
 | Resin | sometimes from a felled small or medium tree (1 in 3) |
 | Charcoal | from logs burning on a campfire; each log gives 2 pieces (see Fire) |
 | Plane steel | the wreck (3 pieces) |
-| Coconut shell, husk | eating a coconut half, or a split coconut from a fallen palm |
+| Coconut shell, husk | shell: eating a coconut half, or a split coconut from a fallen palm. Husk: hitting a shell with a stone |
 | Empty can | eating canned beans (drops at your feet) |
 | Empty bottle | drinking a water bottle |
 | White feather | a killed or snared chicken (2) |
@@ -50,7 +50,7 @@ Picked up with **E**, free of action points, one per slot.
 | Flint spear | 2 branches + flint + fibre | ground | 1 | weapon; 25 throws or casts |
 | Torch | branch + resin + dry grass + fibre | ground | 1 | burns 4 minutes once lit |
 | Fire bow | branch + fibre | ground | 0 | lights 5 fires |
-| Two coconut halves | coconut + stone (stone comes back) | ground | 0 | |
+| Two coconut halves | hit a coconut lying on the ground with a stone in hand (not on the wheel) | ground | 0 | |
 | Tinder | husk, dry grass or branch + stone or flint knife (the stone or knife comes back, the knife with its wear unchanged) | ground | 0 | |
 | Pen (dry) | branch + flint (flint comes back) | ground | 0 | |
 | Charcoal pen | pen + charcoal, or dip a pen in the pile on a cold campfire | ground or at the fire | 0 | draws 5000 pixels |

@@ -93,7 +93,7 @@ static func decide(b, p: Dictionary) -> void:
 		why.eat = "hungry (%d) and carrying food" % int(p.hunger)
 
 	# crack a coconut
-	var down: bool = b.coconut_down()   # ours already lies in a blueprint: it still wants the stone
+	var down: bool = b.coconut_down()   # ours already lies on the ground: it still wants the stone
 	if (coconut >= 0 or down) and p.hunger < 75.0:
 		var stones: Array = b.mem.find("stone", p.pos, now)
 		if stone >= 0 or not stones.is_empty():
@@ -101,7 +101,7 @@ static func decide(b, p: Dictionary) -> void:
 			why.crack = "has a coconut and %s" % ("a stone" if stone >= 0 else "knows where a stone lies")
 
 	# find food
-	if food < 0 and (coconut < 0 or stone < 0 and b.mem.find("stone", p.pos, now).is_empty()):
+	if food < 0 and not (down and stone >= 0) and (coconut < 0 or stone < 0 and b.mem.find("stone", p.pos, now).is_empty()):
 		var sources: Array = []
 		for f in b.food_seen:
 			if f.type != "coconut" or coconut < 0:

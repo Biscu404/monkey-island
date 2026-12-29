@@ -65,7 +65,6 @@ static func consume(w, p: Dictionary, i: int, eater := {}) -> void:
 		p.slots[i] = w._new_item("pumpkin_seed")
 	if it.type == "half_coconut":
 		p.slots[i] = w._new_item("shell")
-		w._drop_at(p.pos, w._new_item("husk"))
 	w._emptied(p, i)
 
 

@@ -203,7 +203,6 @@ const BUILD_PARTS := {
 	"digging_stick": [["branch", 1], ["stone", 1], ["fibre", 1]],
 	"torch": [["branch", 1], ["resin", 1], ["dry_grass", 1], ["fibre", 1]],
 	"fire_bow": [["branch", 1], ["fibre", 1]],
-	"half_coconut": [["coconut", 1], ["stone", 1]],
 	"tinder_husk": [["husk", 1], ["stone", 1]],
 	"tinder_grass": [["dry_grass", 1], ["stone", 1]],
 	"tinder_branch": [["branch", 1], ["stone", 1]],

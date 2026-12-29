@@ -6,7 +6,7 @@ const SAVE_VERSION := 2             # 2: the full-size island (positions in old 
 # A server.txt file next to the game (one line: address or address:port) overrides it.
 const SERVER_ADDRESS := "92.6.143.21"
 # Bump when client and server must be updated together (old clients get a "please update" message).
-const PROTOCOL := 53                # 53: lizards, 52: swimming, strength in the water, currents, 51: berry bushes all over the island, each with its own handfuls, 50: the sea: wading, drifting ashore, seawater, 49: three hills and a small bank, 48: the eleven areas on the ground (trees, forests, materials and animals moved), 47: three tree families by area, more trees on the small island, 46: axe sounds, 45: XP drops after three levels gained in a day, 44: 60% fewer palms, logs and rocks block their whole foot, some tall grass patches are large, 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
+const PROTOCOL := 54                # 54: coconuts break under a stone, water along rivers, 53: lizards, 52: swimming, strength in the water, currents, 51: berry bushes all over the island, each with its own handfuls, 50: the sea: wading, drifting ashore, seawater, 49: three hills and a small bank, 48: the eleven areas on the ground (trees, forests, materials and animals moved), 47: three tree families by area, more trees on the small island, 46: axe sounds, 45: XP drops after three levels gained in a day, 44: 60% fewer palms, logs and rocks block their whole foot, some tall grass patches are large, 43: every palm can be cut and most hold coconuts, 41: logs, boulders and big bushes keep off trunks, throws reach 180; 40: overnight 0.10, all draft builds together; 37: seven skills, the Survival level and sneaking; 35: heavies charge slower and can be parried, longer staggers, swings turn slowly, wider build reach; campfires you look after (embers, logs, charcoal, fire that hurts), 34: slow parts of the island are sent when they change, flint weapons and throwing; 33: boulders block, faster walking, more food, admins made in the game, 32: parrots, head bands, more animals, 31: the joined build, 30: collapsing from hunger or thirst and calling for help, 29: tall grass, flat rocks and sector 1's scenery, 28: animals (chickens, crabs, snares) or sounds you can see, 27: trees cut down by swinging an axe, giants too, 26: drag onto blueprints, admin switches and sliders, 25: stone axe at the table, quicker heavy release, bigger map, 24: the wheel, ground blueprints again and the table menu, 22: map ink and colour, 21: one crafting system (blueprints, notebook, table), 20: tying up, rattle alarms and bridges added, 19: sector 1 added, 18: player and admin mode plus drawing together, 17: either one of those alone, 16: coconuts, fire, torches and clay, 15: the playtest changes, 14: debug menu, 13: tools, crafting and small trees, 12: stick is now branch and rock is now stone, 11: food and water spots, 10: materials and building, 9: select an item slot, then use it (8: the host may be on the small test island 7: action points)
 const PORT := 24565
 const MAX_PLAYERS := 8
 const SNAPSHOT_HZ := 20.0
@@ -198,9 +198,9 @@ const ITEMS := {
 # What the card says an item is for, when you point at it.
 const ITEM_USE := {
 	"empty_can": "Two on a rope make an alarm.", "empty_bottle": "Nothing left in it.", "cutlass": "Still sharp.",
-	"coconut": "Crack it on the ground: {wheel}, Camp, coconut halves.", "berries": "A small snack.", "can": "A good meal that never rots.",
-	"bottle": "Water you can carry.", "half_coconut": "A bite and a sip. Leaves a shell and husk.",
-	"shell": "Fill it at a drinking spot.", "shell_water": "Two drinks, then it cracks. Puts out fires.",
+	"coconut": "Put it down and hit it with a stone.", "berries": "A small snack.", "can": "A good meal that never rots.",
+	"bottle": "Water you can carry.", "half_coconut": "A bite and a sip. Leaves a shell.",
+	"shell": "Fill it with water, or hit it with a stone for husk.", "shell_water": "Two drinks, then it cracks. Puts out fires.",
 	"husk": "Makes tinder ({wheel}, Fire).", "tinder": "Put it on a campfire, then light it.",
 	"fire_bow": "Lights a campfire that has tinder.", "steel": "With flint, lights tinder for ever.",
 	"torch": "Light it at any fire.", "torch_lit": "Lights campfires. Burns leaf builds.",
@@ -246,6 +246,8 @@ const MATERIALS := {
 const FLINT_SHARE := 1.0 / 3.0      # of the stone spots on beach sand: this share is flint instead
 const SPAWN_FLINT := 3              # flint spots on the beach nearest every spawn, which are never left empty
 const SPAWN_FLINT_SPREAD := 250.0   # how far along that beach they lie
+const GROUND_ITEM_SCALE := 2.0 / 1.15   # a dropped thing is drawn as big as the same thing found lying (32 across)
+const AT_FEET := 16.0                  # a coconut this close is hit whichever way you face
 const BRANCH_GROUND_SIZE := 26.0    # world units across, for every branch lying on the ground (a survivor is 34 tall)
 # More of some materials, grown after everything else so that no other spot or tree moves: twice the leaves and vines.
 const MAT_EXTRA_RULES := [
@@ -673,7 +675,6 @@ const RECIPES := [
 	{"id": "flint_spear", "makes": "flint_spear", "at": "ground", "parts": {"branch": 2, "flint": 1, "fibre": 1}, "points": 1},
 	{"id": "torch", "makes": "torch", "at": "ground", "parts": {"branch": 1, "resin": 1, "dry_grass": 1, "fibre": 1}, "points": 1},
 	{"id": "fire_bow", "makes": "fire_bow", "at": "ground", "parts": {"branch": 1, "fibre": 1}},
-	{"id": "half_coconut", "makes": "half_coconut", "at": "ground", "parts": {"coconut": 1, "stone": 1}, "keep": "stone", "count": 2},
 	{"id": "tinder_husk", "makes": "tinder", "at": "ground", "parts": {"husk": 1, "stone": 1}, "keep": "stone", "knife": true},
 	{"id": "tinder_grass", "makes": "tinder", "at": "ground", "parts": {"dry_grass": 1, "stone": 1}, "keep": "stone", "knife": true},
 	{"id": "tinder_branch", "makes": "tinder", "at": "ground", "parts": {"branch": 1, "stone": 1}, "keep": "stone", "knife": true},
@@ -699,7 +700,7 @@ const KEEP_NOTEBOOK := false        # true: a new survivor of the same player ke
 const WHEEL := [
 	{"name": "Tools", "ids": ["fibre", "flint_axe", "flint_pickaxe", "fishing_rod", "digging_stick", "pen", "pen_charcoal"]},
 	{"name": "Fire", "ids": ["campfire", "fire_bow", "tinder_husk", "torch"]},
-	{"name": "Camp", "ids": ["leaf_stash", "half_coconut", "crafting_table", "chest", "sign", "flag", "grave_marker", "shell_alarm", "can_alarm", "leaf_shade", "plant"]},
+	{"name": "Camp", "ids": ["leaf_stash", "crafting_table", "chest", "sign", "flag", "grave_marker", "shell_alarm", "can_alarm", "leaf_shade", "plant"]},
 	{"name": "Building", "ids": ["leaf_wall", "log_wall", "plank_tile", "bridge_support"]},
 	{"name": "Animals", "ids": ["snare", "chicken_pen", "quill_pen", "rod_lure", "snips", "hook_rod", "pen_red", "band_white"]},
 	{"name": "Fight", "ids": ["flint_knife", "flint_spear"]},
@@ -1083,6 +1084,7 @@ const SECTOR_SPAWN_SPREAD := 220.0  # world units around it
 const SECTOR_SPAWN_APART := 60.0    # and this far from each other where there is room
 const SECTOR_WEST_FISH := Vector2(5130, 9500)   # the West Bay fishing spot, moved to a bank inside the line
 const SECTOR_LAKE := {"name": "Central Lake", "sips": 20}   # the lake shore gives water from this one stock
+const SECTOR_RIVERS := {"name": "Rivers", "sips": 20}       # and every river bank from this one
 const LAKE_REACH := 45.0            # world units from the lake's edge
 # one thing in each bag from the wreck, once
 const SECTOR_BAGS := {"Bag 5": "fishing_rod", "Bag 6": "can", "Bag 7": "rope", "Bag 8": "bottle"}

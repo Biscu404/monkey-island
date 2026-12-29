@@ -92,6 +92,7 @@ var _mask_span := Vector2.ONE   # world size of the picture that says where the 
 var _plain_sea: ImageTexture
 var waves := true                   # the "moving waves" setting
 var lake_key := ""                  # the water stock you drink from along the lake shore
+var river_key := ""                 # the one stock for drinking along any river bank
 var bags: Array = []                # wreck bags to search
 var animal_homes: Array = []        # [{key, kind, pos, max}]: where flocks and crabs live (animals.gd)
 var landmarks: Array = []           # places to find
@@ -158,6 +159,9 @@ func _init(which := "big") -> void:
 	if D.has("lake_water"):
 		lake_key = "water:%s" % D.lake_water.name
 		stocks[lake_key] = {"res": "water", "portions": float(D.lake_water.sips) * T.PORTIONS.water}
+	if D.has("river_water"):   # one stock for every river bank
+		river_key = "water:%s" % D.river_water.name
+		stocks[river_key] = {"res": "water", "portions": float(D.river_water.sips) * T.PORTIONS.water}
 	if D.has("no_build_keys"):
 		for s in spawns:
 			no_build.append([s, T.NO_BUILD_START])
@@ -352,6 +356,27 @@ func lake_edge(p: Vector2) -> Vector2:
 
 func at_lake(p: Vector2) -> bool:
 	return lake_key != "" and inside(p) and p.distance_to(lake_edge(p)) <= T.LAKE_REACH
+
+
+## The closest point of a river's edge that is fresh water (out past the land it is sea), or Vector2.INF
+## when none is within reach.
+func river_edge(p: Vector2) -> Vector2:
+	var best := Vector2.INF
+	for e in rivers:
+		if not e.rect.grow(T.LAKE_REACH).has_point(p):
+			continue
+		var poly: PackedVector2Array = e.poly
+		for i in poly.size():
+			var q := Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])
+			if p.distance_to(q) <= T.LAKE_REACH and p.distance_squared_to(q) < p.distance_squared_to(best) and not _is_sea(q):
+				best = q
+	return best
+
+
+func at_river(p: Vector2) -> bool:
+	if river_key == "" or not inside(p) or _is_sea(p):
+		return false
+	return river_edge(p) != Vector2.INF or rivers.any(func(e): return _in(e, p))
 
 
 ## The `n`th usable thing of a use ("wreck", "berries" ...), or {}.

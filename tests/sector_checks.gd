@@ -241,7 +241,7 @@ func _supply() -> void:
 	var keys: Array = m.stocks.keys().filter(func(k): return not k.begins_with("berries"))
 	keys.sort()
 	t.check(all_in and keys == ["fish:Central Lake", "fish:Hook Bay", "fish:West river mouth",
-		"water:Central Lake", "water:Crash Beach rain pool", "water:Ford 1", "water:Grove spring", "water:South Beach rain pool"], "the sector's stocks: %s" % str(keys))
+		"water:Central Lake", "water:Crash Beach rain pool", "water:Ford 1", "water:Grove spring", "water:Rivers", "water:South Beach rain pool"], "the sector's stocks: %s" % str(keys))
 	var start: Vector2 = m.spawns[0]
 	var near: Array = m.decor.bushes_near(start, 2000.0)
 	t.check(near.size() >= 8 and m.decor.palms_near(start, 2000.0).size() >= 4, "palms and berry bushes within 12 seconds of the start (%d)" % near.size())
@@ -318,6 +318,38 @@ func _bags_lake_smoke() -> void:
 		w._simulate(0.02)
 	t.check(p.slots[0] != null and p.slots[0].type == "shell_water", "you can fill a shell at the lake shore")
 	p.slots = [null, null]
+	# and from any river bank, out of one stock of its own
+	var bank := Vector2.INF
+	for band in m.rivers:
+		for q in band.poly:
+			for off in [Vector2(30, 0), Vector2(-30, 0), Vector2(0, 30), Vector2(0, -30)]:
+				var at: Vector2 = q + off
+				if bank == Vector2.INF and m.at_river(at) and not m.at_lake(at) and m.walkable(at) and w.find_target(at, p.name).get("id", 0) == -2:
+					bank = at
+	t.check(bank != Vector2.INF, "there is a river bank to drink from")
+	if bank != Vector2.INF:
+		p.pos = bank
+		p.thirst = 20.0
+		var river: int = w.stock_left(m.river_key)
+		var lake_left: int = w.stock_left(m.lake_key)
+		w._on_cmd(301, "interact", null)
+		for i in int(T.TIME_SPRING / 0.02) + 5:
+			w._simulate(0.02)
+		t.check(p.thirst > 40.0 and w.stock_left(m.river_key) == river - 1 and w.stock_left(m.lake_key) == lake_left, "you can drink from a river bank")
+		p.slots = [w._new_item("shell"), null]
+		p.sel = 0
+		p.pos = bank
+		w._on_cmd(301, "interact", null)
+		for i in int(T.TIME_SPRING / 0.02) + 5:
+			w._simulate(0.02)
+		t.check(p.slots[0] != null and p.slots[0].type == "shell_water", "you can fill a shell at a river")
+		p.slots = [null, null]
+	var out: Vector2 = m.spawns[0]
+	var steps := 0
+	while not m._is_sea(out) and steps < 2000:
+		out.y += 10.0
+		steps += 1
+	t.check(not m.at_river(out), "the sea is not a river")
 	# smoke at the screen's edge
 	w.S.builds.append({"id": 900, "kind": "campfire", "pos": m.spawns[0], "done": true, "out": false, "fuel": 1000.0, "owner": "Cy"})
 	var size := Vector2(1280, 720)

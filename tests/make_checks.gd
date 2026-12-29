@@ -219,12 +219,6 @@ func _blueprints() -> void:
 				check(_held().has(r.keep), "%s: the %s comes back to your hand" % [r.id, r.keep])
 			order.reverse()
 
-	_reset()
-	_place("half_coconut")
-	_add("stone")
-	_add("coconut")
-	check(_held() == ["half_coconut", "stone"] and _ground_count("half_coconut") == 1, "coconut halves: one in hand, one on the ground, and the stone back")
-
 	# one tinder blueprint takes whichever of the three you have
 	for k in ["husk", "dry_grass", "branch"]:
 		_reset()
@@ -522,8 +516,8 @@ func _sector() -> void:
 				moved = true
 		# what using things leaves behind
 		var from: Array = []
-		if done.has("half_coconut"):
-			from.append_array(["shell", "husk"])
+		if have.has("coconut"):   # cracked with a stone, eaten, and the shell hit again
+			from.append_array(["half_coconut", "shell", "husk"])
 		if have.has("can"):
 			from.append("empty_can")
 		if done.has("campfire"):

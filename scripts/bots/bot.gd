@@ -50,6 +50,8 @@ var _progress_t := 0.0
 var _stuck_for := 0.0
 var _replanned := false
 var _goal_t := 0.0
+var _laid := -1   # the ground id of the coconut I put down to crack
+var _laid_at := Vector2.ZERO
 
 var hit_by := ""
 var hit_at := -INF
@@ -438,26 +440,44 @@ func _do_find_food(p: Dictionary) -> void:
 		_press_at(p, use[kind], target.key)
 
 
-func _my_blueprint() -> Dictionary:
-	for b in w.S.builds:
-		if b.owner == name and b.kind == "half_coconut" and not b.done:
-			return b
+## The coconut I put down to crack, or {}.
+func _laid_coconut() -> Dictionary:
+	for g in w.S.ground:
+		if g.id == _laid and g.item.type == "coconut":
+			return g
 	return {}
 
 
-## Is my coconut already in its blueprint on the ground?
+## A half of the coconut I cracked that still lies where it broke, or {}.
+func _cracked_half() -> Dictionary:
+	if _laid < 0:
+		return {}
+	for g in w.S.ground:
+		if g.item.type == "half_coconut" and g.pos.distance_to(_laid_at) <= 40.0:
+			return g
+	return {}
+
+
+## Is my coconut, or what I cracked out of it, still on the ground?
 func coconut_down() -> bool:
-	var bp := _my_blueprint()
-	return not bp.is_empty() and bp.need.get("coconut", 0) == 0
+	return not _laid_coconut().is_empty() or not _cracked_half().is_empty()
 
 
 func _do_crack(p: Dictionary) -> void:
-	var bp := _my_blueprint()
+	var laid := _laid_coconut()
 	var coconut := slot_with(p, "coconut")
 	var stone := slot_with(p, "stone")
-	var needs_coconut: bool = bp.is_empty() or bp.need.get("coconut", 0) > 0
-	var needs_stone: bool = bp.is_empty() or bp.need.get("stone", 0) > 0
-	if needs_stone and stone < 0:
+	var half := _cracked_half()
+	if laid.is_empty() and not half.is_empty():   # cracked: take up both halves before going anywhere else
+		doing = "picking up the halves"
+		if p.cs != "":   # still finishing the swing
+			return
+		if _make_room(p, false) and _go(p, half.pos, T.INTERACT_RANGE - 20.0, "crack"):
+			w._on_cmd(peer, "interact", {"kind": "ground", "id": half.id})
+			if p.act == "":
+				_laid = -1
+		return
+	if stone < 0:
 		if stones_seen.is_empty():
 			var known: Array = mem.find("stone", p.pos, w.S.time).filter(func(m): return not is_blocked(m.key))
 			if known.is_empty():
@@ -492,27 +512,31 @@ func _do_crack(p: Dictionary) -> void:
 				leave_alone(key)
 				stones_seen.erase(near)
 		return
-	if needs_coconut and coconut < 0:
-		_give_up("crack", "the coconut is gone")
+	if laid.is_empty():
+		if coconut < 0:
+			if _laid < 0:   # after a crack there is simply nothing left to do here
+				_give_up("crack", "the coconut is gone")
+		elif p.sel != coconut:
+			w._on_cmd(peer, "slot", coconut)
+		else:
+			doing = "putting the coconut down"
+			var next: int = w.S.next_id
+			w._on_cmd(peer, "drop", 0)
+			_laid = next
+			_laid_at = p.pos
 		return
-	if bp.is_empty():
-		if not Craft.discovered(w, p, "half_coconut"):
-			return
-		for off in [Vector2.ZERO, Vector2(28, 0), Vector2(-28, 0), Vector2(0, 28), Vector2(0, -28), Vector2(56, 0), Vector2(0, 56)]:
-			var at: Vector2 = (p.pos + off).round()
-			if w.place_error(p, "half_coconut", at) == "":
-				doing = "laying it on the ground"
-				w._on_build(peer, "half_coconut", at)
-				return
-		doing = "looking for a spot to crack it"
-		_do_explore(p)
+	if p.sel != stone:
+		w._on_cmd(peer, "slot", stone)
 		return
 	doing = "cracking the coconut"
-	if _go(p, bp.pos, 6.0, "crack"):
-		w._on_cmd(peer, "interact", 0)
-		if p.act == "" and _goal_t > 3.0:
-			leave_alone("crack")
-			w._on_cmd(peer, "finish", 0)   # take our own blueprint up again
+	if _go(p, laid.pos, T.AT_FEET, "crack") and p.cs == "":
+		var near: float = w._weapon(p).reach + 16.0
+		if w.S.players.values().any(func(q): return q.name != name and p.pos.distance_to(q.pos) <= near):
+			doing = "waiting for room to swing"   # never hit somebody over a coconut
+			return
+		_face(p, (laid.pos - p.pos).normalized())
+		w._on_cmd(peer, "strike_down", 0)
+		w._on_cmd(peer, "strike_up", 0)
 
 
 func _do_explore(p: Dictionary) -> void:

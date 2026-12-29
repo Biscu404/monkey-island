@@ -223,7 +223,7 @@ func _player_tab(box: VBoxContainer) -> void:
 		_button(pts, "+%d (P)" % T.AP_TEST_GRANT, world._send_cmd.bind("ap_give", 0)),
 		_button(pts, "Set to 0 (O)", world._send_cmd.bind("ap_zero", 0)),
 	]
-	_button(box, "Give held item to the nearest (G)", world._send_cmd.bind("give", 0))
+	_button(box, "Give held item to the nearest (Q)", world._send_cmd.bind("give", 0))
 
 
 func _skills_tab(box: VBoxContainer) -> void:

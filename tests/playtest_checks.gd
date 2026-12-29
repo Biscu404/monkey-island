@@ -149,13 +149,13 @@ func _items() -> void:
 	ann.slots = [_item("can"), _item("bottle")]
 	w.my_name = "Ann"
 	var q := InputEventKey.new()
-	q.physical_keycode = KEY_Q
+	q.physical_keycode = KEY_G
 	q.pressed = true
 	w._unhandled_input(q)
 	q.echo = true
 	for i in 5:
 		w._unhandled_input(q)
-	check(ann.slots[0] == null and ann.slots[1] != null, "holding Q drops one item, not two")
+	check(ann.slots[0] == null and ann.slots[1] != null, "holding G drops one item, not two")
 
 	# the number again: food is eaten, anything else is put away
 	_reset()
