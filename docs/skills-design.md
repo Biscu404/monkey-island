@@ -50,7 +50,7 @@ Sneaking stops when you wind up a swing, when you are hurt, or when you carry a 
 
 ## Where to see it
 
-Press K to open the skill window. It shows each skill's XP bar and the effects at your level, the melee and ranged bars for Fighting, and the six Survival bonuses. From level 5 up each bar also says how many levels of full XP are left today, or its percent and when it is full again. The host works these out and sends them with the +30% bonus (`p.var`). One message says when a bar first drops below 100% that day.
+Press K to open the skills book, a field journal. It opens on the Survival page: a painted camp that gets one new thing every 2 Survival levels, the XP, the refill, what is kept at death, the six Survival bonuses (now and next level) and the seven skill levels. Each skill has its own tabbed page with its painting and its numbers now, at the next level and on the first day; Fighting shows the melee and ranged bars. Nothing later than the next level is ever shown. Tabs, a skill's name, Up and Down change page; K, Esc, Tab and a click beside the book close it. Layout: `scripts/skill_tree.gd`, pictures: `art/ui/skills_book/`. From level 5 up each bar also says how many levels of full XP are left today, or its percent and when it is full again. The host works these out and sends them with the +30% bonus (`p.var`). One message says when a bar first drops below 100% that day.
 
 ---
 
