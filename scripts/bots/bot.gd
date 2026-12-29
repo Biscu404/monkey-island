@@ -51,6 +51,7 @@ var _stuck_for := 0.0
 var _replanned := false
 var _goal_t := 0.0
 var _laid := -1   # the ground id of the coconut I put down to crack
+var _laid_at := Vector2.ZERO
 
 var hit_by := ""
 var hit_at := -INF
@@ -447,14 +448,35 @@ func _laid_coconut() -> Dictionary:
 	return {}
 
 
+## A half of the coconut I cracked that still lies where it broke, or {}.
+func _cracked_half() -> Dictionary:
+	if _laid < 0:
+		return {}
+	for g in w.S.ground:
+		if g.item.type == "half_coconut" and g.pos.distance_to(_laid_at) <= 40.0:
+			return g
+	return {}
+
+
+## Is my coconut, or what I cracked out of it, still on the ground?
 func coconut_down() -> bool:
-	return not _laid_coconut().is_empty()
+	return not _laid_coconut().is_empty() or not _cracked_half().is_empty()
 
 
 func _do_crack(p: Dictionary) -> void:
 	var laid := _laid_coconut()
 	var coconut := slot_with(p, "coconut")
 	var stone := slot_with(p, "stone")
+	var half := _cracked_half()
+	if laid.is_empty() and not half.is_empty():   # cracked: take up both halves before going anywhere else
+		doing = "picking up the halves"
+		if p.cs != "":   # still finishing the swing
+			return
+		if _make_room(p, false) and _go(p, half.pos, T.INTERACT_RANGE - 20.0, "crack"):
+			w._on_cmd(peer, "interact", {"kind": "ground", "id": half.id})
+			if p.act == "":
+				_laid = -1
+		return
 	if stone < 0:
 		if stones_seen.is_empty():
 			var known: Array = mem.find("stone", p.pos, w.S.time).filter(func(m): return not is_blocked(m.key))
@@ -492,7 +514,8 @@ func _do_crack(p: Dictionary) -> void:
 		return
 	if laid.is_empty():
 		if coconut < 0:
-			_give_up("crack", "the coconut is gone")
+			if _laid < 0:   # after a crack there is simply nothing left to do here
+				_give_up("crack", "the coconut is gone")
 		elif p.sel != coconut:
 			w._on_cmd(peer, "slot", coconut)
 		else:
@@ -500,6 +523,7 @@ func _do_crack(p: Dictionary) -> void:
 			var next: int = w.S.next_id
 			w._on_cmd(peer, "drop", 0)
 			_laid = next
+			_laid_at = p.pos
 		return
 	if p.sel != stone:
 		w._on_cmd(peer, "slot", stone)

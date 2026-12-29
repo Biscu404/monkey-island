@@ -241,7 +241,7 @@ func _supply() -> void:
 	var keys: Array = m.stocks.keys().filter(func(k): return not k.begins_with("berries"))
 	keys.sort()
 	t.check(all_in and keys == ["fish:Central Lake", "fish:Hook Bay", "fish:West river mouth",
-		"water:Central Lake", "water:Crash Beach rain pool", "water:Ford 1", "water:Grove spring", "water:South Beach rain pool"], "the sector's stocks: %s" % str(keys))
+		"water:Central Lake", "water:Crash Beach rain pool", "water:Ford 1", "water:Grove spring", "water:Rivers", "water:South Beach rain pool"], "the sector's stocks: %s" % str(keys))
 	var start: Vector2 = m.spawns[0]
 	var near: Array = m.decor.bushes_near(start, 2000.0)
 	t.check(near.size() >= 8 and m.decor.palms_near(start, 2000.0).size() >= 4, "palms and berry bushes within 12 seconds of the start (%d)" % near.size())

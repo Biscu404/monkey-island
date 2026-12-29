@@ -1308,7 +1308,7 @@ func _load_save() -> void:
 			p.erase("throw_item")
 		S.erase("paused")
 		# coconuts are cracked by hand now: a blueprint for it left in an old save gives its parts back
-		for b in S.builds.filter(func(x): return x.kind == "half_coconut"):
+		for b in S.get("builds", []).filter(func(x): return x.kind == "half_coconut"):
 			for k in b.cost:
 				for n in b.cost[k] - b.need.get(k, 0):
 					S.ground.append({"id": S.next_id, "pos": b.pos, "item": _new_item(k)})
