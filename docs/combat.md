@@ -3,7 +3,7 @@
 Status: BUILT (PR 10, tuned since). Updated 2026-12-25 against PR 84. All numbers are in `scripts/tune.gd` (combat block).
 
 ## Controls
-- Strike: left mouse or F. Hold 0.75 s and it charges into a heavy; let go to swing (it swings by itself after 2.35 s).
+- Strike: left mouse or F. Hold and it charges into a heavy; let go to swing (it swings by itself 3.4 s after the press). The charge takes 1.8 s at Fighting level 0, drops in even steps to 1.2 s at level 9, and is 0.9 s at level 10 (2026-12-29).
 - Guard: right mouse or V. Step: Space. Sprint: hold Shift while moving. Aim with the mouse.
 - Dash mid-charge (2026-12-29): Space during a wind-up dashes and the attack keeps charging (the dash counts toward the charge, a tap lands as the dash ends). Not once it is a heavy. A hit after the dodge window still breaks it.
 - Call off (2026-12-29): right mouse during any attack or throw, up to the moment it lands or leaves the hand, drops it for the guard. Stamina already spent stays spent. It replaces the planned "Feint at Fighting level 5".

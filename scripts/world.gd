@@ -3790,7 +3790,7 @@ func _land_fish(p: Dictionary, slot: int, key: String) -> void:
 func _combat_defaults() -> Dictionary:
 	return {
 		"cs": "", "cs_t": 0.0, "cs_len": 0.0, "heavy": false,
-		"want_strike": false, "want_guard": false, "guard_t": 0.0, "guard_cd": 0.0, "charge": -1.0,
+		"want_strike": false, "heavy_hold": T.HEAVY_HOLD, "want_guard": false, "guard_t": 0.0, "guard_cd": 0.0, "charge": -1.0,
 		"shift": false, "run": false, "winded": false, "dash": false, "ease": 0.0, "carry": -1.0,
 		"stam": stam_max({}), "stam_wait": 0.0, "aim": Vector2(1, 0), "step_dir": Vector2.ZERO,
 		"buf": "", "buf_t": 0.0,
@@ -3981,12 +3981,12 @@ func _tick_combat(p: Dictionary, dt: float) -> void:
 			_turn(p, T.STRIKE_TURN, dt)
 			var w := _weapon(p)
 			if not p.heavy:
-				if p.want_strike and p.cs_t >= T.HEAVY_HOLD and p.stam >= _swing_cost(p, T.HEAVY_EXTRA):
+				if p.want_strike and p.cs_t >= p.get("heavy_hold", T.HEAVY_HOLD) and p.stam >= _swing_cost(p, T.HEAVY_EXTRA):
 					_spend(p, _swing_cost(p, T.HEAVY_EXTRA))   # held long enough: it charges into a heavy
 					p.heavy = true
 					p.cs_len = T.HEAVY_MAX_HOLD + T.HEAVY_RELEASE_WIND
 					_fx("charge", p.pos)
-				elif p.cs_t >= w.wind and (not p.want_strike or p.cs_t >= T.HEAVY_HOLD):
+				elif p.cs_t >= w.wind and (not p.want_strike or p.cs_t >= p.get("heavy_hold", T.HEAVY_HOLD)):
 					_resolve_strike(p)   # a tap, or a hold that is too tired to go heavy
 			else:
 				if not p.want_strike and p.cs_len > p.cs_t + T.HEAVY_RELEASE_WIND:
@@ -4110,6 +4110,7 @@ func _begin_strike(p: Dictionary) -> void:
 	p.heavy = false
 	p.swing_item = _held_type(p)   # changing slot mid-swing only counts from the next one
 	p.charge = -1.0
+	p.heavy_hold = Sk.heavy_hold(level(p, "fighting"))   # kept on the survivor, so every screen draws their own time
 	_enter(p, "wind", T.WEAPONS.get(p.swing_item, T.FIST).wind)
 
 
@@ -6325,15 +6326,16 @@ func _draw_signs(ci: CanvasItem, p: Dictionary, at: Vector2) -> void:
 			ci.draw_line(c, c + Vector2.from_angle(a0 - half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
 			ci.draw_line(c, c + Vector2.from_angle(a0 + half) * w.reach, Color(col.r, col.g, col.b, 0.35), 1.5)
 			if not p.heavy and held > 0.2 and p.get("want_strike", true):   # how close the heavy is
-				var charge := clampf(held / T.HEAVY_HOLD, 0.0, 1.0)
+				var charge := clampf(held / p.get("heavy_hold", T.HEAVY_HOLD), 0.0, 1.0)
 				ci.draw_arc(at + Vector2(0, -18), 18.0, -PI / 2.0, -PI / 2.0 + TAU * charge, 24, Color(1.0, 0.55, 0.2, 0.9), 3.0)
 			var hold_item := _fight_item(p)
 			if T.WEAPONS.has(hold_item):
 				Art.item(ci, c + aim * (w.reach * 0.6) - Vector2(0, 2), hold_item, 1.1)
 			else:
 				ci.draw_circle(c + aim * (w.reach * 0.6), 5.0, Color(1, 0.85, 0.7))
-			if p.heavy and held - T.HEAVY_HOLD < 0.3:   # the "charged!" burst
-				var bk: float = (held - T.HEAVY_HOLD) / 0.3
+			var since_charged: float = held - p.get("heavy_hold", T.HEAVY_HOLD)
+			if p.heavy and since_charged < 0.3:   # the "charged!" burst
+				var bk := maxf(since_charged, 0.0) / 0.3
 				ci.draw_arc(at + Vector2(0, -18), 14.0 + bk * 40.0, 0.0, TAU, 24, Color(1.0, 0.45, 0.2, 1.0 - bk), 4.0)
 		"guard":
 			var half := deg_to_rad(guard_arc(p)) * 0.5

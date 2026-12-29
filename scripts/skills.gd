@@ -171,6 +171,12 @@ static func windup_time(base: float, ranged: int) -> float:
 static func strike_cost(base: float, lv: int) -> float:
 	return base * (1.0 - T.FIGHT_STAM_CUT * _f(lv))
 
+## How long a strike is held before it charges into a heavy. `lv` is the Fighting level.
+static func heavy_hold(lv: int) -> float:
+	if lv >= T.COMBAT_BAR_MAX:
+		return T.HEAVY_HOLD_MASTER
+	return lerpf(T.HEAVY_HOLD, T.HEAVY_HOLD_SKILLED, float(maxi(lv, 0)) / (T.COMBAT_BAR_MAX - 1))
+
 # defence
 static func guard_arc(base: float, lv: int) -> float:
 	return base + T.DEF_ARC_ADD * _f(lv)

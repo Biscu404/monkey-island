@@ -15,7 +15,7 @@ Each skill has 20 levels. Going from level L to L+1 costs 50 + 25 × L XP. Each 
 - Defence: the shield covers 40 degrees more, is raised again 0.2 s sooner, turns 60% faster, and blocks cost 30% less stamina.
 - Sneaking: sneak speed goes from 50% to 70% of walking speed, you are seen from 40% closer, and taking from a stash takes 40% less time. Crouching (Ctrl) exists now, but it doesn't hide you from sight yet; that comes with the Sneaking abilities.
 
-Fighting has two XP bars, melee and ranged, and its level is the higher of the two. Both bars stop at level 10 for now (`COMBAT_BAR_MAX`). At level 10, a hit's roll moves 40% of the way to the top of that hit (never above it), melee recovery is 10% shorter, ranged wind-up is 10% shorter, and strikes, heavy hits, throws and shots cost 15% less stamina. Melee XP comes from strikes (3 for a quick hit, 5 for a heavy one, and 20 more for a knockdown). Ranged XP comes from throws and shots that do damage.
+Fighting has two XP bars, melee and ranged, and its level is the higher of the two. Both bars stop at level 10 for now (`COMBAT_BAR_MAX`). The heavy charge falls from 1.8 s at level 0 to 1.2 s at level 9 and 0.9 s at level 10, with no extra damage. At level 10, a hit's roll moves 40% of the way to the top of that hit (never above it), melee recovery is 10% shorter, ranged wind-up is 10% shorter, and strikes, heavy hits, throws and shots cost 15% less stamina. Melee XP comes from strikes (3 for a quick hit, 5 for a heavy one, and 20 more for a knockdown). Ranged XP comes from throws and shots that do damage.
 
 ## The Survival level
 

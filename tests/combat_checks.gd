@@ -4,6 +4,7 @@ extends RefCounted
 const World = preload("res://scripts/world.gd")
 const Shots = preload("res://scripts/shots.gd")
 const Craft = preload("res://scripts/craft.gd")
+const Sk = preload("res://scripts/skills.gd")
 const T = preload("res://scripts/tune.gd")
 
 const SAVE := "user://selftest_combat.save"
@@ -31,6 +32,7 @@ func run(selftest) -> void:
 	_throw_stops()
 	_throw_items()
 	_charge_moves()
+	_heavy_time()
 	_saving()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
@@ -415,6 +417,25 @@ func _saving() -> void:
 	w.S = {}
 	w._load_save()
 	check(w.S.has("shots"), "an old save gets the new fields")
+
+
+## The heavy charges sooner with the Fighting level: 1.8 s for a beginner, 1.2 s one below the top, 0.9 s at the top.
+func _heavy_time() -> void:
+	var top: int = T.COMBAT_BAR_MAX
+	check(is_equal_approx(Sk.heavy_hold(0), 1.8) and is_equal_approx(Sk.heavy_hold(top - 1), 1.2)
+		and is_equal_approx(Sk.heavy_hold(top), 0.9), "heavy charge: 1.8 s, 1.2 s, 0.9 s")
+	for lv in top:
+		check(Sk.heavy_hold(lv + 1) < Sk.heavy_hold(lv) and Sk.heavy_hold(lv) <= T.HEAVY_HOLD, "each Fighting level charges sooner: %d" % (lv + 1))
+	for bar in ["melee", "ranged"]:   # the Fighting level is the higher bar
+		_reset()
+		var before: Dictionary = ann.get("xp", {})
+		ann.xp = {bar: Sk.xp_for_level(top)}
+		w._press_strike(ann)
+		_sim(T.HEAVY_HOLD_MASTER - 0.05)
+		check(not ann.heavy and ann.heavy_hold == T.HEAVY_HOLD_MASTER, "a %s master is not charged just before 0.9 s" % bar)
+		_sim(0.1)
+		check(ann.heavy, "and is charged at 0.9 s")
+		ann.xp = before
 
 
 ## Dash while charging (not once it is heavy), and right click to drop an attack for the shield.
