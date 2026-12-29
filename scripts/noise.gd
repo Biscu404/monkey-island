@@ -4,10 +4,11 @@ extends Node
 ## never says who made it. The kinds, ranges and priorities are T.NOISE in tune.gd.
 
 const T = preload("res://scripts/tune.gd")
-const ChopSound = preload("res://scripts/chop_sound.gd")
+const Sound = preload("res://scripts/sound.gd")
+const SoundTable = preload("res://scripts/sound_table.gd")
 const Traps = preload("res://scripts/traps.gd")
 
-## Every sound this screen hears goes through here. Recordings plug in by connecting to it (one file per kind);
+## Every noise mark this screen gets goes through here. (The recordings themselves are played by sound().)
 ## strength is 1 (faint) to 3 (close), 0 for your own noise.
 signal heard(kind: String, strength: int)
 
@@ -30,12 +31,13 @@ var test_every := 0.0    # --noise-test: ten made-up noises a second, for measur
 var test_wait := 0.0
 
 
-var chops: Node    # plays the axe sounds (chop_sound.gd)
+var sounds: Node   # plays the sounds on this screen (sound.gd)
+var area_wait := 0.0
 
 
 func _ready() -> void:
-	chops = ChopSound.new()
-	add_child(chops)
+	sounds = Sound.new()
+	add_child(sounds)
 	if T.TEST_BUILD and OS.get_cmdline_user_args().has("--noise-test"):
 		test_every = 0.1
 
@@ -151,26 +153,36 @@ func send(q: Dictionary, ev: Dictionary) -> void:
 		cl_noise.rpc_id(q.peer, ev)
 
 
-## An axe went into a tree: everyone in earshot, the one swinging too, hears it. Not the marks: they are
-## held back when hits come close together, and every hit is heard.
-func chop(pos: Vector2, size: String, maker: Dictionary) -> void:
-	var far := range_of("chop", maker)
+## A sound of sound_table.gd at `pos`: everyone in earshot, its maker too, hears it. Not the marks: they are
+## held back when they come close together, and every sound is heard. `reach` changes how far it carries.
+func sound(id: String, pos: Vector2, maker := {}, reach := -1.0) -> void:
+	if not w.is_host:
+		return
+	if reach < 0.0:
+		reach = SoundTable.SOUNDS[id].range
 	for q in w.S.players.values():
 		if q.asleep or q.get("dummy", false):
 			continue
-		var ev := ChopSound.event_for(q, pos, far)
+		var ev := Sound.event_for(q, pos, reach)
 		if ev.is_empty():
 			continue
+		var mine: bool = q.name == maker.get("name", "")
 		if q.peer == 1:
 			if not w.dedicated:
-				chops.play(size, ev.far, ev.pan)
+				sounds.play(id, ev.far, ev.pan, mine)
 		elif q.peer > 1 and q.peer in multiplayer.get_peers():
-			cl_chop.rpc_id(q.peer, size, ev.far, ev.pan)
+			cl_sound.rpc_id(q.peer, id, ev.far, ev.pan, mine)
+
+
+## An axe went into a tree.
+func chop(pos: Vector2, size: String, maker: Dictionary) -> void:
+	if SoundTable.CHOP_BY_SIZE.has(size):
+		sound(SoundTable.CHOP_BY_SIZE[size], pos, maker, range_of("chop", maker))
 
 
 @rpc("authority", "call_remote", "reliable")
-func cl_chop(size: String, far: float, pan: float) -> void:
-	chops.play(size, far, pan)
+func cl_sound(id: String, far: float, pan: float, mine: bool) -> void:
+	sounds.play(id, far, pan, mine)
 
 
 ## A chip, crack or rattle marker, for those who have the spot on screen (it is not in the shared snapshot).
@@ -220,7 +232,17 @@ func hear(ev: Dictionary) -> void:
 	heard.emit(kind, int(ev.s))
 
 
+## The background loop follows the area you are in.
+func _follow_area(dt: float) -> void:
+	area_wait -= dt
+	if area_wait > 0.0 or sounds.loops.is_empty() or w.S.is_empty() or not w.S.players.has(w.my_name):
+		return
+	area_wait = 0.5
+	sounds.set_area(w.map.area_at(w.S.players[w.my_name].pos))
+
+
 func _process(dt: float) -> void:
+	_follow_area(dt)
 	if test_every <= 0.0 or w.S.is_empty() or not w.S.players.has(w.my_name):
 		return
 	test_wait -= dt

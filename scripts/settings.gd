@@ -10,6 +10,7 @@ class Bus:
 const UI_SCALES := [100, 125, 150]
 const FPS_CHOICES := [30, 60, 120, 144, 0]   # 0: no limit
 const SHAKES := ["full", "half", "off"]
+const LEVELS := [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
 ## key -> [normal value, allowed values (empty: any of the same type)]
 const DEFAULTS := {
 	"screen.fullscreen": [false, []],
@@ -24,8 +25,11 @@ const DEFAULTS := {
 	"access.waves": [true, []],   # moving, or still
 	"access.guard_toggle": [false, []],
 	"access.sprint_toggle": [false, []],
-	"sound.volume": [80, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]],
+	"sound.volume": [80, LEVELS],
 	"sound.mute": [false, []],
+	"sound.effects": [100, LEVELS],
+	"sound.background": [100, LEVELS],
+	"sound.music": [100, LEVELS],
 	"ui.tab": [0, [0, 1, 2, 3, 4]],
 }
 
