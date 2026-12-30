@@ -70,9 +70,8 @@ taken by now, pick a free key near WASD and say which.
 
 FIGHTING
 - 3 Shove: a heavy hit with fists knocks back twice as far.
-- 5 Feint: press guard while your heavy hit is charging. The swing is called off, the shield
-  goes up at once, and the stamina already spent is gone. Without this level, guard during
-  a charge does nothing, as now. Others must see the charge stop.
+- 5 Feint: REPLACED (2026-12-29). Right mouse now calls off any attack for everyone, so build no
+  Feint. Level 5 has no ability until Biscu picks one.
 - 8 Read them: see the stamina bar of a survivor you hit or who hit you in the last 10 s.
   Keep it in one place, because a rough guess at their health may be added later.
 - 10 Disarm: a heavy hit that lands on someone with less than 15 stamina knocks their
@@ -103,7 +102,6 @@ SNEAKING (sneak mode exists since prompt 1)
 
 TESTS
 - Each ability does nothing one level below its own level.
-- A feint costs the stamina, does no damage and raises the shield at once.
 - Disarm never deletes or doubles an item, also when the slot is empty.
 - Pickpocket never takes the selected item, and never from someone asleep.
 - From the shadows doesn't add up with a real hit from behind.
