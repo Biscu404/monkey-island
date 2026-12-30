@@ -6260,9 +6260,6 @@ func _draw_signs(ci: CanvasItem, p: Dictionary, at: Vector2) -> void:
 			if ready:   # and by shape: the ends of the shield hook outwards
 				for end in [a0 - half, a0 + half]:
 					ci.draw_line(c + Vector2.from_angle(end) * 22.0, c + Vector2.from_angle(end) * 38.0, Color(1, 0.95, 0.5), 3.0)
-		"step":
-			if not p.get("dash", false):
-				ci.draw_line(c, c - p.step_dir * 36.0, Color(1, 1, 1, 0.5), 8.0)
 		"stagger":
 			for i in 3:
 				ci.draw_circle(at + Vector2(0, -44) + Vector2(cos(clock * 9.0 + i * 2.1) * 12.0, sin(clock * 9.0 + i * 2.1) * 4.0), 2.5, Color("ffe45e"))
@@ -6271,10 +6268,10 @@ func _draw_signs(ci: CanvasItem, p: Dictionary, at: Vector2) -> void:
 		ci.draw_arc(c, w.reach * 0.85, a0 - half, a0 + half, 12, Color(1, 1, 1, p.swing / 0.2 * 0.8), 5.0)
 
 
-## Sprint puffs behind the feet on sand and grass, a short trail after a dash, a panting puff when spent.
+## Puffs behind the feet on sand and grass when sprinting or dashing, a panting puff when spent.
 func _draw_dust(p: Dictionary, at: Vector2) -> void:
 	var moving: bool = p.input.length() > 0.1
-	var dash: bool = p.get("dash", false) and p.cs == "step"
+	var dash: bool = p.cs == "step"
 	if (dash or p.get("run", false) and moving) and map.natural_ground(p.pos) and not map.in_crossing(p.pos):
 		var back: Vector2 = -(p.step_dir if dash else p.input.normalized())
 		for i in (4 if dash else 2):
