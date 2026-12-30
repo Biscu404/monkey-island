@@ -27,6 +27,7 @@ var loop_now := 0          # which of the two players holds the wanted loop
 var loop_file := ""
 var _last := {}            # sound id -> the version played last
 var _fade: Tween
+var beds := {}            # id -> the player of a bed (Table.BEDS)
 
 
 ## What `q` is told about a sound at `pos` that carries `reach`, or {} if they can't hear it. Rounded, so that it
@@ -176,6 +177,30 @@ func set_area(area: String) -> void:
 		_fade.tween_property(new, "volume_db", float(def.get("db", 0.0)), FADE_SECS)
 	_fade.tween_property(old, "volume_db", SILENT_DB, FADE_SECS)
 	_fade.chain().tween_callback(old.stop)
+
+
+## A bed that goes on beside the others, `level` 0..1 of its own loudness. It eases there, and stops at nothing.
+func bed(id: String, level: float) -> void:
+	var p: AudioStreamPlayer = beds.get(id)
+	if p == null:
+		if level <= 0.0:
+			return
+		p = _player("background")
+		p.stream = _looped(load(Table.BEDS[id].file))
+		p.volume_db = SILENT_DB
+		beds[id] = p
+	var to := SILENT_DB if level <= 0.0 else float(Table.BEDS[id].db) + linear_to_db(clampf(level, 0.01, 1.0))
+	p.volume_db = lerpf(p.volume_db, to, 0.35)
+	if level > 0.0 and not p.playing:
+		p.play(randf() * p.stream.get_length())
+	elif level <= 0.0 and p.volume_db < SILENT_DB + 8.0:
+		p.stop()
+
+
+func beds_off() -> void:
+	for p in beds.values():
+		p.stop()
+		p.volume_db = SILENT_DB
 
 
 ## A copy of the stream that starts again at its end.
