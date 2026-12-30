@@ -571,7 +571,8 @@ static func stats(xp: Dictionary, id: String, more := 0) -> Array:
 	var r := mini(bar_level(xp, "ranged") + more, T.COMBAT_BAR_MAX)
 	return [["Melee: harder hits", "%d%%" % roundi(T.FIGHT_ROLL_UP * _f(m) * 100)], ["Melee: ready again", _cut(1.0 - recover_time(1.0, m))],
 		["Ranged: harder hits", "%d%%" % roundi(T.FIGHT_ROLL_UP * _f(r) * 100)], ["Ranged: wind-up", _cut(1.0 - windup_time(1.0, r))],
-		["Stamina per strike", _cut(1.0 - strike_cost(1.0, maxi(m, r)))]]
+		["Stamina per strike", _cut(1.0 - strike_cost(1.0, maxi(m, r)))],
+		["Heavy hit charges in", "%.2f s" % heavy_hold(maxi(m, r))]]
 
 
 ## With one decimal, for the bonuses that grow by a quarter of a percent a level.
