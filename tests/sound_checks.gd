@@ -9,12 +9,22 @@ const T = preload("res://scripts/tune.gd")
 
 
 func run(t) -> void:
+	_scape(t)
 	for id in Table.SOUNDS:
 		var def: Dictionary = Table.SOUNDS[id]
 		t.check(def.files.size() > 0 and def.files.all(func(f): return load(f) is AudioStream and load(f).get_length() > 0.1),
 			"%s: its files load" % id)
 		t.check(def.range > 0.0 and def.prio >= 1 and def.prio <= 5, "%s: has a reach and a priority" % id)
 		t.check(not def.has("group") or Table.GROUPS.has(def.group), "%s: its group has a cap" % id)
+	for map in [Table.FX, Table.NOISE]:
+		for kind in map:
+			t.check(map[kind].all(func(id): return Table.SOUNDS.has(id)), "%s: every sound it names exists" % kind)
+	for kind in Table.NOISE:
+		t.check(T.NOISE.has(kind), "%s: is a noise mark" % kind)
+	for id in Table.DID.values():
+		t.check(Table.SOUNDS.has(id), "%s: exists for a command" % id)
+	for id in Table.BEDS:
+		t.check(load(Table.BEDS[id].file) is AudioStream, "%s: its bed loads" % id)
 	for size in T.TREE_SIZES:
 		t.check(Table.SOUNDS.has(Table.CHOP_BY_SIZE.get(size, "")), "a %s tree has a chop sound" % size)
 	var chops := ["fallen", "small", "medium", "big"].map(func(s): return Table.SOUNDS[Table.CHOP_BY_SIZE[s]].files[0])
@@ -85,3 +95,47 @@ func run(t) -> void:
 	t.check(s.loop_file == "", "an area without a loop fades to quiet")
 	Settings.values = was
 	s.queue_free()
+
+
+## The soundscape on a real island: a marker, a noise, a walk, a meal and the beds, none of which may trip.
+func _scape(t) -> void:
+	var was := Settings.values.duplicate()
+	Settings.values.clear()
+	var w = load("res://scripts/world.gd").new()
+	w.setup(true, "Ann", false)
+	w.island_id = "small"
+	w.save_path = "user://sound_checks.save"
+	t.root.add_child(w)
+	w.set_physics_process(false)
+	var scape = w.sounds.scape
+	var ann: Dictionary = w.S.players["Ann"]
+	w.disp["Ann"] = ann.pos
+	var s = w.sounds.sounds
+	var heard := func(part: String) -> bool:
+		return s.voices.any(func(v): return v.playing and part in v.stream.resource_path)
+	var quiet := func() -> void:
+		for v in s.voices:
+			v.stop()
+	scape._process(0.5)
+	t.check(s.beds.values().any(func(b): return b.playing), "a bed plays where you stand")
+	scape.on_fx({"kind": "block", "pos": ann.pos + Vector2(50, 0)})
+	t.check(heard.call("fight/block"), "a block is heard")
+	quiet.call()
+	scape.on_mark({"k": "screech", "s": 2, "d": 0})
+	t.check(heard.call("parrot_screech"), "a screech from off the screen is heard")
+	quiet.call()
+	scape.on_mark({"k": "mine", "s": 3, "at": ann.pos})
+	t.check(not heard.call("work/mine"), "a mark its marker already plays stays silent")
+	for i in 8:
+		w.disp["Ann"] += Vector2(12, 0)
+		scape._process(0.02)
+	t.check(heard.call("sounds/step/"), "walking makes steps")
+	quiet.call()
+	ann.hunger = 40.0
+	scape._process(0.02)
+	ann.hunger = 70.0
+	scape._process(0.02)
+	t.check(heard.call("item/eat"), "eating is heard")
+	w.queue_free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(w.save_path))
+	Settings.values.assign(was)
