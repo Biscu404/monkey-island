@@ -1025,6 +1025,7 @@ func cl_bubble(who: String, msg: String) -> void:
 
 # Local player -> host. On the host these call straight in.
 func _send_cmd(cmd: String, arg := 0) -> void:
+	sounds.scape.did(cmd)
 	if is_host:
 		_on_cmd(1, cmd, arg)
 	else:
@@ -5108,6 +5109,7 @@ func _table_e() -> void:
 
 
 func _send_table(arg: Dictionary) -> void:
+	sounds.scape.did("table_" + str(arg.get("do", "")))
 	if is_host:
 		_on_cmd(1, "table", arg)
 	else:
@@ -5443,6 +5445,7 @@ func _collect_fx() -> void:
 				"fall": shake = maxf(shake, 3.0)
 		if f.kind == "crash" and disp.has(my_name) and disp[my_name].distance_to(f.pos) < 700.0:
 			shake = maxf(shake, 14.0)
+		sounds.scape.on_fx(f)
 		fall_view.on_fx(f)
 		fire_view.on_fx(f)
 		if text != "":

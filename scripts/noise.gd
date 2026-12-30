@@ -7,6 +7,7 @@ const T = preload("res://scripts/tune.gd")
 const Sound = preload("res://scripts/sound.gd")
 const SoundTable = preload("res://scripts/sound_table.gd")
 const Traps = preload("res://scripts/traps.gd")
+const Soundscape = preload("res://scripts/soundscape.gd")
 
 ## Every noise mark this screen gets goes through here. (The recordings themselves are played by sound().)
 ## strength is 1 (faint) to 3 (close), 0 for your own noise.
@@ -33,13 +34,26 @@ var test_wait := 0.0
 
 var sounds: Node   # plays the sounds on this screen (sound.gd)
 var area_wait := 0.0
+var scape: Node    # what else this screen plays (soundscape.gd)
 
 
 func _ready() -> void:
 	sounds = Sound.new()
 	add_child(sounds)
+	scape = Soundscape.new()
+	scape.w = w
+	scape.sounds = sounds
+	add_child(scape)
+	if DisplayServer.get_name() != "headless":
+		get_tree().node_added.connect(_click_too)
 	if T.TEST_BUILD and OS.get_cmdline_user_args().has("--noise-test"):
 		test_every = 0.1
+
+
+## Every button clicks.
+func _click_too(node: Node) -> void:
+	if node is BaseButton:
+		node.pressed.connect(sounds.play.bind("click", 0.0, 0.0, true))
 
 
 # =====================================================================
@@ -212,6 +226,7 @@ func hear(ev: Dictionary) -> void:
 	if ev.is_empty():
 		return
 	var kind: String = ev.k
+	scape.on_mark(ev)
 	if ev.get("own", false):
 		own = own.filter(func(m): return m.k != kind)
 		own.append({"k": kind, "born": w.clock})
