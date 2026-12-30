@@ -15,7 +15,7 @@ For any Claude or ChatGPT chat that only sees this repository. Read this first, 
 
 ## Next, only when Biscu picks it
 - Make joining faster: building an island takes too long, and the window should not freeze while it does.
-- Coast drawings (land meets sea), skill book (draft PR 109), monkeys and the other approved plans in docs/plans/.
+- Coast drawings (land meets sea), monkeys and the other approved plans in docs/plans/.
 
 ## Rules Biscu set
 - Discuss first, Biscu approves each build. One small feature per chat, on its own branch, with a pull request.

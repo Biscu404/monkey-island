@@ -1,3 +1,5 @@
+HISTORY: replaced on 27 December 2026 by docs/plans/skills-screen/build-prompt-skills-book.md. Don't build this one.
+
 READ THIS FIRST (updated 25 December 2026). Where the prompt below differs, this part wins.
 - FOOD IS PLENTIFUL (Biscu, 24 December). There is no food scarcity, no supply formula, no shared
   supply and no SUPPLY_SHARE. Never limit food because it is "scarce".
@@ -18,7 +20,6 @@ READ THIS FIRST (updated 25 December 2026). Where the prompt below differs, this
   once at the end (about 20 minutes, never inside a timeout).
 - Update docs/ in the same pull request, and change old lines that the build makes wrong.
 - The Survival level changes this prompt: read survival-level/changes-for-the-skills-prompts.md too.
-- A newer journal-style screen is being designed (picture folder skills-screen-mockups). Ask which one Biscu picked.
 
 ---
 

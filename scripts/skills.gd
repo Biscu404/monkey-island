@@ -224,11 +224,11 @@ static func hands_mult(lv: int) -> float:
 	return 1.0 - T.SURV_HANDS * _s(lv)
 
 
-## For the K window: every bonus of the Survival level, at level `lv`.
+## For the K book: every bonus of the Survival level, at level `lv`.
 static func bonuses(lv: int) -> Array:
-	return [["Hunger and thirst", _cut(1.0 - need_mult(lv))], ["Health comes back", _add(regen_mult(lv) - 1.0)],
-		["Fuel you add lasts", _add(fuel_mult(lv) - 1.0)], ["Stamina bar", "%d" % roundi(stam_max(lv))],
-		["Walking", _add(walk_mult(lv) - 1.0)], ["Work by hand", _cut(1.0 - hands_mult(lv))]]
+	return [["Hunger, thirst", _cut(1.0 - need_mult(lv))], ["Health returns", _add(regen_mult(lv) - 1.0)],
+		["Fuel lasts", _add(fuel_mult(lv) - 1.0)], ["Stamina", "%d" % roundi(stam_max(lv))],
+		["Walking", _fine("+", walk_mult(lv) - 1.0)], ["Hand work", _fine("-", 1.0 - hands_mult(lv))]]
 
 
 # --- XP --------------------------------------------------------------------------
@@ -557,21 +557,27 @@ static func crafted(w, maker: String, r: Dictionary, made: Array, parts: Array) 
 	return spare
 
 
-## For the K window: the three things a skill improves, at bar levels `xp` plus `more`.
+## For the K book: the things a skill improves, at bar levels `xp` plus `more`.
 static func stats(xp: Dictionary, id: String, more := 0) -> Array:
 	var lv := mini(skill_level(xp, id) + more, T.SKILL_MAX)
 	match id:
 		"foraging": return [["Picking time", _cut(1.0 - pick_time(1.0, lv))], ["Picked fruit stays fresh", _add(fruit_keep(lv) - 1.0)], ["Luck", "%d%%" % roundi(luck(lv) * 100)]]
-		"fishing": return [["Cast time", _cut(1.0 - cast_time(1.0, lv))], ["Catch chance", "%d%%" % roundi(catch_chance(T.FISH_CHANCE, lv) * 100)], ["Your fish stay fresh", _add(fish_keep(lv) - 1.0)]]
-		"building": return [["Felling time", _cut(T.FELL_TIME_CUT * _f(lv))], ["Breaking others' builds", _cut(1.0 - break_time(1.0, lv, 0))], ["Your builds hold", _add(break_time(1.0, 0, lv) - 1.0)]]
-		"crafting": return [["Uses of tools you make", _add(T.CRAFT_USES * _f(lv))], ["Chance a part is left", "%d%%" % roundi(part_saved_chance(lv) * 100)], ["Your torches burn", _add(torch_secs(1.0, lv) - 1.0)]]
+		"fishing": return [["Cast time", _cut(1.0 - cast_time(1.0, lv))], ["Catch chance", "%d%%" % roundi(catch_chance(T.FISH_CHANCE, lv) * 100)], ["My fish stay fresh", _add(fish_keep(lv) - 1.0)]]
+		"building": return [["Felling time", _cut(T.FELL_TIME_CUT * _f(lv))], ["Breaking others' builds", _cut(1.0 - break_time(1.0, lv, 0))], ["My builds hold", _add(break_time(1.0, 0, lv) - 1.0)]]
+		"crafting": return [["Uses of tools I make", _add(T.CRAFT_USES * _f(lv))], ["Chance a part is left", "%d%%" % roundi(part_saved_chance(lv) * 100)], ["My torches burn", _add(torch_secs(1.0, lv) - 1.0)]]
 		"defence": return [["Shield covers", "%d deg" % roundi(guard_arc(T.GUARD_ARC, lv))], ["Shield turns", _add(guard_turn(1.0, lv) - 1.0)], ["Block stamina", _cut(1.0 - block_cost(1.0, lv))]]
 		"sneaking": return [["Sneak speed", "%d%%" % roundi(sneak_mult(lv) * 100)], ["Seen from", "%d" % roundi(seen_distance(lv))], ["Taking from a stash", _cut(1.0 - steal_time(1.0, lv))]]
 	var m := mini(bar_level(xp, "melee") + more, T.COMBAT_BAR_MAX)
 	var r := mini(bar_level(xp, "ranged") + more, T.COMBAT_BAR_MAX)
-	return [["Melee: roll moved to the top", "%d%%" % roundi(T.FIGHT_ROLL_UP * _f(m) * 100)], ["Melee: recovery", _cut(1.0 - recover_time(1.0, m))],
-		["Ranged: roll moved to the top", "%d%%" % roundi(T.FIGHT_ROLL_UP * _f(r) * 100)], ["Ranged: wind-up", _cut(1.0 - windup_time(1.0, r))],
-		["Stamina cost", _cut(1.0 - strike_cost(1.0, maxi(m, r)))]]
+	return [["Melee: harder hits", "%d%%" % roundi(T.FIGHT_ROLL_UP * _f(m) * 100)], ["Melee: ready again", _cut(1.0 - recover_time(1.0, m))],
+		["Ranged: harder hits", "%d%%" % roundi(T.FIGHT_ROLL_UP * _f(r) * 100)], ["Ranged: wind-up", _cut(1.0 - windup_time(1.0, r))],
+		["Stamina per strike", _cut(1.0 - strike_cost(1.0, maxi(m, r)))]]
+
+
+## With one decimal, for the bonuses that grow by a quarter of a percent a level.
+static func _fine(mark: String, f: float) -> String:
+	var t := ("%.1f" % (f * 100.0 + 0.0001)).trim_suffix(".0")   # so 1.75 reads 1.8 either way
+	return "0%" if t == "0" else mark + t + "%"
 
 
 static func _add(f: float) -> String:
