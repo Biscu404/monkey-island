@@ -11,7 +11,8 @@ const OGA := "https://opengameart.org/content/"
 const MUSIC := [
 	{"artist": "Kevin MacLeod (incompetech.com)", "licence": "CC BY 4.0", "licence_url": CC_BY_4,
 		"songs": ["Savannah (Sketch)", "Rite of Passage", "Night Cave", "Slow Heat", "Allada", "Infados",
-			"Exotic Battle", "Dentaneosuchus Hunt", "News of Sorrow"],
+			"Exotic Battle", "Dentaneosuchus Hunt", "News of Sorrow",
+			"Crowd Hammer", "Myst on the Moor"],
 		"sources": ["https://incompetech.com"]},
 	{"artist": "Emmntt", "licence": "CC BY 3.0", "licence_url": CC_BY_3,
 		"songs": ["I think I'd stay"],
@@ -27,6 +28,8 @@ const MUSIC := [
 		"songs": ["Krakatoa"], "sources": [OGA + "krakatoa"]},
 	{"artist": "Of Far Different Nature", "licence": "CC0", "licence_url": CC0,
 		"songs": ["Tribal"], "sources": [OGA + "tribal"]},
+	{"artist": "Tozan", "licence": "CC0", "licence_url": CC0,
+		"songs": ["Enchanted Tiki 86"], "sources": [OGA + "enchanted-tiki-86"]},
 	{"artist": "Ecrivain", "licence": "CC0", "licence_url": CC0,
 		"songs": ["Meadow Thoughts"], "sources": [OGA + "meadow-thoughts"]},
 	{"artist": "omfgdude", "licence": "CC0", "licence_url": CC0,

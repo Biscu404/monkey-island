@@ -100,7 +100,7 @@ func _credits(menu) -> void:
 			fine = fine and Pix.has(text)
 		for url in [a.licence_url] + a.sources:
 			fine = fine and url.begins_with("https://")
-	check(songs == 21 and fine, "credits: 21 songs, each with letters the font has and https links")
+	check(songs == 24 and fine, "credits: 24 songs, each with letters the font has and https links")
 	menu.open_credits()
 	check(menu.credits.visible and not menu.stack.visible and not menu.credits_link.visible, "credits: the page opens over the menu")
 	menu.credits.close()
