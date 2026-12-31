@@ -422,6 +422,15 @@ func _ready() -> void:
 		touch = Touch.new()
 		touch.world = self
 		add_child(touch)
+		# the keyboard covers the lower half of a phone: the chat line is typed at the top
+		chat.anchor_left = 0.5
+		chat.anchor_right = 0.5
+		chat.anchor_top = 0.0
+		chat.anchor_bottom = 0.0
+		chat.offset_left = -210
+		chat.offset_right = 210
+		chat.offset_top = 16
+		chat.offset_bottom = 50
 	_fit_ui()
 
 	if show_ip:
@@ -5017,9 +5026,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_ENTER, KEY_KP_ENTER:
 			if event.alt_pressed:
 				return # Godot 4.8: Alt+Enter is the built-in fullscreen toggle, don't also open chat
-			_release_combat()
-			chat.show()
-			chat.grab_focus()
+			open_chat()
 		_:
 			if id == "":
 				return
@@ -5027,13 +5034,23 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-## The mouse on the island; with fingers, only while a menu is up (then a finger is the mouse).
+## The mouse on the island. With fingers: what was last tapped or aimed at (NOWHERE if nothing), and the
+## mouse only while a menu is up (then a finger is the mouse).
 func pointer() -> Vector2:
-	return Touch.NOWHERE if touch != null and touch.playing() else get_global_mouse_position()
+	return touch.point if touch != null and touch.playing() else get_global_mouse_position()
 
 
 func pointer_hud() -> Vector2:
-	return Touch.NOWHERE if touch != null and touch.playing() else hud.get_local_mouse_position()
+	if touch == null or not touch.playing():
+		return hud.get_local_mouse_position()
+	return Touch.NOWHERE if touch.point == Touch.NOWHERE else _world_to_hud() * touch.point
+
+
+## Enter, or the phone's Talk: the line to type in.
+func open_chat() -> void:
+	_release_combat()
+	chat.show()
+	chat.grab_focus()
 
 
 ## Turn at once, so the hit that follows goes the way the attack stick points.
@@ -7169,7 +7186,7 @@ func _draw_hud_now() -> void:
 
 	if Traps.tied(me):
 		_headline(size, "TIED UP", Ui.GOLD)
-		Hud.message(hud, size, size.y * 0.3 + 30, "Free in %d s, or when someone cuts you loose. Enter still talks." % maxi(0, int(ceil(float(me.tied)))))
+		Hud.message(hud, size, size.y * 0.3 + 30, "Free in %d s, or when someone cuts you loose. %s." % [maxi(0, int(ceil(float(me.tied)))), "Talk still works" if touch != null else "Enter still talks"])
 
 	var card: Array = []   # the lines about the item under the mouse (item_card)
 	var mouse := pointer_hud()

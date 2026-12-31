@@ -77,7 +77,12 @@ func _ready() -> void:
 	root.add_child(sky)
 	fire = _layer(_draw_fire)
 	page = _layer(_draw_page)
-	for entry in [["menu.stay", close], ["menu.settings", open_settings.bind(-1)], ["menu.leave", func(): left.emit()]]:
+	var entries := [["menu.stay", close], ["menu.settings", open_settings.bind(-1)], ["menu.leave", func(): left.emit()]]
+	if world != null and world.touch != null and world.may_admin():   # a phone has no F1
+		entries.append(["Debug menu", func():
+			close()
+			world.toggle_debug()])
+	for entry in entries:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(360, 48)
 		b.size = b.custom_minimum_size

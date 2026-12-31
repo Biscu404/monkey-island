@@ -31,6 +31,10 @@ const RESERVED := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F1, KEY_T, KEY_J, KE
 
 static var custom := {}   # id -> binding, only where it is not the normal one
 static var touch_down := {}   # id -> true while a touch button holds it (scripts/touch.gd)
+static var touch := false   # playing with fingers: prompts name the button, not the key
+const TOUCH_NAMES := {"use": "Use", "store": "Store", "drop": "Drop", "give": "Give", "wheel": "Make", "throw": "Throw",
+	"revive": "Help", "finish": "Finish", "skills": "Skills", "map": "Map", "help": "Menu", "guard": "Guard",
+	"step": "Dash", "crouch": "Crouch", "sprint": "the stick", "strike": "Attack"}
 static var version := 0    # goes up on every change, for anything that caches a prompt
 
 
@@ -182,6 +186,8 @@ static func code_name(code: int) -> String:
 
 
 static func name_of(id: String) -> String:
+	if touch and TOUCH_NAMES.has(id):
+		return TOUCH_NAMES[id]
 	return code_name(binding(id))
 
 
