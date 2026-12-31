@@ -125,7 +125,7 @@ static func draw(w, hud: CanvasItem, me: Dictionary, b: Dictionary, size: Vector
 	var found := Craft.discovered(w, me, id)
 	var made: Array = b.get("ready", [])
 	if not made.is_empty():   # what it made, waiting to be picked up
-		Art.text(hud, Vector2(board.get_center().x, board.position.y + 44), "Ready: click to take it", 15, Ui.LIGHT)
+		Art.text(hud, Vector2(board.get_center().x, board.position.y + 44), "Ready: %s to take it" % ("tap" if w.touch != null else "click"), 15, Ui.LIGHT)
 		for i in l.ready.size():
 			var r: Rect2 = l.ready[i]
 			hud.draw_texture_rect(Ui.PLAQUE_HOT if r.has_point(mouse) else Ui.PLAQUE, r, false)
@@ -167,7 +167,7 @@ static func draw(w, hud: CanvasItem, me: Dictionary, b: Dictionary, size: Vector
 		hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(me.act_t / me.act_len, 0.0, 1.0), bar.size.y)), Ui.GOLD)
 	elif made.is_empty():
 		var cost := Craft.points(w, id)
-		line = Keys.fill("Drag or click a slot, or press {use}, to put a part on") + ("" if cost == 0 else "  ·  %d point%s" % [cost, "" if cost == 1 else "s"])
+		line = ("Tap a slot, or drag it up, to put a part on" if w.touch != null else Keys.fill("Drag or click a slot, or press {use}, to put a part on")) + ("" if cost == 0 else "  ·  %d point%s" % [cost, "" if cost == 1 else "s"])
 	Art.text(hud, Vector2(panel.get_center().x, board.end.y + 20), line, 12, Ui.LIGHT)
 
 	Ui.tray(hud, l.slots)
@@ -177,4 +177,4 @@ static func draw(w, hud: CanvasItem, me: Dictionary, b: Dictionary, size: Vector
 		if me.slots[i] != null and w.drag_slot != i:
 			Ui.item(hud, r.get_center(), me.slots[i].type, 3 if r.size.x >= 60 else 2)
 			Workshop.wrap(hud, me.slots[i], r)
-	Art.text(hud, Vector2(panel.get_center().x, panel.end.y - 13), Keys.fill("{use}: add or take     Esc or {wheel}: close"), 11, Ui.LIGHT_SOFT)
+	Art.text(hud, Vector2(panel.get_center().x, panel.end.y - 13), "Tap a part on the table to take it back" if w.touch != null else Keys.fill("{use}: add or take     Esc or {wheel}: close"), 11, Ui.LIGHT_SOFT)

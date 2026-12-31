@@ -8,6 +8,7 @@ const Keys = preload("res://scripts/keys.gd")
 const T = preload("res://scripts/tune.gd")
 const Ui = preload("res://scripts/ui_art.gd")
 const Settings = preload("res://scripts/settings.gd")
+const Craft = preload("res://scripts/craft.gd")
 
 ## Where nothing is pointed at: a mouse place left over from a menu must not keep choosing a target.
 const NOWHERE := Vector2(-1000000, -1000000)
@@ -23,6 +24,9 @@ const PLACES := {
 	"extra1": ["br", -432.0, -180.0, 84.0],
 	"extra2": ["br", -432.0, -285.0, 84.0],
 	"cancel": ["br", -520.0, -420.0, 100.0],   # only while the throw is held
+	"place": ["br", -155.0, -155.0, 150.0],    # while an outline is out: in the attack stick's place ...
+	"stop": ["br", -130.0, -325.0, 112.0],     # ... and its Cancel in Guard's
+	"build": ["bl", 362.0, -205.0, 92.0],      # Make
 	"crouch": ["bl", 330.0, -75.0, 88.0],
 	"drop": ["bc", 165.0, -60.0, 74.0],        # either side of the item slots
 	"give": ["bc", -165.0, -60.0, 74.0],
@@ -45,6 +49,8 @@ const THROW_PULL := 110.0   # this far past the middle of Throw is a full-length
 const TAP_SLACK := 20.0     # a finger that moved less than this, and lifted soon, was a tap
 const TAP_SECS := 0.35
 const PINCH_STEP := 1.25    # two fingers this much further apart (or closer) is one step of the view
+const GHOST_AHEAD := 52.0   # a new outline appears this far in front of you
+const GHOST_FAR := 60.0     # and can be slid this much past building reach, no further
 ## Keys a hint may start with, and the button each is on. Give's is asked of Keys.
 const HINT_KEYS := {"E: ": "use", "hold E: ": "hold", "C: ": "revive", "X: ": "finish", "R: ": "store"}
 ## The first word of an extra button's hint decides what it says.
@@ -70,6 +76,8 @@ var throw_dir := Vector2.ZERO
 var throw_pull := 0.0           # 0..1 of the throw's full length
 var point := NOWHERE            # what is pointed at on the island: a tap, or where the throw goes
 var pinch := 0.0                # how far apart the two fingers were at the last step
+var ghost_for := ""             # the kind whose outline is out
+var ghost_off := Vector2.ZERO   # where that outline is, from you: it walks along, as under a mouse
 
 
 static func wanted() -> bool:
@@ -142,6 +150,11 @@ func playing() -> bool:
 		and not (world.debug_ui != null and world.debug_ui.visible) and not world.S.is_empty()
 
 
+## Is this finger on Close? Then it is no tap "outside" the wheel or the table.
+func on_close(at: Vector2) -> bool:
+	return at.distance_to(centre("close")) <= radius("close") + TOUCH_SPARE
+
+
 ## A menu that has no Close of its own on a phone gets ours.
 func _close_shown() -> bool:
 	return world.pause == null and not world.S.is_empty() and not playing()
@@ -149,7 +162,7 @@ func _close_shown() -> bool:
 
 ## What can be done right now: decides which buttons are there and what they say.
 func offers() -> Dictionary:
-	var out := {"held": false, "give": false, "store": false, "use": [], "plain": [], "extras": []}
+	var out := {"held": false, "give": false, "store": false, "use": [], "plain": [], "extras": [], "building": world.build_mode != ""}
 	var me: Dictionary = world.S.get("players", {}).get(world.my_name, {})
 	if me.is_empty():
 		return out
@@ -192,7 +205,11 @@ func offers() -> Dictionary:
 ## Is button `id` there at the moment?
 func shown(id: String, can: Dictionary) -> bool:
 	match id:
-		"throw", "drop": return can.held
+		"attack", "guard": return not can.building
+		"place", "stop": return can.building
+		"build": return not can.building
+		"throw": return can.held and not can.building
+		"drop": return can.held
 		"give": return can.give
 		"store": return can.store
 		"extra1": return can.extras.size() > 0
@@ -213,7 +230,7 @@ func _over(id: String, at: Vector2) -> bool:
 ## What a finger landing at `at` takes hold of.
 func role_at(at: Vector2) -> String:
 	var can := offers()
-	for id in ["menu", "chat", "map", "skills", "use", "attack", "guard", "dash", "throw", "extra1", "extra2", "crouch", "drop", "give", "store"]:
+	for id in ["menu", "chat", "map", "skills", "place", "stop", "build", "use", "attack", "guard", "dash", "throw", "extra1", "extra2", "crouch", "drop", "give", "store"]:
 		if shown(id, can) and at.distance_to(_at_button(id, can)) <= radius(id) + TOUCH_SPARE:
 			return "" if _taken(id) else id
 	var me: Dictionary = world.S.get("players", {}).get(world.my_name, {})
@@ -252,7 +269,7 @@ func _down(index: int, at: Vector2) -> void:
 	if playing():
 		role = role_at(at)
 		get_viewport().set_input_as_handled()
-	elif _close_shown() and at.distance_to(centre("close")) <= radius("close") + TOUCH_SPARE:
+	elif _close_shown() and on_close(at):
 		role = "close"
 		get_viewport().set_input_as_handled()
 	var second := not _on_island().is_empty()
@@ -284,7 +301,7 @@ func _down(index: int, at: Vector2) -> void:
 		"island":
 			if second:
 				_start_pinch()
-			elif _point_at(at):
+			elif world.build_mode == "" and _point_at(at):   # with an outline out, a finger here slides it
 				fingers[index].role = "thing"
 				Keys.touch_down["use"] = true
 				world._act("use", null)
@@ -295,6 +312,7 @@ func _down(index: int, at: Vector2) -> void:
 
 func _drag(index: int, at: Vector2) -> void:
 	var f: Dictionary = fingers[index]
+	var moved: Vector2 = at - f.at
 	f.at = at
 	f.far = maxf(f.far, at.distance_to(f.get("landed", f.from)))
 	match f.role:
@@ -329,7 +347,50 @@ func _drag(index: int, at: Vector2) -> void:
 			throw_pull = clampf((v.length() - DEAD) / THROW_PULL, 0.25, 1.0)
 			_aim_throw()
 		"island", "thing", "pinch":
+			if f.role == "island" and world.build_mode != "":
+				_slide(moved)
 			_pinching()
+		_:
+			if f.role.begins_with("slot"):
+				_drag_item(f, int(f.role.substr(4)) - 1)
+
+
+## Slide the outline by as much as the finger moved, so the finger never has to cover it.
+func _slide(by: Vector2) -> void:
+	var zoom: Vector2 = world.get_viewport().get_canvas_transform().get_scale()
+	ghost_off = (ghost_off + by / zoom).limit_length(T.BUILD_REACH + GHOST_FAR)
+	_hold_ghost()
+
+
+func _hold_ghost() -> void:
+	if ghost_for != "" and world.disp.has(world.my_name):
+		point = world.disp[world.my_name] + ghost_off
+
+
+## A new outline starts in front of you, the way you face.
+func _watch_ghost() -> void:
+	if world.build_mode == ghost_for:
+		return
+	if ghost_for == "":
+		var me: Dictionary = world.S.get("players", {}).get(world.my_name, {})
+		var ahead: Vector2 = me.get("aim", Vector2.ZERO)
+		if ahead == Vector2.ZERO:
+			ahead = Vector2(me.get("face", 1.0), 0.0)
+		ghost_off = ahead.normalized() * GHOST_AHEAD
+	ghost_for = world.build_mode
+	if ghost_for == "":
+		point = NOWHERE
+
+
+## A thing dragged out of its slot, onto a blueprint on the island.
+func _drag_item(f: Dictionary, i: int) -> void:
+	var me: Dictionary = world.S.get("players", {}).get(world.my_name, {})
+	if world.drag_slot != i:
+		if f.far <= TAP_SLACK or me.is_empty() or i >= me.slots.size() or me.slots[i] == null or not playing():
+			return
+		world.drag_slot = i
+		world.drag_from = world._hud_point(f.from)
+	point = world.get_viewport().get_canvas_transform().affine_inverse() * f.at
 
 
 func _up(index: int, at: Vector2, canceled: bool) -> void:
@@ -340,6 +401,13 @@ func _up(index: int, at: Vector2, canceled: bool) -> void:
 	var tapped: bool = not canceled and f.far <= TAP_SLACK and world.clock - f.t <= TAP_SECS
 	var inside: bool = not canceled and PLACES.has(role) and _over(role, at)
 	fingers.erase(index)
+	if role.begins_with("slot") and world.drag_slot == int(role.substr(4)) - 1:
+		if canceled or not playing():
+			world.drag_slot = -1
+		else:
+			world._drop_dragged(world._hud_point(at), point)
+		point = NOWHERE
+		_hold_ghost()
 	match role:
 		"move":
 			walk = Vector2.ZERO
@@ -380,6 +448,17 @@ func _up(index: int, at: Vector2, canceled: bool) -> void:
 				kept_until = world.clock + AIM_KEEP
 			throw_dir = Vector2.ZERO
 			point = NOWHERE
+		"place":
+			if inside and playing() and world.build_mode != "":
+				_watch_ghost()
+				_hold_ghost()
+				world.place_build(point)
+		"stop":
+			if inside and playing():
+				world.build_mode = ""
+		"build":
+			if inside and playing():
+				world._act("wheel", null)
 		"extra1", "extra2":
 			var extras: Array = offers().extras
 			var n := 0 if role == "extra1" else 1
@@ -398,7 +477,7 @@ func _up(index: int, at: Vector2, canceled: bool) -> void:
 			if inside and playing():
 				world.open_menu()
 		"close":
-			if not canceled and at.distance_to(centre("close")) <= radius("close") + TOUCH_SPARE:
+			if not canceled and on_close(at):
 				if world.admin_map:
 					world.toggle_map()
 				else:
@@ -494,6 +573,8 @@ func drop_all() -> void:
 						world._send_cmd("guard_up")
 				"crouch": world.crouch_release()
 				"throw": world.aiming = false
+			if f.role.begins_with("slot"):
+				world.drag_slot = -1
 			f.role = ""
 	pushed = false
 	push_dir = Vector2.ZERO
@@ -526,8 +607,13 @@ func _process(_dt: float) -> void:
 	var held := fingers.values().any(func(f): return not f.role in ["", "close"])
 	if not on and (held or pushed or walk != Vector2.ZERO or not Keys.touch_down.is_empty()):
 		drop_all()
+	_watch_ghost()
 	if _taken("throw"):
 		_aim_throw()   # it goes where the stick says from wherever you have walked to
+	elif world.drag_slot >= 0:
+		pass   # the finger carrying it is what is pointed at
+	elif ghost_for != "":
+		_hold_ghost()
 	elif not _taken("thing") and not world.aiming and world.looked_id == 0:
 		point = NOWHERE   # nothing keeps being pointed at once the finger is gone, but an opened stash
 	# Godot gets this wrong if it changes under a finger, so it waits for all of them to lift
@@ -577,24 +663,31 @@ func _draw_pad() -> void:
 	_wood(at + walk * radius("move"), 44.0 * k, sprinting)
 	_word(at + walk * radius("move"), "Run" if sprinting else "Walk")
 
-	var hit := centre("attack")
-	_ring(hit, radius("attack"), 0.55 if _taken("attack") else 0.3)
-	var knob := hit + push_dir * (radius("attack") - 44.0 * k)
-	_wood(knob, 52.0 * k, pushed)
-	_word(knob, "Attack", 20)
-	if pushed and push_dir != Vector2.ZERO:
-		_wedge(push_dir)
+	if can.building:
+		var line: bool = Craft.def(world.build_mode).has("line")
+		_button("place", ("Place end" if world.line_from.is_finite() else "Place start") if line else "Place", _taken("place"))
+		_button("stop", "Cancel", _taken("stop"))
+	else:
+		var hit := centre("attack")
+		_ring(hit, radius("attack"), 0.55 if _taken("attack") else 0.3)
+		var knob := hit + push_dir * (radius("attack") - 44.0 * k)
+		_wood(knob, 52.0 * k, pushed)
+		_word(knob, "Attack", 20)
+		if pushed and push_dir != Vector2.ZERO:
+			_wedge(push_dir)
+		_button("guard", "Guard", _taken("guard") or world.guard_on)
+		if _taken("guard") and guard_dir != Vector2.ZERO:
+			_word(centre("guard") + guard_dir * (radius("guard") + 8.0), "•", 34, Ui.GOLD)
+		_button("build", "Make", _taken("build"))
 
 	_button("use", "Use", Keys.touch_down.has("use"))
-	_button("guard", "Guard", _taken("guard") or world.guard_on)
-	if _taken("guard") and guard_dir != Vector2.ZERO:
-		_word(centre("guard") + guard_dir * (radius("guard") + 8.0), "•", 34, Ui.GOLD)
 	_button("dash", "Dash", _taken("dash"))
 	_button("crouch", "Crouch", world.crouched_now())
 	for id in ["chat", "map", "skills", "menu"]:
 		_button(id, {"chat": "Talk", "map": "Map", "skills": "Skills", "menu": "Menu"}[id], _taken(id))
-	if can.held:
+	if shown("throw", can):
 		_button("throw", "Throw", _taken("throw"))
+	if can.held:
 		_button("drop", "Drop", _taken("drop"))
 	if can.give:
 		_button("give", "Give", _taken("give"))
