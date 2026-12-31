@@ -137,6 +137,8 @@ func _two_axes() -> void:
 	check(not tree.is_empty() and not _giant(1).is_empty(), "the small island has one big tree of each kind")
 	_swings(ann, tree, 12)
 	check(_cut_of(ann, tree) == T.TREE_SIZES.big.most and w.S.falls.is_empty(), "one survivor cuts half of a giant in 12 swings")
+	w.fall_view.update(0.0)
+	check(w.map.decor.now[tree.key].cuts == [[-1.0, 3]], "one survivor's cut shows on their side only")
 	var uses: int = ann.slots[0].uses
 	w.S.fx.clear()
 	_swings(ann, tree, 3)
@@ -522,6 +524,13 @@ func _old_island() -> void:
 
 
 func _art() -> void:
+	var sheet: Image = Decor.Trees.ATLAS.get_image()
+	var halves := true
+	for k in Decor.Trees.TREES.big:
+		for r in k.cuts:   # drawn on the right side: nothing left of the middle (a twisted stem leans a pixel)
+			var used: Rect2i = sheet.get_region(Rect2i(r)).get_used_rect()
+			halves = halves and used.has_area() and used.position.x >= int(k.foot.x) - 1
+	check(halves, "one side of a giant is never cut past the middle")
 	var used: Array = []
 	for dir in ["res://scripts", "res://scripts/islands"]:
 		for f in DirAccess.get_files_at(dir):
