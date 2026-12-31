@@ -4,6 +4,7 @@ extends RefCounted
 
 const Areas := preload("res://scripts/islands/areas.gd")
 const F := preload("res://scripts/islands/forest_data.gd")
+const Thick := preload("res://scripts/islands/thick_forest.gd")
 
 ## One line per area. ground: the colour under the daylight. trees: how many of each size grow on open ground,
 ## as a share of the island's usual. palms: the same for palms. tall: tall grass. low / groups: its plants
@@ -82,6 +83,7 @@ var ovals: Array = []         # [world middle, world half] burnt places
 var forests: Array = []       # [number, PackedVector2Array in world units, Rect2]
 var groves: Array = []        # the same for palm groves (no number)
 var spawns := PackedVector2Array()
+var _thick            # thick_forest.gd, sector only
 var _near := PackedByteArray()   # the area map with every gap given its nearest area
 var _ages := {}               # age cell -> age, worked out for the forest patches at the start
 var _part_seeds := {}         # part cell -> its seed; both seed tables are only read after the start, by the
@@ -107,6 +109,20 @@ func _init(map) -> void:
 	_fill_near()
 	_keep_seeds(map.bounds)
 	_plan_ages()
+	_thick = Thick.new(self, map)
+
+
+## Old Forest and The Pines ground that counts as forest although no patch outline covers it (or one does).
+func thick(p: Vector2) -> bool:
+	return _thick != null and _thick.has(p)
+
+
+## Inside the open ground round a start.
+func spawns_near(p: Vector2) -> bool:
+	for s in spawns:
+		if p.distance_squared_to(s) < START_CLEAR * START_CLEAR:
+			return true
+	return false
 
 
 ## No forest may cover a start: a round bite is cut out of a patch that comes too near one.
@@ -240,8 +256,13 @@ func in_grove(p: Vector2) -> bool:
 	return false
 
 
-## How far inside its forest patch's edge a place is; INF outside every patch.
+## How far inside the forest's edge a place is: the joined forest where it is thick (which holds every patch there,
+## and is looked up, not walked round), else its patch; INF outside.
 func depth(p: Vector2) -> float:
+	return _thick.depth(p) if thick(p) else _patch_depth(p)
+
+
+func _patch_depth(p: Vector2) -> float:
 	for e in forests:
 		if e[2].has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]):
 			var best := INF
@@ -252,9 +273,11 @@ func depth(p: Vector2) -> float:
 	return INF
 
 
-## Where trunks stand closer: well inside one of the four chosen patches.
+## Where trunks stand closer: well inside the thick forest, or one of the four chosen patches.
 func heart(p: Vector2) -> bool:
-	return forest_at(p) in F.HEARTS and depth(p) > 200.0
+	if thick(p):
+		return _thick.depth(p) > Thick.HEART_DEPTH
+	return forest_at(p) in F.HEARTS and depth(p) > Thick.HEART_DEPTH
 
 
 func _age_cell(p: Vector2) -> Vector2i:
@@ -325,7 +348,10 @@ func age(p: Vector2) -> String:
 	if not sector or burnt(p) or not (area(p) in WOODED or forest_at(p) > 0 or in_grove(p)):
 		return ""
 	var c := _age_cell(p)
-	return _ages[c] if _ages.has(c) else _age_roll(_hash(c.x, c.y, 407))
+	var out: String = _ages[c] if _ages.has(c) else _age_roll(_hash(c.x, c.y, 407))
+	if out == "clearing" and area(_age_seed(c)) in Thick.AREAS and _hash(c.x, c.y, 409) < Thick.CLEARINGS_TURNED:
+		return "grown"
+	return out
 
 
 ## The middle of a clearing, where no rock or trunk stands.
@@ -341,6 +367,8 @@ func tree_share(p: Vector2, size: String, in_forest: bool) -> float:
 	var a := age(p)
 	if a != "":
 		out = AGE_TREES[a][size]
+		if a == "young" and size == "medium" and area(p) in Thick.AREAS:
+			out = Thick.YOUNG_MEDIUM
 	if in_forest:
 		return out * (3.0 if size == "fallen" and area(p) in ["Broken Wood", "The Pines"] else 1.0)
 	var t := table(p)

@@ -42,7 +42,7 @@ func _grow(k: Vector2i) -> Dictionary:
 	var share := 1.0
 	if decor.zones != null and decor.zones.sector:
 		share = 0.0 if decor.zones.burnt(p) else decor.zones.table(p).tall * decor.zones.part(p).get("tall", 1.0)
-	if decor._rand(k.x, k.y, 382) > T.GRASS_CHANCE * share or decor.ground_at(p) != "grass" or decor._is_bare(p):
+	if decor._rand(k.x, k.y, 382) > T.GRASS_CHANCE * share or decor.ground_at(p, false) != "grass" or decor._is_bare(p):
 		return {}
 	var rx: float = 55.0 + 55.0 * decor._rand(k.x, k.y, 383)
 	var ry: float = 38.0 + 27.0 * decor._rand(k.x, k.y, 384)
@@ -64,7 +64,7 @@ func _fits(p: Vector2, rx: float, ry: float) -> bool:
 	for off in [Vector2.ZERO, Vector2(rx, 0), Vector2(-rx, 0), Vector2(0, ry), Vector2(0, -ry),
 			Vector2(rx, ry) * 0.7, Vector2(-rx, ry) * 0.7, Vector2(rx, -ry) * 0.7, Vector2(-rx, -ry) * 0.7]:
 		var q: Vector2 = p + off
-		if decor.ground_at(q) != "grass" or not map.wild_ground(q) or decor.near_crossing(q, 30.0):
+		if decor.ground_at(q, false) != "grass" or not map.wild_ground(q) or decor.near_crossing(q, 30.0):
 			return false
 	for th in map.usable:
 		if p.distance_to(th.stand) < T.GRASS_FROM_FOOD + rx:
