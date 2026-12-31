@@ -130,7 +130,7 @@ static func draw(w, hud: CanvasItem, me: Dictionary, b: Dictionary, size: Vector
 			var r: Rect2 = l.ready[i]
 			hud.draw_texture_rect(Ui.PLAQUE_HOT if r.has_point(mouse) else Ui.PLAQUE, r, false)
 			Ui.item(hud, r.get_center(), made[i].type, 4)
-			Workshop.wrap(hud, made[i], r)
+			Workshop.wrap(hud, made[i], r.get_center(), 4.0 / 1.15)
 	else:
 		# the blueprint: a yellow ghost of the thing, coloured in by as much of it as is on the table
 		var need := Craft.parts(w, id).duplicate()
@@ -176,5 +176,5 @@ static func draw(w, hud: CanvasItem, me: Dictionary, b: Dictionary, size: Vector
 		Ui.slot(hud, r, i + 1, i == w._sel(me) or r.has_point(mouse))
 		if me.slots[i] != null and w.drag_slot != i:
 			Ui.item(hud, r.get_center(), me.slots[i].type, 3 if r.size.x >= 60 else 2)
-			Workshop.wrap(hud, me.slots[i], r)
+			Workshop.wrap(hud, me.slots[i], r.get_center(), (3 if r.size.x >= 60 else 2) / 1.15)
 	Art.text(hud, Vector2(panel.get_center().x, panel.end.y - 13), Keys.fill("{use}: add or take     Esc or {wheel}: close"), 11, Ui.LIGHT_SOFT)

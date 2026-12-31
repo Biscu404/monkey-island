@@ -168,7 +168,9 @@ const BUILD_ART := {
 	"frame": preload("res://art/builds/new/frame.png"), "stone_wall": preload("res://art/builds/new/stone_wall.png"),
 	"gate": preload("res://art/builds/new/gate.png"), "hut_roof": preload("res://art/builds/new/leaf_roof_single.png"),
 	# stand-in (build() draws it out of other pictures): the texture here only gives its size
-	"stockpile": preload("res://art/builds/leaf_stash.png"),
+	"stockpile": preload("res://art/builds/new/stockpile.png"),
+	"seat": preload("res://art/builds/new/seat.png"), "mat": preload("res://art/builds/new/mat.png"),
+	"bed": preload("res://art/builds/new/bed_dry_grass.png"),
 	# item recipes: the blueprint ghost is the item itself
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
@@ -232,7 +234,7 @@ const BUILD_PARTS := {
 }
 # how far below its spot the image ends
 const BUILD_FOOT := {"chicken_pen": 34.0, "leaf_shade": 8.0, "campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
-	"crafting_table": 10.0, "log_wall": 17.0, "frame": 16.0, "stone_wall": 16.0, "gate": 16.0, "stockpile": 12.0, "hut_roof": -2.0, "chest": 8.0, "sign": 8.0, "flag": 6.0, "grave_marker": 9.0,
+	"crafting_table": 10.0, "log_wall": 17.0, "frame": 16.0, "stone_wall": 16.0, "gate": 16.0, "stockpile": 20.0, "seat": 8.0, "mat": 18.0, "bed": 18.0, "hut_roof": -2.0, "chest": 8.0, "sign": 8.0, "flag": 6.0, "grave_marker": 9.0,
 	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0, "digging_stick": 16.0,
 	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,
 	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0,
@@ -492,39 +494,14 @@ static func build(ci: CanvasItem, p: Vector2, art: String, tint := Color.WHITE) 
 	if art == "hut_roof":
 		load("res://scripts/roof.gd").draw(ci, p, tint)
 		return
-	if art == "stockpile":
-		rails(ci, p, tint)
-		return
-	if HOME_STANDINS.has(art):
-		for row in HOME_STANDINS[art]:
-			var tex: Texture2D = ITEM_ART[row[0]]
-			var size: Vector2 = tex.get_size() * float(row[2])
-			ci.draw_texture_rect(tex, Rect2((p + row[1] - size / 2.0).round(), size), false, tint)
-		return
 	ci.draw_texture_rect(BUILD_ART[art], build_rect(p, art), false, tint)
-
-
-## Stand-ins for the home's three builds until they are drawn: the pictures of what goes in. [item, offset, size]
-const HOME_STANDINS := {
-	"seat": [["log", Vector2(0, -6), 2.0]],
-	"mat": [["palm_leaf", Vector2(-9, 0), 1.6], ["palm_leaf", Vector2(9, 0), 1.6], ["palm_leaf", Vector2(0, 3), 1.6]],
-	"bed": [["log", Vector2(0, -2), 2.4], ["palm_leaf", Vector2(6, -8), 1.7], ["dry_grass", Vector2(-10, -10), 1.2]],
-}
-
-
-## Stand-in for the stockpile: a branch picture at each end (`n` of the two), the pieces go between them.
-static func rails(ci: CanvasItem, p: Vector2, tint := Color.WHITE, n := 2) -> void:
-	var tex: Texture2D = ITEM_ART["branch"]
-	var size := tex.get_size() * 1.5
-	for i in n:
-		ci.draw_texture_rect(tex, Rect2((p + Vector2(-30 + 60 * i, 0) - size / 2.0).round(), size), false, tint)
 
 
 ## Every piece lying in a stockpile, in three rows of four.
 static func stocked(ci: CanvasItem, items: Array) -> void:
 	for i in items.size():
 		@warning_ignore("integer_division")
-		item(ci, Vector2((i % 4 - 1.5) * 12.0, -10.0 + (i / 4) * 10.0), pic(items[i]), 0.65)
+		item(ci, Vector2((i % 4 - 1.5) * 12.0, -9.0 + (i / 4) * 8.0), pic(items[i]), 0.65)
 
 
 ## The space that picture takes up.
@@ -655,21 +632,35 @@ static func item(ci: CanvasItem, p: Vector2, kind: String, s := 1.0) -> void:
 		return
 
 
+## A layer the size of an item's picture, over it.
+static func item_layer(ci: CanvasItem, p: Vector2, tex: Texture2D, s := 1.0) -> void:
+	if tex != null:
+		var size := tex.get_size() * 1.15 * s
+		ci.draw_texture_rect(tex, Rect2(p - size / 2.0, size), false)
+
+
 ## The same picture in somebody's hand: the knife is small and held by its grip, the spear is a
 ## longer drawing of its own, and both point the way you face. Only looks, not how far they hit.
 const SPEAR_HELD := preload("res://art/items/flint_spear_held.png")
 
 
-static func held(ci: CanvasItem, hand: Vector2, kind: String, face: int, s := 1.0, grip := true) -> void:
+static func held(ci: CanvasItem, hand: Vector2, kind: String, face: int, s := 1.0, grip := true, mended := false) -> void:
 	var tex: Texture2D = SPEAR_HELD if kind == "flint_spear" else (ITEM_ART.get(kind) if kind == "flint_knife" else null)
 	if tex == null:
 		item(ci, hand, kind, s)
+		if mended:
+			item_layer(ci, hand, load("res://scripts/build_art.gd").tex("mended_" + kind), s)
 		return
 	var size := tex.get_size() * 1.15 * s * (0.7 if kind == "flint_knife" else 1.0)
 	var at := hand
 	if grip:   # the hand sits toward the butt, so the blade reaches out from it
 		at += Vector2(face, -1) * size.x * (0.25 if kind == "flint_knife" else 0.15)
-	ci.draw_texture_rect(tex, Rect2(at - size / 2.0, Vector2(size.x * face, size.y)), false)
+	var box := Rect2(at - size / 2.0, Vector2(size.x * face, size.y))
+	ci.draw_texture_rect(tex, box, false)
+	if mended:
+		var wrapped: Texture2D = load("res://scripts/build_art.gd").tex("mended_flint_spear_held" if kind == "flint_spear" else "mended_" + kind)
+		if wrapped != null:
+			ci.draw_texture_rect(wrapped, box, false)
 
 
 # --- Survivors -------------------------------------------------------------------
