@@ -16,6 +16,7 @@ const UiScale = preload("res://scripts/ui_scale.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Lang = preload("res://scripts/lang.gd")
 const Night = preload("res://scripts/night.gd")
+const CreditsPage = preload("res://scripts/credits_page.gd")
 const T = preload("res://scripts/tune.gd")
 const BEACH := preload("res://art/title/beach_4_frames.png")
 const CLEARING := preload("res://art/title/night.png")
@@ -62,6 +63,8 @@ var status_text: Widgets.Text
 var name_paper: PanelContainer
 var planks: Array[Widgets.Plank] = []
 var link: Button
+var credits_link: Button
+var credits: CreditsPage
 var version: Widgets.Text
 var dim: ColorRect
 var friend: Control
@@ -114,6 +117,7 @@ func _ready() -> void:
 	version.edge = true
 	add_child(version)
 	_build_friend()
+	_build_credits()
 	old_scene.hide()
 	resized.connect(_place)
 	Settings.bus.changed.connect(func(_key): _place())
@@ -258,6 +262,27 @@ func _text(parent: Control, text: String, at: Vector2, col: Color) -> void:
 	parent.add_child(l)
 
 
+# --- the credits page ----------------------------------------------------------
+
+func _build_credits() -> void:
+	credits_link = FriendLink.new()
+	credits_link.label = Lang.t("title.credits")
+	credits_link.size = Vector2(120, 44)
+	credits_link.pressed.connect(open_credits)
+	credits_link.mouse_entered.connect(credits_link.grab_focus)
+	add_child(credits_link)
+	credits = CreditsPage.new()
+	credits.closed.connect(func():
+		_show_parts()
+		credits_link.grab_focus())
+	add_child(credits)
+
+
+func open_credits() -> void:
+	credits.open()
+	_show_parts()
+
+
 ## The saved choices, filled in from the settings file by main.gd.
 func set_choice(on: bool, hours: int, together: bool) -> void:
 	mode_pick.show_value(0 if on else 1)
@@ -292,8 +317,8 @@ func cover(on: bool) -> void:
 
 
 func _show_parts() -> void:
-	var away := _covered or friend.visible
-	for c in [stack, logo, ropes, version]:
+	var away := _covered or friend.visible or credits.visible
+	for c in [stack, logo, ropes, version, credits_link]:
 		c.visible = not away
 	dim.visible = away
 
@@ -313,6 +338,8 @@ func say(text: String) -> void:
 	status_paper.visible = text != ""
 	if text != "" and friend.visible:
 		close_friend()
+	if text != "" and credits.visible:
+		credits.close()
 	_place()
 
 
@@ -352,6 +379,10 @@ func _place() -> void:
 	var fk := minf(f, minf(view.x / 612.0, view.y / 572.0))
 	friend.scale = Vector2(fk, fk)
 	friend.position = ((view - friend.size * fk) / 2.0).floor()
+	credits_link.position = Vector2(view.x - 132.0, view.y - 52.0)
+	var ck := minf(f, minf(view.x / 772.0, view.y / 612.0))
+	credits.scale = Vector2(ck, ck)
+	credits.position = ((view - credits.size * ck) / 2.0).floor()
 	logo.queue_redraw()
 	ropes.queue_redraw()
 
