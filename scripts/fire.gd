@@ -8,6 +8,7 @@ const Animals = preload("res://scripts/animals.gd")
 const Traps = preload("res://scripts/traps.gd")
 const Debug = preload("res://scripts/debug.gd")
 const TallGrass = preload("res://scripts/tall_grass.gd")
+const Building = preload("res://scripts/building.gd")
 
 ## What the bar over your head says.
 const LABELS := {"add": "Adding", "cook": "Cooking", "feed": "Feeding the fire", "tinder": "Laying tinder",
@@ -417,6 +418,8 @@ static func tick(w, secs: float) -> void:
 		if burning(b):
 			b.burn -= secs
 			if b.burn <= 0.0:
+				if b.has("fit"):
+					Building.call_off(w, b)
 				w.S.builds.erase(b)
 				w._index_walls()
 	for st in w.S.stashes.duplicate():

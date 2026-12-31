@@ -298,3 +298,9 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 ## Lizards (27 December 2026)
 - Built from the approved lizard plan, sector 1 homes only (all 16 planned homes are inside its border).
 - PROTOCOL 53. The save version is unchanged; old saves get their lizard homes on loading.
+
+## Building system, step 1 (31 December 2026)
+- Biscu asked for an experimental building system that can be switched on and off.
+- Design: the frame is the base; the material put on it decides the wall (leaf, log or stone).
+- Switch S.building is "old" or "new", off by default. Save version unchanged; PROTOCOL 56.
+- A save holding frames or stone walls must not be opened in an older version.

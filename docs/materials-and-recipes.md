@@ -96,6 +96,20 @@ The wheel's groups are Tools, Fire, Camp, Building, Animals and Fight.
 
 **Breaking by hand (X):** half of what went in drops. Campfire, leaf wall, sign, flag, table, alarms and snare 8 s; plank tile 20 s; log wall 32 s; bridge support 40 s. Stashes and chests cannot be broken this way. It is loud.
 
+## The new building system (experimental, step 1)
+
+- Switched for the whole island in F1, World tab, row "Building": "Today's" (default) or "Experimental". Admins only. Off means building is exactly as before.
+- On: the wheel's Building group has Frame, Plank tile, Bridge support; Leaf wall and Log wall leave the wheel. Outlines and things already there can still be finished, used and broken either way.
+- Frame: 2 branches, 1 point, on the wall squares, does not block walking.
+- What is put on a finished frame decides what it becomes (starting it takes the selected item; after that any slot counts):
+  - Leaf wall: 1 leaves-or-moss + 1 vine-or-fibre, 0 points, 8 s to break, burns.
+  - Log wall: 2 logs + 1 rope, 1 point, 32 s, burns only with resin.
+  - Stone wall: 3 stones + 1 clay, 2 points, 60 s, never burns.
+- The owner can upgrade a leaf wall to logs or stones where it stands; it stays a wall until the last part is in, then the old leaves/moss and vine/fibre drop.
+- X on a started wall first takes off what was started (parts drop, points back).
+- The wall's last part never goes in while someone stands there.
+- Pictures for frame and stone wall are stand-ins until Aseprite drawings.
+
 ## Planting
 
 "Plant" is on the wheel (Camp) and uses what is in your selected slot (2 s, 1 point). Seven living plants each.

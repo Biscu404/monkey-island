@@ -149,6 +149,10 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 		"prices":
 			if arg is String and T.PRICE_SETS.has(arg):
 				w.S["prices"] = arg
+		"building":
+			if arg is String and arg in ["old", "new"] and arg != w.S.get("building", "old"):
+				w.S["building"] = arg
+				w._tell_all("The new building system is on." if arg == "new" else "Building is back to normal.")
 		"spots":
 			if arg is bool:
 				_spots(w, arg)
@@ -480,6 +484,7 @@ static func _reset(w) -> void:
 	w.S.ap_on = old.ap_on
 	w.S.ap_hours = old.ap_hours
 	w.S.prices = old.get("prices", "A")
+	w.S.building = old.get("building", "old")
 	w.S.together = old.get("together", false)
 	w.S.granted = old.get("granted", [])
 	w.peer_names.clear()

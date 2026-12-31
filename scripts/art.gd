@@ -164,6 +164,8 @@ const BUILD_ART := {
 	"crafting_table": preload("res://art/builds/crafting_table.png"), "log_wall": preload("res://art/builds/log_wall.png"),
 	"chest": preload("res://art/builds/chest.png"), "sign": preload("res://art/builds/sign.png"), "flag": preload("res://art/builds/flag.png"),
 	"grave_marker": preload("res://art/builds/grave_marker.png"),
+	# stand-ins (build() draws these out of other pictures): the texture here only gives their size
+	"frame": preload("res://art/builds/leaf_wall.png"), "stone_wall": preload("res://art/builds/leaf_wall.png"),
 	# item recipes: the blueprint ghost is the item itself
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
@@ -227,7 +229,7 @@ const BUILD_PARTS := {
 }
 # how far below its spot the image ends
 const BUILD_FOOT := {"chicken_pen": 34.0, "leaf_shade": 8.0, "campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
-	"crafting_table": 10.0, "log_wall": 17.0, "chest": 8.0, "sign": 8.0, "flag": 6.0, "grave_marker": 9.0,
+	"crafting_table": 10.0, "log_wall": 17.0, "frame": 17.0, "stone_wall": 17.0, "chest": 8.0, "sign": 8.0, "flag": 6.0, "grave_marker": 9.0,
 	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0, "digging_stick": 16.0,
 	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,
 	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0,
@@ -484,7 +486,27 @@ static func fishing_line(ci: CanvasItem, p: Vector2, water: Vector2, k: float, t
 
 ## A build standing on `p`. `tint` fades an outline that is still being filled.
 static func build(ci: CanvasItem, p: Vector2, art: String, tint := Color.WHITE) -> void:
+	if art == "frame":   # two of the leaf wall's branches
+		for n in [1, 2]:
+			build_layer(ci, p, "leaf_wall", "leaf_wall_part_branch_%d" % n, tint)
+		return
+	if art == "stone_wall":
+		stone_wall(ci, p, tint)
+		return
 	ci.draw_texture_rect(BUILD_ART[art], build_rect(p, art), false, tint)
+
+
+## Stand-in for a stone wall: the stone and clay item pictures piled up. `stones` and `clay` are how many are in.
+static func stone_wall(ci: CanvasItem, p: Vector2, tint := Color.WHITE, stones := 3, clay := 1) -> void:
+	var spots := [["stone", Vector2(-8, 6)], ["stone", Vector2(8, 6)], ["clay", Vector2(0, 0)], ["stone", Vector2(0, -9)]]
+	var left := {"stone": stones, "clay": clay}
+	for s in spots:
+		if left[s[0]] <= 0:
+			continue
+		left[s[0]] -= 1
+		var tex: Texture2D = ITEM_ART[s[0]]
+		var size := tex.get_size() * 2.0
+		ci.draw_texture_rect(tex, Rect2((p + s[1] - size / 2.0).round(), size), false, tint)
 
 
 ## The space that picture takes up.
