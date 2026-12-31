@@ -3,13 +3,13 @@ extends RefCounted
 
 const World = preload("res://scripts/world.gd")
 const TitleMenu = preload("res://scripts/title_menu.gd")
-const Night = preload("res://scripts/night.gd")
 const Main = preload("res://scripts/main.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Keys = preload("res://scripts/keys.gd")
 const UiScale = preload("res://scripts/ui_scale.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const T = preload("res://scripts/tune.gd")
+const Night = preload("res://scripts/night.gd")
 
 const SAVE := "user://selftest_settings.save"
 const CFG := "user://selftest_settings.cfg"
