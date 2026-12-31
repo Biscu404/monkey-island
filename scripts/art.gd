@@ -505,7 +505,21 @@ static func build(ci: CanvasItem, p: Vector2, art: String, tint := Color.WHITE) 
 	if art == "stockpile":
 		rails(ci, p, tint)
 		return
+	if HOME_STANDINS.has(art):
+		for row in HOME_STANDINS[art]:
+			var tex: Texture2D = ITEM_ART[row[0]]
+			var size: Vector2 = tex.get_size() * float(row[2])
+			ci.draw_texture_rect(tex, Rect2((p + row[1] - size / 2.0).round(), size), false, tint)
+		return
 	ci.draw_texture_rect(BUILD_ART[art], build_rect(p, art), false, tint)
+
+
+## Stand-ins for the home's three builds until they are drawn: the pictures of what goes in. [item, offset, size]
+const HOME_STANDINS := {
+	"seat": [["log", Vector2(0, -6), 2.0]],
+	"mat": [["palm_leaf", Vector2(-9, 0), 1.6], ["palm_leaf", Vector2(9, 0), 1.6], ["palm_leaf", Vector2(0, 3), 1.6]],
+	"bed": [["log", Vector2(0, -2), 2.4], ["palm_leaf", Vector2(6, -8), 1.7], ["dry_grass", Vector2(-10, -10), 1.2]],
+}
 
 
 ## Stand-in for a gate: the frame's two posts and boards from the sign. Closed, the boards lie across and the rope

@@ -153,6 +153,11 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 			if arg is String and arg in ["old", "new"] and arg != w.S.get("building", "old"):
 				w.S["building"] = arg
 				w._tell_all("The new building system is on." if arg == "new" else "Building is back to normal.")
+		"home_build":
+			if arg is int:
+				w.Home.build_here(w, p, arg)
+		"home_minute":
+			w.Home.minute_left(w, p)
 		"spots":
 			if arg is bool:
 				_spots(w, arg)

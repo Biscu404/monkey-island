@@ -197,14 +197,12 @@ func _wheel() -> void:
 	w.S.building = "new"
 	var groups: Array = Craft.wheel(w)
 	var building: Array = groups.filter(func(g): return g.name == "Building")[0].ids
-	check(building == ["frame", "hut_roof", "stockpile", "plank_tile", "bridge_support"] and groups.size() == T.WHEEL.size(), "switch on: the frame takes the walls' place")
+	check(building == ["frame", "hut_roof", "stockpile", "plank_tile", "bridge_support"] and groups.size() == T.WHEEL.size() + 1, "switch on: the frame takes the walls' place, and there is a Home group")
 	w._on_build(1, "leaf_wall", ann.pos + Vector2(60, 0))
 	w._on_build(1, "stone_wall", ann.pos + Vector2(60, 0))
 	check(w.S.builds.is_empty(), "switch on: leaf and stone walls are not placed by themselves")
-	var seven: Array = groups.duplicate()
-	seven.append({"name": "Home", "ids": ["sign"]})
-	var tabs: Array = Wheel.layout(Vector2(1280, 720), 0, seven).tabs
-	check(tabs.all(func(r): return Rect2(0, 0, 1280, 720).encloses(r)), "seven groups fit on the screen")
+	var tabs: Array = Wheel.layout(Vector2(1280, 720), 0, groups).tabs
+	check(groups.size() == 7 and tabs.all(func(r): return Rect2(0, 0, 1280, 720).encloses(r)), "seven groups fit on the screen")
 
 
 # --- the frame and the walls -----------------------------------------------------

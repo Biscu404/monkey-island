@@ -28,6 +28,7 @@ const Wheel = preload("res://scripts/wheel.gd")
 const Building = preload("res://scripts/building.gd")
 const Damage = preload("res://scripts/damage.gd")
 const Improve = preload("res://scripts/improvements.gd")
+const Home = preload("res://scripts/home.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
 const Roof = preload("res://scripts/roof.gd")
 const Gate = preload("res://scripts/gate.gd")
@@ -126,6 +127,10 @@ var known_gates: Array = []   # client: the gates that let you through (gate.gd)
 var _gates_sent := {}        # host: peer id -> hash of that list as last sent
 var points_sent := {}   # host only: peer id -> the balance that peer was last told
 var my_points := -1     # client: my own balance, -1 until the server says
+var homes_here: Array = []   # host: {pos, lv} of the fires that make a home (home.gd)
+var home_secs := 0.0
+var home_sent := {}          # host: peer -> the icon numbers it was last told
+var my_home: Array = [0, false, 0]   # client: [level, at home, how full]
 var ap_choice := {}     # host only: {on, hours} picked in the menu, empty = keep what the save says
 
 # presentation only
@@ -1053,6 +1058,11 @@ func cl_points(n: int) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
+func cl_home(v: Array) -> void:
+	my_home = v
+
+
+@rpc("authority", "call_remote", "reliable")
 func cl_bubble(who: String, msg: String) -> void:
 	_bubble(who, msg)
 
@@ -1510,6 +1520,9 @@ func _join_player(peer: int, want: String, key := "") -> String:
 	if map.decor.in_rock(joined.pos):   # saved there before boulders blocked
 		joined.pos = map.near_walkable(joined.pos, 10.0)
 	peer_names[peer] = nm
+	home_sent.erase(peer)
+	if joined.erase("slept"):
+		_tell(joined, "You slept well.")
 	return nm
 
 
@@ -1770,6 +1783,21 @@ func _send_points() -> void:
 			cl_points.rpc_id(peer, n)
 
 
+## Each survivor is told their own cosy bonus, only when the icon would change.
+func _send_home() -> void:
+	for peer in peer_names:
+		if peer == 1 or not S.players.has(peer_names[peer]):
+			continue
+		var v := Home.view(S.players[peer_names[peer]])
+		if home_sent.get(peer) != v and peer in multiplayer.get_peers():
+			home_sent[peer] = v
+			cl_home.rpc_id(peer, v)
+
+
+func shown_home() -> Array:
+	return Home.view(S.players[my_name]) if is_host and S.players.has(my_name) else my_home
+
+
 ## My own balance, on any screen.
 func shown_points() -> int:
 	return int(points.get(my_name, 0)) if is_host else my_points
@@ -1825,6 +1853,11 @@ func _simulate(dt: float) -> void:
 	Mining.tick(self, 0.0 if S.get("paused", false) else dt)
 	Fire.tick(self, 0.0 if S.get("paused", false) else dt)
 	Roof.tick(self, 0.0 if S.get("paused", false) else dt)
+	home_secs -= dt
+	if home_secs <= 0.0:
+		home_secs = 1.0
+		Home.tick(self)
+		_send_home()
 	lamp_secs += 0.0 if S.get("paused", false) else dt
 	if lamp_secs >= 1.0:
 		Improve.burn(self, int(lamp_secs))
@@ -1900,6 +1933,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		var k: float = T.OFFLINE_RATE / T.DAY * gdt * needs
 		p.hunger = maxf(minf(p.hunger, T.OFFLINE_FLOOR), p.hunger - T.HUNGER_PER_DAY * k)
 		p.thirst = maxf(minf(p.thirst, T.OFFLINE_FLOOR), p.thirst - T.THIRST_PER_DAY * k)
+		Home.sleep_heal(self, p, gdt)
 		return
 	p["played"] = true
 	Sk.variety_tick(self, p, dt)
@@ -1951,16 +1985,17 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		p.face = signf(p.aim.x)   # fighters look where they aim
 	if p.get("dummy", false):
 		return
+	Home.tick_player(self, p, dt, gdt)
 	# survival runs on world time
 	var fed := Debug.on(p, "nohunger")
 	var watered := Debug.on(p, "nothirst")
 	if not fed:
-		p.hunger = maxf(0.0, p.hunger - T.HUNGER_PER_DAY / T.DAY * gdt * needs)
+		p.hunger = maxf(0.0, p.hunger - T.HUNGER_PER_DAY / T.DAY * gdt * Home.need_mult(p, needs, "food"))
 	if not watered:
 		var salty := float(p.get("salt", 0.0))
 		if salty > 0.0:
 			p["salt"] = salty - gdt
-		p.thirst = maxf(0.0, p.thirst - T.THIRST_PER_DAY / T.DAY * gdt * needs * (T.SALT_THIRST if salty > 0.0 else 1.0))
+		p.thirst = maxf(0.0, p.thirst - T.THIRST_PER_DAY / T.DAY * gdt * Home.need_mult(p, needs, "water") * (T.SALT_THIRST if salty > 0.0 else 1.0))
 	if p.down:
 		return
 	var empty := int(p.hunger <= 0.0 and not fed) + int(p.thirst <= 0.0 and not watered)
@@ -1968,7 +2003,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		if not Debug.on(p, "god"):
 			p.hp -= T.STARVE_HP_PER_DAY / T.DAY * gdt * empty
 	elif p.hunger > T.REGEN_ABOVE and p.thirst > T.REGEN_ABOVE:
-		p.hp = minf(100.0, p.hp + T.REGEN_HP_PER_DAY / T.DAY * gdt * Sk.regen_mult(level(p, "survival")))
+		p.hp = minf(100.0, p.hp + T.REGEN_HP_PER_DAY / T.DAY * gdt * Home.heal_mult(p, Sk.regen_mult(level(p, "survival"))))
 	if p.hp <= 0:
 		_collapse(p)
 
@@ -5697,8 +5732,8 @@ func _draw() -> void:
 		if (built.has_point(b.pos) or b.kind == "flag" and built.grow(T.FLAG_POLE).has_point(b.pos)) and not (not b.done and b.kind == "leaf_stash" and b.owner != my_name and _concealed(b.pos)):
 			if b.kind == Roof.KIND and b.done:   # sorted by its front edge: it covers everything that stands under it
 				things.append([b.pos.y + T.WALL_SIZE, "roof", b])
-			else:
-				things.append([b.pos.y, "build", b])
+			else:   # a mat lies flat: under anybody who stands on it
+				things.append([b.pos.y - (T.WALL_SIZE * 2.0 if b.kind == "mat" else 0.0), "build", b])
 	for g in S.get("graves", []):
 		if built.has_point(g.pos):
 			things.append([g.pos.y - 0.5, "grave", g])
@@ -6002,6 +6037,13 @@ func _draw_build(b: Dictionary) -> void:
 				Art.build_layer(self, Vector2.ZERO, "leaf_wall", "leaf_wall_part_branch_%d" % (n + 1))
 		elif b.kind == Roof.KIND:
 			Roof.draw_outline(self, b)
+		elif Art.HOME_STANDINS.has(b.kind):   # stand-in: faint, with what is in laid on it
+			Art.build(self, Vector2.ZERO, b.kind, Color(1, 1, 1, 0.35))
+			var at_i := 0
+			for k in b.cost:
+				for n in int(b.cost[k]) - int(b.need.get(k, 0)):
+					Art.item(self, Vector2(-14 + at_i * 9, 2), k, 0.55)
+					at_i += 1
 		elif b.kind == Stockpile.KIND:   # stand-in: faint rails, filled in one by one
 			Art.build(self, Vector2.ZERO, b.kind, Color(1, 1, 1, 0.35))
 			Art.rails(self, Vector2.ZERO, Color.WHITE, int(b.cost.branch - b.need.get("branch", 0)))
@@ -6135,7 +6177,7 @@ func _draw_ghost() -> void:
 	var step := 1.0 if Settings.get_value("access.calm") else (clock - ghost_lean_at) / GHOST_LEAN_TIME
 	ghost_lean = move_toward(ghost_lean, target, step)
 	ghost_lean_at = clock
-	var foot := Vector2(0, Art.BUILD_FOOT[build_mode])
+	var foot := Vector2(0, Art.BUILD_FOOT.get(build_mode, 6.0))
 	draw_set_transform(at + foot, deg_to_rad(GHOST_TIP) * smoothstep(0.0, 1.0, ghost_lean))
 	Art.build(self, -foot, build_mode, tint)
 	if build_mode == "chicken_pen":
@@ -6195,7 +6237,8 @@ func _draw_glow() -> void:
 		if r > 0.0 and near.has_point(b.pos):
 			if b.kind == "campfire" and not b.get("out", true) and not Fire.burning(b):   # it flares and sinks with the flames
 				r = lerpf(T.FIRE_LOW_LIGHT, T.FIRE_BIG_LIGHT, fire_view.size.get(b.id, 0.0))
-			_glow(b.pos + Vector2(0, -8), r, night, b.id)
+			var cosy: bool = b.kind == "campfire" and Home.level(int(b.get("home", 0))) >= T.HOME_HUNGER_FROM
+			_glow(b.pos + Vector2(0, -8), r, night, b.id, Color(1.0, 0.86, 0.68) if cosy else Color.WHITE)
 	for st in S.stashes:
 		if Fire.burning(st) and near.has_point(st.pos):
 			_glow(st.pos + Vector2(0, -8), Fire.light_radius(st), night, st.id)
@@ -6209,9 +6252,9 @@ func _draw_glow() -> void:
 			_glow(at + Vector2(0, -18), T.TORCH_LIGHT, night, nm.hash() % 100)
 
 
-func _glow(at: Vector2, radius: float, night: float, seed_: int) -> void:
+func _glow(at: Vector2, radius: float, night: float, seed_: int, warm := Color.WHITE) -> void:
 	var r: float = radius * (1.0 + 0.04 * sin(clock * 9.0 + seed_) + 0.025 * sin(clock * 23.0))
-	glow_node.draw_texture_rect(glow_tex, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, lerpf(0.16, T.GLOW_NIGHT, night)))
+	glow_node.draw_texture_rect(glow_tex, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(warm, lerpf(0.16, T.GLOW_NIGHT, night)))
 
 
 ## Zoomed out: the plain map, and only you on it.
@@ -6543,6 +6586,14 @@ func _draw_dust(p: Dictionary, at: Vector2) -> void:
 				Rect2(int(breath * 5.0) * 6, 0, 6, 6), Color(1.3, 1.35, 1.4, 0.8))
 
 
+## The burning campfire under the mouse, or the one I stand at, or {}.
+func _home_fire(at: Vector2, mouse: Vector2) -> Dictionary:
+	for b in S.builds:
+		if Home.makes_home(b) and (mouse.distance_to(b.pos) < 26.0 or at.distance_to(b.pos) < T.INTERACT_RANGE):
+			return b
+	return {}
+
+
 ## Drawn above everything: the interact arrow, names, action bars, chat bubbles.
 func _draw_overlay() -> void:
 	if S.is_empty():
@@ -6569,6 +6620,12 @@ func _draw_overlay() -> void:
 			fire_view.air(ci, b, clock)
 	fire_view.air_shows(ci)
 	_draw_floats(ci)
+	if not me.is_empty() and Building.on(self):
+		var fire := _home_fire(disp.get(my_name, me.pos), get_global_mouse_position())
+		if not fire.is_empty():
+			ci.draw_set_transform(fire.pos)
+			Home.draw_row(ci, Vector2(0, -58), me, int(fire.get("home", 0)))
+			ci.draw_set_transform(Vector2.ZERO)
 	var outline := count_target(disp.get(my_name, me.pos)) if not me.is_empty() else {}
 	if not outline.is_empty():
 		# on the far side of the outline from you, so it never covers your survivor or their name
@@ -7068,6 +7125,14 @@ func _draw_hud_now() -> void:
 	if T.TEST_BUILD and not hide_boxes:
 		_draw_test_hud(me, size)
 	_draw_debug_hud(me)
+	var cosy := shown_home()
+	if cosy[0] > 0 and not hide_boxes:
+		Hud.begin(hud, Vector2.ZERO)
+		Hud.wood(hud, Home.icon_rect())
+		Home.draw_icon(hud, cosy)
+		Hud.end(hud)
+		if Home.icon_rect().has_point(mouse / T.UI_SCALE):
+			Hud.message(hud, size, Home.icon_rect().end.y * T.UI_SCALE + 8.0, Home.says(cosy))
 
 	# the prompt: a sign at the thing, your hand's actions by the slots (the wheel and table have the screen)
 	var last := slot_rect(count - 1, count, size)
