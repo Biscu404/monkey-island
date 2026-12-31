@@ -168,6 +168,7 @@ const BUILD_ART := {
 	"frame": preload("res://art/builds/leaf_wall.png"), "stone_wall": preload("res://art/builds/leaf_wall.png"),
 	"stockpile": preload("res://art/builds/leaf_stash.png"),
 	"gate": preload("res://art/builds/leaf_wall.png"),
+	"hut_roof": preload("res://art/builds/leaf_shade.png"),
 	# item recipes: the blueprint ghost is the item itself
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
@@ -231,7 +232,7 @@ const BUILD_PARTS := {
 }
 # how far below its spot the image ends
 const BUILD_FOOT := {"chicken_pen": 34.0, "leaf_shade": 8.0, "campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
-	"crafting_table": 10.0, "log_wall": 17.0, "frame": 17.0, "stone_wall": 17.0, "gate": 17.0, "stockpile": 12.0, "chest": 8.0, "sign": 8.0, "flag": 6.0, "grave_marker": 9.0,
+	"crafting_table": 10.0, "log_wall": 17.0, "frame": 17.0, "stone_wall": 17.0, "gate": 17.0, "stockpile": 12.0, "hut_roof": 32.0, "chest": 8.0, "sign": 8.0, "flag": 6.0, "grave_marker": 9.0,
 	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0, "digging_stick": 16.0,
 	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,
 	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0,
@@ -497,6 +498,9 @@ static func build(ci: CanvasItem, p: Vector2, art: String, tint := Color.WHITE) 
 		return
 	if art == "gate":
 		gate(ci, p, tint)
+		return
+	if art == "hut_roof":
+		load("res://scripts/roof.gd").draw(ci, p, tint)
 		return
 	if art == "stockpile":
 		rails(ci, p, tint)

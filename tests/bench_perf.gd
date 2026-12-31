@@ -5,7 +5,7 @@ extends SceneTree
 ##   godot --headless -s tests/bench_perf.gd -- --sim --island=sector1    server step times
 ##   godot --screen 0 --fixed-fps 60 -s tests/bench_perf.gd -- --shots=DIR   one picture per scene, to compare two builds
 ## Three places at a border between grounds: meet (three of them), stone (sand on stone), burnt. --zoom=1.5 picks the view.
-## --scenes=forest,beach,fires,built,crowd,flags (40 drawn flags; compare with beach) grass,grove,pale,pines   --frames=600
+## --scenes=forest,beach,fires,built,crowd,flags (40 drawn flags; compare with beach) roofs (100 roof panels) grass,grove,pale,pines   --frames=600
 
 const World = preload("res://scripts/world.gd")
 const Bridge = preload("res://scripts/bridge.gd")
@@ -89,6 +89,8 @@ func _open(scene: String) -> void:
 		_crowd(at)
 	elif scene == "flags":
 		_flags(at)
+	elif scene == "roofs":
+		_roofs(at)
 	elif scene == "poses":
 		_crowd(at)
 		_poses()
@@ -159,6 +161,16 @@ func _built(at: Vector2) -> void:
 	for i in 3600:
 		var c := first + Vector2i(i % 60, i / 60)
 		w.deck[c] = Bridge.PLANK
+	w._index_walls()
+
+
+## 100 roof panels side by side, a frame under every second one to hold them up.
+func _roofs(at: Vector2) -> void:
+	var first := (at / T.WALL_SIZE).round() * T.WALL_SIZE - Vector2(10, 10) * T.WALL_SIZE
+	for i in 100:
+		var spot := first + Vector2(i % 10, i / 10) * T.WALL_SIZE * 2.0
+		_build("hut_roof", spot)
+		_build("frame", spot + Vector2.ONE * T.WALL_SIZE * 0.5)
 	w._index_walls()
 
 

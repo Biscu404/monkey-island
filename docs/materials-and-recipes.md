@@ -128,6 +128,15 @@ The wheel's groups are Tools, Fire, Camp, Building, Animals and Fight.
 - A standing gate keeps working with the switch off.
 - The picture is a stand-in (the frame's posts, two sign boards and the rope) until the Aseprite drawings.
 
+### The leaf roof (step 4)
+- 2 branches and 2 palm leaves, 1 point, with the switch on (the wheel's Building group). One panel covers 2 x 2 wall squares and snaps to the corner between them. Panels never overlap; panels that touch are one roof.
+- It needs a finished frame, wall or gate in one of its squares or sharing a side with one, else "Needs a frame or a wall beside it." When the last support goes it creaks for 3 s and falls, and half its parts drop. A support back in time holds it.
+- Under it: plants have shade (so no chicken pen), and food in stashes, chests and on the ground rots a third slower. A lizard in the stash gives more, and the two don't add up.
+- From outside nobody sees who is under it. You see them from under the same roof or from within 48 units. Your own roof turns see-through for you while you stand under it.
+- A fire with flames or embers can't get a roof over it, and lighting one under a roof is refused: "The roof would catch fire."
+- A torch or burning grass sets it alight (60 s). 8 s to break; X picks what stands under it first.
+- The picture is a stand-in (the leaf shade's leaves and two branches) until the Aseprite drawings.
+
 ## Planting
 
 "Plant" is on the wheel (Camp) and uses what is in your selected slot (2 s, 1 point). Seven living plants each.

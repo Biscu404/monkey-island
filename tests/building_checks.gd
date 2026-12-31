@@ -10,6 +10,9 @@ const Fire = preload("res://scripts/fire.gd")
 const Building = preload("res://scripts/building.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
 const Gate = preload("res://scripts/gate.gd")
+const Roof = preload("res://scripts/roof.gd")
+const Plants = preload("res://scripts/plants.gd")
+const Lizards = preload("res://scripts/lizards.gd")
 
 const SAVE := "user://selftest_building.save"
 
@@ -56,6 +59,13 @@ func run(selftest) -> void:
 	_gate_showing()
 	_gate_breaking()
 	_gate_saving()
+	_roof_placing()
+	_roof_building()
+	_roof_falling()
+	_roof_fire()
+	_roof_under()
+	_roof_hiding()
+	_roof_saving()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
@@ -170,7 +180,7 @@ func _wheel() -> void:
 	w.S.building = "new"
 	var groups: Array = Craft.wheel(w)
 	var building: Array = groups.filter(func(g): return g.name == "Building")[0].ids
-	check(building == ["frame", "stockpile", "plank_tile", "bridge_support"] and groups.size() == T.WHEEL.size(), "switch on: the frame takes the walls' place")
+	check(building == ["frame", "hut_roof", "stockpile", "plank_tile", "bridge_support"] and groups.size() == T.WHEEL.size(), "switch on: the frame takes the walls' place")
 	w._on_build(1, "leaf_wall", ann.pos + Vector2(60, 0))
 	w._on_build(1, "stone_wall", ann.pos + Vector2(60, 0))
 	check(w.S.builds.is_empty(), "switch on: leaf and stone walls are not placed by themselves")
@@ -740,5 +750,222 @@ func _gate_saving() -> void:
 	w._save()
 	w._load_save()
 	check(w.S.gate_known == {}, "a save from before the gate gets an empty list")
+	ann = w.S.players["Ann"]
+	bob = w.S.players["Bob"]
+
+
+# --- the roof --------------------------------------------------------------------
+
+## A corner of squares well away from the test ground's own spot, with a frame in the square left of the panel.
+func _corner() -> Vector2:
+	return Roof.snap(w.map.test_ground + Vector2(96, 0))
+
+
+func _frame_beside(at: Vector2, dx := -1.5, dy := -0.5) -> Dictionary:
+	var f := _made("frame", {"branch": 2})
+	f.pos = at + Vector2(dx, dy) * T.WALL_SIZE
+	w._index_walls()
+	return f
+
+
+## A finished panel at `at`, made directly.
+func _panel(at: Vector2) -> Dictionary:
+	var b := _made("hut_roof", {"branch": 2, "palm_leaf": 2})
+	b.pos = at
+	w._index_walls()
+	return b
+
+
+func _why(at: Vector2) -> String:
+	ann.pos = at + Vector2(0, 60)
+	return w.place_error(ann, "hut_roof", at)
+
+
+func _roof_placing() -> void:
+	_reset("old")
+	check(not Building.offered(w, "hut_roof"), "no roof with the switch off")
+	_reset()
+	var at := _corner()
+	check(Building.offered(w, "hut_roof") and w.snap_build("hut_roof", at + Vector2(9, -11)) == at, "it snaps to the corner between four squares")
+	check(_why(at) == Roof.NEEDS, "a panel without support is refused, and says why")
+	var f := _frame_beside(at)
+	check(_why(at) == "", "a frame beside it holds it up")
+	f.pos = at + Vector2(-0.5, -0.5) * T.WALL_SIZE
+	check(_why(at) == "", "a frame in one of its squares too")
+	f.pos = at + Vector2(-1.5, -1.5) * T.WALL_SIZE
+	check(_why(at) == Roof.NEEDS, "one that only touches a corner does not")
+	for kind in ["leaf_wall", "log_wall", "stone_wall", "gate"]:
+		f.kind = kind
+		f.pos = at + Vector2(1.5, 0.5) * T.WALL_SIZE
+		check(Roof.supported(w, at), "a finished %s holds it up" % kind)
+	f.done = false
+	check(not Roof.supported(w, at), "an outline does not")
+	f.done = true
+	_panel(at)
+	check(_why(at + Vector2(T.WALL_SIZE, 0)) == "There is already a roof there.", "two panels never overlap")
+	_frame_beside(at + Vector2(2, 0) * T.WALL_SIZE, 1.5, 0.5)
+	check(_why(at + Vector2(2, 0) * T.WALL_SIZE) == "", "but they may lie side by side")
+	_reset()
+	var fire := _made("campfire", {"branch": 2})
+	fire.pos = at + Vector2(0.5, 0.5) * T.WALL_SIZE
+	fire.out = true
+	_frame_beside(at)
+	check(_why(at) == "", "an unlit fire may stand under it")
+	fire.out = false
+	check(_why(at) == Roof.FIRE, "a burning one may not")
+	_reset()
+	_frame_beside(at)
+	w.S.stashes.append({"id": w.S.next_id, "kind": "leaf_stash", "pos": at, "owner": "Ann", "items": []})
+	w.S.next_id += 1
+	check(_why(at) == "", "what stands below is not in its way")
+	_panel(at)
+	ann.pos = at + Vector2(0, 40)
+	w.S.stashes.clear()
+	check(w.place_error(ann, "crafting_table", at + Vector2(16, 16)) == "", "and it is not in the way of what goes under it")
+
+
+func _roof_building() -> void:
+	_reset()
+	var at := _corner()
+	var f := _frame_beside(at)
+	ann.pos = at + Vector2(0, 40)
+	var had: int = w.points["Ann"]
+	w._on_build(1, "hut_roof", at)
+	var b: Dictionary = w.S.builds.back()
+	check(b.kind == "hut_roof" and b.pos == at and not b.done and w.points["Ann"] == had - 1, "the outline goes down for 1 point")
+	for k in ["branch", "branch", "palm_leaf"]:
+		_put(b, k)
+	w.S.builds.erase(f)
+	w._index_walls()
+	_put(b, "palm_leaf")
+	check(not b.done and b.need.palm_leaf == 1, "the last part stays in your hand when the support is gone")
+	w.S.builds.append(f)
+	w._index_walls()
+	_put(b, "palm_leaf")
+	check(b.done and Roof.covers(w, at + Vector2(20, 20)) and not Roof.covers(w, at + Vector2(40, 0)), "with a support it finishes, and covers 2 x 2 squares")
+	ann.pos = at + Vector2(0, 40)
+	check(w.break_target(ann).get("id", -1) == b.id or w.break_target(ann).get("id", -1) == f.id, "X finds something there")
+	ann.pos = at + Vector2(-48, -16)
+	check(w.break_target(ann).id == f.id, "what stands under or beside it comes before the roof")
+
+
+func _roof_falling() -> void:
+	_reset()
+	var at := _corner()
+	var f := _frame_beside(at)
+	var g := _frame_beside(at, 1.5, 0.5)
+	var b := _panel(at)
+	w.S.builds.erase(f)
+	w._index_walls()
+	Roof.tick(w, 1.0)
+	check(not b.has("fall"), "one support is enough")
+	w.S.builds.erase(g)
+	w._index_walls()
+	Roof.tick(w, 0.1)
+	Roof.tick(w, 2.8)
+	check(w.S.builds.has(b) and b.has("fall"), "the last support goes: it creaks")
+	w.S.builds.append(g)
+	w._index_walls()
+	Roof.tick(w, 1.0)
+	check(w.S.builds.has(b) and not b.has("fall"), "a support back in time holds it")
+	w.S.builds.erase(g)
+	w._index_walls()
+	Roof.tick(w, 0.1)
+	Roof.tick(w, 0.0)
+	Roof.tick(w, 3.1)
+	var total := 0
+	for k in _lying():
+		total += _lying()[k]
+	check(w.S.builds.is_empty() and total == 2 and not Roof.covers(w, at), "after 3 s it falls and half its parts drop")
+
+
+func _roof_fire() -> void:
+	_reset()
+	var at := _corner()
+	_frame_beside(at)
+	var roof := _panel(at)
+	var fire := _made("campfire", {"branch": 2})
+	fire.pos = at + Vector2(0.5, 0.5) * T.WALL_SIZE
+	fire.out = true
+	fire.fuel = 60.0
+	_put(fire, "torch_lit")
+	check(fire.out and Roof.would_catch(w, fire), "lighting a fire under a roof is refused")
+	fire["fits"] = {"foot": "hearth"}
+	check(not Roof.would_catch(w, fire), "a hearth makes it safe")
+	fire.erase("fits")
+	roof["fits"] = {"coat": "daub"}
+	check(not Roof.would_catch(w, fire), "so does a daubed roof")
+	roof.erase("fits")
+	roof.pos = at + Vector2(200, 0)
+	w._index_walls()
+	_put(fire, "torch_lit")
+	check(not fire.out, "in the open it lights")
+	_reset()
+	_frame_beside(at)
+	roof = _panel(at)
+	ann.pos = at + Vector2(0, 20)
+	_put(roof, "torch_lit")
+	check(Fire.burning(roof) and roof.burn == 60.0, "a torch sets the roof alight")
+	Fire.tick(w, 61.0)
+	check(not w.S.builds.has(roof) and not Roof.covers(w, at), "and it burns down in a minute")
+
+
+func _roof_under() -> void:
+	_reset()
+	var at := _corner()
+	_frame_beside(at)
+	var spot := at + Vector2(10, 10)
+	check(not Plants.shade_at(w, spot), "sun before the roof")
+	_panel(at)
+	check(Plants.shade_at(w, spot) and not Plants.shade_at(w, at + Vector2(40, 0)), "shade under it, sun beside it")
+	var under := {"id": w.S.next_id, "kind": "leaf_stash", "pos": spot, "owner": "Ann", "items": [w._new_item("berries")]}
+	var open := {"id": w.S.next_id + 1, "kind": "leaf_stash", "pos": at + Vector2(100, 0), "owner": "Bob", "items": [w._new_item("berries")]}
+	w.S.next_id += 2
+	w.S.stashes.append_array([under, open])
+	w.S.ground.append({"id": w.S.next_id, "pos": spot, "item": w._new_item("berries")})
+	w.S.next_id += 1
+	var born: float = w.S.time
+	w.S.time += 900.0
+	Roof.keep_food(w, 900.0)
+	check(is_equal_approx(under.items[0].born, born + 300.0) and is_equal_approx(w.S.ground[0].item.born, born + 300.0) and open.items[0].born == born,
+		"food under it, in a stash or on the ground, rots a third slower")
+	under.items.append(w._new_item("lizard"))
+	born = under.items[0].born
+	w.S.time += 900.0
+	Lizards.keep_food(w, 900.0)
+	Roof.keep_food(w, 900.0)
+	check(is_equal_approx(under.items[0].born, born + 900.0 * T.LIZARD_KEEP), "with a lizard too, only the better of the two counts")
+
+
+func _roof_hiding() -> void:
+	_reset()
+	var at := _corner()
+	_frame_beside(at)
+	_panel(at)
+	_panel(at + Vector2(2, 0) * T.WALL_SIZE)
+	_frame_beside(at + Vector2(2, 0) * T.WALL_SIZE, 1.5, 0.5)
+	var lone := at + Vector2(0, 5) * T.WALL_SIZE
+	_frame_beside(lone)
+	_panel(lone)
+	var inside := at + Vector2(-20, 0)
+	var other_end := at + Vector2(80, 0)
+	var outside := at + Vector2(0, 100)
+	check(Roof.hides(w, inside, outside), "from outside nobody sees who is under it")
+	check(not Roof.hides(w, inside, other_end), "from under the same connected roof you do")
+	check(not Roof.hides(w, inside, inside + Vector2(0, 47)) and Roof.hides(w, inside, inside + Vector2(0, 49)), "and from 48 units away")
+	check(Roof.hides(w, inside, lone), "another roof is not the same one")
+	check(not Roof.hides(w, outside, inside), "from inside you see out")
+
+
+func _roof_saving() -> void:
+	_reset()
+	var at := _corner()
+	_frame_beside(at)
+	_panel(at)
+	w.S.building = "old"
+	w._save()
+	w.S = {}
+	w._load_save()
+	check(Roof.covers(w, at) and Plants.shade_at(w, at), "a roof comes back from a save and works with the switch off")
 	ann = w.S.players["Ann"]
 	bob = w.S.players["Bob"]

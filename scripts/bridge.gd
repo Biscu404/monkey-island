@@ -110,7 +110,7 @@ static func break_error(w, c: Vector2i) -> String:
 	if stood_on(w, c):
 		return "Someone is standing on it."
 	for e in w.S.builds + w.S.stashes:
-		if cell(e.pos) == c:
+		if cell(e.pos) == c and e.get("kind", "") != "hut_roof":   # a floor may lie under a roof
 			return "Something stands on it. Remove that first."
 	for d in SIDES:   # nothing may be left hanging, or further from a support than the span
 		var n: Vector2i = c + d

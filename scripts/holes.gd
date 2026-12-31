@@ -17,7 +17,7 @@ static func soft(w, at: Vector2) -> bool:
 	if not w.map.deck.is_empty() and w.map.deck.has(w.Bridge.cell(at)):
 		return false
 	for e in w.S.stashes + w.S.builds:
-		if at.distance_to(e.pos) < T.HOLE_CLEAR:
+		if at.distance_to(e.pos) < T.HOLE_CLEAR and e.get("kind", "") != "hut_roof":
 			return false
 	return true
 

@@ -298,7 +298,7 @@ static func place_error(w, p: Dictionary, at: Vector2) -> String:
 		return "Someone is standing there."
 	for list in [w.S.stashes, w.S.builds]:
 		for o in list:
-			if r.grow(12.0).has_point(o.pos) or (o.get("kind", "") == PEN and r.intersects(pen_rect(o.pos))):
+			if r.grow(12.0).has_point(o.pos) and o.get("kind", "") != "hut_roof" or (o.get("kind", "") == PEN and r.intersects(pen_rect(o.pos))):
 				return "Too close to something already there."
 	if shaded(w, at):
 		return "Chickens need sun."

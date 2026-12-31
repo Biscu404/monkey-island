@@ -27,6 +27,7 @@ const Craft = preload("res://scripts/craft.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const Building = preload("res://scripts/building.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
+const Roof = preload("res://scripts/roof.gd")
 const Gate = preload("res://scripts/gate.gd")
 const TableMenu = preload("res://scripts/table_menu.gd")
 const Ui = preload("res://scripts/ui_art.gd")
@@ -208,6 +209,7 @@ var fps_t := 0.0
 
 var cam: Camera2D
 var overlay: Node2D
+var roofs := {}                # which squares are roofed (roof.gd); emptied whenever a build changes
 var canopy_node: Node2D      # the leaf roof, above everyone
 var panels: Control          # the corner panels, a layer of the HUD
 var panels_key: Array = []   # what they were last drawn showing
@@ -619,6 +621,7 @@ func cl_state(packed: PackedByteArray) -> void:
 @rpc("authority", "call_remote", "reliable")
 func cl_parts(packed: PackedByteArray, everything: bool) -> void:
 	parts.take(Parts.unpack(packed), everything)
+	roofs = {}
 	if not S.is_empty():
 		parts.fill(S)
 
@@ -704,7 +707,7 @@ func light_grass(k: Vector2i, fire := {"n": 0}) -> void:
 	S.burnt[k] = {"left": T.GRASS_BURN, "at": S.time, "fire": fire, "spread": false}
 	for e in S.builds + S.stashes:   # leaf walls and leaf stashes inside catch by the usual rules
 		var kind: String = e.get("kind", "leaf_stash")
-		if kind in ["leaf_wall", "leaf_stash", "leaf_shade", "gate"] and e.get("done", true) and TallGrass.inside(g, e.pos) and Fire.burnable(self, e):
+		if kind in ["leaf_wall", "leaf_stash", "leaf_shade", "gate", "hut_roof"] and e.get("done", true) and TallGrass.inside(g, e.pos) and Fire.burnable(self, e):
 			e["burn"] = T.BURN_SECS[kind]
 	_grass_changed()
 
@@ -733,6 +736,8 @@ func _grass_tick(secs: float) -> void:
 ## Something lying in tall grass or under the leaves that I am too far off to see.
 func _concealed(pos: Vector2) -> bool:
 	var mine: Vector2 = disp.get(my_name, Vector2.INF)
+	if Roof.hides(self, pos, mine):
+		return true
 	return mine.distance_to(pos) > T.GRASS_SEE and (map.decor.grass.covers(pos) or map.decor.under_canopy(pos))
 
 
@@ -829,7 +834,7 @@ func berries_on(key: Vector2i) -> int:
 ## Is something of a survivor's standing where the bush at `p` grows?
 func bush_hidden(p: Vector2) -> bool:
 	var near := func(e): return p.distance_to(e.pos) < T.BUSH_HIDE
-	return S.builds.any(func(b): return b.done and near.call(b)) or S.stashes.any(near) or plants.values().any(near)
+	return S.builds.any(func(b): return b.done and b.kind != Roof.KIND and near.call(b)) or S.stashes.any(near) or plants.values().any(near)
 
 
 func _food_cap(key: Vector2i) -> int:
@@ -1815,6 +1820,7 @@ func _simulate(dt: float) -> void:
 	Felling.tick(self, 0.0 if S.get("paused", false) else dt)
 	Mining.tick(self, 0.0 if S.get("paused", false) else dt)
 	Fire.tick(self, 0.0 if S.get("paused", false) else dt)
+	Roof.tick(self, 0.0 if S.get("paused", false) else dt)
 	_grass_tick(0.0 if S.get("paused", false) else dt)
 	drawing.tick()
 	spoil_timer -= dt
@@ -2032,6 +2038,7 @@ func _rotten(it) -> bool:
 func _spoil() -> void:
 	if spoil_at >= 0.0:
 		Lizards.keep_food(self, S.time - spoil_at)
+		Roof.keep_food(self, S.time - spoil_at)
 	spoil_at = S.time
 	for p in S.players.values():
 		for i in p.slots.size():
@@ -2340,6 +2347,8 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 			continue
 		if not b.done and not me.is_empty() and build_use(me, b).is_empty():
 			d += T.IDLE_BLUEPRINT   # one you can't add to never gets in front of one you can
+		if b.kind == Roof.KIND:
+			d += T.IDLE_BLUEPRINT   # nor does a roof in front of what stands under it
 		if best.is_empty() or d < bd:
 			bd = d
 			best = {"kind": "build", "id": b.id}
@@ -2486,7 +2495,7 @@ func point_at_ground(pos: Vector2, mouse: Vector2) -> Dictionary:
 	var bd: float = T.POINT_RANGE
 	for g in S.ground:
 		var d := mouse.distance_to(g.pos)
-		if d < bd and pos.distance_to(g.pos) < T.INTERACT_RANGE:
+		if d < bd and pos.distance_to(g.pos) < T.INTERACT_RANGE and not Roof.hides(self, g.pos, pos):
 			bd = d
 			best = {"kind": "ground", "id": g.id}
 	for r in plants.values():
@@ -2957,6 +2966,8 @@ func snap_build(kind: String, at: Vector2) -> Vector2:
 		return Graves.free_mound(self, at).pos
 	if kind == Chickens.PEN:
 		return Chickens.snap(at)
+	if kind == Roof.KIND:
+		return Roof.snap(at)
 	if not Building.on_grid(kind) and not Craft.def(kind).has("deck"):
 		return at.round()
 	return (at / T.WALL_SIZE).floor() * T.WALL_SIZE + Vector2.ONE * T.WALL_SIZE * 0.5
@@ -2982,6 +2993,8 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 		if Chickens.pen_cells(at).any(func(c): return Plants.near(self, (Vector2(c) + Vector2(0.5, 0.5)) * T.WALL_SIZE, T.PLANT_ON)):
 			return "Too close to a plant."
 		return Chickens.place_error(self, p, at)
+	if kind == Roof.KIND:   # it goes over things, so what stands below is not in its way
+		return Roof.place_error(self, at, Debug.on(p, "free"))
 	if Plants.near(self, at, T.PLANT_ON):
 		return "Too close to a plant."
 	var def := Craft.def(kind)
@@ -3016,7 +3029,7 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 		elif at.distance_to(st.pos) < (gap if small else maxf(gap, T.BUILDS.leaf_stash.gap)):
 			return "Too close to a stash."
 	for b in S.builds:
-		if not b.done and b.owner != p.name:
+		if b.kind == Roof.KIND or not b.done and b.owner != p.name:
 			continue   # somebody else's blueprint is never in the way
 		if b.kind == Chickens.PEN and Chickens.pen_rect(b.pos).grow(8.0).has_point(at):
 			return "Too close to something already there."
@@ -3179,7 +3192,7 @@ func count_target(pos: Vector2) -> Dictionary:
 	var best := {}
 	var bd: float = T.BUILD_COUNT_RANGE
 	for b in S.builds:
-		var d: float = pos.distance_to(b.pos)
+		var d: float = pos.distance_to(b.pos) + (T.IDLE_BLUEPRINT if b.kind == Roof.KIND else 0.0)
 		if (not b.done or b.has("fit")) and d < bd:
 			bd = d
 			best = b
@@ -3283,8 +3296,10 @@ func blueprint_at(at: Vector2) -> Dictionary:
 	var best := {}
 	var reach := T.WALL_SIZE * 0.8
 	for b in S.builds:
-		if (not b.done or b.has("fit")) and at.distance_to(b.pos) < reach:
-			reach = at.distance_to(b.pos)
+		var over := 1 if b.kind == Roof.KIND else 0
+		var d: float = at.distance_to(b.pos)
+		if (not b.done or b.has("fit")) and d < T.WALL_SIZE * 0.8 and (best.is_empty() or over < int(best.kind == Roof.KIND) or over == int(best.kind == Roof.KIND) and d < reach):
+			reach = d
 			best = b
 	return best
 
@@ -3369,6 +3384,9 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 		if why != "":
 			_tell(p, why)
 			return
+	if left == 1 and b.kind == Roof.KIND and Roof.finish_error(self, b) != "":
+		_tell(p, Roof.finish_error(self, b))
+		return
 	Craft.adapt(self, b, item)
 	if not b.has("parts"):
 		b["parts"] = []
@@ -3398,7 +3416,7 @@ func _complete(b: Dictionary) -> void:
 	b.erase("parts")   # they are the thing now
 	var def: Dictionary = Craft.def(b.kind)
 	for o in S.builds.duplicate():   # somebody else's blueprint right under it makes way: nothing of theirs is lost
-		if not o.done and o.owner != b.owner and b.pos.distance_to(o.pos) < def.gap * 0.5:
+		if not o.done and o.owner != b.owner and Roof.KIND not in [o.kind, b.kind] and b.pos.distance_to(o.pos) < def.gap * 0.5:
 			_call_off(o)
 	if def.has("deck"):
 		S.builds.erase(b)
@@ -3424,7 +3442,7 @@ func _complete(b: Dictionary) -> void:
 		S.stashes.append({"id": b.id, "kind": b.kind, "pos": b.pos, "owner": b.owner, "items": []})
 	elif b.kind == Stockpile.KIND:
 		b["items"] = []
-	elif def.get("wall", false):
+	elif def.get("wall", false) or b.kind in ["frame", Roof.KIND]:
 		_index_walls()
 	elif b.kind == Chickens.PEN:
 		Chickens.stock(self, b)
@@ -3433,6 +3451,7 @@ func _complete(b: Dictionary) -> void:
 
 ## Tells the island which squares have a finished wall on them.
 func _index_walls() -> void:
+	roofs = {}
 	map.walls.clear()
 	for b in S.builds:
 		if _is_wall(b.kind) and b.done and not Gate.is_open(b):
@@ -3448,12 +3467,16 @@ func _index_walls() -> void:
 func break_target(p: Dictionary) -> Dictionary:
 	var best := {}
 	var bd: float = T.INTERACT_RANGE
+	var roof := {}   # only when nothing under it is in reach
 	for b in S.builds:
 		var may: bool = Craft.def(b.kind).breakable and not Graves.falling(self, b) if b.done else b.owner == p.name
 		var d: float = p.pos.distance_to(b.pos)
 		if b.kind == Chickens.PEN and b.done:
 			d = Chickens.pen_dist(b.pos, p.pos) + T.INTERACT_RANGE - T.PEN_REACH
-		if may and d < bd:
+		if may and b.kind == Roof.KIND:
+			if d < T.INTERACT_RANGE and (roof.is_empty() or d < p.pos.distance_to(roof.pos)):
+				roof = b
+		elif may and d < bd:
 			bd = d
 			best = b
 	if not best.is_empty():
@@ -3462,6 +3485,8 @@ func break_target(p: Dictionary) -> Dictionary:
 		if Traps.distance(e, p.pos) < bd:
 			bd = Traps.distance(e, p.pos)
 			best = {"id": e.id, "kind": e.kind, "pos": e.pos, "done": true}
+	if best.is_empty():
+		best = roof
 	return best if not best.is_empty() else Bridge.target(self, p)
 
 
@@ -5646,16 +5671,19 @@ func _draw() -> void:
 	var built := screen.grow(BUILD_REACH)
 	for b in S.builds:
 		if (built.has_point(b.pos) or b.kind == "flag" and built.grow(T.FLAG_POLE).has_point(b.pos)) and not (not b.done and b.kind == "leaf_stash" and b.owner != my_name and _concealed(b.pos)):
-			things.append([b.pos.y, "build", b])
+			if b.kind == Roof.KIND and b.done:   # sorted by its front edge: it covers everything that stands under it
+				things.append([b.pos.y + T.WALL_SIZE, "roof", b])
+			else:
+				things.append([b.pos.y, "build", b])
 	for g in S.get("graves", []):
 		if built.has_point(g.pos):
 			things.append([g.pos.y - 0.5, "grave", g])
 	for nm in S.players:
 		var at: Vector2 = disp.get(nm, S.players[nm].pos)
 		if near.has_point(at):
-			things.append([at.y, "player", nm])
+			things.append([_sort_y(at, mine), "player", nm])
 	for e in seen:
-		if near.has_point(anims[e.id].draw) and not Animals.is_parrot(e.kind):
+		if near.has_point(anims[e.id].draw) and not Animals.is_parrot(e.kind) and not Roof.hides(self, anims[e.id].draw, mine):
 			things.append([anims[e.id].draw.y, "animal", e])
 	if build_mode != "":
 		_draw_reach()   # on the ground, so trees and people stand over it
@@ -5731,6 +5759,8 @@ func _draw() -> void:
 				_local(Vector2.ZERO)
 			"build":
 				_draw_build(th[2])
+			"roof":
+				_draw_roof_panel(th[2], mine)
 			"grave":
 				_local(th[2].pos)
 				graves.draw(th[2])
@@ -5876,6 +5906,26 @@ func _build_art(b: Dictionary) -> String:
 	return "campfire_out" if b.kind == "campfire" and b.done else b.kind   # the flames are drawn over the ring
 
 
+## Somebody under a roof that I am not under, but close enough to see, is drawn over it.
+func _sort_y(at: Vector2, mine: Vector2) -> float:
+	var group := Roof.group_at(self, at)
+	if group < 0 or group == Roof.group_at(self, mine):
+		return at.y
+	var front := at.y
+	for b in Roof.data(self).cells[Roof.square(at)]:
+		front = maxf(front, b.pos.y + T.WALL_SIZE + 0.5)
+	return front
+
+
+## A finished roof panel: see-through for me if it is part of the roof I stand under, shaking while it creaks.
+func _draw_roof_panel(b: Dictionary, mine: Vector2) -> void:
+	var under := Roof.group_at(self, mine) == Roof.group_at(self, b.pos - Vector2.ONE)
+	var shake := Vector2(roundf(sin(clock * 40.0) * 1.5), 0) if b.has("fall") else Vector2.ZERO
+	_local(b.pos + shake)
+	Roof.draw(self, Vector2.ZERO, Color(1, 1, 1, 0.35) if under else Color.WHITE)
+	_local(Vector2.ZERO)
+
+
 ## A finished campfire or wall, or an outline that fills in as materials go into it.
 func _draw_build(b: Dictionary) -> void:
 	if b.done and b.kind == "grave_marker":
@@ -5920,6 +5970,8 @@ func _draw_build(b: Dictionary) -> void:
 			Art.build(self, Vector2.ZERO, "frame", Color(1, 1, 1, 0.35))
 			for n in int(b.cost.branch - b.need.get("branch", 0)):
 				Art.build_layer(self, Vector2.ZERO, "leaf_wall", "leaf_wall_part_branch_%d" % (n + 1))
+		elif b.kind == Roof.KIND:
+			Roof.draw_outline(self, b)
 		elif b.kind == Stockpile.KIND:   # stand-in: faint rails, filled in one by one
 			Art.build(self, Vector2.ZERO, b.kind, Color(1, 1, 1, 0.35))
 			Art.rails(self, Vector2.ZERO, Color.WHITE, int(b.cost.branch - b.need.get("branch", 0)))
@@ -6270,6 +6322,8 @@ func _hidden_from_me(nm: String) -> bool:
 	if not _view_rect().grow(T.FIRE_LIGHT).has_point(pos):
 		return true
 	var mine: Vector2 = disp.get(my_name, Vector2.INF)
+	if Roof.hides(self, pos, mine):
+		return true
 	if map.decor.grass.hides(nm, pos, clock) and mine.distance_to(pos) > T.GRASS_SEE:
 		return true
 	if not map.decor.under_canopy(pos + Vector2(0, -16)):

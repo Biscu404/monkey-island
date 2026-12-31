@@ -315,3 +315,8 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - Taken from `docs/plans/items-prompt-1-own-place.md` although the design summary leaves it out: a flint knife cuts the rope in 2 s.
 - Claude's choices: a cut rope is gone (it is not paid back on breaking); only someone the gate knows puts a new one in; letting go of E stops the untying.
 - To playtest: is 6 seconds too long or too short, and can the knot be heard from inside the house?
+
+## Building system, step 4: the roof (31 December 2026)
+- Built as in the design. A bed that heals under it comes with step 8, food on shelves with step 6, and the hearth and daub that let a fire burn under it with steps 7 and 6.
+- Claude's choices: in the code it is `hut_roof`, because `leaf_roof` is already the crowns of the trees; it is drawn a little raised, so the walls under it show; bots still see people under a roof.
+- To playtest: does the roof hide too much of the walls, and is 48 units right?
