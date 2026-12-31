@@ -71,12 +71,27 @@ W.gate={order={"branch_1","branch_2","plank_1","plank_2","rope_1"},sx=5,
  en={plank_1={{"HRLK","HRLK","DDDK"},6,0},plank_2={{},0,0},branch_2={{},0,0},
   branch_1={cat({".HHHR.","HHrHHK","HHHHLK"},rep({"LLMMDK","LMMMDK","LMMDDK","LMMMDK","LMDMDK"},18),{".oDKK."}),5,2},
   rope_1={{"RHRRRr","rrRrrr","","","","","","","","","RHRRRr","rrRrrr"},5,7}}}
+---------------------------------------------------------------- STONE FOOT and SPIKES: laid over a wall, same shapes as the walls
+W.stone_foot={order={"stone_1","stone_2"},sx=3,
+ front={stone_1={{"..SSSs..",".SSssssu","SSsssuuv","Sssssuuv","sssuuuvV",".vvvvvV."},0,18},stone_2={{".SSSSs..","SSsssssu","SssssuuV","sssssuuv","ussuuuvv",".VvvvvV."},8,18}},
+ side={stone_1={{".SSs","SSsu","Sssu","sssv","suuv",".vV.","","","","","","","","","",""},1,1},stone_1b={{"SSs.","Sssu","sssu","ssuv","uuvV",".VV."},11,8},
+  stone_2={{".Ss.","SSsu","Sssu","ssuv","suuv","uuvV",".VV."},1,8},stone_2b={{"SSs.","Sssu","sssu","ssuv","suuv","vvV."},11,1}},
+ en={stone_1={{".SSs","SSsu","Sssu","sssv","suuv",".vV.","",".Ss.","SSsu","Sssu","ssuv","suuv","uuvV"},1,3},stone_1b={{".SSSs..","SSsssu.","Ssssuuv","sssuuuv","suuuvvV",".vvvvV."},1,17},
+  stone_2={{"SSs.","Sssu","sssu","ssuv","suuv","vvV.","","SSs.","Sssu","sssu","ssuv","uuvV",".VV."},11,3},stone_2b={{".SSSSs.","SSssssu","Sssssuv","ssssuuv","ssuuuvV",".VvvvV."},8,18}}}
+W.spikes={order={"resin_1","flint_1"},sx=3,
+ front={flint_1={{".A.......A......",".A...A...A....A.",".Aa..A..Aa...Aa.",".AaB.Aa.AaB..AaB","AAaB.AaBAaB.AAaB","AaabBAaBAaaBAaaB","AabB.AabBabBAabB"},0,14},
+  resin_1={{"..fF......fF....",".eFfe..e.eFfe.fe","jeee.ejejeeejeej"},0,21}},
+ side={flint_1={{"..Aa","AAaa",".aab","...B","","","","","..Aa","AAab",".aaB","...B"},0,1},flint_1b={{"Aa..","AAAa","aab.","B...","","","","","AA..","AaAa","abb.","B..."},12,3},
+  resin_1={{"Ff","fe","ee","","","","","","fF","ff","ee"},3,2},resin_1b={{"Ff","fe","ee","","","","","","fF","fe","ee"},11,4}},
+ en={flint_1={{"..Aa","AAaa",".aab","...B","","","","","..Aa","AAab",".aaB","...B"},0,3},flint_1b={{"Aa..","AAAa","aab.","B...","","","","","AA..","AaAa","abb.","B..."},12,3},
+  flint_1c={{"..A.......","..A...A...",".Aa...Aa..",".AaB.AAaB.",".AaB.AaaB.","AAaB.AaaB.","AaabBAabbB"},3,15},
+  resin_1={{"Ff","fe","ee","","","","","","fF","ff","ee"},3,4},resin_1b={{"Ff","fe","ee","","","","","","fF","fe","ee"},11,4},resin_1c={{"fFff.fFffe","eeee.eeeee"},3,21}}}
 local function parts(kind,sets)   -- sets: list of {shape, clip}
   local w=W[kind] local o={} for _,n in ipairs(w.order) do local p={n}
-    for _,s in ipairs(sets) do for _,suf in ipairs{"","b"} do local g=w[s[1]][n..suf]
+    for _,s in ipairs(sets) do for _,suf in ipairs{"","b","c"} do local g=w[s[1]][n..suf]
       if g then local rows=g[1] p[#p+1]={rows,g[2],g[3],s[2]} if s[1]=="side" then p[#p+1]={rows,g[2],g[3]+16,s[2]} p[#p+1]={rows,g[2],g[3]-16,s[2]} end end end end
     o[#o+1]=p end return o end
-for _,k in ipairs{"frame","leaf_wall","log_wall","stone_wall","gate"} do local w=W[k]
+for _,k in ipairs{"frame","leaf_wall","log_wall","stone_wall","gate","stone_foot","spikes"} do local w=W[k]
   local L,R={0,0,w.sx+2,23},{13-w.sx,0,15,23}
   K.build(k,16,24,parts(k,{{"front"}}))
   K.build(k.."_side",16,24,parts(k,{{"side"}}))
@@ -103,6 +118,8 @@ for _,k in ipairs{"frame","leaf_wall","log_wall","stone_wall","gate"} do local w
   two(k.."_corner_front_right","front",L,"en")
   two(k.."_tee_down","front",nil,"side",{0,top,15,23})
   two(k.."_tee_up","side",{0,0,15,6},"front")
+  two(k.."_tee_right","front",R,"side") two(k.."_tee_left","front",L,"side")
+  SECOND=SECOND or {} SECOND[k]={corner_back_left={"side",top},corner_back_right={"side",top},tee_down={"side",top},corner_front_left={"en",0},corner_front_right={"en",0},tee_up={"front",0},tee_right={"side",0},tee_left={"side",0}}
 end
 -- the gate's other states, front and side
 local f=W.gate.front
@@ -115,3 +132,7 @@ local s=W.gate.side
 K.build("gate_side_open",16,24,{{"branch_1",s.branch_1},{"branch_2",s.branch_2,{{".LMMK.",".oMDK."},5,16},{{"oHHHRK","HHrHLK","LMMMDK",".LMMK.",".LMMK."},5,18}},
  {"plank_1",{{"HHR.","HRRM","HRLM","RRLM","HRRM","HRLM","RDLM","RDRM","HRLM","HRLM","RLRM","HRLM","HRRM","RRLM","LMMD"},8,4}},{"plank_2",{{"HRR.","HRLM","RRLM","HRRM","HRLM","HRLM","RRLM","RLRM","HRLM","HRDM","RRDM","HRLM","HRRM","HRLM","LMMD"},12,3}},
  {"rope_1",{{"RHRr","rrRr","","","","","","","RHRr","rrRr"},6,6}}})
+
+-- untied, seen from the side: shut, with the loose rope hanging off the lower post
+K.build("gate_side_untied",16,24,{{"branch_1",s.branch_1,{s.branch_1[1],5,16}},{"branch_2",s.branch_2},{"plank_1",s.plank_1},{"plank_2",s.plank_2},{"rope_1",{{"RHrr","rr.."},6,5},{{"HRr",".rRr","..r.","..R.",".r.R",".R.."},9,14}}})
+BPARTS=parts
