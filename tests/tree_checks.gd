@@ -565,6 +565,8 @@ func _sector() -> void:
 					least = 70.0
 				else:
 					least = 110.0
+				if m.decor.zones != null and (m.decor.zones.heart(a.pos) or m.decor.zones.heart(b.pos)):
+					least *= T.HEART_GAP   # deep in a thick forest trunks stand closer
 				if d < least - 1.5:
 					apart_ok = false
 					print("  too close: ", pair, " ", d, " at ", a.pos)
