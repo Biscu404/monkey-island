@@ -26,6 +26,7 @@ const Debug = preload("res://scripts/debug.gd")
 const Craft = preload("res://scripts/craft.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const Building = preload("res://scripts/building.gd")
+const BuildArt = preload("res://scripts/build_art.gd")
 const Damage = preload("res://scripts/damage.gd")
 const Improve = preload("res://scripts/improvements.gd")
 const Home = preload("res://scripts/home.gd")
@@ -219,6 +220,7 @@ var fps_t := 0.0
 var cam: Camera2D
 var overlay: Node2D
 var roofs := {}                # which squares are roofed (roof.gd); emptied whenever a build changes
+var wall_cells := {}           # which squares wall pictures join to (build_art.gd); emptied with `roofs`
 var canopy_node: Node2D      # the leaf roof, above everyone
 var panels: Control          # the corner panels, a layer of the HUD
 var panels_key: Array = []   # what they were last drawn showing
@@ -631,6 +633,7 @@ func cl_state(packed: PackedByteArray) -> void:
 func cl_parts(packed: PackedByteArray, everything: bool) -> void:
 	parts.take(Parts.unpack(packed), everything)
 	roofs = {}
+	wall_cells = {}
 	if not S.is_empty():
 		parts.fill(S)
 
@@ -3513,6 +3516,7 @@ func _complete(b: Dictionary) -> void:
 ## Tells the island which squares have a finished wall on them.
 func _index_walls() -> void:
 	roofs = {}
+	wall_cells = {}
 	map.walls.clear()
 	for b in S.builds:
 		if _is_wall(b.kind) and b.done and not Gate.is_open(b):
@@ -5981,9 +5985,8 @@ func _draw_roof_panel(b: Dictionary, mine: Vector2) -> void:
 	var under := Roof.group_at(self, mine) == Roof.group_at(self, b.pos - Vector2.ONE)
 	var shake := Vector2(roundf(sin(clock * 40.0) * 1.5), 0) if b.has("fall") else Vector2.ZERO
 	_local(b.pos + shake)
-	Roof.draw(self, Vector2.ZERO, Color(1, 1, 1, 0.35) if under else Color.WHITE)
-	Improve.draw(self, self, b)
-	Damage.draw(self, self, b)
+	Roof.draw(self, Vector2.ZERO, Color(1, 1, 1, 0.35) if under else Color.WHITE, Roof.look(self, b.pos))
+	Improve.draw(self, self, b, Color(1, 1, 1, 0.35) if under else Color.WHITE)
 	if b.has("fit"):
 		Building.draw_started(self, b)
 	_local(Vector2.ZERO)
@@ -5999,24 +6002,32 @@ func _draw_build(b: Dictionary) -> void:
 	elif b.done and b.kind == "chicken_pen":
 		ChickenView.pen(self, b)
 	elif b.done:
+		Improve.draw_under(self, b)
 		var under: bool = b.kind == "leaf_shade" and disp.get(my_name, Vector2.INF).distance_to(b.pos) < T.SHADE_REACH
 		if b.kind == Gate.KIND:
-			Art.gate(self, Vector2.ZERO, Color.WHITE, Gate.is_open(b), Gate.tied(b), Gate.cut(b))
+			BuildArt.gate(self, self, b, Vector2.ZERO, Gate.is_open(b), Gate.tied(b), Gate.cut(b))
+		elif BuildArt.uses(self, b.kind):
+			BuildArt.wall(self, self, b, Vector2.ZERO)
+		elif b.kind == Stockpile.KIND:
+			BuildArt.put_at(self, b.kind, b.kind + "_part_branch_1")   # the back rail; the front one goes over the pieces
+		elif b.kind == "bed":
+			BuildArt.bed(self, b)
 		else:
 			Art.build(self, Vector2.ZERO, _build_art(b), Color(1, 1, 1, 0.45) if under else Color.WHITE)
 		if b.kind == "campfire" and b.out and b.get("tinder", false):
 			Art.spot(self, Vector2(0, -2), "tinder")
 		_draw_coating(b, b.kind)
 		Improve.draw(self, self, b)
-		Damage.draw(self, self, b)
-		if b.has("fit"):
-			Building.draw_started(self, b)
 		if b.kind == "campfire":
 			fire_view.ground(self, b, clock)
+			Improve.draw_above(self, b)
+		if b.has("fit"):
+			Building.draw_started(self, b)
 		if b.kind == "crafting_table":
 			_draw_table_top(b)
 		if b.kind == Stockpile.KIND:
 			Art.stocked(self, b.get("items", []))
+			BuildArt.put_at(self, b.kind, b.kind + "_part_branch_2")
 		if b.kind == "snare" and b.get("prey", false):
 			Animals.draw_frame(self, "chicken", "dead", 0.0, b.pos, 1.0)
 			_local(b.pos)
@@ -6031,22 +6042,12 @@ func _draw_build(b: Dictionary) -> void:
 			draw_rect(Rect2(Vector2.ONE * -T.WALL_SIZE / 2.0, Vector2.ONE * T.WALL_SIZE), Color(1, 0.95, 0.7, 0.35), false, 1.0)
 		if b.has("a"):
 			draw_dashed_line(b.a - b.pos, b.b - b.pos, Color(1, 0.95, 0.7, 0.8), 2.0, 6.0)
-		if b.kind == "frame":   # stand-in: faint branches, filled in one by one
-			Art.build(self, Vector2.ZERO, "frame", Color(1, 1, 1, 0.35))
-			for n in int(b.cost.branch - b.need.get("branch", 0)):
-				Art.build_layer(self, Vector2.ZERO, "leaf_wall", "leaf_wall_part_branch_%d" % (n + 1))
+		if BuildArt.uses(self, b.kind):
+			BuildArt.started(self, self, b, Vector2.ZERO, b.kind, b.cost, b.need)
 		elif b.kind == Roof.KIND:
-			Roof.draw_outline(self, b)
-		elif Art.HOME_STANDINS.has(b.kind):   # stand-in: faint, with what is in laid on it
-			Art.build(self, Vector2.ZERO, b.kind, Color(1, 1, 1, 0.35))
-			var at_i := 0
-			for k in b.cost:
-				for n in int(b.cost[k]) - int(b.need.get(k, 0)):
-					Art.item(self, Vector2(-14 + at_i * 9, 2), k, 0.55)
-					at_i += 1
-		elif b.kind == Stockpile.KIND:   # stand-in: faint rails, filled in one by one
-			Art.build(self, Vector2.ZERO, b.kind, Color(1, 1, 1, 0.35))
-			Art.rails(self, Vector2.ZERO, Color.WHITE, int(b.cost.branch - b.need.get("branch", 0)))
+			Roof.draw_outline(self, self, b)
+		elif b.kind in ["seat", "mat", "bed", Stockpile.KIND]:
+			BuildArt.home_started(self, b)
 		else:
 			Art.build_layer(self, Vector2.ZERO, b.kind, b.kind + "_outline", Color(1, 1, 1, 0.6))
 			for part in build_parts(b):
@@ -6179,7 +6180,10 @@ func _draw_ghost() -> void:
 	ghost_lean_at = clock
 	var foot := Vector2(0, Art.BUILD_FOOT.get(build_mode, 6.0))
 	draw_set_transform(at + foot, deg_to_rad(GHOST_TIP) * smoothstep(0.0, 1.0, ghost_lean))
-	Art.build(self, -foot, build_mode, tint)
+	if BuildArt.uses(self, build_mode):
+		BuildArt.put(self, -foot, build_mode + BuildArt.shape(self, at), tint)
+	else:
+		Art.build(self, -foot, build_mode, tint)
 	if build_mode == "chicken_pen":
 		Art.build_layer(self, -foot, build_mode, "chicken_pen_front", tint)
 	_local(Vector2.ZERO)
@@ -6464,7 +6468,8 @@ func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 		draw_rect(Rect2(on + Vector2(-8 if p.face > 0 else 6, -6), Vector2(2, 7)), tone)
 	_draw_dust(p, at)
 	var held := "" if Chickens.carrying(p) else _fight_item(p)   # everyone sees what you have in your hand
-	var in_hand = p.slots[_sel(p)] if held in ["lizard", "lizard_tail"] and _sel(p) >= 0 else null
+	var in_hand = p.slots[_sel(p)] if held != "" and _sel(p) >= 0 else null
+	var mended: bool = in_hand != null and in_hand.type == held and int(in_hand.get("mends", 0)) > 0
 	if held == "lizard" and in_hand != null and p.cs != "throw":   # alive in the hand
 		var hand := Vector2(14.0 * p.face, -12)
 		if not pose.is_empty():
@@ -6478,13 +6483,13 @@ func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 		held = Art.pic(in_hand)
 	if p.cs == "throw":   # drawn back over the shoulder, further as it gets ready
 		var drawn := clampf(p.cs_t / maxf(p.cs_len, 0.01), 0.0, 1.0)
-		Art.held(self, at + Vector2(0, -34) - p.aim * (6.0 + 12.0 * drawn), held, p.face, 1.1, false)
+		Art.held(self, at + Vector2(0, -34) - p.aim * (6.0 + 12.0 * drawn), held, p.face, 1.1, false, mended)
 	elif held != "":
 		var spot := Vector2(14.0 * p.face, -12)
 		if not pose.is_empty():   # in the hand, wherever the pose has it
 			var h: Vector2i = Pose.hand(pose)
 			spot = Vector2((h.x * 2.0 - 11.0) * p.face, h.y * 2.0 - 33.0)
-		Art.held(self, at + spot, held, p.face, 0.65 if p.act == "eat" else 1.0)
+		Art.held(self, at + spot, held, p.face, 0.65 if p.act == "eat" else 1.0, true, mended)
 	if not sky.on():
 		_draw_signs(self, p, at)
 
@@ -7008,7 +7013,7 @@ func _going_off(it: Dictionary) -> bool:
 
 
 ## How worn a tool is: a small bar along the bottom of its slot.
-func _wear_bar(it: Dictionary, r: Rect2) -> void:
+func _wear_bar(it: Dictionary, r: Rect2, at: Vector2, s: float) -> void:
 	var left := 0.0
 	if it.type == "torch_lit":
 		left = clampf(float(it.get("left", T.TORCH_SECS)) / (T.TORCH_SECS * float(it.get("long", 1.0))), 0.0, 1.0)
@@ -7016,7 +7021,7 @@ func _wear_bar(it: Dictionary, r: Rect2) -> void:
 		left = clampf(float(it.get("uses", T.TOOLS[it.type].uses)) / float(it.get("max", T.TOOLS[it.type].uses)), 0.0, 1.0)
 	else:
 		return
-	Workshop.wrap(hud, it, r)
+	Workshop.wrap(hud, it, at, s)
 	var bar := Rect2(r.position + Vector2(9, r.size.y - 12), Vector2(r.size.x - 18, 5))
 	hud.draw_rect(bar, Color(0, 0, 0, 0.35))
 	hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * left, bar.size.y)), Color("ff8a00" if Settings.get_value("access.colours") else "ff5d73") if left < 0.25 else Color("3d8fe0" if Settings.get_value("access.colours") else "7ab648"))
@@ -7119,7 +7124,7 @@ func _draw_hud_now() -> void:
 			if r.has_point(mouse) and drag_slot < 0:
 				card = item_card(it.type, it)
 			Art.item(hud, c + Vector2(0, -1), Art.pic(it), lerpf(2.6, 2.9, k) * T.UI_SCALE)
-			_wear_bar(it, r)
+			_wear_bar(it, r, c + Vector2(0, -1), lerpf(2.6, 2.9, k) * T.UI_SCALE)
 			if _going_off(it):   # a small mark, so the warning stays without words
 				hud.draw_circle(r.position + Vector2(r.size.x - 11, 11), 5.0, Color("8a7a2a"))
 	if T.TEST_BUILD and not hide_boxes:
@@ -7423,7 +7428,7 @@ func _draw_stash_view(st: Dictionary, size: Vector2) -> void:
 				Animals.draw_frame(hud, Lizards.sheet(Lizards.look_of(it), Lizards.tailed(it, S.time)), "yawn" if yawn < 2.2 else "idle", yawn, r.get_center() + Vector2(0, 16), 1.0, Color.WHITE, 1.6)
 			else:
 				Art.item(hud, r.get_center(), Art.pic(it), 2.8)
-			_wear_bar(it, r)
+			_wear_bar(it, r, r.get_center(), 2.8)
 			if _going_off(it):
 				hud.draw_circle(r.position + Vector2(VIEW_BOX - 10, 10), 5.0, Color("8a7a2a"))
 			if pointed.get("kind", "") == "stash" and pointed.i == i:

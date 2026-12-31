@@ -6,6 +6,8 @@ extends RefCounted
 
 const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
+const BuildArt = preload("res://scripts/build_art.gd")
+const Roof = preload("res://scripts/roof.gd")
 
 const EIGHTHS := 8
 
@@ -110,13 +112,15 @@ static func back(b: Dictionary, own: bool) -> Array:
 	return half
 
 
-## Stand-in for the two damaged looks: pieces of the wall's material broken off at its foot.
-static func draw(ci: CanvasItem, w, b: Dictionary) -> void:
+## The two damaged looks. A frame has no picture of its own: its stand-in is pieces of it broken off at its foot.
+static func draw(ci: CanvasItem, w, b: Dictionary, tint := Color.WHITE) -> void:
 	var how := look(w, b)
 	if how == 0 or not T.REPAIRS.has(b.kind):
 		return
-	var piece: String = T.REPAIRS[b.kind]
-	if T.GROUPS.has(piece):
-		piece = T.GROUPS[piece].items[0]
-	for at in [Vector2(-12, 4), Vector2(13, 1), Vector2(2, 8)].slice(0, 1 if how == 1 else 3):
-		Art.item(ci, at, piece, 0.55)
+	if b.kind == Roof.KIND:   # the panel only: the front strip has no damaged picture
+		Roof._put(ci, Vector2.ZERO, "%s_damage_%d" % [Roof.look(w, b.pos)[0], how], 0.0, tint)
+	elif b.kind != "frame":
+		BuildArt.put(ci, Vector2.ZERO, "%s_damage_%d" % [BuildArt.face(w, b), how], tint)
+	else:
+		for at in [Vector2(-12, 4), Vector2(13, 1), Vector2(2, 8)].slice(0, 1 if how == 1 else 3):
+			Art.item(ci, at, T.REPAIRS[b.kind], 0.55)

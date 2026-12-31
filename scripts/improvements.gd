@@ -6,6 +6,9 @@ extends RefCounted
 const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
 const Sk = preload("res://scripts/skills.gd")
+const BuildArt = preload("res://scripts/build_art.gd")
+const Roof = preload("res://scripts/roof.gd")
+const Damage = preload("res://scripts/damage.gd")
 
 const LABELS := {"lamp_fill": "Filling the lamp", "lamp_light": "Lighting the lamp", "bell_muffle": "Stuffing it with moss",
 	"shelf_put": "Putting it on the shelf", "shelf_take": "Taking it off the shelf"}
@@ -175,52 +178,127 @@ static func burn(w, secs: int) -> void:
 				b.erase("lit")
 
 
-# --- pictures (stand-ins until the Aseprite drawings are in) ------------------------
+# --- pictures -------------------------------------------------------------------------
 
-## The things that went in, small, at their place on the build.
-static func draw(ci: CanvasItem, w, b: Dictionary) -> void:
-	if has(b, "daub") and not w.Fire.clayed(w, b):
-		Art.coating(ci, b.kind, "clay")
-	if has(b, "stone_foot"):
-		for x in [-10, 10]:
-			Art.item(ci, Vector2(x, 8), "stone", 0.7)
-	if has(b, "spikes"):
-		for x in [-12, 0, 12]:
-			Art.item(ci, Vector2(x, 9), "flint", 0.55)
+# what goes into each, back to front, by the names of the part pictures
+const LAYERS := {"daub": ["clay", "dry_grass"], "stone_foot": ["stone"], "spikes": ["resin", "flint"],
+	"shelf": ["plank", "tie"], "lamp": ["empty_bottle", "tie"], "bell": ["tie", "shell", "empty_can"],
+	"hearth": ["clay", "stone"], "spit": ["branch", "tie"], "whetstone": ["clay", "stone"], "saw_edge": ["flint", "rope"]}
+
+
+## A picture that lies over the campfire (36 x 32, the fire at 6, 5 in it) or the crafting table (same size).
+static func _over(ci: CanvasItem, kind: String, file: String, tint := Color.WHITE) -> void:
+	var tex: Texture2D = BuildArt.tex(file)
+	if tex == null:
+		return
+	var at := Art.build_rect(Vector2.ZERO, kind).position
+	if kind == "campfire":
+		at -= Vector2(6, 5) * 2.0
+	ci.draw_texture_rect(tex, Rect2(at, tex.get_size() * 2.0), false, tint)
+
+
+## The shelf shows its front, or the face of a wall seen from the side that has nothing built against it.
+static func _shelf_file(how: String) -> String:
+	if how in ["_side", "_tee_left"]:
+		return "shelf_side"
+	return "shelf_side_left" if how == "_tee_right" else "shelf"
+
+
+## The things that went in, over the finished build and its damage.
+static func draw(ci: CanvasItem, w, b: Dictionary, tint := Color.WHITE) -> void:
+	var roof: bool = b.kind == Roof.KIND
+	if has(b, "daub"):
+		if roof:
+			var how: Array = Roof.look(w, b.pos)
+			Roof._put(ci, Vector2.ZERO, "daub_" + how[0], 0.0, tint)
+			if how[1] != "":
+				Roof._put(ci, Vector2.ZERO, "daub_" + how[1], T.WALL_SIZE * 2.0, tint)
+		else:
+			BuildArt.put(ci, Vector2.ZERO, "daub_" + BuildArt.face(w, b), tint)
+	Damage.draw(ci, w, b, tint)
+	if b.get("fits", {}).is_empty() or roof:
+		return
+	for id in ["whetstone", "saw_edge"]:
+		if has(b, id):
+			_over(ci, "crafting_table", id)
+	var how := BuildArt.on_shape(w, b)
+	for id in ["stone_foot", "spikes"]:
+		if has(b, id):
+			BuildArt.put(ci, Vector2.ZERO, id + how)
 	if has(b, "shelf"):
-		Art.item(ci, Vector2(0, -6), "plank", 1.3)
+		var file := _shelf_file(how)
+		BuildArt.put(ci, Vector2.ZERO, file)
 		var items: Array = b.get("shelf", [])
-		for i in items.size():
-			Art.item(ci, Vector2((i - 1) * 12.0, -14), Art.pic(items[i]), 0.65)
+		for i in items.size():   # standing on the front board, or one under the other down a side
+			var at := Vector2((i - 1) * 10.0, -13)
+			if file != "shelf":
+				at = Vector2(11 if file == "shelf_side" else -11, -23 + i * 10)
+			Art.item(ci, at, Art.pic(items[i]), 0.6)
 	if has(b, "lamp"):
-		Art.item(ci, Vector2(11, -14), "empty_bottle", 0.85)
-		if float(b.get("oil", 0.0)) > 0.0:
-			Art.item(ci, Vector2(11, -10), "resin", 0.45)
+		var file := "lamp_full" if float(b.get("oil", 0.0)) > 0.0 else "lamp"
 		if b.get("lit", false):
-			Art.item(ci, Vector2(11, -24), "torch_lit", 0.55)
-	if has(b, "hearth"):
-		for at in [Vector2(-16, 2), Vector2(-9, 10), Vector2(9, 10), Vector2(16, 2)]:
-			Art.item(ci, at, "stone", 0.6)
-	if has(b, "spit"):
-		for x in [-9, 0, 9]:
-			Art.item(ci, Vector2(x, -20), "branch", 0.6)
-		Art.item(ci, Vector2(-14, -18), "vine" if b.fit_cost.hook.has("vine") else "fibre", 0.5)
-	if has(b, "whetstone"):
-		Art.item(ci, Vector2(-17, -6), "stone", 0.8)
-	if has(b, "saw_edge"):
-		Art.item(ci, Vector2(17, -6), "flint", 0.8)
+			file = "lamp_burning_%d" % (int(w.clock * 7.0 + b.id) % 3 + 1)
+		BuildArt.put(ci, Vector2.ZERO, file)
 	if has(b, "bell"):
-		var made: Dictionary = b.fit_cost.hook
-		var kind: String = "empty_can" if made.has("empty_can") else "shell"
-		for x in [-12, -4]:
-			Art.item(ci, Vector2(x, -14), kind, 0.6)
+		var side := "_side" if BuildArt.side_on(how) else ""
+		var noise: String = "empty_can" if b.fit_cost.hook.has("empty_can") else "shell"
+		BuildArt.put(ci, Vector2.ZERO, "bell_" + noise + side)
 		if b.get("quiet", false):
-			Art.item(ci, Vector2(-8, -12), "moss", 0.6)
+			BuildArt.put(ci, Vector2.ZERO, "bell_moss" + side)
 
 
-## The parts of a started improvement that are in so far.
+## The hearth lies under the campfire.
+static func draw_under(ci: CanvasItem, b: Dictionary) -> void:
+	if b.kind != "campfire":
+		return
+	if has(b, "hearth"):
+		_over(ci, "campfire", "hearth")
+	elif b.get("fit", {}).get("id", "") == "hearth":   # its parts too: clay over the flames would hide them
+		_parts(ci, b, "hearth")
+
+
+## The spit stands over its flames.
+static func draw_above(ci: CanvasItem, b: Dictionary) -> void:
+	if b.kind == "campfire" and has(b, "spit"):
+		_over(ci, "campfire", "spit")
+
+
+## The outline and the parts of a started improvement that are in so far.
 static func draw_started(ci: CanvasItem, b: Dictionary, row: Dictionary) -> void:
-	var y: float = {"foot": 9.0, "hook": -14.0}.get(row.place, -2.0)
-	var parts: Array = b.fit.parts
-	for i in parts.size():
-		Art.item(ci, Vector2((i - (parts.size() - 1) / 2.0) * 11.0, y), Art.pic(parts[i]), 0.6)
+	if row.id != "hearth":   # draw_under has it
+		_parts(ci, b, row.id)
+
+
+static func _parts(ci: CanvasItem, b: Dictionary, id: String) -> void:   # `ci` is the world, which draws itself
+	var order: Array = LAYERS[id]
+	var seen := {}
+	var rows: Array = []   # [layer, material, which one]
+	for kind in b.fit.parts:
+		var mat: String = "tie" if kind in ["vine", "fibre"] else kind
+		var count := mat
+		if id == "bell" and mat != "tie":
+			count = "rattle"   # a shell and a can hang side by side
+		seen[count] = seen.get(count, 0) + 1
+		rows.append([order.find(mat), mat, seen[count]])
+	rows.sort()
+	var how := BuildArt.on_shape(ci, b)
+	var base := id + how   # stone foot and spikes follow the wall's shape
+	match id:
+		"daub": base = "daub_" + (Roof.look(ci, b.pos)[0] if b.kind == Roof.KIND else BuildArt.face(ci, b))
+		"shelf": base = _shelf_file(how)
+		"lamp": base = "lamp"
+		"bell": base = "bell_%s%s" % ["empty_can" if "empty_can" in b.fit.parts else "shell", "_side" if BuildArt.side_on(how) else ""]
+		"hearth", "spit", "whetstone", "saw_edge": base = id
+	var files: Array = [[base + "_outline", Color(1, 1, 1, 0.6)]]
+	for r in rows:
+		var of := base
+		if id == "bell" and r[1] != "tie":
+			of = "bell_%s%s" % [r[1], "_side" if BuildArt.side_on(how) else ""]
+		files.append(["%s_part_%s_%d" % [of, r[1], r[2]], Color.WHITE])
+	for f in files:
+		if b.kind == Roof.KIND:
+			Roof._put(ci, Vector2.ZERO, f[0], 0.0, f[1])
+		elif b.kind in ["campfire", "crafting_table"]:
+			_over(ci, b.kind, f[0], f[1])
+		else:
+			BuildArt.put(ci, Vector2.ZERO, f[0], f[1])

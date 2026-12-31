@@ -230,34 +230,63 @@ static func _tell_near(w, at: Vector2, msg: String) -> void:
 			w._tell(q, msg)
 
 
-# --- pictures (stand-ins from the leaf shade until the Aseprite drawings are in) ---
+# --- pictures (build_art.gd holds them) ---------------------------------------------
 
-## The panel's square is drawn this much higher than the ground it covers, as if it stood on something.
-const LIFT := 16.0
-
-
-static func _strip(art: GDScript, ci: CanvasItem, at: Vector2, which: int, tint: Color) -> void:
-	var tex: Texture2D = art._layer("leaf_shade_part_palm_leaf_%d" % which)
-	var from := Rect2(2, 1, 32, 13) if which == 1 else Rect2(5, 6, 32, 13)
-	ci.draw_texture_rect_region(tex, Rect2(at.round(), from.size * 2.0), from, tint)
+## A panel is drawn this much higher than the ground it covers, as if it stood on the walls.
+const LIFT := 34.0
 
 
-## Leaves over the 2 x 2 squares around `at`, the two branches along the front edge. `leaves` of four rows and
-## `branches` of two are in.
-static func draw(ci: CanvasItem, at: Vector2, tint := Color.WHITE, leaves := 4, branches := 2) -> void:
-	var art: GDScript = load("res://scripts/art.gd")
-	var corner := at - Vector2.ONE * T.WALL_SIZE - Vector2(0, LIFT)
-	var tex: Texture2D = art.ITEM_ART["branch"]
-	var size := tex.get_size() * 2.0
-	for i in branches:
-		ci.draw_texture_rect(tex, Rect2((corner + Vector2(T.WALL_SIZE * i, T.WALL_SIZE * 2.0 - size.y * 0.75)).round(), size), false, tint)
-	for i in leaves:
-		_strip(art, ci, corner + Vector2(0, i * 13.0), 1 + i % 2, tint)
+## Which panel and which front strip suit the panel at `at`: [picture, strip or ""]. A side is an edge when nothing
+## is roofed just past it.
+static func look(w, at: Vector2) -> Array:
+	var cells_at: Dictionary = data(w).cells
+	var four := cells(at)
+	var c: Vector2i = four[0]
+	var bare := func(a: Vector2i, b: Vector2i) -> bool: return not cells_at.has(c + a) and not cells_at.has(c + b)
+	return pick(bare.call(Vector2i(-1, 0), Vector2i(-1, 1)), bare.call(Vector2i(2, 0), Vector2i(2, 1)),
+		bare.call(Vector2i(0, -1), Vector2i(1, -1)), bare.call(Vector2i(0, 2), Vector2i(1, 2)))
 
 
-## An unfinished panel: faint where leaves are still missing.
-static func draw_outline(ci: CanvasItem, b: Dictionary) -> void:
+static func pick(left: bool, right: bool, back: bool, front: bool) -> Array:
+	var name := "leaf_roof"
+	if left and right:
+		name += "_single" if back and front else "_narrow"
+	elif back:
+		name += "_corner_back_left" if left else ("_corner_back_right" if right else "_edge_back")
+	elif left or right:
+		name += "_edge_left" if left else "_edge_right"
+	var strip := ""
+	if front:
+		strip = "leaf_roof_front" + ("_both" if left and right else ("_left" if left else ("_right" if right else "")))
+	return [name, strip]
+
+
+static func _put(ci: CanvasItem, at: Vector2, file: String, down: float, tint: Color) -> void:
+	var tex: Texture2D = load("res://scripts/build_art.gd").tex(file)
+	if tex == null:
+		return
+	var corner := at - Vector2.ONE * T.WALL_SIZE - Vector2(0, LIFT - down)
+	ci.draw_texture_rect(tex, Rect2(corner.round(), tex.get_size() * 2.0), false, tint)
+
+
+## Leaves over the 2 x 2 squares around `at`, with the edge that hangs over the front.
+static func draw(ci: CanvasItem, at: Vector2, tint := Color.WHITE, how := ["leaf_roof_single", "leaf_roof_front_both"]) -> void:
+	_put(ci, at, how[0], 0.0, tint)
+	if how[1] != "":
+		_put(ci, at, how[1], T.WALL_SIZE * 2.0, tint)
+
+
+## An unfinished panel: its outline, then the two branches and the two layers of leaves.
+static func draw_outline(ci: CanvasItem, w, b: Dictionary) -> void:
 	var side := Vector2.ONE * T.WALL_SIZE * 2.0
 	ci.draw_rect(Rect2(-side / 2.0, side), Color(1, 0.95, 0.7, 0.35), false, 1.0)
-	draw(ci, Vector2(0, LIFT), Color(1, 1, 1, 0.3))
-	draw(ci, Vector2(0, LIFT), Color.WHITE, 2 * int(b.cost.palm_leaf - b.need.get("palm_leaf", 0)), int(b.cost.branch - b.need.get("branch", 0)))
+	var how := look(w, b.pos)
+	draw(ci, Vector2.ZERO, Color(1, 1, 1, 0.6), [how[0] + "_outline", how[1] + "_outline" if how[1] != "" else ""])
+	var branches := int(b.cost.branch - b.need.get("branch", 0))
+	var leaves := int(b.cost.palm_leaf - b.need.get("palm_leaf", 0))
+	for i in branches:
+		_put(ci, Vector2.ZERO, "%s_part_branch_%d" % [how[0], i + 1], 0.0, Color.WHITE)
+	for i in leaves:
+		_put(ci, Vector2.ZERO, "%s_part_palm_leaf_%d" % [how[0], i + 1], 0.0, Color.WHITE)
+	if leaves > 1 and how[1] != "":   # the strip is all of the second layer
+		_put(ci, Vector2.ZERO, how[1] + "_part_palm_leaf_2", T.WALL_SIZE * 2.0, Color.WHITE)
