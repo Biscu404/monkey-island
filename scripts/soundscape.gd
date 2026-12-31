@@ -11,8 +11,12 @@ const Night = preload("res://scripts/night.gd")
 
 const STRIDE := 34.0      # units walked for one step
 const NEAR := 450.0       # steps and small animals are heard this far
+const FIGHT_NEAR := 160.0 # a blow this close counts as your fight
+const WORK_NEAR := 120.0  # a chop or strike this close counts as your work
 
 var w                     # world.gd
+var fights := 0           # blows struck close to you, for the music (music.gd)
+var works := 0            # chops and pick strikes right by you, likewise
 var sounds                # sound.gd
 var _walked := {}         # name -> [last spot, units since the last step]
 var _animals := {}        # id -> [state, seconds until it may sound again]
@@ -39,6 +43,11 @@ func at(id: String, pos: Vector2, mine := false, quiet := 0.0) -> void:
 
 ## A marker of world.gd (hit, miss, crack ...), once each.
 func on_fx(f: Dictionary) -> void:
+	var off := _me().distance_to(f.pos)
+	if f.kind in ["hit", "heavy", "back", "block", "parry", "guardbreak"] and off < FIGHT_NEAR:
+		fights += 1
+	elif f.kind in ["chop", "mine"] and off < WORK_NEAR:
+		works += 1
 	for id in Table.FX.get(f.kind, []):
 		at(id, f.pos, _me().distance_to(f.pos) < 40.0)
 

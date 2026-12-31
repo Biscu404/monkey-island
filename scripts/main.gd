@@ -17,8 +17,10 @@ const Settings = preload("res://scripts/settings.gd")
 const SettingsWindow = preload("res://scripts/settings_window.gd")
 const UiScale = preload("res://scripts/ui_scale.gd")
 const Lang = preload("res://scripts/lang.gd")
+const Music = preload("res://scripts/music.gd")
 
 var menu: TitleMenu
+var music: Music
 var options: CanvasLayer   # the settings window over the title menu, while it is open
 var island_arg := ""
 var bots_arg := 0
@@ -43,6 +45,8 @@ func _ready() -> void:
 		Settings.apply_all()
 		get_viewport().size_changed.connect(Settings.follow_window)
 	server_addr = _arg(args, "--connect", _configured_server())
+	music = Music.new()
+	add_child(music)
 	_build_menu(_arg(args, "--menu", ""))
 	var nm := _arg(args, "--name", "")
 	if nm != "":
@@ -297,6 +301,8 @@ func _on_leave(reason: String) -> void:
 	if reason != "":
 		print("[mi] left the island: ", reason)
 	_remember_sky()
+	if reason.begins_with("You died:"):
+		music.died()
 	if world:
 		world.queue_free()
 		world = null
