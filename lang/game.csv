@@ -22,7 +22,7 @@ settings.sound.effects.sub,"Axes, animals and other things that happen"
 settings.sound.background,Background
 settings.sound.background.sub,"Wind, waves and leaves"
 settings.sound.music,Music
-settings.sound.music.sub,There is no music yet
+settings.sound.music.sub,The songs on the title screen and on the island
 settings.sound.mute,Mute
 settings.sound.mute.sub,No sound at all
 settings.back,Back
