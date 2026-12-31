@@ -709,11 +709,15 @@ const WHEEL := [
 # Kept apart from BUILDS while they have only stand-in pictures: Craft.def() and Craft.is_build() know both.
 const NEW_BUILDS := {
 	"frame": {"label": "Frame", "use": "What you put on it decides what it is.", "points": 1, "cost": {"branch": 2}, "gap": 16.0, "breakable": true, "grid": true, "break": 5.0},
+	"stockpile": {"label": "Stockpile", "use": "Holds 12 of one material. Building nearby draws from it.", "points": 1, "cost": {"branch": 2}, "gap": 40.0, "breakable": true, "break": 8.0, "holds": 12, "each": 3},
 	# never placed: it grows out of a frame or a leaf wall (FITS)
 	"stone_wall": {"label": "Stone wall", "use": "Never burns.", "points": 0, "cost": {"branch": 2, "stone": 3, "clay": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": 60.0},
 }
 # The wheel with the new building system on: the frame makes the walls.
-const WHEEL_NEW_BUILDING := ["frame", "plank_tile", "bridge_support"]
+const WHEEL_NEW_BUILDING := ["frame", "stockpile", "plank_tile", "bridge_support"]
+# A stockpile takes one of these kinds at a time, and outlines this close to it draw from it (stockpile.gd).
+const STOCKPILE_KINDS := ["branch", "log", "plank", "stone", "palm_leaf", "clay", "dry_grass"]
+const STOCKPILE_REACH := 200.0
 # What can be put on a finished build (building.gd). into = it becomes that. place = it sits there as an
 # improvement. start = the things that begin it, selected. points = paid by whoever starts it.
 const FITS := [

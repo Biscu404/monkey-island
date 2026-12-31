@@ -70,8 +70,8 @@ static func item(ci: CanvasItem, at: Vector2, kind: String, scale: int, tint := 
 
 ## The picture of what `id` gives, as large as whole pixels fit into a square `box` wide.
 static func picture(ci: CanvasItem, at: Vector2, id: String, box: float) -> void:
-	if id == "frame":   # no picture of its own yet
-		Art.build(ci, at + Vector2(0, 4), "frame")
+	if id in ["frame", "stockpile"]:   # no picture of their own yet
+		Art.build(ci, at + Vector2(0, 4), id)
 		return
 	var tex: Texture2D = Art.PLANT_ART["sprout"] if id == "plant" else (Art.BUILD_ART[id] if Craft.is_build(id) else Art.ITEM_ART[Craft.makes(id)])
 	var scale := maxf(1.0, floorf(box / maxf(tex.get_width(), tex.get_height())))

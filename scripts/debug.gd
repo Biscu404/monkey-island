@@ -373,12 +373,12 @@ static func _remove_build(w, p: Dictionary) -> void:
 	if best.is_empty():
 		w._tell(p, "Nothing built close by.")
 		return
-	if best.has("items"):
+	if w.S.stashes.has(best):
 		for it in best.items:
 			w._drop_at(best.pos, it)
 		w.S.stashes.erase(best)
 	else:
-		for it in best.get("on", []) + best.get("ready", []):
+		for it in best.get("on", []) + best.get("ready", []) + best.get("items", []):
 			w._drop_at(best.pos, it)
 		w.S.builds.erase(best)
 	w._index_walls()

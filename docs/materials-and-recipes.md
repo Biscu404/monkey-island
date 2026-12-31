@@ -110,6 +110,14 @@ The wheel's groups are Tools, Fire, Camp, Building, Animals and Fight.
 - The wall's last part never goes in while someone stands there.
 - Pictures for frame and stone wall are stand-ins until Aseprite drawings.
 
+### The stockpile (step 2)
+- 2 branches, 1 point, at most 3 per survivor. 8 s to break. Only offered with the new system on; a built one keeps working when it is switched off.
+- Holds 12 pieces of one kind: branch, log, plank, stone, palm leaf, clay or dry grass. The first piece decides which, until it is empty.
+- E with a fitting piece in any slot puts in all you carry of that kind. E with nothing that fits takes one. Anybody may.
+- Outlines and started walls within 200 units draw from your own stockpiles and the outline owner's: E with nothing that fits puts a piece in straight from the pile (0.8 s). A pile never starts anything.
+- Breaking it drops everything in it, plus half of its own branches.
+- The picture is a stand-in (two branch pictures and the pieces) until the Aseprite drawings.
+
 ## Planting
 
 "Plant" is on the wheel (Camp) and uses what is in your selected slot (2 s, 1 point). Seven living plants each.

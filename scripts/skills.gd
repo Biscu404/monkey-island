@@ -13,7 +13,7 @@ const ORDER := ["foraging", "fishing", "building", "crafting", "fighting", "defe
 const BARS := {"fighting": ["melee", "ranged"]}   # skills whose XP is kept in more than one bar
 const BAR_NAMES := {"melee": "Melee", "ranged": "Ranged", "survival": "Survival level"}
 # acts that the Survival level's faster hands shorten (felling is in felling.gd)
-const HAND_ACTS := ["gather", "palm", "berries", "ground", "fish", "cook", "add"]
+const HAND_ACTS := ["gather", "palm", "berries", "ground", "fish", "cook", "add", "pile_put", "pile_take"]
 const OLD_SKILLS := ["gathering", "scavenging", "hunting", "fighting", "medicine", "sneaking", "endurance"]
 # what a level made better, for the one line said on reaching it
 const GAINS := {

@@ -8,6 +8,7 @@ const Craft = preload("res://scripts/craft.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const Fire = preload("res://scripts/fire.gd")
 const Building = preload("res://scripts/building.gd")
+const Stockpile = preload("res://scripts/stockpile.gd")
 
 const SAVE := "user://selftest_building.save"
 
@@ -43,6 +44,10 @@ func run(selftest) -> void:
 	_burning()
 	_places()
 	_saving()
+	_stockpile_placing()
+	_stockpile_hands()
+	_stockpile_draw()
+	_stockpile_gone()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
@@ -154,7 +159,7 @@ func _wheel() -> void:
 	w.S.building = "new"
 	var groups: Array = Craft.wheel(w)
 	var building: Array = groups.filter(func(g): return g.name == "Building")[0].ids
-	check(building == ["frame", "plank_tile", "bridge_support"] and groups.size() == T.WHEEL.size(), "switch on: the frame takes the walls' place")
+	check(building == ["frame", "stockpile", "plank_tile", "bridge_support"] and groups.size() == T.WHEEL.size(), "switch on: the frame takes the walls' place")
 	w._on_build(1, "leaf_wall", ann.pos + Vector2(60, 0))
 	w._on_build(1, "stone_wall", ann.pos + Vector2(60, 0))
 	check(w.S.builds.is_empty(), "switch on: leaf and stone walls are not placed by themselves")
@@ -357,3 +362,208 @@ func _saving() -> void:
 	w._load_or_new()
 	ann = w.S.players["Ann"]
 	check(w.S.building == "old", "a save from before loads with the switch off")
+
+
+# --- the stockpile ---------------------------------------------------------------
+
+func _pile(kind := "", n := 0, owner := "Ann") -> Dictionary:
+	var b := _made("stockpile", {"branch": 2}, owner)
+	b["items"] = []
+	for i in n:
+		b.items.append(w._new_item(kind))
+	return b
+
+
+## Ann's hands hold `a` and `c` ("" = empty), slot 1 selected.
+func _hold(a := "", c := "", p: Dictionary = {}) -> void:
+	if p.is_empty():
+		p = ann
+	p.slots = [null if a == "" else w._new_item(a), null if c == "" else w._new_item(c)]
+	p.sel = 0
+
+
+func _held(p: Dictionary = {}) -> Array:
+	if p.is_empty():
+		p = ann
+	return p.slots.map(func(it): return "" if it == null else it.type)
+
+
+func _kinds(b: Dictionary) -> Array:
+	return b.items.map(func(it): return it.type)
+
+
+func _stockpile_placing() -> void:
+	_reset("old")
+	ann.known = {"branch": true}
+	w._on_build(1, "stockpile", ann.pos + Vector2(60, 0))
+	check(w.S.builds.is_empty(), "switch off: no stockpile can be placed")
+	_reset()
+	ann.known = {"branch": true}
+	w._on_build(1, "stockpile", ann.pos + Vector2(60, 0))
+	var b: Dictionary = {} if w.S.builds.is_empty() else w.S.builds.back()
+	check(b.get("kind", "") == "stockpile" and w.points["Ann"] == 39, "a stockpile outline costs 1 point")
+	_put(b, "branch")
+	_put(b, "branch")
+	check(b.done and b.get("items", null) == [] and not _mark_cell(b), "two branches finish it, empty, and it doesn't block")
+	for i in [1, 2]:
+		w._on_build(1, "stockpile", ann.pos + Vector2(60, i * 60))
+	check(w.S.builds.size() == 3, "three stockpiles each")
+	w._on_build(1, "stockpile", ann.pos + Vector2(60, -60))
+	check(w.S.builds.size() == 3, "and no fourth")
+
+
+func _stockpile_hands() -> void:
+	_reset()
+	var b := _pile()
+	_hold("berries")
+	check(_press(b) == "" and b.items.is_empty(), "only building materials go in")
+	_hold("stone", "stone")
+	_press(b)
+	check(_kinds(b) == ["stone", "stone"] and _held() == ["", ""], "E puts in all you carry of one kind")
+	_hold("log")
+	_press(b)
+	check(b.items.size() == 1 and _held() == ["log", "stone"], "one kind: with another kind in hand, E takes one")
+	_hold()
+	_press(b)
+	check(_held() == ["stone", ""] and b.items.is_empty(), "E with nothing that fits takes one")
+	_hold("log")
+	_press(b)
+	check(_kinds(b) == ["log"], "once empty, another kind goes in")
+	_reset()
+	b = _pile("branch", 11)
+	_hold("branch", "branch")
+	_press(b)
+	check(b.items.size() == 12 and _held().count("branch") == 1, "12 and no more")
+	_press(b)
+	check(b.items.size() == 11 and _held() == ["branch", "branch"], "from a full one, E takes")
+	_press(b)
+	check(b.items.size() == 12 and _held().count("branch") == 1, "and with room again, E puts in")
+	_reset()
+	b = _pile("plank", 1)
+	_hold("", "", ann)
+	_hold("", "", bob)
+	ann.pos = b.pos + Vector2(-30, 0)
+	bob.pos = b.pos + Vector2(30, 0)
+	w._use_build(ann, b)
+	w._use_build(bob, b)
+	w._finish(ann)
+	w._finish(bob)
+	check(_held(ann) == ["plank", ""] and _held(bob) == ["", ""] and b.items.is_empty(), "two people, one last piece: one of them gets it")
+	_reset()
+	b = _pile("clay", 2, "Bob")
+	_hold()
+	_press(b)
+	check(_held() == ["clay", ""], "anybody can take from it")
+	w.S.building = "old"
+	_hold()
+	_press(b)
+	check(_held() == ["clay", ""] and b.items.is_empty(), "switch off: a built one still works")
+	_reset()
+	b = _pile("stone", 1)
+	var old: float = b.items[0].born - 100.0
+	b.items[0].born = old
+	_hold()
+	_press(b)
+	check(ann.slots[0].born == old, "a piece keeps its age")
+
+
+## A frame outline at Ann's feet, and a stockpile `far` units from it.
+func _outline_and_pile(far: float, kind: String, n: int, owner := "Ann") -> Array:
+	var f := _made("frame", {"branch": 2})
+	f.done = false
+	f.need = {"branch": 2}
+	var s := _pile(kind, n, owner)
+	s.pos = f.pos + Vector2(0, -far)
+	_hold()
+	return [f, s]
+
+
+func _stockpile_draw() -> void:
+	_reset()
+	var x := _outline_and_pile(199.0, "branch", 3)
+	var f: Dictionary = x[0]
+	var s: Dictionary = x[1]
+	_press(f)
+	check(f.need.branch == 1 and s.items.size() == 2, "empty hands at an outline: the piece comes from a stockpile 199 away")
+	_hold("berries")
+	_press(f)
+	check(f.done and s.items.size() == 1 and _held() == ["berries", ""], "carrying nothing that fits draws too")
+	_reset()
+	x = _outline_and_pile(201.0, "branch", 3)
+	check(_press(x[0]) == "" and x[1].items.size() == 3, "201 away is too far")
+	_reset()
+	x = _outline_and_pile(60.0, "branch", 3, "Bob")
+	check(_press(x[0]) == "" and x[1].items.size() == 3, "a stranger's pile is not drawn from")
+	_reset()
+	x = _outline_and_pile(60.0, "branch", 3)
+	x[0].owner = "Bob"
+	_hold("", "", bob)
+	check(_press(x[0], bob) == "" and x[1].items.size() == 3, "a third person's pile doesn't serve the owner")
+	_reset()
+	x = _outline_and_pile(60.0, "branch", 3, "Bob")
+	x[0].owner = "Bob"
+	_press(x[0])
+	check(x[1].items.size() == 2, "the outline owner's pile serves whoever helps")
+	_reset()
+	x = _outline_and_pile(60.0, "branch", 3)
+	_hold("branch")
+	_press(x[0])
+	check(x[1].items.size() == 3 and _held() == ["", ""], "what you carry goes in first")
+	_reset()
+	x = _outline_and_pile(60.0, "stone", 3)
+	check(_press(x[0]) == "", "a pile of the wrong thing is no help")
+	_reset()
+	x = _outline_and_pile(60.0, "branch", 1)
+	_hold("", "", bob)
+	x[0].owner = "Bob"
+	x[1].owner = "Bob"
+	ann.pos = x[0].pos + Vector2(-30, 0)
+	bob.pos = x[0].pos + Vector2(30, 0)
+	w._use_build(ann, x[0])
+	w._use_build(bob, x[0])
+	w._finish(ann)
+	w._finish(bob)
+	check(x[0].need.branch == 1 and x[1].items.is_empty(), "two builders, one last piece: it goes in once")
+	# started improvements and walls on a frame draw as well
+	_reset()
+	f = _new_frame()
+	s = _pile("log", 2)
+	s.pos = f.pos + Vector2(0, -80)
+	_hold()
+	check(_press(f) == "", "a pile never starts anything by itself")
+	_put(f, "log")
+	_hold("rope")
+	_press(f)
+	_hold()
+	_press(f)
+	check(f.kind == "log_wall" and s.items.size() == 1 and f.cost == {"branch": 2, "log": 2, "rope": 1}, "a started wall takes its log from the pile")
+	# a group need
+	_reset()
+	f = _new_frame()
+	s = _pile("palm_leaf", 1)
+	s.pos = f.pos + Vector2(0, -80)
+	_put(f, "vine")
+	_hold()
+	_press(f)
+	check(f.kind == "leaf_wall" and f.cost == {"branch": 2, "vine": 1, "palm_leaf": 1}, "leaves from the pile cover a leaf wall")
+
+
+func _stockpile_gone() -> void:
+	_reset()
+	var b := _pile("log", 5)
+	ann.pos = b.pos + Vector2(-30, 0)
+	w._break(ann, b)
+	check(w.S.builds.is_empty() and _lying() == {"log": 5, "branch": 1}, "breaking it drops all that lies in it, and half of itself")
+	_reset()
+	b = _pile("stone", 4)
+	var id: int = b.id
+	w.my_name = "Ann"
+	w._save()
+	w.S = {}
+	w._load_or_new()
+	ann = w.S.players["Ann"]
+	b = w._find_by_id(w.S.builds, id)
+	check(_kinds(b) == ["stone", "stone", "stone", "stone"], "what lies in it is saved")
+	ann.pos = b.pos + Vector2(-20, 0)
+	preload("res://scripts/debug.gd")._remove_build(w, ann)
+	check(w.S.builds.is_empty() and _lying() == {"stone": 4}, "an admin removing it drops the pieces")
