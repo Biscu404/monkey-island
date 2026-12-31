@@ -34,7 +34,7 @@ const FLAMES := preload("res://art/builds/fire_big.png")
 const SPARK := preload("res://art/ui/spark.png")
 
 ## The sunset pictures, "b" the usual one and "c" the rare one: four frames of 640x360 under each other, and
-## a palm sheet laid out like the game's own. Until the "b" picture is there the menu has no sunset.
+## a palm sheet laid out like the game's own. Without the "b" picture the menu has no sunset.
 const SUNSET_PICTURE := "res://art/title/sunset_%s_4_frames.png"
 const SUNSET_PALM_SHEET := "res://art/title/palms_%s.png"
 ## [palm picture of the game, its foot] and where the gulls start, for each sunset picture
