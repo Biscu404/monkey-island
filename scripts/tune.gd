@@ -711,12 +711,48 @@ const NEW_BUILDS := {
 	"frame": {"label": "Frame", "use": "What you put on it decides what it is.", "points": 1, "cost": {"branch": 2}, "gap": 16.0, "breakable": true, "grid": true, "break": 5.0},
 	"stockpile": {"label": "Stockpile", "use": "Holds 12 of one material. Building nearby draws from it.", "points": 1, "cost": {"branch": 2}, "gap": 40.0, "breakable": true, "break": 8.0, "holds": 12, "each": 3},
 	"hut_roof": {"label": "Leaf roof", "use": "Shade, dry food and out of sight. Needs a frame or a wall beside it.", "points": 1, "cost": {"branch": 2, "palm_leaf": 2}, "gap": 16.0, "breakable": true, "break": 8.0},
+	# a home (home.gd): none of them blocks walking
+	"seat": {"label": "Seat", "use": "Makes a camp cosier.", "points": 1, "cost": {"log": 1}, "gap": 16.0, "breakable": true, "break": 8.0},
+	"mat": {"label": "Mat", "use": "Makes a camp cosier.", "points": 1, "cost": {"palm_leaf": 3, "fibre": 1}, "gap": 16.0, "breakable": true, "break": 8.0},
+	"bed": {"label": "Bed", "use": "Cosier. Under a roof you heal while you sleep beside it.", "points": 2, "cost": {"log": 1, "branch": 1, "soft": 2}, "gap": 16.0, "breakable": true, "break": 8.0},
 	# never placed: it grows out of a frame or a leaf wall (FITS)
 	"stone_wall": {"label": "Stone wall", "use": "Never burns.", "points": 0, "cost": {"branch": 2, "stone": 3, "clay": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": 60.0},
 	"gate": {"label": "Gate", "use": "Opens for you and whoever you show.", "points": 0, "cost": {"branch": 2, "plank": 2, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": 16.0},
 }
 # The wheel with the new building system on: the frame makes the walls.
 const WHEEL_NEW_BUILDING := ["frame", "hut_roof", "stockpile", "plank_tile", "bridge_support"]
+const WHEEL_NEW_HOME := ["seat", "mat", "bed"]
+# A home (home.gd): the different things round a burning campfire. Each kind counts once, however many there are.
+# n = how many it takes; pic = the item that stands for it over the fire. One more kind is one more line.
+const HOME_KINDS := [
+	{"builds": ["seat"], "n": 1, "pic": "log"},
+	{"builds": ["mat"], "n": 1, "pic": "palm_leaf"},
+	{"builds": ["bed"], "n": 1, "pic": "dry_grass"},
+	{"builds": ["crafting_table"], "n": 1, "pic": "stone_axe"},
+	{"builds": ["chest"], "n": 1, "pic": "rope"},
+	{"builds": ["drawn_sign"], "n": 1, "pic": "pen_charcoal"},
+	{"builds": ["drawn_flag"], "n": 1, "pic": "pen"},
+	{"builds": ["leaf_wall", "log_wall", "stone_wall", "gate"], "n": 8, "pic": "stone"},
+	{"builds": ["hut_roof"], "n": 4, "pic": "branch"},
+	{"builds": ["floor"], "n": 6, "pic": "plank"},
+	{"builds": ["lit_lamp"], "n": 1, "pic": "empty_bottle"},
+	{"builds": ["full_shelf"], "n": 1, "pic": "shell"},
+]
+const HOME_LEVELS := [2, 4, 6, 8]          # kinds for camp, cosy, home, dream home
+const HOME_SAID := ["This place feels like a camp.", "This place feels cosy.", "This place feels like home.", "This place feels like a dream home."]
+const HOME_TIPS := ["Home: you heal faster.", "Home: you heal faster, and food lasts longer.",
+	"Home: you heal faster, and food and water last longer.", "Home: you heal much faster, and food and water last longer."]
+const HOME_STAYS := [0.0, 3.0, 4.5, 6.0]   # game hours the bonus lasts after you leave, by level
+const HOME_RADIUS := 256.0                 # things and survivors this near the fire are at home
+const HOME_SETTLE := 10.0                  # real seconds at home that fill your time
+const HOME_HUNGER_FROM := 2                # level from which food lasts longer
+const HOME_THIRST_FROM := 3                # ...and water
+const HOME_NEED_CUT := 0.3                 # how much slower they drop
+const HOME_NEED_FLOOR := 0.5               # with the Survival level never slower than this share of normal
+const HOME_HEAL := 2.0                     # health comes back this many times as fast
+const HOME_HEAL_TOP := 3.0                 # ...at the top level
+const HOME_CALM := 60.0                    # real seconds without a hit before home heals faster
+const BED_REACH := 48.0                    # asleep this near a bed under a roof you heal
 # A stockpile takes one of these kinds at a time, and outlines this close to it draw from it (stockpile.gd).
 const STOCKPILE_KINDS := ["branch", "log", "plank", "stone", "palm_leaf", "clay", "dry_grass"]
 const STOCKPILE_REACH := 200.0

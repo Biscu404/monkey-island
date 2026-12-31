@@ -27,7 +27,7 @@ static func on(w) -> bool:
 static func offered(w, kind: String) -> bool:
 	if kind in ["stone_wall", Gate.KIND]:
 		return false   # only ever grows out of a frame (or a leaf wall)
-	if kind in ["frame", Stockpile.KIND, Roof.KIND]:
+	if kind in ["frame", Stockpile.KIND, Roof.KIND] or kind in T.WHEEL_NEW_HOME:
 		return on(w)
 	if kind in ["leaf_wall", "log_wall"]:
 		return not on(w)

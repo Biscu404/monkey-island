@@ -337,3 +337,8 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - Claude's choices: the hearth slows how fast fuel burns, so it never stacks with the Survival bonus; mending is refused while it would give back less than the tool has; a spit leaves a live lizard alone unless it is the one selected; mending gives no XP; with the switch off, mending is off but hearth, spit and saw edge keep working.
 - The table now remembers which card its parts were put there for. Before, a stone pickaxe could not be made at all: it takes the same parts as the stone axe, which always won.
 - To playtest: are three mendings and a fifth each right?
+
+## Building system, step 8: a home (31 December 2026)
+- Built as in the design and the cosy-bases plan (scripts/home.gd): seat, mat, bed, twelve kinds, four levels.
+- Claude's choices: the home's healing and the Survival level's don't add up, the larger counts; the cosy levels and the bed are fully off with the switch off; leaving restarts the 10 seconds; the icon and the three builds use existing pictures until they are drawn.
+- To playtest: is a level 3 home too easy, and do you want a nicer home or does it feel like a shopping list?

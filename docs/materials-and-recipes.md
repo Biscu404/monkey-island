@@ -96,7 +96,7 @@ The wheel's groups are Tools, Fire, Camp, Building, Animals and Fight.
 
 **Breaking by hand (X):** half of what went in drops. Campfire, leaf wall, sign, flag, table, alarms and snare 8 s; plank tile 20 s; log wall 32 s; bridge support 40 s. Stashes and chests cannot be broken this way. It is loud.
 
-## The new building system (experimental, steps 1 to 7)
+## The new building system (experimental, steps 1 to 8)
 
 - Switched for the whole island in F1, World tab, row "Building": "Today's" (default) or "Experimental". Admins only. Off means building is exactly as before.
 - On: the wheel's Building group has Frame, Plank tile, Bridge support; Leaf wall and Log wall leave the wheel. Outlines and things already there can still be finished, used and broken either way.
@@ -169,6 +169,31 @@ A finished thing has three places (foot, hook, coat), one improvement in each. A
 - Whetstone and saw edge are cards in the table's menu, filled on the tabletop.
 - **Mending** (a card once there is a whetstone): a worn tool and one piece. Flint for flint tools, stone for stone tools and the digging stick, fibre for rods, a branch for the fire bow. No points. The tool is full again, but each mending takes a fifth of its first maximum off the top (80, 60, 40%), and after three it can't be mended. A tool that would come back with less than it has is refused.
 - Stand-ins until Aseprite drawings: the parts' item pictures on the fire and table, and a small fibre on a mended tool's slot.
+
+### A home (step 8)
+
+| Build | Parts | Points |
+|---|---|---|
+| Seat | 1 log | 1 |
+| Mat (lies flat) | 3 palm leaves, 1 fibre | 1 |
+| Bed | 1 log, 1 branch, 2 dry grass, moss or husk | 2 |
+
+- On the wheel's Home group. None blocks walking. Breakable by hand in 8 s.
+- **Home:** the different kinds within 256 units of a burning (or ember) campfire. Each counts once, unfinished and burning things don't: seat, mat, bed, crafting table, chest, sign with a drawing, flag with a drawing, 8 walls (any mix, gate too), 4 roof panels, 6 floor tiles on land, a burning lamp, a shelf with something on it.
+
+| Kinds | Level | At home | After you leave |
+|---|---|---|---|
+| 2 | Camp | health comes back 2x as fast | nothing |
+| 4 | Cosy | + hunger 30% slower | hunger for 3 game hours |
+| 6 | Home | + thirst 30% slower | both for 4.5 game hours |
+| 8 | Dream home | health 3x | both for 6 game hours |
+
+- 10 seconds at home fill the time. It stands still while you are offline and ends when you die. A weaker home doesn't replace a stronger bonus still running.
+- Faster healing needs 60 s without hitting or being hit. It doesn't add to the Survival level's: the larger counts. Hunger and thirst multiply with Survival, never below half.
+- Bed: asleep (offline) within 48 units of one under a roof, you heal at the normal speed, also when hungry.
+- Shown by a house icon beside the bars (it empties while you are away), and over the fire: what counts, and an empty place for each kind the next level needs.
+- F1, Items tab: "Build a home here" (2, 4, 6 or 8 kinds) and "Set cosy time to 1 minute".
+- Off with the switch off. Stand-ins until Aseprite drawings: item pictures for seat, mat and bed, the leaf shade's picture for the icon.
 
 ## Planting
 

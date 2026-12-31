@@ -22,7 +22,7 @@ static func light(players: Dictionary) -> Dictionary:
 	var out := {}
 	for nm in players:
 		var p: Dictionary = players[nm].duplicate()
-		for k in BOOK:
+		for k in BOOK + ["home_at", "home_in", "cosy_lv", "cosy_left", "slept"]:   # your cosy bonus is told to you alone
 			p.erase(k)
 		out[nm] = p
 	return out

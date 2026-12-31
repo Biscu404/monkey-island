@@ -15,6 +15,7 @@ const Fire = preload("res://scripts/fire.gd")
 const T = preload("res://scripts/tune.gd")
 
 const SAVE := "user://bench_perf.save"
+const Home = preload("res://scripts/home.gd")
 const CROWD := 12
 
 var w
@@ -91,6 +92,8 @@ func _open(scene: String) -> void:
 		_flags(at)
 	elif scene == "roofs":
 		_roofs(at)
+	elif scene == "homes" or scene == "homes_off":
+		_homes(at, scene == "homes")
 	elif scene == "poses":
 		_crowd(at)
 		_poses()
@@ -171,6 +174,18 @@ func _roofs(at: Vector2) -> void:
 		var spot := first + Vector2(i % 10, i / 10) * T.WALL_SIZE * 2.0
 		_build("hut_roof", spot)
 		_build("frame", spot + Vector2.ONE * T.WALL_SIZE * 0.5)
+	w._index_walls()
+
+
+## Five homes of 40 builds each, everyone's fire burning. "homes_off" is the same with the switch off.
+func _homes(at: Vector2, on: bool) -> void:
+	w.S.building = "new" if on else "old"
+	var kinds := ["seat", "mat", "bed", "crafting_table", "leaf_wall", "leaf_wall", "frame", "sign"]
+	for h in 5:
+		var mid := at + Vector2((h - 2) * 340.0, 0)
+		_build("campfire", mid)
+		for i in 39:
+			_build(kinds[i % kinds.size()], mid + Vector2((i % 8 - 4) * 34, (i / 8 - 2) * 40 + 18))
 	w._index_walls()
 
 
@@ -315,6 +330,8 @@ func _sim_costs(scene: String) -> void:
 		_timed(acc, "fire", func(): Fire.tick(w, dt))
 		_timed(acc, "drawing", func(): w.drawing.tick())
 		if i % 60 == 0:
+			_timed(acc, "homes (1/s)", func(): Home.tick(w))
+		if i % 60 == 0:
 			_timed(acc, "spoil (1/s)", func(): w._spoil())
 		if i % 3 == 0:
 			_timed(acc, "snapshot (20/s)", func(): w.snapshot())
@@ -327,7 +344,7 @@ func _sim_costs(scene: String) -> void:
 	var total := 0
 	for key in acc:
 		total += acc[key]
-		var times: int = n / 60 if key == "spoil (1/s)" else (n / 3 if "20/s" in key else (n / 600 if key == "save" else n))
+		var times: int = n / 60 if key.ends_with("(1/s)") else (n / 3 if "20/s" in key else (n / 600 if key == "save" else n))
 		parts.append("%s %.3f" % [key, acc[key] / 1000.0 / times])
 	print("SIM %s %s (%d players): %.3f ms a step on average | each time it runs, ms: %s | snapshot %d bytes" % [
 		island, scene, w.S.players.size(), total / 1000.0 / n, ", ".join(parts), w.snapshot().size()])

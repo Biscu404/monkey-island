@@ -26,7 +26,9 @@ static func build_def(id: String) -> Dictionary:
 static func wheel(w) -> Array:
 	if w.S.get("building", "old") != "new":
 		return T.WHEEL
-	return T.WHEEL.map(func(g): return {"name": g.name, "ids": T.WHEEL_NEW_BUILDING} if g.name == "Building" else g)
+	var out: Array = T.WHEEL.map(func(g): return {"name": g.name, "ids": T.WHEEL_NEW_BUILDING} if g.name == "Building" else g)
+	out.insert(3, {"name": "Home", "ids": T.WHEEL_NEW_HOME})
+	return out
 
 ## The recipe called `id`, or {}.
 static func recipe(id: String) -> Dictionary:
@@ -220,7 +222,7 @@ static func _renamed(d: Dictionary, from: String, to: String) -> Dictionary:
 ## Makes `b` ready to take `item`, switching to the sibling recipe if that is what `item` belongs to.
 static func adapt(w, b: Dictionary, item: String) -> void:
 	var id := fits(w, b, item)
-	if id == "":
+	if id == "" or parts(w, id).keys().any(func(k): return T.GROUPS.has(k)):   # a bed: its stuffing has already turned into what went in
 		return
 	var knife: bool = takes_knife(b.kind) and (item == KNIFE or b.cost.has(KNIFE))
 	if knife:
