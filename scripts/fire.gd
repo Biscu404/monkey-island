@@ -10,6 +10,7 @@ const Debug = preload("res://scripts/debug.gd")
 const TallGrass = preload("res://scripts/tall_grass.gd")
 const Building = preload("res://scripts/building.gd")
 const Roof = preload("res://scripts/roof.gd")
+const Improve = preload("res://scripts/improvements.gd")
 
 ## What the bar over your head says.
 const LABELS := {"add": "Adding", "cook": "Cooking", "feed": "Feeding the fire", "tinder": "Laying tinder",
@@ -32,7 +33,7 @@ static func clayed(w, e: Dictionary) -> bool:
 ## Would a torch set this finished wall or stash alight?
 static func burnable(w, e: Dictionary) -> bool:
 	var kind: String = e.get("kind", "leaf_stash")
-	if not T.BURN_SECS.has(kind) or burning(e) or clayed(w, e):
+	if not T.BURN_SECS.has(kind) or burning(e) or clayed(w, e) or Improve.has(e, "daub"):
 		return false
 	return kind != "log_wall" or e.get("resin", false)
 
@@ -191,14 +192,12 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 		return false
 	match act:
 		"cook":
-			if item == "lizard":   # alive until now, and its colour goes with it
-				p.slots[i] = w._new_item(T.COOKS_INTO[item])
-			else:
-				p.slots[i].type = T.COOKS_INTO[item]   # same age: cooking doesn't make it keep longer
-			if item in ["crab", "egg", "sweet_potato", "pumpkin", "taro"]:
-				p.slots[i].born = w.S.time   # a crab was alive until now; cooked roots and pumpkin keep two days from the fire
+			var raw: Array = [i]
+			if Improve.has(e, "spit"):   # everything raw you carry, in one go; a lizard only if it's the one you meant
+				raw = range(p.slots.size()).filter(func(j): return p.slots[j] != null and T.COOKS_INTO.has(p.slots[j].type) and (j == i or p.slots[j].type != "lizard"))
+			for j in raw:
+				_cook(w, p, j)
 			w._tell(p, "Cooked!")
-			Sk.earn(w, p, "survival", T.XP_COOK)
 		"feed":
 			_spend(w, p, i)
 			feed(e, item, Sk.fuel_mult(w.level(p, "survival")))
@@ -234,6 +233,17 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 			_spend(w, p, i)
 			e["resin"] = true
 	return true
+
+
+static func _cook(w, p: Dictionary, i: int) -> void:
+	var item: String = p.slots[i].type
+	if item == "lizard":   # alive until now, and its colour goes with it
+		p.slots[i] = w._new_item(T.COOKS_INTO[item])
+	else:
+		p.slots[i].type = T.COOKS_INTO[item]   # same age: cooking doesn't make it keep longer
+	if item in ["crab", "egg", "sweet_potato", "pumpkin", "taro"]:
+		p.slots[i].born = w.S.time   # a crab was alive until now; cooked roots and pumpkin keep two days from the fire
+	Sk.earn(w, p, "survival", T.XP_COOK)
 
 
 static func _spend(w, p: Dictionary, i: int) -> void:
@@ -283,8 +293,9 @@ static func _campfire(w, b: Dictionary, secs: float) -> void:
 		if float(b.get("embers", 0.0)) > 0.0:
 			b["embers"] = maxf(0.0, b.embers - secs)
 		return
-	var flames := minf(secs, b.fuel)
-	b.fuel -= flames
+	var rate := 1.0 / T.HEARTH_FUEL if Improve.has(b, "hearth") else 1.0   # fuel used each second of flames
+	var flames := minf(secs, b.fuel / rate)
+	b.fuel -= flames * rate
 	var logs: Array = b.get("logs", [])
 	for i in range(logs.size() - 1, -1, -1):
 		logs[i] -= flames
@@ -315,6 +326,8 @@ static func burn(w, secs: float) -> void:
 static func light_radius(e: Dictionary) -> float:
 	if burning(e):
 		return T.BURN_LIGHT
+	if e.get("lit", false):
+		return T.LAMP_LIGHT
 	if e.get("kind", "") != "campfire" or not e.get("done", false):
 		return 0.0
 	if not e.out:
@@ -427,6 +440,8 @@ static func tick(w, secs: float) -> void:
 			if b.burn <= 0.0:
 				if b.has("fit"):
 					Building.call_off(w, b)
+				for it in Improve.contents(w, b):   # what was on it lies in the ashes
+					w._drop_at(b.pos, it)
 				w.S.builds.erase(b)
 				w._index_walls()
 	for st in w.S.stashes.duplicate():

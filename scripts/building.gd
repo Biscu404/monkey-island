@@ -13,6 +13,8 @@ const Animals = preload("res://scripts/animals.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
 const Gate = preload("res://scripts/gate.gd")
 const Roof = preload("res://scripts/roof.gd")
+const Damage = preload("res://scripts/damage.gd")
+const Improve = preload("res://scripts/improvements.gd")
 
 static var fits: Array = T.FITS   # tests add a row to try the improvement places
 
@@ -25,7 +27,7 @@ static func on(w) -> bool:
 static func offered(w, kind: String) -> bool:
 	if kind in ["stone_wall", Gate.KIND]:
 		return false   # only ever grows out of a frame (or a leaf wall)
-	if kind in ["frame", Stockpile.KIND, Roof.KIND]:
+	if kind in ["frame", Stockpile.KIND, Roof.KIND] or kind in T.WHEEL_NEW_HOME:
 		return on(w)
 	if kind in ["leaf_wall", "log_wall"]:
 		return not on(w)
@@ -112,10 +114,22 @@ static func use(w, p: Dictionary, b: Dictionary) -> Dictionary:
 			var drawn := _from_pile(w, p, b, wanted)
 			if not drawn.is_empty():
 				return drawn
+	var mend := Damage.repair_use(w, p, b)
+	if not mend.is_empty():
+		return mend
 	if b.kind == "crafting_table":
 		return {}
 	if b.kind == "snare":
 		return Animals.snare_use(w, p, b)
+	var first := Improve.use_first(w, p, b)
+	if not first.is_empty():
+		return first
+	var sel: int = w._sel(p)   # only the selected thing starts something, so nothing is used up by accident
+	var row := {} if sel < 0 or p.slots[sel] == null else starts(w, p, b, p.slots[sel].type)
+	# clay keeps its old work on a wall and starts the daub with it; stone and tie at a campfire go before a
+	# branch or a fish in the other hand
+	if row.get("id", "") in ["daub", "hearth", "spit"]:
+		return {"act": "add", "slot": sel, "fit": row.id}
 	var u := Fire.use(w, p, b)
 	if not u.is_empty():
 		return u
@@ -123,11 +137,11 @@ static func use(w, p: Dictionary, b: Dictionary) -> Dictionary:
 		var drawn := _from_pile(w, p, b, wanted)
 		if not drawn.is_empty():
 			return drawn
-	var sel: int = w._sel(p)   # only the selected thing starts something, so nothing is used up by accident
-	if sel >= 0 and p.slots[sel] != null:
-		var f := starts(w, p, b, p.slots[sel].type)
-		if not f.is_empty():
-			return {"act": "add", "slot": sel, "fit": f.id}
+	if not row.is_empty():
+		return {"act": "add", "slot": sel, "fit": row.id}
+	var shelf := Improve.use_shelf(w, p, b)
+	if not shelf.is_empty():
+		return shelf
 	return Gate.use(w, p, b) if b.kind == Gate.KIND else {}
 
 
@@ -169,6 +183,9 @@ static func add(w, p: Dictionary, b: Dictionary, u: Dictionary) -> void:
 		w._tell(p, "Someone is standing there.")
 		return
 	if not started:
+		if row.id == "shelf" and b.get("fits", {}).get("hook", "") != "shelf" and Improve.shelves(w, b.owner) >= T.SHELF_EACH:
+			w._tell(p, "%d shelves each is the most." % T.SHELF_EACH)
+			return
 		var cost := 0 if not w.S.ap_on or Debug.on(p, "free") or Debug.on(p, "ap") else int(row.points)
 		if cost > int(w.points.get(p.name, 0)):
 			w._tell(p, "Not enough points: that costs %d, you have %d." % [cost, int(w.points.get(p.name, 0))])
@@ -177,6 +194,8 @@ static func add(w, p: Dictionary, b: Dictionary, u: Dictionary) -> void:
 			w.points[p.name] -= cost
 		f.paid = cost
 		b["fit"] = f
+		if row.id == "daub":   # the clay alone works at once, as it always has
+			b["clay"] = w.S.time + T.CLAY_DAYS * T.DAY
 	take(f.cost, f.need, item)
 	f.parts.append(thing)
 	spend(w, p, u)
@@ -191,21 +210,26 @@ static func _complete(w, b: Dictionary, row: Dictionary) -> void:
 	b.erase("fit")
 	if row.has("into"):
 		if b.kind == "leaf_wall":   # the branches stay as the frame; the old leaves and ties drop beside it
+			var kept := {"branch": b.cost.get("branch", 0)}
+			for place in b.get("fit_cost", {}):
+				for k in b.fit_cost[place]:
+					kept[k] = kept.get(k, 0) + b.fit_cost[place][k]
 			for k in b.cost.keys():
-				if k != "branch":
-					_drop(w, b.pos, k, b.cost[k])
+				_drop(w, b.pos, k, b.cost[k] - kept.get(k, 0))
+				b.cost[k] = kept.get(k, 0)
+				if b.cost[k] <= 0:
 					b.cost.erase(k)
+		for place in b.get("fits", {}).keys():   # what doesn't go on the new kind comes off
+			if not row.into in fit(b.fits[place]).on:
+				_take_off(w, b, place)
 		b.kind = row.into
+		b.erase("hurt")
 	else:
 		if not b.has("fits"):
 			b["fits"] = {}
 			b["fit_cost"] = {}
-		var old: Dictionary = b.fit_cost.get(row.place, {})   # a new one in the same place replaces the old one
-		for k in old:
-			_drop(w, b.pos, k, old[k])
-			b.cost[k] -= old[k]
-			if b.cost[k] <= 0:
-				b.cost.erase(k)
+		if b.fits.has(row.place):   # a new one in the same place replaces the old one
+			_take_off(w, b, row.place)
 		b.fits[row.place] = row.id
 		b.fit_cost[row.place] = f.cost.duplicate()
 	for k in f.cost:
@@ -217,6 +241,19 @@ static func _complete(w, b: Dictionary, row: Dictionary) -> void:
 		Sk.earn(w, w.S.players.get(b.owner, {}), "building", T.XP_BUILD_POINT * int(row.points))
 	if row.has("into"):
 		w._tell_all("%s's %s is finished." % [b.owner, Craft.label(b.kind).to_lower()])
+
+
+## The finished improvement in `place` comes off: its parts and what was on it drop.
+static func _take_off(w, b: Dictionary, place: String) -> void:
+	Improve.removed(w, b, b.fits[place])
+	var old: Dictionary = b.fit_cost[place]
+	for k in old:
+		_drop(w, b.pos, k, old[k])
+		b.cost[k] -= old[k]
+		if b.cost[k] <= 0:
+			b.cost.erase(k)
+	b.fits.erase(place)
+	b.fit_cost.erase(place)
 
 
 static func _drop(w, at: Vector2, kind: String, n: int) -> void:
@@ -233,6 +270,7 @@ static func removable(p: Dictionary, b: Dictionary) -> bool:
 static func call_off(w, b: Dictionary) -> void:
 	var f: Dictionary = b.fit
 	b.erase("fit")
+	Improve.removed(w, b, "daub" if f.id == "daub" else "")
 	for it in f.parts:
 		w._drop_at(b.pos, it)
 	if int(f.paid) > 0 and w.points.has(f.by):
@@ -251,6 +289,7 @@ static func started_label(b: Dictionary) -> String:
 static func draw_started(ci: CanvasItem, b: Dictionary) -> void:
 	var row := fit(b.fit.id)
 	if not row.has("into"):
+		Improve.draw_started(ci, b, row)
 		return
 	var cost: Dictionary = b.fit.cost
 	var need: Dictionary = b.fit.need

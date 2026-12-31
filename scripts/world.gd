@@ -26,10 +26,14 @@ const Debug = preload("res://scripts/debug.gd")
 const Craft = preload("res://scripts/craft.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const Building = preload("res://scripts/building.gd")
+const Damage = preload("res://scripts/damage.gd")
+const Improve = preload("res://scripts/improvements.gd")
+const Home = preload("res://scripts/home.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
 const Roof = preload("res://scripts/roof.gd")
 const Gate = preload("res://scripts/gate.gd")
 const TableMenu = preload("res://scripts/table_menu.gd")
+const Workshop = preload("res://scripts/workshop.gd")
 const Ui = preload("res://scripts/ui_art.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Pix = preload("res://scripts/pix.gd")
@@ -123,6 +127,10 @@ var known_gates: Array = []   # client: the gates that let you through (gate.gd)
 var _gates_sent := {}        # host: peer id -> hash of that list as last sent
 var points_sent := {}   # host only: peer id -> the balance that peer was last told
 var my_points := -1     # client: my own balance, -1 until the server says
+var homes_here: Array = []   # host: {pos, lv} of the fires that make a home (home.gd)
+var home_secs := 0.0
+var home_sent := {}          # host: peer -> the icon numbers it was last told
+var my_home: Array = [0, false, 0]   # client: [level, at home, how full]
 var ap_choice := {}     # host only: {on, hours} picked in the menu, empty = keep what the save says
 
 # presentation only
@@ -169,6 +177,7 @@ var snap_timer := 0.0
 var parts := Parts.new()   # what is only sent when it changes
 var land_timer := 0.0      # until the next look at which land will be needed soon
 var save_timer := 0.0
+var lamp_secs := 0.0   # real seconds not yet taken off the lit lamps (they burn in whole ones)
 var spoil_at := -1.0   # world time of the last _spoil, for a lizard in a stash
 var spoil_timer := 0.0
 var bot_timer := 0.0
@@ -1049,6 +1058,11 @@ func cl_points(n: int) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
+func cl_home(v: Array) -> void:
+	my_home = v
+
+
+@rpc("authority", "call_remote", "reliable")
 func cl_bubble(who: String, msg: String) -> void:
 	_bubble(who, msg)
 
@@ -1506,6 +1520,9 @@ func _join_player(peer: int, want: String, key := "") -> String:
 	if map.decor.in_rock(joined.pos):   # saved there before boulders blocked
 		joined.pos = map.near_walkable(joined.pos, 10.0)
 	peer_names[peer] = nm
+	home_sent.erase(peer)
+	if joined.erase("slept"):
+		_tell(joined, "You slept well.")
 	return nm
 
 
@@ -1766,6 +1783,21 @@ func _send_points() -> void:
 			cl_points.rpc_id(peer, n)
 
 
+## Each survivor is told their own cosy bonus, only when the icon would change.
+func _send_home() -> void:
+	for peer in peer_names:
+		if peer == 1 or not S.players.has(peer_names[peer]):
+			continue
+		var v := Home.view(S.players[peer_names[peer]])
+		if home_sent.get(peer) != v and peer in multiplayer.get_peers():
+			home_sent[peer] = v
+			cl_home.rpc_id(peer, v)
+
+
+func shown_home() -> Array:
+	return Home.view(S.players[my_name]) if is_host and S.players.has(my_name) else my_home
+
+
 ## My own balance, on any screen.
 func shown_points() -> int:
 	return int(points.get(my_name, 0)) if is_host else my_points
@@ -1821,6 +1853,15 @@ func _simulate(dt: float) -> void:
 	Mining.tick(self, 0.0 if S.get("paused", false) else dt)
 	Fire.tick(self, 0.0 if S.get("paused", false) else dt)
 	Roof.tick(self, 0.0 if S.get("paused", false) else dt)
+	home_secs -= dt
+	if home_secs <= 0.0:
+		home_secs = 1.0
+		Home.tick(self)
+		_send_home()
+	lamp_secs += 0.0 if S.get("paused", false) else dt
+	if lamp_secs >= 1.0:
+		Improve.burn(self, int(lamp_secs))
+		lamp_secs -= int(lamp_secs)
 	_grass_tick(0.0 if S.get("paused", false) else dt)
 	drawing.tick()
 	spoil_timer -= dt
@@ -1892,6 +1933,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		var k: float = T.OFFLINE_RATE / T.DAY * gdt * needs
 		p.hunger = maxf(minf(p.hunger, T.OFFLINE_FLOOR), p.hunger - T.HUNGER_PER_DAY * k)
 		p.thirst = maxf(minf(p.thirst, T.OFFLINE_FLOOR), p.thirst - T.THIRST_PER_DAY * k)
+		Home.sleep_heal(self, p, gdt)
 		return
 	p["played"] = true
 	Sk.variety_tick(self, p, dt)
@@ -1934,22 +1976,26 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		elif p.act == "gate_untie":
 			Gate.noise_tick(self, p, dt)
 		p.act_t += dt
-		if p.act_t >= p.act_len:
+		if p.act == "break" and p.act_target.has("step"):
+			Improve.prick(self, p, _find_by_id(S.builds, p.act_target.id), dt)
+			Damage.tick(self, p, dt)
+		if p.act != "" and p.act_t >= p.act_len:
 			_finish(p)
 	if p.cs != "" and absf(p.aim.x) > 0.2:
 		p.face = signf(p.aim.x)   # fighters look where they aim
 	if p.get("dummy", false):
 		return
+	Home.tick_player(self, p, dt, gdt)
 	# survival runs on world time
 	var fed := Debug.on(p, "nohunger")
 	var watered := Debug.on(p, "nothirst")
 	if not fed:
-		p.hunger = maxf(0.0, p.hunger - T.HUNGER_PER_DAY / T.DAY * gdt * needs)
+		p.hunger = maxf(0.0, p.hunger - T.HUNGER_PER_DAY / T.DAY * gdt * Home.need_mult(p, needs, "food"))
 	if not watered:
 		var salty := float(p.get("salt", 0.0))
 		if salty > 0.0:
 			p["salt"] = salty - gdt
-		p.thirst = maxf(0.0, p.thirst - T.THIRST_PER_DAY / T.DAY * gdt * needs * (T.SALT_THIRST if salty > 0.0 else 1.0))
+		p.thirst = maxf(0.0, p.thirst - T.THIRST_PER_DAY / T.DAY * gdt * Home.need_mult(p, needs, "water") * (T.SALT_THIRST if salty > 0.0 else 1.0))
 	if p.down:
 		return
 	var empty := int(p.hunger <= 0.0 and not fed) + int(p.thirst <= 0.0 and not watered)
@@ -1957,7 +2003,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		if not Debug.on(p, "god"):
 			p.hp -= T.STARVE_HP_PER_DAY / T.DAY * gdt * empty
 	elif p.hunger > T.REGEN_ABOVE and p.thirst > T.REGEN_ABOVE:
-		p.hp = minf(100.0, p.hp + T.REGEN_HP_PER_DAY / T.DAY * gdt * Sk.regen_mult(level(p, "survival")))
+		p.hp = minf(100.0, p.hp + T.REGEN_HP_PER_DAY / T.DAY * gdt * Home.heal_mult(p, Sk.regen_mult(level(p, "survival"))))
 	if p.hp <= 0:
 		_collapse(p)
 
@@ -2049,6 +2095,8 @@ func _spoil() -> void:
 		st.items = st.items.filter(func(it): return it.has("guard") or not _rotten(it))   # a guard is kept alive by feeding
 	S.ground = S.ground.filter(func(g): return not _rotten(g.item))
 	for b in S.builds:
+		if b.has("shelf"):
+			b.shelf = b.shelf.filter(func(it): return not _rotten(it))
 		if b.kind == Chickens.PEN and b.done:
 			var fresh: Array = b.get("eggs", []).filter(func(born): return S.time - born < T.ITEMS.egg.spoil_days * T.DAY)
 			if fresh.size() != b.get("eggs", []).size():
@@ -2450,6 +2498,8 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 func _table_first(me: Dictionary) -> bool:
 	if _free_slot(me) < 0:
 		return true
+	if Building.on(self) and Workshop.in_hands(me):
+		return true
 	return _slot_with(me, func(k): return Craft.table_ids().any(func(id): return Craft.parts(self, id).has(k))) >= 0
 
 
@@ -2648,6 +2698,8 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 						secs = T.TIME_SNIP
 					var whole: bool = b.done and not Building.removable(p, b)
 					_start(p, "break", secs if whole else T.TIME_ADD, "Breaking" if whole else "Removing", {"id": b.id} if not b.has("cell") else {"id": -1, "cell": b.cell})
+					if whole and p.act == "break" and not _snipped(p, b) and not _find_by_id(S.builds, b.id).is_empty():
+						Damage.begin(self, p, b)
 				else:
 					_tell(p, "Nobody downed within reach.")
 			elif cmd == "revive" and starving(q):
@@ -3267,6 +3319,10 @@ func _use_build(p: Dictionary, b: Dictionary) -> void:
 		_tell(p, "It's tied. Hold E to untie it.")
 	elif use.act == "add":
 		_start(p, "add", T.TIME_ADD, "Adding", {"id": b.id})
+	elif use.act == "repair":
+		_start(p, "repair", T.TIME_ADD, "Repairing", {"id": b.id})
+	elif Improve.LABELS.has(use.act):
+		Improve.start(self, p, b, use)
 	elif Stockpile.LABELS.has(use.act):
 		_start(p, use.act, T.TIME_ADD, Stockpile.LABELS[use.act], {"id": b.id})
 	else:
@@ -3360,6 +3416,11 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 		return
 	if kind == "break":
 		_break(p, b)
+		return
+	if kind == "repair":
+		var mend := build_use(p, b)
+		if mend.get("act", "") == "repair":
+			Damage.repair(self, p, b, mend)
 		return
 	if kind != "add":
 		Craft.table_finish(self, p, b, kind, p.act_target)
@@ -3515,13 +3576,9 @@ func _break(p: Dictionary, b: Dictionary) -> void:
 	S.builds.erase(b)
 	if b.kind == Chickens.PEN:
 		Chickens.broken(self, b)
-	var used: Array = []
-	for k in b.cost:
-		for n in b.cost[k]:
-			used.append(k)
-	for n in used.size() / 2:   # every other one of what went in
-		_drop_at(b.pos, _new_item(used[n * 2]))
-	for it in b.get("on", []) + b.get("ready", []) + b.get("items", []):   # what was lying on a table or a stockpile
+	for k in Damage.back(b, Building.on(self) and b.owner == p.name):
+		_drop_at(b.pos, _new_item(k))
+	for it in b.get("on", []) + b.get("ready", []) + b.get("items", []) + Improve.contents(self, b):   # what was lying on a table or a stockpile
 		_drop_at(b.pos, it)
 	_index_walls()
 	if b.owner != p.name:
@@ -3625,8 +3682,10 @@ func _finish(p: Dictionary) -> void:
 			var h := Holes.by_id(self, t.id)
 			if not h.is_empty() and h.open and p.pos.distance_to(h.pos) < T.INTERACT_RANGE:
 				Holes.close(self, h)
-		"add", "put", "takeback", "pickup":
+		"add", "repair", "put", "takeback", "pickup":
 			_finish_build(p, kind, _find_by_id(S.builds, t.id))
+		"lamp_fill", "lamp_light", "bell_muffle", "shelf_put", "shelf_take":
+			Improve.finish(self, p, _find_by_id(S.builds, t.id), kind)
 		"pile_put", "pile_take":
 			var pile := _find_by_id(S.builds, t.id)
 			if not pile.is_empty():
@@ -5189,7 +5248,7 @@ func _table_e() -> void:
 	elif (sel < 0 or me.slots[sel] == null) and not b.get("on", []).is_empty():
 		_send_table({"id": table_id, "do": "takeback", "n": b.on.size() - 1})
 	else:
-		_toast("Nothing in your hands goes into %s." % Craft.label(id).to_lower())
+		_toast("Nothing in your hands needs mending." if id == Workshop.MEND else "Nothing in your hands goes into %s." % Craft.label(id).to_lower())
 
 
 func _send_table(arg: Dictionary) -> void:
@@ -5673,8 +5732,8 @@ func _draw() -> void:
 		if (built.has_point(b.pos) or b.kind == "flag" and built.grow(T.FLAG_POLE).has_point(b.pos)) and not (not b.done and b.kind == "leaf_stash" and b.owner != my_name and _concealed(b.pos)):
 			if b.kind == Roof.KIND and b.done:   # sorted by its front edge: it covers everything that stands under it
 				things.append([b.pos.y + T.WALL_SIZE, "roof", b])
-			else:
-				things.append([b.pos.y, "build", b])
+			else:   # a mat lies flat: under anybody who stands on it
+				things.append([b.pos.y - (T.WALL_SIZE * 2.0 if b.kind == "mat" else 0.0), "build", b])
 	for g in S.get("graves", []):
 		if built.has_point(g.pos):
 			things.append([g.pos.y - 0.5, "grave", g])
@@ -5923,6 +5982,10 @@ func _draw_roof_panel(b: Dictionary, mine: Vector2) -> void:
 	var shake := Vector2(roundf(sin(clock * 40.0) * 1.5), 0) if b.has("fall") else Vector2.ZERO
 	_local(b.pos + shake)
 	Roof.draw(self, Vector2.ZERO, Color(1, 1, 1, 0.35) if under else Color.WHITE)
+	Improve.draw(self, self, b)
+	Damage.draw(self, self, b)
+	if b.has("fit"):
+		Building.draw_started(self, b)
 	_local(Vector2.ZERO)
 
 
@@ -5944,6 +6007,8 @@ func _draw_build(b: Dictionary) -> void:
 		if b.kind == "campfire" and b.out and b.get("tinder", false):
 			Art.spot(self, Vector2(0, -2), "tinder")
 		_draw_coating(b, b.kind)
+		Improve.draw(self, self, b)
+		Damage.draw(self, self, b)
 		if b.has("fit"):
 			Building.draw_started(self, b)
 		if b.kind == "campfire":
@@ -5972,6 +6037,13 @@ func _draw_build(b: Dictionary) -> void:
 				Art.build_layer(self, Vector2.ZERO, "leaf_wall", "leaf_wall_part_branch_%d" % (n + 1))
 		elif b.kind == Roof.KIND:
 			Roof.draw_outline(self, b)
+		elif Art.HOME_STANDINS.has(b.kind):   # stand-in: faint, with what is in laid on it
+			Art.build(self, Vector2.ZERO, b.kind, Color(1, 1, 1, 0.35))
+			var at_i := 0
+			for k in b.cost:
+				for n in int(b.cost[k]) - int(b.need.get(k, 0)):
+					Art.item(self, Vector2(-14 + at_i * 9, 2), k, 0.55)
+					at_i += 1
 		elif b.kind == Stockpile.KIND:   # stand-in: faint rails, filled in one by one
 			Art.build(self, Vector2.ZERO, b.kind, Color(1, 1, 1, 0.35))
 			Art.rails(self, Vector2.ZERO, Color.WHITE, int(b.cost.branch - b.need.get("branch", 0)))
@@ -6105,7 +6177,7 @@ func _draw_ghost() -> void:
 	var step := 1.0 if Settings.get_value("access.calm") else (clock - ghost_lean_at) / GHOST_LEAN_TIME
 	ghost_lean = move_toward(ghost_lean, target, step)
 	ghost_lean_at = clock
-	var foot := Vector2(0, Art.BUILD_FOOT[build_mode])
+	var foot := Vector2(0, Art.BUILD_FOOT.get(build_mode, 6.0))
 	draw_set_transform(at + foot, deg_to_rad(GHOST_TIP) * smoothstep(0.0, 1.0, ghost_lean))
 	Art.build(self, -foot, build_mode, tint)
 	if build_mode == "chicken_pen":
@@ -6163,9 +6235,10 @@ func _draw_glow() -> void:
 	for b in S.builds:
 		var r := Fire.light_radius(b)
 		if r > 0.0 and near.has_point(b.pos):
-			if not b.get("out", true) and not Fire.burning(b):   # it flares and sinks with the flames
+			if b.kind == "campfire" and not b.get("out", true) and not Fire.burning(b):   # it flares and sinks with the flames
 				r = lerpf(T.FIRE_LOW_LIGHT, T.FIRE_BIG_LIGHT, fire_view.size.get(b.id, 0.0))
-			_glow(b.pos + Vector2(0, -8), r, night, b.id)
+			var cosy: bool = b.kind == "campfire" and Home.level(int(b.get("home", 0))) >= T.HOME_HUNGER_FROM
+			_glow(b.pos + Vector2(0, -8), r, night, b.id, Color(1.0, 0.86, 0.68) if cosy else Color.WHITE)
 	for st in S.stashes:
 		if Fire.burning(st) and near.has_point(st.pos):
 			_glow(st.pos + Vector2(0, -8), Fire.light_radius(st), night, st.id)
@@ -6179,9 +6252,9 @@ func _draw_glow() -> void:
 			_glow(at + Vector2(0, -18), T.TORCH_LIGHT, night, nm.hash() % 100)
 
 
-func _glow(at: Vector2, radius: float, night: float, seed_: int) -> void:
+func _glow(at: Vector2, radius: float, night: float, seed_: int, warm := Color.WHITE) -> void:
 	var r: float = radius * (1.0 + 0.04 * sin(clock * 9.0 + seed_) + 0.025 * sin(clock * 23.0))
-	glow_node.draw_texture_rect(glow_tex, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, lerpf(0.16, T.GLOW_NIGHT, night)))
+	glow_node.draw_texture_rect(glow_tex, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(warm, lerpf(0.16, T.GLOW_NIGHT, night)))
 
 
 ## Zoomed out: the plain map, and only you on it.
@@ -6513,6 +6586,14 @@ func _draw_dust(p: Dictionary, at: Vector2) -> void:
 				Rect2(int(breath * 5.0) * 6, 0, 6, 6), Color(1.3, 1.35, 1.4, 0.8))
 
 
+## The burning campfire under the mouse, or the one I stand at, or {}.
+func _home_fire(at: Vector2, mouse: Vector2) -> Dictionary:
+	for b in S.builds:
+		if Home.makes_home(b) and (mouse.distance_to(b.pos) < 26.0 or at.distance_to(b.pos) < T.INTERACT_RANGE):
+			return b
+	return {}
+
+
 ## Drawn above everything: the interact arrow, names, action bars, chat bubbles.
 func _draw_overlay() -> void:
 	if S.is_empty():
@@ -6539,6 +6620,12 @@ func _draw_overlay() -> void:
 			fire_view.air(ci, b, clock)
 	fire_view.air_shows(ci)
 	_draw_floats(ci)
+	if not me.is_empty() and Building.on(self):
+		var fire := _home_fire(disp.get(my_name, me.pos), get_global_mouse_position())
+		if not fire.is_empty():
+			ci.draw_set_transform(fire.pos)
+			Home.draw_row(ci, Vector2(0, -58), me, int(fire.get("home", 0)))
+			ci.draw_set_transform(Vector2.ZERO)
 	var outline := count_target(disp.get(my_name, me.pos)) if not me.is_empty() else {}
 	if not outline.is_empty():
 		# on the far side of the outline from you, so it never covers your survivor or their name
@@ -6822,6 +6909,9 @@ func _build_hint(me: Dictionary, b: Dictionary) -> String:
 		return "%s (%s, %s)" % ["  ·  ".join(lines) if not lines.is_empty() else "Stockpile", b.owner, what]
 	if use.has("pile"):
 		return "E: add %s (from the stockpile)" % T.ITEMS[Building.part(self, me, use).type].label.to_lower()
+	if Improve.LABELS.has(use.get("act", "")):
+		var out := Improve.hint(self, me, b, use)
+		return out + "  ·  X: break" if break_target(me).get("id", -1) == b.id else out
 	if b.done and b.kind == "snare" and not use.is_empty():
 		return {"snare_take": "E: take the chicken", "snare_set": "E: set the snare", "snare_bait": "E: bait with berries"}[use.act]
 	if str(use.get("act", "")).begins_with("gate_"):
@@ -6829,8 +6919,8 @@ func _build_hint(me: Dictionary, b: Dictionary) -> String:
 	if use.has("fit"):
 		var row := Building.fit(use.fit)
 		var cost := int(row.points) if S.ap_on else 0
-		var what: String = Craft.label(row.into) if row.has("into") else str(row.id).replace("_", " ")
-		return "E: start a %s%s" % [what.to_lower(), "" if cost == 0 else " (%d point%s)" % [cost, "" if cost == 1 else "s"]]
+		var what: String = "a " + Craft.label(row.into).to_lower() if row.has("into") else str(row.get("label", row.id))
+		return "E: start %s%s" % [what, "" if cost == 0 else " (%d point%s)" % [cost, "" if cost == 1 else "s"]]
 	if not use.is_empty():
 		return _fire_hint(me, b, use)
 	if b.done and b.kind == "crafting_table":
@@ -6877,8 +6967,12 @@ func _fire_hint(me: Dictionary, e: Dictionary, u: Dictionary) -> String:
 	var item: String = T.ITEMS[me.slots[u.slot].type].label.to_lower()
 	match u.act:
 		"add": return "E: add %s" % item
+		"repair": return "E: repair with %s" % item
 		"dip": return "E: dip the pen"
-		"cook": return "E: cook %s" % ("fish" if item.ends_with("fish") else item)
+		"cook":
+			if Improve.has(e, "spit"):
+				return "E: cook everything"
+			return "E: cook %s" % ("fish" if item.ends_with("fish") else item)
 		"feed": return "E: add %s" % item
 		"tinder": return "E: lay tinder"
 		"ignite": return "E: light fire%s" % _cost_note("ignite")
@@ -6922,6 +7016,7 @@ func _wear_bar(it: Dictionary, r: Rect2) -> void:
 		left = clampf(float(it.get("uses", T.TOOLS[it.type].uses)) / float(it.get("max", T.TOOLS[it.type].uses)), 0.0, 1.0)
 	else:
 		return
+	Workshop.wrap(hud, it, r)
 	var bar := Rect2(r.position + Vector2(9, r.size.y - 12), Vector2(r.size.x - 18, 5))
 	hud.draw_rect(bar, Color(0, 0, 0, 0.35))
 	hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * left, bar.size.y)), Color("ff8a00" if Settings.get_value("access.colours") else "ff5d73") if left < 0.25 else Color("3d8fe0" if Settings.get_value("access.colours") else "7ab648"))
@@ -7030,6 +7125,14 @@ func _draw_hud_now() -> void:
 	if T.TEST_BUILD and not hide_boxes:
 		_draw_test_hud(me, size)
 	_draw_debug_hud(me)
+	var cosy := shown_home()
+	if cosy[0] > 0 and not hide_boxes:
+		Hud.begin(hud, Vector2.ZERO)
+		Hud.wood(hud, Home.icon_rect())
+		Home.draw_icon(hud, cosy)
+		Hud.end(hud)
+		if Home.icon_rect().has_point(mouse / T.UI_SCALE):
+			Hud.message(hud, size, Home.icon_rect().end.y * T.UI_SCALE + 8.0, Home.says(cosy))
 
 	# the prompt: a sign at the thing, your hand's actions by the slots (the wheel and table have the screen)
 	var last := slot_rect(count - 1, count, size)
@@ -7255,6 +7358,8 @@ func item_card(kind: String, it = null) -> Array:
 	if T.TOOLS.has(kind):
 		var most: int = T.TOOLS[kind].uses if it == null else int(it.get("max", T.TOOLS[kind].uses))
 		out.append("Uses left: %d of %d" % [mini(int(it.get("uses", most)), most), most] if it != null else "Uses: %d" % most)
+		if it != null and int(it.get("mends", 0)) > 0:
+			out.append("Mended %d of %d times" % [it.mends, T.MEND_TIMES])
 	if it != null and _going_off(it):
 		out.append("Going off")
 	return out

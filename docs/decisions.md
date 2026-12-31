@@ -320,3 +320,25 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - Built as in the design. A bed that heals under it comes with step 8, food on shelves with step 6, and the hearth and daub that let a fire burn under it with steps 7 and 6.
 - Claude's choices: in the code it is `hut_roof`, because `leaf_roof` is already the crowns of the trees; it is drawn a little raised, so the walls under it show; bots still see people under a roof.
 - To playtest: does the roof hide too much of the walls, and is 48 units right?
+
+## Building system, step 5: damage, repair, tools, taking down (31 December 2026)
+- Built as in the design (scripts/damage.gd).
+- Claude's choices: "40% faster" is 1.4 times as fast; the tool loses a use at half and at the end; two people breaking the same thing add up; putting the tool away stops the work; burnt wood does not come back from your own campfire, or a fire would give free branches.
+- To playtest: are 6 s with an axe (leaf wall) and 23 s (log wall) right, and is one piece per half too cheap a repair?
+
+## Building system, step 6: improvements on walls and gates (31 December 2026)
+- Built as in the design (scripts/improvements.gd): stone foot, spikes, shelf, lamp, bell, daub.
+- With the switch off, what is already on stays and works (shelf, lamp, bell, daub); the stone foot and spikes only change the new breaking, so they do nothing then.
+- Claude's choices: moss silences the bell's next ring only and is used up; an upgrade to stone drops the daub and keeps the rest; anybody may put an improvement on an empty place, only the owner replaces one; taking a started daub off takes its clay with it; unburnt lamp resin comes back when the lamp or wall goes; a lit torch and live lizards don't go on a shelf.
+- To playtest: is a night per resin right, and do the spikes hurt enough to matter?
+
+## Building system, step 7: fire and table (31 December 2026)
+- Built as in the design (scripts/workshop.gd for the table and mending; hearth and spit work in fire.gd).
+- Claude's choices: the hearth slows how fast fuel burns, so it never stacks with the Survival bonus; mending is refused while it would give back less than the tool has; a spit leaves a live lizard alone unless it is the one selected; mending gives no XP; with the switch off, mending is off but hearth, spit and saw edge keep working.
+- The table now remembers which card its parts were put there for. Before, a stone pickaxe could not be made at all: it takes the same parts as the stone axe, which always won.
+- To playtest: are three mendings and a fifth each right?
+
+## Building system, step 8: a home (31 December 2026)
+- Built as in the design and the cosy-bases plan (scripts/home.gd): seat, mat, bed, twelve kinds, four levels.
+- Claude's choices: the home's healing and the Survival level's don't add up, the larger counts; the cosy levels and the bed are fully off with the switch off; leaving restarts the 10 seconds; the icon and the three builds use existing pictures until they are drawn.
+- To playtest: is a level 3 home too easy, and do you want a nicer home or does it feel like a shopping list?

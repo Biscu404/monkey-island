@@ -96,7 +96,7 @@ The wheel's groups are Tools, Fire, Camp, Building, Animals and Fight.
 
 **Breaking by hand (X):** half of what went in drops. Campfire, leaf wall, sign, flag, table, alarms and snare 8 s; plank tile 20 s; log wall 32 s; bridge support 40 s. Stashes and chests cannot be broken this way. It is loud.
 
-## The new building system (experimental, steps 1 to 3)
+## The new building system (experimental, steps 1 to 8)
 
 - Switched for the whole island in F1, World tab, row "Building": "Today's" (default) or "Experimental". Admins only. Off means building is exactly as before.
 - On: the wheel's Building group has Frame, Plank tile, Bridge support; Leaf wall and Log wall leave the wheel. Outlines and things already there can still be finished, used and broken either way.
@@ -136,6 +136,64 @@ The wheel's groups are Tools, Fire, Camp, Building, Animals and Fight.
 - A fire with flames or embers can't get a roof over it, and lighting one under a roof is refused: "The roof would catch fire."
 - A torch or burning grass sets it alight (60 s). 8 s to break; X picks what stands under it first.
 - The picture is a stand-in (the leaf shade's leaves and two branches) until the Aseprite drawings.
+
+### Damage, repair, tools and taking down (step 5)
+All of this is only with the switch on. With it off, breaking is all or nothing and gives half back, as before; damage already there is kept but not used.
+- Breaking keeps its progress in eighths. From a third the thing looks damaged, from two thirds worse (stand-in: pieces of its material at its foot). Two people breaking add up.
+- Repair: select one piece and press E to make half of it good again. Frame: branch. Leaf wall: palm leaf or moss. Log wall: log. Stone wall: stone. Gate: plank (only someone the gate knows). Leaf roof: palm leaf. No points, no XP. A wall upgraded to logs or stones is whole again.
+- An axe breaks the frame, leaf wall, log wall, gate and roof 1.4 times as fast, a pickaxe the stone wall. A whole break takes 2 uses off the tool.
+- Your own finished build gives back everything in it, and no points. Somebody else's gives half. A campfire gives back only the branches that have not burned.
+
+### Improvements on walls and gates (step 6)
+A finished thing has three places (foot, hook, coat), one improvement in each. A new one replaces the old one in that place (owner only) and the old parts drop. Start one with its first part selected; after that any slot counts.
+
+| Improvement | Goes on | Parts | Points | What it does |
+|---|---|---|---|---|
+| Stone foot | log wall | 2 stones | 1 | takes half as long again to break |
+| Spikes | any wall | flint, resin | 1 | breaking by hand costs 4 health every 6 s, never below 10; not the owner, not with an axe or pickaxe |
+| Shelf | any wall | plank, vine or fibre | 1 | holds 3 things anybody can take; 4 shelves per survivor |
+| Lamp | frame, wall, gate | empty bottle, vine or fibre | 1 | one resin burns 20 minutes; light it with a burning torch or fire bow; light 120 |
+| Bell | gate | 2 shells or cans, vine or fibre | 1 | rings when a stranger unties or opens the gate (shells 600, with a can 1100); moss silences the next ring |
+| Daub | leaf wall, log wall, gate, roof | clay, dry grass | 0 | never burns; the clay alone works for 3 days |
+
+### Fire and table (step 7)
+
+| Improvement | Goes on | Parts | Points | What it does |
+|---|---|---|---|---|
+| Hearth | campfire | 3 stones, 1 clay | 1 | fuel lasts a third longer; the fire may burn under a leaf roof |
+| Spit | campfire | vine or fibre, 1 branch | 1 | E cooks everything raw you carry at once (a lizard only if it is the one selected) |
+| Whetstone | crafting table | 1 stone, 1 clay | 1 | the table mends tools |
+| Saw edge | crafting table | 1 flint, 1 rope | 1 | a log gives 3 planks |
+
+- At a campfire, start the hearth with a stone selected and the spit with a vine or fibre selected. A branch still feeds the fire until a spit is started.
+- Whetstone and saw edge are cards in the table's menu, filled on the tabletop.
+- **Mending** (a card once there is a whetstone): a worn tool and one piece. Flint for flint tools, stone for stone tools and the digging stick, fibre for rods, a branch for the fire bow. No points. The tool is full again, but each mending takes a fifth of its first maximum off the top (80, 60, 40%), and after three it can't be mended. A tool that would come back with less than it has is refused.
+- Stand-ins until Aseprite drawings: the parts' item pictures on the fire and table, and a small fibre on a mended tool's slot.
+
+### A home (step 8)
+
+| Build | Parts | Points |
+|---|---|---|
+| Seat | 1 log | 1 |
+| Mat (lies flat) | 3 palm leaves, 1 fibre | 1 |
+| Bed | 1 log, 1 branch, 2 dry grass, moss or husk | 2 |
+
+- On the wheel's Home group. None blocks walking. Breakable by hand in 8 s.
+- **Home:** the different kinds within 256 units of a burning (or ember) campfire. Each counts once, unfinished and burning things don't: seat, mat, bed, crafting table, chest, sign with a drawing, flag with a drawing, 8 walls (any mix, gate too), 4 roof panels, 6 floor tiles on land, a burning lamp, a shelf with something on it.
+
+| Kinds | Level | At home | After you leave |
+|---|---|---|---|
+| 2 | Camp | health comes back 2x as fast | nothing |
+| 4 | Cosy | + hunger 30% slower | hunger for 3 game hours |
+| 6 | Home | + thirst 30% slower | both for 4.5 game hours |
+| 8 | Dream home | health 3x | both for 6 game hours |
+
+- 10 seconds at home fill the time. It stands still while you are offline and ends when you die. A weaker home doesn't replace a stronger bonus still running.
+- Faster healing needs 60 s without hitting or being hit. It doesn't add to the Survival level's: the larger counts. Hunger and thirst multiply with Survival, never below half.
+- Bed: asleep (offline) within 48 units of one under a roof, you heal at the normal speed, also when hungry.
+- Shown by a house icon beside the bars (it empties while you are away), and over the fire: what counts, and an empty place for each kind the next level needs.
+- F1, Items tab: "Build a home here" (2, 4, 6 or 8 kinds) and "Set cosy time to 1 minute".
+- Off with the switch off. Stand-ins until Aseprite drawings: item pictures for seat, mat and bed, the leaf shade's picture for the icon.
 
 ## Planting
 

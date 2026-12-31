@@ -8,9 +8,12 @@ const Craft = preload("res://scripts/craft.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const Fire = preload("res://scripts/fire.gd")
 const Building = preload("res://scripts/building.gd")
+const Damage = preload("res://scripts/damage.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
 const Gate = preload("res://scripts/gate.gd")
 const Roof = preload("res://scripts/roof.gd")
+const Workshop = preload("res://scripts/workshop.gd")
+const TableMenu = preload("res://scripts/table_menu.gd")
 const Plants = preload("res://scripts/plants.gd")
 const Lizards = preload("res://scripts/lizards.gd")
 
@@ -66,6 +69,20 @@ func run(selftest) -> void:
 	_roof_under()
 	_roof_hiding()
 	_roof_saving()
+	_damage()
+	_repair()
+	_tools()
+	_taking_down()
+	_stone_foot()
+	_spikes()
+	_shelf()
+	_lamp()
+	_bell()
+	_daub()
+	_hearth()
+	_spit()
+	_table()
+	_mending()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
@@ -180,14 +197,12 @@ func _wheel() -> void:
 	w.S.building = "new"
 	var groups: Array = Craft.wheel(w)
 	var building: Array = groups.filter(func(g): return g.name == "Building")[0].ids
-	check(building == ["frame", "hut_roof", "stockpile", "plank_tile", "bridge_support"] and groups.size() == T.WHEEL.size(), "switch on: the frame takes the walls' place")
+	check(building == ["frame", "hut_roof", "stockpile", "plank_tile", "bridge_support"] and groups.size() == T.WHEEL.size() + 1, "switch on: the frame takes the walls' place, and there is a Home group")
 	w._on_build(1, "leaf_wall", ann.pos + Vector2(60, 0))
 	w._on_build(1, "stone_wall", ann.pos + Vector2(60, 0))
 	check(w.S.builds.is_empty(), "switch on: leaf and stone walls are not placed by themselves")
-	var seven: Array = groups.duplicate()
-	seven.append({"name": "Home", "ids": ["sign"]})
-	var tabs: Array = Wheel.layout(Vector2(1280, 720), 0, seven).tabs
-	check(tabs.all(func(r): return Rect2(0, 0, 1280, 720).encloses(r)), "seven groups fit on the screen")
+	var tabs: Array = Wheel.layout(Vector2(1280, 720), 0, groups).tabs
+	check(groups.size() == 7 and tabs.all(func(r): return Rect2(0, 0, 1280, 720).encloses(r)), "seven groups fit on the screen")
 
 
 # --- the frame and the walls -----------------------------------------------------
@@ -305,8 +320,8 @@ func _break_and_call_off() -> void:
 		b = _new_frame()
 		_wall(b, wall)
 		var put_in: int = 2 + wall.size()
-		ann.pos = b.pos + Vector2(-30, 0)
-		w._break(ann, b)
+		bob.pos = b.pos + Vector2(-30, 0)   # your own gives back all of it (_taking_down)
+		w._break(bob, b)
 		var got := 0
 		for n in _lying().values():
 			got += n
@@ -336,7 +351,7 @@ func _burning() -> void:
 ## The engine for improvements (their rows come with later steps): tried with a made-up shelf.
 func _places() -> void:
 	var real: Array = Building.fits
-	Building.fits = real + [
+	Building.fits = real.filter(func(f): return f.has("into")) + [
 		{"id": "test_shelf", "on": ["log_wall"], "place": "hook", "start": ["plank"], "parts": {"plank": 1, "tie": 1}, "points": 1},
 		{"id": "test_lamp", "on": ["log_wall"], "place": "hook", "start": ["empty_bottle"], "parts": {"empty_bottle": 1, "tie": 1}, "points": 1},
 	]
@@ -572,8 +587,8 @@ func _stockpile_draw() -> void:
 func _stockpile_gone() -> void:
 	_reset()
 	var b := _pile("log", 5)
-	ann.pos = b.pos + Vector2(-30, 0)
-	w._break(ann, b)
+	bob.pos = b.pos + Vector2(-30, 0)
+	w._break(bob, b)
 	check(w.S.builds.is_empty() and _lying() == {"log": 5, "branch": 1}, "breaking it drops all that lies in it, and half of itself")
 	_reset()
 	b = _pile("stone", 4)
@@ -633,9 +648,7 @@ func _gate_build() -> void:
 	check(_mark_cell(b), "a closed gate blocks its square")
 	check(not Building.offered(w, "gate"), "a gate is never placed by itself")
 	check(Fire.burnable(w, b), "a gate burns like a leaf wall")
-	_tap(b, ann, "clay")
-	check(ann.act == "clay", "clay can be smeared on a gate")
-	ann.act = ""
+	check(_put(b, "clay") == "add" and Fire.clayed(w, b), "clay can be smeared on a gate, and starts its daub")
 
 
 func _gate_open_close() -> void:
@@ -723,8 +736,9 @@ func _gate_breaking() -> void:
 	var b := _gate()
 	w.S.gate_known[b.id] = ["Bob"]
 	ann.pos = b.pos + Vector2(-30, 0)
-	bob.pos = b.pos + Vector2(0, 200)
-	w._break(ann, b)
+	ann.pos = b.pos + Vector2(0, 200)
+	bob.pos = b.pos + Vector2(-30, 0)
+	w._break(bob, b)
 	var total := 0
 	for k in _lying():
 		total += _lying()[k]
@@ -969,3 +983,514 @@ func _roof_saving() -> void:
 	check(Roof.covers(w, at) and Plants.shade_at(w, at), "a roof comes back from a save and works with the switch off")
 	ann = w.S.players["Ann"]
 	bob = w.S.players["Bob"]
+
+
+# --- damage, repair, tools, taking down (step 5) ---------------------------------
+
+## A finished wall of Ann's with Bob beside it, ready to break it.
+func _raid(kind := "log_wall", cost := {"branch": 2, "log": 2, "rope": 1}) -> Dictionary:
+	_reset()
+	var b := _made(kind, cost)
+	bob.pos = b.pos + Vector2(-30, 0)
+	ann.pos = b.pos + Vector2(0, 200)
+	return b
+
+
+## X at what is in reach, then up to `secs` of work. Returns how long the whole act would take, 0 if none started.
+func _break_for(p: Dictionary, secs: float) -> float:
+	w._on_cmd(p.peer, "finish", 0)
+	if p.act != "break":
+		return 0.0
+	var whole: float = p.act_len
+	var at := 0.0
+	while at < secs - 0.001 and p.act == "break":
+		w._tick_player(p, 0.1, 0.0)
+		at += 0.1
+	p.act = ""
+	return whole
+
+
+func _damage() -> void:
+	var b := _raid()
+	var full := _break_for(bob, 0.0)
+	check(full > 0.0 and not b.has("hurt"), "starting to break does no damage yet")
+	_break_for(bob, full / 8.0 - 0.2)
+	check(not b.has("hurt"), "less than an eighth is lost when you stop")
+	_break_for(bob, full / 2.0 + 0.1)
+	check(b.get("hurt", 0) == 4 and w.S.builds.size() == 1, "stopping halfway leaves it half broken")
+	check(Damage.look(w, b) == 1, "half broken shows the first damaged look")
+	check(absf(_break_for(bob, full / 4.0 + 0.1) - full / 2.0) < 0.01, "carrying on takes only what is left")
+	check(b.hurt == 6 and Damage.look(w, b) == 2, "from 2/3 it looks worse")
+	w.S.building = "old"
+	check(Damage.look(w, b) == 0, "switch off: no damaged looks")
+	check(absf(_break_for(bob, full * 0.9) - full) < 0.01 and b.hurt == 6 and w.S.builds.size() == 1,
+		"switch off: all or nothing again, and the damage is kept but not used")
+	w.S.building = "new"
+	_break_for(bob, full / 4.0 + 0.2)
+	check(w.S.builds.is_empty(), "the last quarter brings it down")
+	# two at once add up, and a repair in the middle counts
+	b = _raid()
+	full = _break_for(bob, 0.0)
+	w._on_cmd(62, "finish", 0)
+	for i in int(full / 2.0 / 0.1) + 1:
+		w._tick_player(bob, 0.1, 0.0)
+	b.hurt -= 4
+	for i in int(full / 2.0 / 0.1) + 2:
+		w._tick_player(bob, 0.1, 0.0)
+	check(w.S.builds.size() == 1 and bob.act == "break", "repaired while somebody breaks it: it stands longer")
+	for i in int(full / 2.0 / 0.1) + 2:
+		w._tick_player(bob, 0.1, 0.0)
+	check(w.S.builds.is_empty() and bob.act == "", "and then it comes down")
+	# an upgrade is a new wall
+	_reset()
+	b = _made("leaf_wall", {"branch": 2, "moss": 1, "vine": 1})
+	b["hurt"] = 5
+	_wall(b, ["stone", "stone", "stone", "clay"])
+	check(b.kind == "stone_wall" and not b.has("hurt"), "upgrading a damaged wall makes it whole")
+
+
+func _repair() -> void:
+	for row in [["frame", {"branch": 2}, "branch"], ["leaf_wall", {"branch": 2, "palm_leaf": 1, "vine": 1}, "moss"],
+			["leaf_wall", {"branch": 2, "moss": 1, "vine": 1}, "palm_leaf"], ["log_wall", {"branch": 2, "log": 2, "rope": 1}, "log"],
+			["stone_wall", {"branch": 2, "stone": 3, "clay": 1}, "stone"], ["gate", {"branch": 2, "plank": 2, "rope": 1}, "plank"],
+			["hut_roof", {"branch": 2, "palm_leaf": 2}, "palm_leaf"]]:
+		_reset()
+		var b := _made(row[0], row[1])
+		b["hurt"] = 6
+		w.points["Ann"] = 10
+		var xp: Dictionary = ann.get("xp", {}).duplicate()
+		var act := _put(b, row[2])
+		check(act == "repair" and b.get("hurt", 0) == 2 and ann.slots[0] == null, "one %s repairs half of a %s" % [row[2], row[0]])
+		check(b.cost == row[1] and w.points["Ann"] == 10 and ann.get("xp", {}) == xp, "no points, no XP, and nothing more in the %s" % row[0])
+		_put(b, row[2])
+		check(not b.has("hurt"), "the second makes a %s whole" % row[0])
+	_reset()
+	var b := _made("log_wall", {"branch": 2, "log": 2, "rope": 1})
+	check(_put(b, "log") != "repair", "a whole wall needs no repair")
+	b["hurt"] = 3
+	ann.slots = [null, w._new_item("log")]
+	ann.sel = 0
+	check(Building.use(w, ann, b).is_empty(), "only the selected piece repairs")
+	w.S.building = "old"
+	check(_put(b, "log") != "repair" and b.hurt == 3, "switch off: no repairing")
+	w.S.building = "new"
+	bob.pos = b.pos + Vector2(-30, 0)
+	check(_put(b, "log", bob) == "repair", "a friend can repair your wall")
+
+
+func _tools() -> void:
+	for row in [["log_wall", "flint_axe"], ["leaf_wall", "stone_axe"], ["gate", "flint_axe"], ["frame", "stone_axe"],
+			["hut_roof", "flint_axe"], ["stone_wall", "stone_pickaxe"]]:
+		var b := _raid(row[0], {"branch": 2})
+		var by_hand := _break_for(bob, 0.0)
+		bob.slots[0] = w._new_item(row[1])
+		var uses: int = bob.slots[0].uses
+		var with_tool := _break_for(bob, 0.0)
+		check(absf(with_tool - by_hand / T.TOOL_BREAK) < 0.01, "%s breaks a %s faster" % [row[1], row[0]])
+		_break_for(bob, with_tool + 0.3)
+		check(w.S.builds.is_empty() and bob.slots[0].uses == uses - 2, "and it costs the tool 2 uses (%s)" % row[0])
+	for row in [["stone_wall", "stone_axe"], ["log_wall", "stone_pickaxe"], ["stockpile", "stone_axe"]]:
+		var b := _raid(row[0], {"branch": 2})
+		var by_hand := _break_for(bob, 0.0)
+		bob.slots[0] = w._new_item(row[1])
+		var uses: int = bob.slots[0].uses
+		check(absf(_break_for(bob, by_hand + 0.3) - by_hand) < 0.01 and bob.slots[0].uses == uses, "a %s is no help with a %s" % [row[1], row[0]])
+	var b := _raid()
+	bob.slots = [w._new_item("stone_axe"), null]
+	w._on_cmd(62, "finish", 0)
+	bob.sel = 1
+	for i in 400:
+		if bob.act == "":
+			break
+		w._tick_player(bob, 0.1, 0.0)
+	check(bob.act == "" and w.S.builds.size() == 1 and not b.has("hurt"), "put the axe away and the work stops")
+	w.S.building = "old"
+	bob.sel = 0
+	var uses: int = bob.slots[0].uses
+	var secs := _break_for(bob, 0.0)
+	check(absf(secs - _plain_secs(b)) < 0.01, "switch off: an axe is no faster")
+	_break_for(bob, secs + 0.3)
+	check(bob.slots[0].uses == uses, "and does not wear")
+
+
+func _plain_secs(b: Dictionary) -> float:
+	return preload("res://scripts/skills.gd").break_secs(w, bob, b, float(Craft.def(b.kind).break))
+
+
+func _take_down(p: Dictionary, b: Dictionary) -> Dictionary:
+	p.pos = b.pos + Vector2(-30, 0)
+	w._break(p, b)
+	return _lying()
+
+
+func _taking_down() -> void:
+	# your own: everything that is in it, after an upgrade and an improvement
+	var real: Array = Building.fits
+	Building.fits = real.filter(func(f): return f.has("into")) + [{"id": "test_shelf", "on": ["stone_wall"], "place": "hook", "start": ["plank"], "parts": {"plank": 1, "tie": 1}, "points": 1}]
+	for by in ["Ann", "Bob"]:
+		_reset()
+		var b := _new_frame()
+		_wall(b, ["moss", "vine"])
+		_wall(b, ["stone", "stone", "stone", "clay"])
+		_wall(b, ["plank", "fibre"])
+		w.S.ground.clear()   # the old leaf skin that fell off
+		w.points["Ann"] = 10
+		var all: Dictionary = b.cost.duplicate()
+		var got := _take_down(ann if by == "Ann" else bob, b)
+		var total := 0
+		for k in got:
+			total += got[k]
+		if by == "Ann":
+			check(got == all and w.points["Ann"] == 10, "your own gives back everything and no points")
+		else:
+			check(total == 4, "somebody else's gives half")
+	Building.fits = real
+	_reset("old")
+	var b := _made("log_wall", {"log": 3, "rope": 1})
+	_take_down(ann, b)
+	check(_lying().values().reduce(func(a, n): return a + n, 0) == 2, "switch off: your own gives half, as today")
+	# a fire gives back only the wood that has not burned
+	_reset()
+	b = _made("campfire", {"branch": 2, "stone": 2})
+	b.fuel = T.FUEL.branch * 1.4
+	check(_take_down(ann, b) == {"branch": 1, "stone": 2}, "burnt wood does not come back")
+
+
+# --- improvements on walls and gates (step 6) ----------------------------------------
+
+## A finished wall of Ann's with `parts` put in as an improvement.
+func _fitted(kind: String, parts: Array) -> Dictionary:
+	_reset()
+	var cost: Dictionary = {"leaf_wall": {"branch": 2, "palm_leaf": 1, "vine": 1}, "log_wall": {"branch": 2, "log": 2, "rope": 1},
+		"stone_wall": {"branch": 2, "stone": 3, "clay": 1}, "gate": {"branch": 2, "plank": 2, "rope": 1}, "frame": {"branch": 2}}[kind]
+	var b := _made(kind, cost)
+	_wall(b, parts)
+	return b
+
+
+func _stone_foot() -> void:
+	var b := _fitted("log_wall", [])
+	var plain: float = _break_secs_of(b)
+	_wall(b, ["stone", "stone"])
+	check(b.fits == {"foot": "stone_foot"} and b.cost.stone == 2, "two stones make a stone foot on a log wall")
+	check(absf(_break_secs_of(b) - plain * T.FOOT_TOUGHER) < 0.01, "a stone foot takes half as long again to break")
+	w.S.building = "old"
+	check(absf(_break_secs_of(b) - plain) < 0.01, "with the switch off a stone foot changes nothing")
+	check(Building.starts(w, ann, _made("leaf_wall", {"branch": 2}), "stone").is_empty(), "nothing is started with the switch off")
+	_reset()
+	check(Building.starts(w, ann, _made("stone_wall", {"branch": 2}), "stone").is_empty(), "no foot on a stone wall")
+
+
+## How long Bob would take to break `b`, from the start.
+func _break_secs_of(b: Dictionary) -> float:
+	bob.slots = [null, null]
+	bob.pos = b.pos + Vector2(-30, 0)
+	b.erase("hurt")
+	w._on_cmd(bob.peer, "finish", 0)
+	var secs: float = bob.act_len
+	bob.act = ""
+	return secs
+
+
+func _spikes() -> void:
+	var b := _fitted("log_wall", ["flint", "resin"])
+	check(b.fits == {"foot": "spikes"} and not b.get("resin", false), "resin goes into started spikes, not onto the wall")
+	bob.hp = 100.0
+	bob.pos = b.pos + Vector2(-30, 0)
+	_break_for(bob, T.SPIKE_EVERY + 0.5)
+	check(bob.hp == 100.0 - T.SPIKE_HURT, "breaking by hand against spikes costs health")
+	bob.hp = T.SPIKE_FLOOR + 1.0
+	bob.act = ""
+	_break_for(bob, T.SPIKE_EVERY + 0.5)
+	check(bob.hp == T.SPIKE_FLOOR, "spikes stop at the floor")
+	for tool_ in ["flint_axe", "stone_pickaxe"]:
+		bob.hp = 100.0
+		bob.act = ""
+		bob.spiked = 0.0
+		bob.slots[0] = w._new_item(tool_)
+		_break_for(bob, T.SPIKE_EVERY + 0.5)
+		check(bob.hp == 100.0, "spikes spare somebody with a %s" % tool_)
+	b.erase("hurt")
+	ann.hp = 100.0
+	ann.spiked = 0.0
+	ann.pos = b.pos + Vector2(-30, 0)
+	bob.pos = b.pos + Vector2(0, 200)
+	_break_for(ann, T.SPIKE_EVERY + 0.5)
+	check(ann.hp == 100.0, "spikes spare the owner")
+
+
+func _shelf() -> void:
+	var b := _fitted("log_wall", ["plank", "vine"])
+	check(b.fits == {"hook": "shelf"}, "a plank and a tie make a shelf")
+	for kind in ["moss", "shell", "branch"]:
+		check(_put(b, kind) == "shelf_put", "%s goes on the shelf" % kind)
+	check(_put(b, "coconut") == "shelf_take" and b.shelf.size() == 2, "a full shelf holds three; with a free hand E takes")
+	check(ann.slots.any(func(it): return it != null and it.type == "branch"), "the last one comes off first")
+	bob.slots = [null, null]
+	check(_press(b, bob) == "shelf_take" and bob.slots[0].type == "shell", "anybody can take from a shelf")
+	w.S.building = "old"
+	check(_put(b, "branch") == "shelf_put", "a shelf keeps working with the switch off")
+	w.S.building = "new"
+	_wall(b, ["empty_bottle", "vine"])
+	check(not b.has("shelf") and _lying().get("moss", 0) == 1 and _lying().get("branch", 0) == 1, "replacing a shelf drops what was on it")
+	b = _fitted("log_wall", ["plank", "vine"])
+	_put(b, "shell")
+	ann.slots = [null, null]
+	ann.pos = b.pos + Vector2(-30, 0)
+	w._break(ann, b)
+	check(_lying().get("shell", 0) == 1 and _lying().get("plank", 0) == 1 and _lying().get("log", 0) == 2, "breaking drops the shelf, what was on it and the wall")
+	_reset()
+	var walls: Array = []
+	for i in T.SHELF_EACH + 1:
+		var x := _made("log_wall", {"branch": 2})
+		x.pos += Vector2(0, 32 * i)
+		walls.append(x)
+		if i < T.SHELF_EACH:
+			x["fits"] = {"hook": "shelf"}
+			x["fit_cost"] = {"hook": {}}
+	_put(walls.back(), "plank")
+	check(not walls.back().has("fit") and ann.slots[0] != null, "no more than four shelves each")
+
+
+func _lamp() -> void:
+	var b := _fitted("frame", ["empty_bottle", "vine"])
+	check(b.fits == {"hook": "lamp"} and Fire.light_radius(b) == 0.0, "a bottle and a tie make a lamp, dark at first")
+	check(_put(b, "torch_lit") == "", "an empty lamp can't be lit")
+	check(_put(b, "resin") == "lamp_fill" and b.oil == T.LAMP_SECS and ann.slots[0] == null, "one resin fills it")
+	check(_put(b, "resin") == "", "only one at a time")
+	check(_put(b, "torch_lit") == "lamp_light" and b.lit and Fire.light_radius(b) == T.LAMP_LIGHT and ann.slots[0] != null, "a burning torch lights it")
+	Building.Improve.burn(w, int(T.LAMP_SECS) - 1)
+	check(b.lit, "it burns a night")
+	Building.Improve.burn(w, 1)
+	check(not b.has("lit") and not b.has("oil") and Fire.light_radius(b) == 0.0, "then it goes out and is empty")
+	_put(b, "resin")
+	check(_put(b, "fire_bow") == "lamp_light" and ann.slots[0].uses == T.TOOLS.fire_bow.uses - 1, "a fire bow lights it too")
+	b = _fitted("log_wall", ["empty_bottle", "vine"])
+	check(_put(b, "resin") == "lamp_fill", "resin goes into an empty lamp before the wall")
+	check(_put(b, "resin") == "resin" and b.resin, "and onto the wall when the lamp is full")
+	ann.slots = [null, null]
+	w._break(ann, b)
+	check(_lying().get("resin", 0) == 1 and _lying().get("empty_bottle", 0) == 1, "unburnt resin comes back")
+
+
+func _bell() -> void:
+	for made in [["shell", "shell", "shell"], ["shell", "empty_can", "can"]]:
+		var b := _fitted("gate", [made[0], made[1], "vine"])
+		check(b.fits == {"hook": "bell"}, "two shells or cans and a tie make a bell")
+		w.S.fx.clear()
+		_tap(b, ann)
+		check(w.S.fx.is_empty(), "the bell is silent for somebody the gate knows")
+		_tap(b, ann)
+		_hold_e(b, bob)
+		check(w.S.fx.any(func(f): return f.kind == T.ALARMS[made[2]].fx), "it rings for a stranger who unties: %s" % made[2])
+	var b := _fitted("gate", ["shell", "shell", "vine"])
+	check(_put(b, "moss", bob) == "bell_muffle" and b.quiet, "moss muffles it")
+	w.S.fx.clear()
+	_hold_e(b, bob)
+	check(w.S.fx.is_empty() and not b.has("quiet") and Gate.is_open(b), "muffled once")
+	b = _fitted("gate", ["shell", "shell", "vine"])
+	b.tied = false
+	w.S.fx.clear()
+	_tap(b, bob)
+	check(not w.S.fx.is_empty(), "it rings when a stranger opens an untied gate")
+
+
+func _daub() -> void:
+	var b := _fitted("leaf_wall", [])
+	check(_put(b, "clay") == "add" and b.fit.id == "daub" and Fire.clayed(w, b), "clay starts the daub and works at once")
+	var until: float = b.clay
+	w.S.time = until + 1.0
+	check(Fire.burnable(w, b), "clay alone washes off after three days")
+	_wall(b, ["dry_grass"])
+	check(b.fits == {"coat": "daub"} and not Fire.burnable(w, b), "with dry grass it never burns")
+	_wall(b, ["stone", "stone", "stone", "clay"])
+	check(b.kind == "stone_wall" and not b.has("fits") or b.fits.is_empty(), "a stone wall takes no daub")
+	check(not b.cost.has("dry_grass") and _lying().get("dry_grass", 0) == 1, "the daub drops in the upgrade")
+	b = _fitted("leaf_wall", ["flint", "resin"])
+	_wall(b, ["log", "log", "rope"])
+	check(b.kind == "log_wall" and b.fits == {"foot": "spikes"} and b.cost == {"branch": 2, "log": 2, "rope": 1, "flint": 1, "resin": 1} and _lying() == {"palm_leaf": 1, "vine": 1}, "an upgrade keeps the spikes and drops only the old skin")
+	b = _fitted("gate", [])
+	_put(b, "clay")
+	ann.slots = [null, null]
+	ann.pos = b.pos + Vector2(-30, 0)
+	w._break(ann, b)
+	check(not b.has("fit") and not b.has("clay") and _lying() == {"clay": 1}, "taking a started daub off takes the clay with it")
+	w.S.building = "old"
+	b = _made("log_wall", {"log": 3, "rope": 1})
+	check(_put(b, "clay") == "clay" and not b.has("fit"), "with the switch off clay is as today")
+
+
+# --- fire and table (step 7) -----------------------------------------------------
+
+func _fire(lit := false) -> Dictionary:
+	_reset()
+	var b := _made("campfire", {"branch": 2, "stone": 2})
+	b.out = not lit
+	b.fuel = T.FUEL.branch * 2.0
+	return b
+
+
+func _hearth() -> void:
+	var b := _fire(true)
+	ann.slots = [w._new_item("stone"), w._new_item("branch")]
+	ann.sel = 0
+	check(_press(b) == "add" and b.fit.id == "hearth" and b.fuel == T.FUEL.branch * 2.0, "a selected stone starts a hearth, with a branch in the other hand")
+	check(_put(b, "branch") == "feed", "a branch still feeds the fire")
+	_wall(b, ["stone", "stone", "clay"])
+	check(b.fits == {"foot": "hearth"} and b.cost == {"branch": 2, "stone": 5, "clay": 1}, "three stones and a clay make a hearth")
+	ann.xp = {"survival": 100000}
+	var lv: int = w.level(ann, "survival")
+	b.fuel = 0.0
+	b.out = false
+	check(lv > 0 and _put(b, "branch") == "feed" and absf(b.fuel - T.FUEL.branch * Building.Sk.fuel_mult(lv)) < 0.01, "the Survival bonus goes on once")
+	var lasts: float = b.fuel * T.HEARTH_FUEL
+	Fire.burn(w, lasts - 1.0)
+	check(not b.out, "on a hearth it lasts a third longer")
+	Fire.burn(w, 1.5)
+	check(b.out and b.fuel == 0.0, "and no longer than that")
+	ann.xp = {}
+	check(Fire.light_radius(b) > 0.0 and not Roof.would_catch(w, b), "a fire on a hearth may burn under a leaf roof")
+	b = _fire()
+	_put(b, "stone")
+	ann.slots = [null, null]
+	ann.pos = b.pos + Vector2(-30, 0)
+	w._break(ann, b)
+	check(not b.has("fit") and b in w.S.builds and _lying() == {"stone": 1}, "X takes a started hearth off first")
+	b = _fire()
+	_wall(b, ["stone", "stone", "stone", "clay"])
+	w.S.building = "old"
+	b.out = false
+	b.fuel = 30.0
+	Fire.burn(w, 39.0)
+	check(not b.out, "a hearth keeps working with the switch off")
+	b = _fire()
+	w.S.building = "old"
+	check(_put(b, "stone") == "" and not b.has("fit"), "with the switch off a stone does nothing at a fire")
+
+
+func _spit() -> void:
+	var b := _fire(true)
+	check(_put(b, "branch") == "feed", "a branch alone is fuel")
+	check(_put(b, "vine") == "add" and b.fit.id == "spit", "a tie starts a spit")
+	var fuel: float = b.fuel
+	check(_put(b, "branch") == "add" and b.fits == {"hook": "spit"} and b.fuel == fuel, "the branch goes into the started spit")
+	ann.slots = [w._new_item("fish"), w._new_item("meat")]
+	ann.sel = 0
+	check(_press(b) == "cook" and ann.slots.map(func(it): return it.type) == ["cooked_fish", "cooked_meat"], "a spit cooks both raw foods in one go")
+	check(_take_down(ann, b) == {"branch": 3, "stone": 2, "vine": 1}, "taking your own fire down gives the spit back too")
+	b = _fire(true)
+	ann.slots = [w._new_item("fish"), w._new_item("meat")]
+	ann.sel = 0
+	_press(b)
+	check(ann.slots[1].type == "meat", "without a spit, one at a time")
+
+
+func _bench(fits := {}) -> Dictionary:
+	_reset()
+	var b := _made("crafting_table", {"log": 2, "branch": 2})
+	if not fits.is_empty():
+		b["fits"] = fits
+		b["fit_cost"] = {}
+		for place in fits:
+			b.fit_cost[place] = {}
+	return b
+
+
+## `p` puts one `item` on the table for card `id`. True if it left their hands.
+func _lay(b: Dictionary, id: String, item: Variant, p: Dictionary = {}) -> bool:
+	if p.is_empty():
+		p = ann
+	p.slots = [w._new_item(item) if item is String else item, null]
+	p.sel = 0
+	p.pos = b.pos + Vector2(-30, 0)
+	w._on_cmd(1 if p == ann else p.peer, "table", {"id": b.id, "do": "put", "slot": 0, "recipe": id, "n": -1})
+	if p.act != "":
+		w._finish(p)
+	return p.slots[0] == null
+
+
+func _table() -> void:
+	var b := _bench()
+	check(Workshop.cards(w, b) == Craft.table_ids() + ["whetstone", "saw_edge"], "switch on: whetstone and saw edge are cards of the table")
+	check(_lay(b, "whetstone", "stone") and Craft.table_plan(w, b) == "whetstone", "a stone laid for a whetstone is not a stone axe")
+	var points: int = w.points.Ann
+	check(_lay(b, "whetstone", "clay") and b.fits == {"left": "whetstone"} and b.on.is_empty() and w.points.Ann == points - 1, "stone and clay make it, for a point")
+	check(Workshop.cards(w, b) == Craft.table_ids() + ["saw_edge", "mend"], "then the card is gone and mending shows")
+	check(_lay(b, "saw_edge", "flint") and _lay(b, "saw_edge", "rope") and b.fits.right == "saw_edge", "flint and rope make a saw edge")
+	check(Workshop.cards(w, b) == Craft.table_ids() + ["mend"], "")
+	check(_lay(b, "plank", "log") and b.ready.size() == T.SAW_PLANKS, "a log gives three planks with a saw edge")
+	b.ready = []
+	w.S.building = "old"
+	check(Workshop.cards(w, b) == Craft.table_ids(), "switch off: no mending card")
+	check(_lay(b, "plank", "log") and b.ready.size() == T.SAW_PLANKS, "the saw edge keeps working")
+	b.ready = []
+	ann.slots = [null, null]
+	w.S.building = "new"
+	check(_take_down(ann, b) == {"log": 2, "branch": 2, "stone": 1, "clay": 1, "flint": 1, "rope": 1}, "your own table gives everything back")
+	b = _bench()
+	_lay(b, "stone_pickaxe", "branch")
+	_lay(b, "stone_pickaxe", "stone")
+	check(Craft.table_plan(w, b) == "stone_pickaxe", "the card you picked is the one that gets made")
+	_lay(b, "stone_pickaxe", "stone")
+	_lay(b, "stone_pickaxe", "rope")
+	check(b.get("ready", []).size() >= 1 and b.ready[0].type == "stone_pickaxe", "a stone pickaxe can be made at the table")
+	b = _bench()
+	_lay(b, "whetstone", "clay")
+	w.S.building = "old"
+	check("whetstone" in Workshop.cards(w, b) and _lay(b, "whetstone", "stone") and b.fits == {"left": "whetstone"}, "a started whetstone can be finished with the switch off")
+	b = _bench()
+	w.S.building = "old"
+	check(Workshop.cards(w, b) == Craft.table_ids() and not _lay(b, "whetstone", "clay"), "switch off: the table is today's")
+	_reset()
+	b = _bench()
+	ann.slots = [null, null]
+	for n in [Vector2(1280, 720)]:
+		var l: Dictionary = TableMenu.layout(w, _bench({"left": "whetstone"}), n, "rope", 2)
+		check(l.cards.size() == 6, "six cards with a whetstone")
+		l = TableMenu.layout(w, _bench(), n, "rope", 2)
+		var apart := true
+		for i in range(1, l.cards.size()):
+			apart = apart and l.cards[i].rect.position.y >= l.cards[i - 1].rect.end.y
+		check(apart and l.cards.back().rect.end.y < l.slots[0].position.y, "the lower cards don't overlap and end above your slots")
+
+
+func _mending() -> void:
+	for kind in T.MENDS:
+		var b := _bench({"left": "whetstone"})
+		var it: Dictionary = w._new_item(kind)
+		var most: int = T.TOOLS[kind].uses
+		var piece: String = T.MENDS[kind]
+		var tops: Array = []
+		for n in T.MEND_TIMES:
+			it.uses = 1
+			check(_lay(b, "mend", it) and _lay(b, "mend", piece) and b.ready == [it], "%s: tool and piece make a mending" % kind)
+			b.ready = []
+			tops.append(it.max)
+			check(it.uses == it.max, "%s: full again" % kind)
+		check(tops == [roundi(most * 0.8), roundi(most * 0.6), roundi(most * 0.4)] and it.max0 == most, "%s: a fifth of the first top off each time" % kind)
+		it.uses = 1
+		check(not _lay(b, "mend", it), "%s: no fourth mending" % kind)
+	var b := _bench({"left": "whetstone"})
+	var axe: Dictionary = w._new_item("flint_axe")
+	check(not _lay(b, "mend", axe), "a new tool needs no mending")
+	axe.uses = 28
+	check(not _lay(b, "mend", axe), "nor one that would come back with less")
+	axe["max"] = 40   # made by a good crafter
+	axe.uses = 1
+	var points: int = w.points.Ann
+	check(_lay(b, "mend", "flint") and Craft.table_plan(w, b) == "mend" and not _lay(b, "mend", "stone"), "the piece can go first")
+	check(_lay(b, "mend", axe) and axe.max == 32 and axe.max0 == 40 and w.points.Ann == points, "the crafter's top is the first one, and mending costs no points")
+	b.ready = []
+	check(_lay(b, "mend", axe) == false, "")
+	axe.uses = 1
+	_lay(b, "mend", axe)
+	check(not _lay(b, "mend", "stone"), "a flint axe takes flint")
+	w.S.building = "old"
+	check("mend" in Workshop.cards(w, b) and not _lay(b, "mend", "flint"), "switch off: no mending, the tool can be taken back")
+	ann.slots = [null, null]
+	w._on_cmd(1, "table", {"id": b.id, "do": "takeback", "n": 0})
+	w._finish(ann)
+	check(ann.slots[0] == axe and not b.has("plan") and Workshop.cards(w, b) == Craft.table_ids(), "taken back")
+	b = _bench()
+	axe.uses = 1
+	check(not _lay(b, "mend", axe), "no mending without a whetstone")
