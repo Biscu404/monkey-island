@@ -96,7 +96,7 @@ The wheel's groups are Tools, Fire, Camp, Building, Animals and Fight.
 
 **Breaking by hand (X):** half of what went in drops. Campfire, leaf wall, sign, flag, table, alarms and snare 8 s; plank tile 20 s; log wall 32 s; bridge support 40 s. Stashes and chests cannot be broken this way. It is loud.
 
-## The new building system (experimental, step 1)
+## The new building system (experimental, steps 1 to 3)
 
 - Switched for the whole island in F1, World tab, row "Building": "Today's" (default) or "Experimental". Admins only. Off means building is exactly as before.
 - On: the wheel's Building group has Frame, Plank tile, Bridge support; Leaf wall and Log wall leave the wheel. Outlines and things already there can still be finished, used and broken either way.
@@ -117,6 +117,16 @@ The wheel's groups are Tools, Fire, Camp, Building, Animals and Fight.
 - Outlines and started walls within 200 units draw from your own stockpiles and the outline owner's: E with nothing that fits puts a piece in straight from the pile (0.8 s). A pile never starts anything.
 - Breaking it drops everything in it, plus half of its own branches.
 - The picture is a stand-in (two branch pictures and the pieces) until the Aseprite drawings.
+
+### The gate (step 3)
+- Put 2 planks and 1 rope on a finished frame (start it with a plank selected), 1 point. It becomes a gate: one wall square, 16 s to break, burns like a leaf wall, takes clay.
+- Closed and tied, closed and untied, or open. Closed blocks people and animals. It never closes on somebody.
+- The owner and people the owner has shown: E opens or closes at once, and closing ties it.
+- A stranger at a tied gate holds E for 6 s, which makes a quiet noise (heard about 350 away) every 2 s. Moving, being hit or letting go stops it. A stranger can close a gate, but it stays untied: anyone opens it.
+- With a flint knife in hand it takes 2 s, and the rope is cut: the gate can't be tied until someone it knows selects a rope and presses E.
+- Showing: the owner stands at the gate with one other awake survivor within 60 units and holds E for 1 s. A death takes that name off every gate. The list is never sent to players.
+- A standing gate keeps working with the switch off.
+- The picture is a stand-in (the frame's posts, two sign boards and the rope) until the Aseprite drawings.
 
 ## Planting
 

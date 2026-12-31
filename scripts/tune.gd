@@ -712,6 +712,7 @@ const NEW_BUILDS := {
 	"stockpile": {"label": "Stockpile", "use": "Holds 12 of one material. Building nearby draws from it.", "points": 1, "cost": {"branch": 2}, "gap": 40.0, "breakable": true, "break": 8.0, "holds": 12, "each": 3},
 	# never placed: it grows out of a frame or a leaf wall (FITS)
 	"stone_wall": {"label": "Stone wall", "use": "Never burns.", "points": 0, "cost": {"branch": 2, "stone": 3, "clay": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": 60.0},
+	"gate": {"label": "Gate", "use": "Opens for you and whoever you show.", "points": 0, "cost": {"branch": 2, "plank": 2, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": 16.0},
 }
 # The wheel with the new building system on: the frame makes the walls.
 const WHEEL_NEW_BUILDING := ["frame", "stockpile", "plank_tile", "bridge_support"]
@@ -724,6 +725,7 @@ const FITS := [
 	{"id": "skin_leaf", "on": ["frame"], "into": "leaf_wall", "start": ["palm_leaf", "moss", "vine", "fibre"], "parts": {"cover": 1, "tie": 1}, "points": 0},
 	{"id": "skin_log", "on": ["frame", "leaf_wall"], "into": "log_wall", "start": ["log"], "parts": {"log": 2, "rope": 1}, "points": 1},
 	{"id": "skin_stone", "on": ["frame", "leaf_wall"], "into": "stone_wall", "start": ["stone"], "parts": {"stone": 3, "clay": 1}, "points": 2},
+	{"id": "gate", "on": ["frame"], "into": "gate", "start": ["plank"], "parts": {"plank": 2, "rope": 1}, "points": 1},
 ]
 # A need for one of these takes any of its items.
 const GROUPS := {
@@ -732,6 +734,12 @@ const GROUPS := {
 	"soft": {"label": "dry grass, moss or husk", "items": ["dry_grass", "moss", "husk"]},
 	"rattle": {"label": "shells or cans", "items": ["shell", "empty_can"]},
 }
+# The gate (gate.gd). A stranger holds E to untie it, or to cut the rope with a flint knife in hand.
+const GATE_UNTIE_SECS := 6.0
+const GATE_CUT_SECS := 2.0
+const GATE_SHOW_SECS := 1.0      # the owner holds E to show it to whoever stands within GATE_SHOW_REACH
+const GATE_SHOW_REACH := 60.0
+const GATE_NOISE_EVERY := 2.0
 const STARTERS := []                # a new survivor sees these; the rest appear once one part has been held
 const ITEM_BLUEPRINT_GAP := 24.0    # how close a small thing's blueprint may lie to another one
 const TABLE_MENU_RANGE := 70.0      # walking this far from the table closes its menu
@@ -823,7 +831,7 @@ const SIGHT_NIGHT := 200.0
 const TIME_IGNITE := 3.0            # lighting a campfire (1 action point, see AP_COSTS)
 const TORCH_SECS := 240.0           # real seconds a lit torch burns
 const TORCH_LIGHT := 110.0          # radius of its glow
-const BURN_SECS := {"leaf_wall": 60.0, "leaf_stash": 60.0, "leaf_shade": 60.0, "log_wall": 150.0}   # real seconds until it is gone; log walls need resin first
+const BURN_SECS := {"leaf_wall": 60.0, "leaf_stash": 60.0, "leaf_shade": 60.0, "log_wall": 150.0, "gate": 60.0}   # real seconds until it is gone; log walls need resin first
 const SMELL_RANGE := 900.0          # survivors this close are told they smell smoke
 const CLAY_DAYS := 3.0              # game days until clay washes off a wall
 const TORCH_PLANE_DAY := 1          # a torch can be lit at the smouldering plane up to this day
@@ -1188,6 +1196,7 @@ const NOISE := {
 	"yelp": {"range": YELP_RANGE, "prio": 6, "again": 0.5, "per": "maker", "loud": true, "shape": "talk", "color": Color("e0a08c")},
 	"screech": {"range": SCREECH_RANGE, "prio": 5, "again": 1.0, "per": "place", "loud": true, "shape": "talk", "color": Color("8fd07a")},
 	"talk": {"range": 600.0, "from": CHAT_RANGE, "prio": 4, "again": 0.5, "per": "maker", "loud": false, "shape": "talk", "color": Color("e9e0c6")},
+	"knot": {"range": 350.0, "prio": 3, "again": 0.3, "per": "place", "loud": false, "shape": "plank", "color": Color("d8c090")},
 	"crack": {"range": COCONUT_HEARD, "prio": 3, "again": 0.3, "per": "place", "loud": false, "shape": "shell", "color": Color("d8c090")},
 	"chop": {"range": CHOP_NOISE_RANGE, "prio": 3, "again": 0.3, "per": "place", "loud": true, "shape": "axe", "color": Color("a9bcc4")},
 	"mine": {"range": CHOP_NOISE_RANGE, "prio": 3, "again": 0.3, "per": "place", "loud": true, "shape": "pick", "color": Color("c9c6b8")},
