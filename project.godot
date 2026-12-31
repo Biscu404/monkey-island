@@ -10,12 +10,12 @@ config_version=5
 
 [application]
 
-config/name="Beyond the Reef"
-; the old folder name on purpose: saves, settings and each player's identity stay where they were
+config/name="Beyond the Reef Experimental"
+; experimental build: a folder of its own, so Alpha 0.1.7's saves and settings are never opened or changed
 config/use_custom_user_dir.windows=true
 config/use_custom_user_dir.linuxbsd=true
-config/custom_user_dir_name.windows="Godot/app_userdata/Monkey Island"
-config/custom_user_dir_name.linuxbsd="godot/app_userdata/Monkey Island"
+config/custom_user_dir_name.windows="Godot/app_userdata/Monkey Island Experimental"
+config/custom_user_dir_name.linuxbsd="godot/app_userdata/Monkey Island Experimental"
 config/icon="res://art/icon/icon.png"
 config/windows_native_icon="res://art/icon/icon.ico"
 config/features=PackedStringArray("4.8", "GL Compatibility")
