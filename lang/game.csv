@@ -138,6 +138,9 @@ title.solo,Practise alone
 title.settings,Settings
 title.leave,Leave
 title.friend,Play with a friend on this PC
+title.credits,Credits
+credits.music,"Music in the game. Each song's loudness was changed."
+credits.sounds,Sound effects: free CC0 recordings from Freesound and OpenGameArt.
 title.version,Alpha 0.1.7
 friend.mode,Mode
 friend.mode.ap,Action points
