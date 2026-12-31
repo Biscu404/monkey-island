@@ -7,6 +7,7 @@ extends RefCounted
 
 const T = preload("res://scripts/tune.gd")
 const Fire = preload("res://scripts/fire.gd")
+const Improve = preload("res://scripts/improvements.gd")
 
 const KIND := "gate"
 const HELD := ["gate_untie", "gate_show"]   # acts that stop when E is let go
@@ -104,6 +105,8 @@ static func press(w, p: Dictionary, b: Dictionary, u: Dictionary) -> void:
 		b["tied"] = knows(w, p.name, b) and not cut(b)
 	else:
 		_open(b)
+		if not knows(w, p.name, b):
+			Improve.ring(w, b, p)
 	w._index_walls()
 
 
@@ -146,6 +149,7 @@ static func finish(w, p: Dictionary, act: String) -> void:
 			b.cost.erase("rope")
 		w._knife_job(p, t)
 	_open(b)
+	Improve.ring(w, b, p)
 	w._index_walls()
 
 

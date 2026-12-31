@@ -10,6 +10,7 @@ const Debug = preload("res://scripts/debug.gd")
 const TallGrass = preload("res://scripts/tall_grass.gd")
 const Building = preload("res://scripts/building.gd")
 const Roof = preload("res://scripts/roof.gd")
+const Improve = preload("res://scripts/improvements.gd")
 
 ## What the bar over your head says.
 const LABELS := {"add": "Adding", "cook": "Cooking", "feed": "Feeding the fire", "tinder": "Laying tinder",
@@ -32,7 +33,7 @@ static func clayed(w, e: Dictionary) -> bool:
 ## Would a torch set this finished wall or stash alight?
 static func burnable(w, e: Dictionary) -> bool:
 	var kind: String = e.get("kind", "leaf_stash")
-	if not T.BURN_SECS.has(kind) or burning(e) or clayed(w, e):
+	if not T.BURN_SECS.has(kind) or burning(e) or clayed(w, e) or Improve.has(e, "daub"):
 		return false
 	return kind != "log_wall" or e.get("resin", false)
 
@@ -315,6 +316,8 @@ static func burn(w, secs: float) -> void:
 static func light_radius(e: Dictionary) -> float:
 	if burning(e):
 		return T.BURN_LIGHT
+	if e.get("lit", false):
+		return T.LAMP_LIGHT
 	if e.get("kind", "") != "campfire" or not e.get("done", false):
 		return 0.0
 	if not e.out:
@@ -427,6 +430,8 @@ static func tick(w, secs: float) -> void:
 			if b.burn <= 0.0:
 				if b.has("fit"):
 					Building.call_off(w, b)
+				for it in Improve.contents(w, b):   # what was on it lies in the ashes
+					w._drop_at(b.pos, it)
 				w.S.builds.erase(b)
 				w._index_walls()
 	for st in w.S.stashes.duplicate():

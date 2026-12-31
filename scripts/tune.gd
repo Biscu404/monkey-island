@@ -738,6 +738,12 @@ const FITS := [
 	{"id": "skin_log", "on": ["frame", "leaf_wall"], "into": "log_wall", "start": ["log"], "parts": {"log": 2, "rope": 1}, "points": 1},
 	{"id": "skin_stone", "on": ["frame", "leaf_wall"], "into": "stone_wall", "start": ["stone"], "parts": {"stone": 3, "clay": 1}, "points": 2},
 	{"id": "gate", "on": ["frame"], "into": "gate", "start": ["plank"], "parts": {"plank": 2, "rope": 1}, "points": 1},
+	{"id": "daub", "on": ["leaf_wall", "log_wall", "gate", "hut_roof"], "place": "coat", "label": "daub", "start": ["clay"], "parts": {"clay": 1, "dry_grass": 1}, "points": 0},
+	{"id": "stone_foot", "on": ["log_wall"], "place": "foot", "label": "a stone foot", "start": ["stone"], "parts": {"stone": 2}, "points": 1},
+	{"id": "spikes", "on": ["leaf_wall", "log_wall", "stone_wall"], "place": "foot", "label": "spikes", "start": ["flint"], "parts": {"flint": 1, "resin": 1}, "points": 1},
+	{"id": "shelf", "on": ["leaf_wall", "log_wall", "stone_wall"], "place": "hook", "label": "a shelf", "start": ["plank"], "parts": {"plank": 1, "tie": 1}, "points": 1},
+	{"id": "lamp", "on": ["frame", "leaf_wall", "log_wall", "stone_wall", "gate"], "place": "hook", "label": "a lamp", "start": ["empty_bottle"], "parts": {"empty_bottle": 1, "tie": 1}, "points": 1},
+	{"id": "bell", "on": ["gate"], "place": "hook", "label": "a bell", "start": ["shell", "empty_can"], "parts": {"rattle": 2, "tie": 1}, "points": 1},
 ]
 # A need for one of these takes any of its items.
 const GROUPS := {
@@ -747,6 +753,15 @@ const GROUPS := {
 	"rattle": {"label": "shells or cans", "items": ["shell", "empty_can"]},
 }
 # The gate (gate.gd). A stranger holds E to untie it, or to cut the rope with a flint knife in hand.
+# The improvements on walls and gates (improvements.gd).
+const FOOT_TOUGHER := 1.5         # a stone foot: this much longer to break
+const SPIKE_HURT := 4.0           # health, every SPIKE_EVERY seconds of breaking by hand, never below SPIKE_FLOOR
+const SPIKE_EVERY := 6.0
+const SPIKE_FLOOR := 10.0
+const SHELF_HOLDS := 3
+const SHELF_EACH := 4             # shelves per survivor
+const LAMP_SECS := 1200.0         # real seconds one resin burns: a night
+const LAMP_LIGHT := 120.0
 const GATE_UNTIE_SECS := 6.0
 const GATE_CUT_SECS := 2.0
 const GATE_SHOW_SECS := 1.0      # the owner holds E to show it to whoever stands within GATE_SHOW_REACH
