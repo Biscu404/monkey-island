@@ -196,7 +196,7 @@ func _choice(key: String, values: Array, names: Array) -> void:
 	words.add_child(Widgets.Text.new(Lang.t("settings." + key), Widgets.INK, true))
 	words.add_child(Widgets.Text.new(Lang.t("settings." + key + ".sub"), Widgets.SOFT, true))
 	var control: Control
-	if key == "sound.volume":
+	if Settings.DEFAULTS[key][1] == Settings.LEVELS:
 		control = Widgets.Track.new(values, 260.0)
 	elif values == [false, true] and names.is_empty():
 		control = Widgets.Switch.new(Lang.t("settings.off"), Lang.t("settings.on"))
@@ -288,7 +288,8 @@ func _access_tab() -> void:
 
 
 func _sound_tab() -> void:
-	_choice("sound.volume", Settings.DEFAULTS["sound.volume"][1], [])
+	for key in ["sound.volume", "sound.effects", "sound.background", "sound.music"]:
+		_choice(key, Settings.LEVELS, [])
 	_on_off("sound.mute")
 
 

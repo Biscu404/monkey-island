@@ -3,12 +3,15 @@ extends RefCounted
 
 const World = preload("res://scripts/world.gd")
 const TitleMenu = preload("res://scripts/title_menu.gd")
+const Credits = preload("res://scripts/credits.gd")
+const Pix = preload("res://scripts/pix.gd")
 const Main = preload("res://scripts/main.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Keys = preload("res://scripts/keys.gd")
 const UiScale = preload("res://scripts/ui_scale.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const T = preload("res://scripts/tune.gd")
+const Night = preload("res://scripts/night.gd")
 
 const SAVE := "user://selftest_settings.save"
 const CFG := "user://selftest_settings.cfg"
@@ -89,6 +92,22 @@ func _ends() -> void:
 	w.close_menu()
 
 
+func _credits(menu) -> void:
+	var songs := 0
+	var fine := true
+	for a in Credits.MUSIC:
+		songs += a.songs.size()
+		for text in [a.artist, a.licence] + a.songs + a.sources:
+			fine = fine and Pix.has(text)
+		for url in [a.licence_url] + a.sources:
+			fine = fine and url.begins_with("https://")
+	check(songs == 24 and fine, "credits: 24 songs, each with letters the font has and https links")
+	menu.open_credits()
+	check(menu.credits.visible and not menu.stack.visible and not menu.credits_link.visible, "credits: the page opens over the menu")
+	menu.credits.close()
+	check(not menu.credits.visible and menu.stack.visible and menu.credits_link.visible, "credits: and closes again")
+
+
 func _title() -> void:
 	var now := 100000.0
 	var last := {"sky": 1000.0, "at": now - 4200.0, "runs": true}
@@ -97,6 +116,11 @@ func _title() -> void:
 	check(TitleMenu.picture_of(last, now) == "day", "title: your own island stands still")
 	check(TitleMenu.picture_of({}, now) == "day" and TitleMenu.picture_of({"sky": "x", "at": 1.0, "runs": true}, now) == "day"
 		and TitleMenu.picture_of({"sky": NAN, "at": 1.0, "runs": false}, now) == "day", "title: nothing or broken is the beach")
+	var dusk := {"sky": Night.starts().sunset + 1.0, "at": now, "runs": false}
+	check(TitleMenu.picture_of(dusk, now) == "sunset" and TitleMenu.picture_of(dusk, now, false) == "day",
+		"title: an island left at sunset shows the sunset, or the beach while there is no picture")
+	check(TitleMenu.sunset_of(0.0) == "c" and TitleMenu.sunset_of(T.SUNSET_RARE_CHANCE) == "b" and TitleMenu.sunset_of(0.99) == "b",
+		"title: the campfire sunset is the rare one")
 
 	var m = Main.new()
 	m.menu = TitleMenu.new()
@@ -112,6 +136,7 @@ func _title() -> void:
 	cf.load(CFG)
 	check(cf.get_value("island", "ap_on") == false and cf.get_value("island", "together") == true
 		and cf.get_value("island", "ap_hours") == T.AP_REFILL_HOURS, "friend page: saves mode, refill and start")
+	_credits(m.menu)
 	m.menu.name_edit.text = "  "
 	m._start("solo", "")
 	check(m.menu.message == "Type a name first." and m.world == null, "title: an empty name says so")

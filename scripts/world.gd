@@ -12,6 +12,7 @@ const T = preload("res://scripts/tune.gd")
 const Keys = preload("res://scripts/keys.gd")
 const Settings = preload("res://scripts/settings.gd")
 const UiScale = preload("res://scripts/ui_scale.gd")
+const Touch = preload("res://scripts/touch.gd")
 const PauseMenu = preload("res://scripts/pause_menu.gd")
 const DUST := preload("res://art/fx/dust.png")   # three 6x6 frames, tools/gen_dust_art.py
 const Art = preload("res://scripts/art.gd")
@@ -263,6 +264,7 @@ var debug_ui: Control   # the F1 menu, made the first time it is opened
 var wash_view := Washup.new()   # this screen's junk and gulls
 var dbg_info := false   # debug menu: frame rate, position and nearby spots on screen
 var hide_boxes := false # debug menu: no grey boxes at the top of this screen (needs, clock, points, area name)
+var touch: Touch       # the phone's sticks and buttons, only on a phone or with --touch
 
 
 func setup(host: bool, player_name: String, networked: bool, as_bot := false) -> void:
@@ -416,6 +418,10 @@ func _ready() -> void:
 	skill_ui.world = self
 	ui_root.add_child(skill_ui)
 	drawing.make_screen(ui_root)
+	if Touch.wanted() and not bot:
+		touch = Touch.new()
+		touch.world = self
+		add_child(touch)
 	_fit_ui()
 
 	if show_ip:
@@ -454,6 +460,10 @@ func _start_xp_log() -> void:
 
 
 func _notification(what: int) -> void:
+	if (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED) and touch != null:
+		touch.drop_all()
+	if what == NOTIFICATION_APPLICATION_PAUSED and is_host and not S.is_empty():
+		_save()   # a phone may close the app without asking once you have left it
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not dedicated and not S.is_empty():
 		_release_combat()
 		_drop_toggles()
@@ -1072,6 +1082,7 @@ func cl_bubble(who: String, msg: String) -> void:
 
 # Local player -> host. On the host these call straight in.
 func _send_cmd(cmd: String, arg := 0) -> void:
+	sounds.scape.did(cmd)
 	if is_host:
 		_on_cmd(1, cmd, arg)
 	else:
@@ -4715,7 +4726,10 @@ func _physics_process(dt: float) -> void:
 		return
 	var dir := Vector2.ZERO
 	var shift := false
-	if dir_keys_free():
+	if touch != null and touch.playing() and dir_keys_free():
+		dir = touch.walk.normalized()   # any tilt is full pace, as a key is
+		shift = touch.sprinting
+	if dir_keys_free() and dir == Vector2.ZERO:
 		shift = (sprint_on if Settings.get_value("access.sprint_toggle") else Keys.down("sprint")) \
 				and not wheel_open and table_id == 0 and get_window().has_focus()
 		dir.x = float(Keys.down("right")) - float(Keys.down("left"))
@@ -4724,6 +4738,9 @@ func _physics_process(dt: float) -> void:
 		dir = _walk_test_dir(dt)
 	elif bot:
 		dir = _bot_think(dt)
+	elif touch != null:
+		if touch.playing() and touch.aim() != Vector2.ZERO:
+			my_aim = touch.aim()
 	elif disp.has(my_name):
 		var v: Vector2 = get_global_mouse_position() - (disp[my_name] + Vector2(0, -18))
 		if v.length() > 6.0:
@@ -4952,6 +4969,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			aiming = false
 			get_viewport().set_input_as_handled()
 			return
+		if touch != null and event.device == InputEvent.DEVICE_ID_EMULATION:
+			return   # a finger on a menu is no strike and no guard
 		var on_mouse := Keys.of_event(event)
 		if on_mouse != "":
 			if event.pressed and (skill_ui.visible or chat.visible):
@@ -5006,6 +5025,37 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			_act(id, event)
 	get_viewport().set_input_as_handled()
+
+
+## The mouse on the island; with fingers, only while a menu is up (then a finger is the mouse).
+func pointer() -> Vector2:
+	return Touch.NOWHERE if touch != null and touch.playing() else get_global_mouse_position()
+
+
+func pointer_hud() -> Vector2:
+	return Touch.NOWHERE if touch != null and touch.playing() else hud.get_local_mouse_position()
+
+
+## Turn at once, so the hit that follows goes the way the attack stick points.
+func aim_now(dir: Vector2) -> void:
+	my_aim = dir
+	if is_host:
+		var me := _player_of(1)
+		if not me.is_empty():
+			_set_aim(me, dir)
+	elif my_name != "":
+		srv_input.rpc_id(1, last_dir, dir, last_shift)
+		last_aim = dir
+
+
+## Android's back button and the phone's Close: what Esc does.
+func back() -> void:
+	for down in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = KEY_ESCAPE
+		key.physical_keycode = KEY_ESCAPE
+		key.pressed = down
+		Input.parse_input_event(key)
 
 
 ## A player's action, from whichever key or button it is on.
@@ -5064,7 +5114,7 @@ func _act_up(id: String) -> void:
 		"throw":
 			if aiming:
 				aiming = false
-				_send_throw(get_global_mouse_position())
+				_send_throw(pointer())
 
 
 ## Esc with nothing else open (or H, straight to the list of keys). The island goes on behind it.
@@ -5146,7 +5196,17 @@ func _fit_ui() -> void:
 	var f := UiScale.factor()
 	if f > 1.0 and (wheel_open or table_id != 0 or skill_ui.visible):
 		f = minf(f, maxf(1.0, get_viewport_rect().size.y / 540.0))
-	UiScale.fit(ui_layer(), ui_root, f)
+	if touch == null:
+		UiScale.fit(ui_layer(), ui_root, f)
+		return
+	var safe: Rect2 = touch.safe_rect()   # the HUD stays clear of the camera hole
+	if ui_layer().scale.x != f:
+		ui_layer().scale = Vector2(f, f)
+	var at := (safe.position / f).ceil()
+	var room := (safe.size / f).floor()
+	if ui_root.position != at or ui_root.size != room:
+		ui_root.position = at
+		ui_root.size = room
 
 
 ## Where a click landed, in the HUD's own units.
@@ -5256,6 +5316,7 @@ func _table_e() -> void:
 
 
 func _send_table(arg: Dictionary) -> void:
+	sounds.scape.did("table_" + str(arg.get("do", "")))
 	if is_host:
 		_on_cmd(1, "table", arg)
 	else:
@@ -5387,6 +5448,8 @@ func _on_chat_submitted(msg: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if chat == null:
+		return   # no screen: the server, or a test's island without one
 	if chat.visible and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 		chat.text = ""
 		chat.release_focus()
@@ -5520,17 +5583,17 @@ func _update_pointing() -> void:
 	if S.is_empty() or not S.players.has(my_name) or admin_map or build_mode != "" or wheel_open or table_id != 0 or skill_ui.visible or drawing.is_open():
 		return
 	var me: Dictionary = S.players[my_name]
-	var mouse := hud.get_local_mouse_position()
-	var st := hover_stash(me.pos, get_global_mouse_position())
+	var mouse := pointer_hud()
+	var st := hover_stash(me.pos, pointer())
 	if st.is_empty() and was != 0:   # stays open while the mouse is on the opened view, or on its way there
 		st = _find_by_id(S.stashes, was)
 		if not st.is_empty() and (me.pos.distance_to(st.pos) >= T.INTERACT_RANGE or not _stash_area(st).has_point(mouse)):
 			st = {}
 	if st.is_empty():
-		pointed = point_at_ground(me.pos, get_global_mouse_position())
+		pointed = point_at_ground(me.pos, pointer())
 		if pointed.is_empty():
 			for b in S.builds:   # a table under the mouse: E opens it, whatever lies around
-				if b.kind == "crafting_table" and b.done and me.pos.distance_to(b.pos) < T.INTERACT_RANGE and Art.build_rect(b.pos, b.kind).has_point(get_global_mouse_position()):
+				if b.kind == "crafting_table" and b.done and me.pos.distance_to(b.pos) < T.INTERACT_RANGE and Art.build_rect(b.pos, b.kind).has_point(pointer()):
 					pointed = {"kind": "table", "id": b.id}
 		return
 	looked_id = st.id
@@ -5598,6 +5661,7 @@ func _collect_fx() -> void:
 				"fall": shake = maxf(shake, 3.0)
 		if f.kind == "crash" and disp.has(my_name) and disp[my_name].distance_to(f.pos) < 700.0:
 			shake = maxf(shake, 14.0)
+		sounds.scape.on_fx(f)
 		fall_view.on_fx(f)
 		fire_view.on_fx(f)
 		if text != "":
@@ -6170,7 +6234,7 @@ func _draw_ghost() -> void:
 		_draw_plant_ghost(me)
 		return
 	var line: bool = Craft.def(build_mode).has("line")
-	var at := get_global_mouse_position() if line else snap_build(build_mode, get_global_mouse_position())
+	var at := pointer() if line else snap_build(build_mode, pointer())
 	var ok := ghost_ok(me, build_mode, at)
 	var tint := ghost_tint(ok)
 	if line and line_from.is_finite():
@@ -6219,7 +6283,7 @@ func plant_look(me: Dictionary, kind: String, at: Vector2, ok: bool) -> Dictiona
 
 ## Where the plant would go: the seedling says it by its pose, the ring under it by its colour.
 func _draw_plant_ghost(me: Dictionary) -> void:
-	var at := get_global_mouse_position().round()
+	var at := pointer().round()
 	var item := _held_type(me)
 	var kind := Plants.kind_of(item)
 	var paid := Debug.on(me, "ap") or Debug.on(me, "free")
@@ -6609,9 +6673,9 @@ func _draw_overlay() -> void:
 	Shots.draw_flights(self, ci)
 	wash_view.draw_above(ci, _view_rect(), clock)
 	if aiming and disp.has(my_name):
-		Shots.draw_aim(ci, disp[my_name], get_global_mouse_position())
+		Shots.draw_aim(ci, disp[my_name], pointer())
 	if drag_slot >= 0 and table_id == 0:   # where the dragged item would go in
-		var under := blueprint_at(get_local_mouse_position())
+		var under := blueprint_at(pointer())
 		if not under.is_empty():
 			ci.draw_arc(under.pos, 30.0, 0.0, TAU, 32, Color(1.0, 0.85, 0.4, 0.9), 2.0)
 	var me: Dictionary = S.players.get(my_name, {})
@@ -6628,7 +6692,7 @@ func _draw_overlay() -> void:
 	fire_view.air_shows(ci)
 	_draw_floats(ci)
 	if not me.is_empty() and Building.on(self):
-		var fire := _home_fire(disp.get(my_name, me.pos), get_global_mouse_position())
+		var fire := _home_fire(disp.get(my_name, me.pos), pointer())
 		if not fire.is_empty():
 			ci.draw_set_transform(fire.pos)
 			Home.draw_row(ci, Vector2(0, -58), me, int(fire.get("home", 0)))
@@ -7108,7 +7172,7 @@ func _draw_hud_now() -> void:
 		Hud.message(hud, size, size.y * 0.3 + 30, "Free in %d s, or when someone cuts you loose. Enter still talks." % maxi(0, int(ceil(float(me.tied)))))
 
 	var card: Array = []   # the lines about the item under the mouse (item_card)
-	var mouse := hud.get_local_mouse_position()
+	var mouse := pointer_hud()
 
 	# hands: a wooden tray, the selected slot a bit bigger and gold
 	var count: int = me.slots.size()
@@ -7235,7 +7299,7 @@ func _draw_panels() -> void:
 		extra.append("Time speed x%s  (T)" % DebugMenu.speed_text(S.speed))
 	if show_ip:
 		extra.append("Friends join: " + (ips if ips != "" else "your IP"))
-	if clock < 20.0:   # for the first moments only: where the keys went
+	if clock < 20.0 and touch == null:   # for the first moments only: where the keys went
 		extra.append(Keys.fill("{help}: the keys"))
 	var hour_text := "%02d:%02d" % [int(hours), int(fmod(hours * 60.0, 60.0))] if admin_on() else ""   # the sky tells players the time
 	Hud.clock(panels, size, "Day %d" % (int(S.time / T.DAY) + 1), hour_text, extra, Night.sky_picture(S))
@@ -7249,7 +7313,7 @@ func _low_rows(me: Dictionary, mark: float) -> Array:
 
 ## The bar showing its number: the one under the mouse.
 func _numbered() -> Array:
-	var k := Hud.bar_at(hud.get_local_mouse_position())
+	var k := Hud.bar_at(pointer_hud())
 	return [] if k == "" else [k]
 
 

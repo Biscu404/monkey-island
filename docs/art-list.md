@@ -334,5 +334,7 @@ Not a file. The crouched survivor has four sneaking leg frames and a low pose, `
 |---|---|---|---|
 | `beach_4_frames.png` | 640x360, four frames under each other | the beach by day, moving surf; painted by `tools/title_art/beach.py` | title menu |
 | `night.png` | 640x360 | the campfire clearing | title menu at night |
+| `sunset_b_4_frames.png`, `sunset_c_4_frames.png` | 640x360, four frames under each other | the view out to sea (usual) and the campfire after sunset (rare) | title menu at sunset |
+| `palms_b.png`, `palms_c.png` | as `art/palm_cut.png` | the palms in evening light | over the sunset pictures |
 | `logo.png`, `logo_night.png` | 241x74 | the game name | title menu |
 | `layout.json` | - | positions in art pixels (1 art pixel = 2 screen units) | reference |

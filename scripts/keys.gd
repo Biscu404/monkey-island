@@ -30,6 +30,7 @@ const RESERVED := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F1, KEY_T, KEY_J, KE
 	-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN, -MOUSE_BUTTON_WHEEL_LEFT, -MOUSE_BUTTON_WHEEL_RIGHT]
 
 static var custom := {}   # id -> binding, only where it is not the normal one
+static var touch_down := {}   # id -> true while a touch button holds it (scripts/touch.gd)
 static var version := 0    # goes up on every change, for anything that caches a prompt
 
 
@@ -101,7 +102,7 @@ static func _held(code: int) -> bool:
 
 
 static func down(id: String) -> bool:
-	return _held(binding(id)) or _held(second(id))
+	return touch_down.has(id) or _held(binding(id)) or _held(second(id))
 
 
 static func may_bind(code: int) -> bool:

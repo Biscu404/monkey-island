@@ -10,6 +10,7 @@ class Bus:
 const UI_SCALES := [100, 125, 150]
 const FPS_CHOICES := [30, 60, 120, 144, 0]   # 0: no limit
 const SHAKES := ["full", "half", "off"]
+const LEVELS := [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
 ## key -> [normal value, allowed values (empty: any of the same type)]
 const DEFAULTS := {
 	"screen.fullscreen": [false, []],
@@ -24,11 +25,18 @@ const DEFAULTS := {
 	"access.waves": [true, []],   # moving, or still
 	"access.guard_toggle": [false, []],
 	"access.sprint_toggle": [false, []],
-	"sound.volume": [80, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]],
+	"sound.volume": [80, LEVELS],
 	"sound.mute": [false, []],
+	"sound.effects": [100, LEVELS],
+	"sound.background": [100, LEVELS],
+	"sound.music": [100, LEVELS],
 	"ui.tab": [0, [0, 1, 2, 3, 4]],
 }
 
+## What differs on a phone until the player chooses: bigger text, a limit of 60 and the FPS shown.
+const PHONE := {"access.ui_scale": 150, "screen.max_fps": 60, "screen.show_fps": true}
+
+static var phone := false
 static var path := "user://settings.cfg"
 static var bus := Bus.new()
 static var values := {}
@@ -39,7 +47,7 @@ static var _windowed_size := Vector2i.ZERO
 
 
 static func get_value(key: String) -> Variant:
-	return values.get(key, DEFAULTS[key][0])
+	return values.get(key, PHONE[key] if phone and PHONE.has(key) else DEFAULTS[key][0])
 
 
 static func _ok(key: String, v: Variant) -> bool:
@@ -109,6 +117,8 @@ static func apply_all() -> void:
 	windows = DisplayServer.get_name() != "headless"
 	for key in _saved:
 		_apply(key)
+	if phone and not _saved.has("screen.max_fps"):
+		_apply("screen.max_fps")
 
 
 static func _apply(key: String) -> void:
