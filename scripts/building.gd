@@ -9,6 +9,7 @@ const Fire = preload("res://scripts/fire.gd")
 const Craft = preload("res://scripts/craft.gd")
 const Debug = preload("res://scripts/debug.gd")
 const Art = preload("res://scripts/art.gd")
+const BuildArt = preload("res://scripts/build_art.gd")
 const Animals = preload("res://scripts/animals.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
 const Gate = preload("res://scripts/gate.gd")
@@ -293,11 +294,8 @@ static func draw_started(ci: CanvasItem, b: Dictionary) -> void:
 		return
 	var cost: Dictionary = b.fit.cost
 	var need: Dictionary = b.fit.need
-	if row.into == "stone_wall":
-		Art.stone_wall(ci, Vector2.ZERO, Color(1, 1, 1, 0.3), int(cost.stone - need.stone), int(cost.clay - need.clay))
-		return
-	if row.into == Gate.KIND:
-		Art.gate_parts(ci, Vector2.ZERO, Color.WHITE, int(cost.plank - need.plank), int(cost.rope - need.rope))
+	if BuildArt.uses(ci, row.into):   # `ci` is the world, which draws itself
+		BuildArt.started(ci, ci, b, Vector2.ZERO, row.into, cost, need)
 		return
 	Art.build_layer(ci, Vector2.ZERO, row.into, row.into + "_outline", Color(1, 1, 1, 0.6))
 	var shown := cost.duplicate()

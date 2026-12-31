@@ -26,6 +26,7 @@ const Debug = preload("res://scripts/debug.gd")
 const Craft = preload("res://scripts/craft.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const Building = preload("res://scripts/building.gd")
+const BuildArt = preload("res://scripts/build_art.gd")
 const Damage = preload("res://scripts/damage.gd")
 const Improve = preload("res://scripts/improvements.gd")
 const Home = preload("res://scripts/home.gd")
@@ -219,6 +220,7 @@ var fps_t := 0.0
 var cam: Camera2D
 var overlay: Node2D
 var roofs := {}                # which squares are roofed (roof.gd); emptied whenever a build changes
+var wall_cells := {}           # which squares wall pictures join to (build_art.gd); emptied with `roofs`
 var canopy_node: Node2D      # the leaf roof, above everyone
 var panels: Control          # the corner panels, a layer of the HUD
 var panels_key: Array = []   # what they were last drawn showing
@@ -631,6 +633,7 @@ func cl_state(packed: PackedByteArray) -> void:
 func cl_parts(packed: PackedByteArray, everything: bool) -> void:
 	parts.take(Parts.unpack(packed), everything)
 	roofs = {}
+	wall_cells = {}
 	if not S.is_empty():
 		parts.fill(S)
 
@@ -3513,6 +3516,7 @@ func _complete(b: Dictionary) -> void:
 ## Tells the island which squares have a finished wall on them.
 func _index_walls() -> void:
 	roofs = {}
+	wall_cells = {}
 	map.walls.clear()
 	for b in S.builds:
 		if _is_wall(b.kind) and b.done and not Gate.is_open(b):
@@ -5981,7 +5985,7 @@ func _draw_roof_panel(b: Dictionary, mine: Vector2) -> void:
 	var under := Roof.group_at(self, mine) == Roof.group_at(self, b.pos - Vector2.ONE)
 	var shake := Vector2(roundf(sin(clock * 40.0) * 1.5), 0) if b.has("fall") else Vector2.ZERO
 	_local(b.pos + shake)
-	Roof.draw(self, Vector2.ZERO, Color(1, 1, 1, 0.35) if under else Color.WHITE)
+	Roof.draw(self, Vector2.ZERO, Color(1, 1, 1, 0.35) if under else Color.WHITE, Roof.look(self, b.pos))
 	Improve.draw(self, self, b)
 	Damage.draw(self, self, b)
 	if b.has("fit"):
@@ -6001,7 +6005,9 @@ func _draw_build(b: Dictionary) -> void:
 	elif b.done:
 		var under: bool = b.kind == "leaf_shade" and disp.get(my_name, Vector2.INF).distance_to(b.pos) < T.SHADE_REACH
 		if b.kind == Gate.KIND:
-			Art.gate(self, Vector2.ZERO, Color.WHITE, Gate.is_open(b), Gate.tied(b), Gate.cut(b))
+			BuildArt.gate(self, self, b, Vector2.ZERO, Gate.is_open(b), Gate.tied(b), Gate.cut(b))
+		elif BuildArt.uses(self, b.kind):
+			BuildArt.wall(self, self, b, Vector2.ZERO)
 		else:
 			Art.build(self, Vector2.ZERO, _build_art(b), Color(1, 1, 1, 0.45) if under else Color.WHITE)
 		if b.kind == "campfire" and b.out and b.get("tinder", false):
@@ -6031,12 +6037,10 @@ func _draw_build(b: Dictionary) -> void:
 			draw_rect(Rect2(Vector2.ONE * -T.WALL_SIZE / 2.0, Vector2.ONE * T.WALL_SIZE), Color(1, 0.95, 0.7, 0.35), false, 1.0)
 		if b.has("a"):
 			draw_dashed_line(b.a - b.pos, b.b - b.pos, Color(1, 0.95, 0.7, 0.8), 2.0, 6.0)
-		if b.kind == "frame":   # stand-in: faint branches, filled in one by one
-			Art.build(self, Vector2.ZERO, "frame", Color(1, 1, 1, 0.35))
-			for n in int(b.cost.branch - b.need.get("branch", 0)):
-				Art.build_layer(self, Vector2.ZERO, "leaf_wall", "leaf_wall_part_branch_%d" % (n + 1))
+		if BuildArt.uses(self, b.kind):
+			BuildArt.started(self, self, b, Vector2.ZERO, b.kind, b.cost, b.need)
 		elif b.kind == Roof.KIND:
-			Roof.draw_outline(self, b)
+			Roof.draw_outline(self, self, b)
 		elif Art.HOME_STANDINS.has(b.kind):   # stand-in: faint, with what is in laid on it
 			Art.build(self, Vector2.ZERO, b.kind, Color(1, 1, 1, 0.35))
 			var at_i := 0
@@ -6179,7 +6183,10 @@ func _draw_ghost() -> void:
 	ghost_lean_at = clock
 	var foot := Vector2(0, Art.BUILD_FOOT.get(build_mode, 6.0))
 	draw_set_transform(at + foot, deg_to_rad(GHOST_TIP) * smoothstep(0.0, 1.0, ghost_lean))
-	Art.build(self, -foot, build_mode, tint)
+	if BuildArt.uses(self, build_mode):
+		BuildArt.put(self, -foot, build_mode + BuildArt.shape(self, at), tint)
+	else:
+		Art.build(self, -foot, build_mode, tint)
 	if build_mode == "chicken_pen":
 		Art.build_layer(self, -foot, build_mode, "chicken_pen_front", tint)
 	_local(Vector2.ZERO)

@@ -12,6 +12,7 @@ const Damage = preload("res://scripts/damage.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
 const Gate = preload("res://scripts/gate.gd")
 const Roof = preload("res://scripts/roof.gd")
+const BuildArt = preload("res://scripts/build_art.gd")
 const Workshop = preload("res://scripts/workshop.gd")
 const TableMenu = preload("res://scripts/table_menu.gd")
 const Plants = preload("res://scripts/plants.gd")
@@ -83,8 +84,35 @@ func run(selftest) -> void:
 	_spit()
 	_table()
 	_mending()
+	_pictures()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+
+
+## Every picture build_art.gd can ask for is there, and walls join the right neighbours.
+func _pictures() -> void:
+	var missing: Array = []
+	for bits in 16:
+		var how := BuildArt.shape_of(bits & 1 > 0, bits & 2 > 0, bits & 4 > 0, bits & 8 > 0)
+		for kind in BuildArt.WALLS:
+			var files := [kind + how, kind + how + "_outline"]
+			for row in BuildArt.PARTS[kind]:
+				files.append("%s%s_part_%s_%d" % [kind, how, row[0], row[1]])
+			missing.append_array(files.filter(func(x): return BuildArt.tex(x) == null and not x in missing))
+		var panel := Roof.pick(bits & 1 > 0, bits & 2 > 0, bits & 4 > 0, bits & 8 > 0)
+		for file in panel.filter(func(x): return x != ""):
+			missing.append_array([file, file + "_outline"].filter(func(x): return BuildArt.tex(x) == null))
+	check(missing.is_empty(), "every building picture is there: %s" % [missing])
+	check(BuildArt.part_files("log_wall", "_side", {"log": 2, "rope": 1}, {"log": 0, "rope": 1}).size() == 3, "both logs show all three drawn logs")
+	_reset()
+	var mid := _made("frame", {"branch": 2})
+	var right := _made("frame", {"branch": 2})
+	right.pos = mid.pos + Vector2(T.WALL_SIZE, 0)
+	w._index_walls()
+	check(BuildArt.shape(w, right.pos) == "" and BuildArt.shape(w, mid.pos + Vector2(0, T.WALL_SIZE)) == "_end", "walls take the shape of their neighbours")
+	w.S.building = "old"
+	check(not BuildArt.uses(w, "leaf_wall") and BuildArt.uses(w, "stone_wall"), "old leaf walls keep their picture with the switch off")
+	w.S.building = "new"
 
 
 # --- helpers ---------------------------------------------------------------------
