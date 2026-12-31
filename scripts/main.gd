@@ -190,7 +190,7 @@ func _screenshot_later(path: String) -> void:
 
 func _build_menu(forced := "") -> void:
 	menu = TitleMenu.new()
-	menu.forced = forced if forced in ["day", "night"] else ""
+	menu.forced = forced if forced in ["day", "sunset", "night"] else ""
 	for key in ["sky", "at", "runs"]:
 		var v: Variant = _saved("last_island", key, "")
 		if not (v is String):

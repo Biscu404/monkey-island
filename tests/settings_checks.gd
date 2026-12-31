@@ -3,6 +3,7 @@ extends RefCounted
 
 const World = preload("res://scripts/world.gd")
 const TitleMenu = preload("res://scripts/title_menu.gd")
+const Night = preload("res://scripts/night.gd")
 const Main = preload("res://scripts/main.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Keys = preload("res://scripts/keys.gd")
@@ -97,6 +98,11 @@ func _title() -> void:
 	check(TitleMenu.picture_of(last, now) == "day", "title: your own island stands still")
 	check(TitleMenu.picture_of({}, now) == "day" and TitleMenu.picture_of({"sky": "x", "at": 1.0, "runs": true}, now) == "day"
 		and TitleMenu.picture_of({"sky": NAN, "at": 1.0, "runs": false}, now) == "day", "title: nothing or broken is the beach")
+	var dusk := {"sky": Night.starts().sunset + 1.0, "at": now, "runs": false}
+	check(TitleMenu.picture_of(dusk, now) == "sunset" and TitleMenu.picture_of(dusk, now, false) == "day",
+		"title: an island left at sunset shows the sunset, or the beach while there is no picture")
+	check(TitleMenu.sunset_of(0.0) == "c" and TitleMenu.sunset_of(T.SUNSET_RARE_CHANCE) == "b" and TitleMenu.sunset_of(0.99) == "b",
+		"title: the campfire sunset is the rare one")
 
 	var m = Main.new()
 	m.menu = TitleMenu.new()
