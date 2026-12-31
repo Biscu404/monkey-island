@@ -192,14 +192,12 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 		return false
 	match act:
 		"cook":
-			if item == "lizard":   # alive until now, and its colour goes with it
-				p.slots[i] = w._new_item(T.COOKS_INTO[item])
-			else:
-				p.slots[i].type = T.COOKS_INTO[item]   # same age: cooking doesn't make it keep longer
-			if item in ["crab", "egg", "sweet_potato", "pumpkin", "taro"]:
-				p.slots[i].born = w.S.time   # a crab was alive until now; cooked roots and pumpkin keep two days from the fire
+			var raw: Array = [i]
+			if Improve.has(e, "spit"):   # everything raw you carry, in one go; a lizard only if it's the one you meant
+				raw = range(p.slots.size()).filter(func(j): return p.slots[j] != null and T.COOKS_INTO.has(p.slots[j].type) and (j == i or p.slots[j].type != "lizard"))
+			for j in raw:
+				_cook(w, p, j)
 			w._tell(p, "Cooked!")
-			Sk.earn(w, p, "survival", T.XP_COOK)
 		"feed":
 			_spend(w, p, i)
 			feed(e, item, Sk.fuel_mult(w.level(p, "survival")))
@@ -235,6 +233,17 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 			_spend(w, p, i)
 			e["resin"] = true
 	return true
+
+
+static func _cook(w, p: Dictionary, i: int) -> void:
+	var item: String = p.slots[i].type
+	if item == "lizard":   # alive until now, and its colour goes with it
+		p.slots[i] = w._new_item(T.COOKS_INTO[item])
+	else:
+		p.slots[i].type = T.COOKS_INTO[item]   # same age: cooking doesn't make it keep longer
+	if item in ["crab", "egg", "sweet_potato", "pumpkin", "taro"]:
+		p.slots[i].born = w.S.time   # a crab was alive until now; cooked roots and pumpkin keep two days from the fire
+	Sk.earn(w, p, "survival", T.XP_COOK)
 
 
 static func _spend(w, p: Dictionary, i: int) -> void:
@@ -284,8 +293,9 @@ static func _campfire(w, b: Dictionary, secs: float) -> void:
 		if float(b.get("embers", 0.0)) > 0.0:
 			b["embers"] = maxf(0.0, b.embers - secs)
 		return
-	var flames := minf(secs, b.fuel)
-	b.fuel -= flames
+	var rate := 1.0 / T.HEARTH_FUEL if Improve.has(b, "hearth") else 1.0   # fuel used each second of flames
+	var flames := minf(secs, b.fuel / rate)
+	b.fuel -= flames * rate
 	var logs: Array = b.get("logs", [])
 	for i in range(logs.size() - 1, -1, -1):
 		logs[i] -= flames

@@ -744,7 +744,21 @@ const FITS := [
 	{"id": "shelf", "on": ["leaf_wall", "log_wall", "stone_wall"], "place": "hook", "label": "a shelf", "start": ["plank"], "parts": {"plank": 1, "tie": 1}, "points": 1},
 	{"id": "lamp", "on": ["frame", "leaf_wall", "log_wall", "stone_wall", "gate"], "place": "hook", "label": "a lamp", "start": ["empty_bottle"], "parts": {"empty_bottle": 1, "tie": 1}, "points": 1},
 	{"id": "bell", "on": ["gate"], "place": "hook", "label": "a bell", "start": ["shell", "empty_can"], "parts": {"rattle": 2, "tie": 1}, "points": 1},
+	# the table's two are filled on its tabletop, from cards in its menu (workshop.gd)
+	{"id": "whetstone", "on": ["crafting_table"], "place": "left", "label": "a whetstone", "start": ["stone"], "parts": {"stone": 1, "clay": 1}, "points": 1},
+	{"id": "saw_edge", "on": ["crafting_table"], "place": "right", "label": "a saw edge", "start": ["flint"], "parts": {"flint": 1, "rope": 1}, "points": 1},
+	{"id": "hearth", "on": ["campfire"], "place": "foot", "label": "a hearth", "start": ["stone"], "parts": {"stone": 3, "clay": 1}, "points": 1},
+	{"id": "spit", "on": ["campfire"], "place": "hook", "label": "a spit", "start": ["vine", "fibre"], "parts": {"tie": 1, "branch": 1}, "points": 1},
 ]
+# Fire and table (workshop.gd, fire.gd).
+const HEARTH_FUEL := 4.0 / 3.0    # fuel on a hearth lasts this much longer
+const SAW_PLANKS := 3             # planks from a log with a saw edge
+# What mends which tool at a whetstone: it is full again, but each time the top drops by a fifth of the first one.
+const MENDS := {"flint_axe": "flint", "flint_pickaxe": "flint", "flint_knife": "flint", "flint_spear": "flint",
+	"stone_axe": "stone", "stone_pickaxe": "stone", "digging_stick": "stone",
+	"fishing_rod": "fibre", "hook_rod": "fibre", "fire_bow": "branch"}
+const MEND_LOSS := 0.2
+const MEND_TIMES := 3
 # A need for one of these takes any of its items.
 const GROUPS := {
 	"tie": {"label": "vine or fibre", "items": ["vine", "fibre"]},

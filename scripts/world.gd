@@ -32,6 +32,7 @@ const Stockpile = preload("res://scripts/stockpile.gd")
 const Roof = preload("res://scripts/roof.gd")
 const Gate = preload("res://scripts/gate.gd")
 const TableMenu = preload("res://scripts/table_menu.gd")
+const Workshop = preload("res://scripts/workshop.gd")
 const Ui = preload("res://scripts/ui_art.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Pix = preload("res://scripts/pix.gd")
@@ -2461,6 +2462,8 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 ## Full hands, or something in them that the table takes.
 func _table_first(me: Dictionary) -> bool:
 	if _free_slot(me) < 0:
+		return true
+	if Building.on(self) and Workshop.in_hands(me):
 		return true
 	return _slot_with(me, func(k): return Craft.table_ids().any(func(id): return Craft.parts(self, id).has(k))) >= 0
 
@@ -5210,7 +5213,7 @@ func _table_e() -> void:
 	elif (sel < 0 or me.slots[sel] == null) and not b.get("on", []).is_empty():
 		_send_table({"id": table_id, "do": "takeback", "n": b.on.size() - 1})
 	else:
-		_toast("Nothing in your hands goes into %s." % Craft.label(id).to_lower())
+		_toast("Nothing in your hands needs mending." if id == Workshop.MEND else "Nothing in your hands goes into %s." % Craft.label(id).to_lower())
 
 
 func _send_table(arg: Dictionary) -> void:
@@ -6909,7 +6912,10 @@ func _fire_hint(me: Dictionary, e: Dictionary, u: Dictionary) -> String:
 		"add": return "E: add %s" % item
 		"repair": return "E: repair with %s" % item
 		"dip": return "E: dip the pen"
-		"cook": return "E: cook %s" % ("fish" if item.ends_with("fish") else item)
+		"cook":
+			if Improve.has(e, "spit"):
+				return "E: cook everything"
+			return "E: cook %s" % ("fish" if item.ends_with("fish") else item)
 		"feed": return "E: add %s" % item
 		"tinder": return "E: lay tinder"
 		"ignite": return "E: light fire%s" % _cost_note("ignite")
@@ -6953,6 +6959,7 @@ func _wear_bar(it: Dictionary, r: Rect2) -> void:
 		left = clampf(float(it.get("uses", T.TOOLS[it.type].uses)) / float(it.get("max", T.TOOLS[it.type].uses)), 0.0, 1.0)
 	else:
 		return
+	Workshop.wrap(hud, it, r)
 	var bar := Rect2(r.position + Vector2(9, r.size.y - 12), Vector2(r.size.x - 18, 5))
 	hud.draw_rect(bar, Color(0, 0, 0, 0.35))
 	hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * left, bar.size.y)), Color("ff8a00" if Settings.get_value("access.colours") else "ff5d73") if left < 0.25 else Color("3d8fe0" if Settings.get_value("access.colours") else "7ab648"))
@@ -7286,6 +7293,8 @@ func item_card(kind: String, it = null) -> Array:
 	if T.TOOLS.has(kind):
 		var most: int = T.TOOLS[kind].uses if it == null else int(it.get("max", T.TOOLS[kind].uses))
 		out.append("Uses left: %d of %d" % [mini(int(it.get("uses", most)), most), most] if it != null else "Uses: %d" % most)
+		if it != null and int(it.get("mends", 0)) > 0:
+			out.append("Mended %d of %d times" % [it.mends, T.MEND_TIMES])
 	if it != null and _going_off(it):
 		out.append("Going off")
 	return out

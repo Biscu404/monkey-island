@@ -95,8 +95,11 @@ static func back(b: Dictionary, own: bool) -> Array:
 	var used: Array = []
 	for k in b.cost:
 		var n: int = b.cost[k]
-		if own and b.kind == "campfire" and k == "branch":
-			n = mini(n, int(float(b.get("fuel", 0.0)) / T.FUEL.branch + 0.001))
+		if own and b.kind == "campfire" and k == "branch":   # the spit's branch is not firewood
+			var fitted := 0
+			for place in b.get("fit_cost", {}):
+				fitted += int(b.fit_cost[place].get(k, 0))
+			n = mini(n - fitted, int(float(b.get("fuel", 0.0)) / T.FUEL.branch + 0.001)) + fitted
 		for i in n:
 			used.append(k)
 	if own:

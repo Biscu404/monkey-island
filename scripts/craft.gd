@@ -8,6 +8,7 @@ const T = preload("res://scripts/tune.gd")
 const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
 const Building = preload("res://scripts/building.gd")
+const Workshop = preload("res://scripts/workshop.gd")
 
 
 # --- recipes --------------------------------------------------------------------
@@ -37,6 +38,10 @@ static func recipe(id: String) -> Dictionary:
 
 ## Everything that goes into `id` (a recipe or a building) at this island's prices.
 static func parts(w, id: String) -> Dictionary:
+	if id == Workshop.MEND:   # any worn tool and its piece: workshop.gd says which
+		return {}
+	if id in Workshop.BENCH:
+		return Building.fit(id).parts
 	if id == "plant":   # on the wheel, but not a thing: it takes what you hold (plants.gd)
 		return {}
 	if w.S.get("prices", "A") == "B" and T.PRICES_B.has(id):
@@ -48,12 +53,14 @@ static func parts(w, id: String) -> Dictionary:
 
 ## The thing a recipe or building gives, for its name and picture.
 static func makes(id: String) -> String:
-	return id if is_build(id) else recipe(id).makes
+	return id if is_build(id) or Workshop.is_card(id) else recipe(id).makes
 
 
 static func label(id: String) -> String:
 	if id == "plant":
 		return "Plant"
+	if Workshop.is_card(id):
+		return Workshop.LABELS[id]
 	if is_build(id):
 		return build_def(id).label
 	var r := recipe(id)
@@ -79,6 +86,8 @@ static func points(w, id: String) -> int:
 		return 0
 	if id == "plant":
 		return int(T.AP_COSTS.plant)
+	if id in Workshop.BENCH:
+		return int(Building.fit(id).points)
 	return int(build_def(id).points) if is_build(id) else int(recipe(id).get("points", 0))
 
 
@@ -117,8 +126,10 @@ static func need_text(need: Dictionary) -> String:
 
 ## Does this survivor see `id` on the wheel? The starters always; anything else once one of its parts has been held.
 static func discovered(w, p: Dictionary, id: String) -> bool:
-	if Debug.on(p, "free") or T.STARTERS.has(id) or id == "plant":
+	if Debug.on(p, "free") or T.STARTERS.has(id) or id == "plant" or id == Workshop.MEND:
 		return true
+	if id in Workshop.BENCH:
+		return parts(w, id).keys().any(func(k): return p.get("known", {}).has(k))
 	var made: Dictionary = p.get("made", {})
 	var known: Dictionary = p.get("known", {})
 	return variants(id).any(func(v): return made.has(v) or parts(w, v).keys().any(func(k): return known.has(k)))
@@ -294,32 +305,41 @@ static func _counts(items: Array) -> Dictionary:
 	return out
 
 
-## The recipe the things on this table are on the way to, or "".
-static func table_plan(w, items: Array) -> String:
-	var have := _counts(items)
-	if have.is_empty():
+## The card the things on this table are on the way to, or "". The one they were put there for wins: stone alone
+## could be a stone axe, a stone pickaxe, a whetstone or a mending.
+static func table_plan(w, b: Dictionary) -> String:
+	var items: Array = b.get("on", [])
+	if items.is_empty():
 		return ""
-	for id in table_ids():
-		var need := parts(w, id)
-		if have.keys().all(func(k): return need.get(k, 0) >= have[k]):
+	for id in [b.get("plan", "")] + table_ids():
+		if id != "" and _holds(w, id, items):
 			return id
 	return ""
+
+
+static func _holds(w, id: String, items: Array) -> bool:
+	if id == Workshop.MEND:
+		return Workshop.mend_holds(items)
+	var need := parts(w, id)
+	var have := _counts(items)
+	return have.keys().all(func(k): return need.get(k, 0) >= have[k])
 
 
 ## Why slot `i` can't go on this table towards `id`, or "" if it can.
 static func put_error(w, p: Dictionary, b: Dictionary, i: int, id: String) -> String:
 	if i < 0 or i >= p.slots.size() or p.slots[i] == null:
 		return "That slot is empty."
-	if not table_ids().has(id):
+	if not Workshop.cards(w, b).has(id):
 		return "The table can't make that."
 	if not b.get("ready", []).is_empty():
 		return "Pick up what is on the table first."
 	var on: Array = b.get("on", [])
-	if not on.is_empty() and table_plan(w, on) != id:
-		return "Finish the %s first, or take it back." % label(table_plan(w, on)).to_lower()
-	var need := parts(w, id)
+	if not on.is_empty() and table_plan(w, b) != id:
+		return "Finish the %s first, or take it back." % label(table_plan(w, b)).to_lower()
 	var kind: String = p.slots[i].type
-	if need.get(kind, 0) <= _counts(on).get(kind, 0):
+	if id == Workshop.MEND:
+		return Workshop.mend_error(p.slots[i], on) if Building.on(w) else "Mending is off."
+	if parts(w, id).get(kind, 0) <= _counts(on).get(kind, 0):
 		return "%s doesn't need %s." % [label(id), T.ITEMS[kind].label.to_lower()]
 	return ""
 
@@ -347,6 +367,8 @@ static func table_finish(w, p: Dictionary, b: Dictionary, act: String, arg: Dict
 		else:
 			p.slots[free] = list.pop_at(n)
 			p.sel = free
+			if on.is_empty():
+				b.erase("plan")
 			notice(w, p)
 		return
 	var i: int = arg.get("slot", -1)
@@ -356,9 +378,13 @@ static func table_finish(w, p: Dictionary, b: Dictionary, act: String, arg: Dict
 		w._tell(p, why)
 		return
 	var all: Array = on + [p.slots[i]]
-	var need := parts(w, id)
-	var have := _counts(all)
-	var full: bool = need.keys().all(func(k): return have.get(k, 0) >= need[k])
+	var full: bool
+	if id == Workshop.MEND:
+		full = all.size() == 2
+	else:
+		var need := parts(w, id)
+		var have := _counts(all)
+		full = need.keys().all(func(k): return have.get(k, 0) >= need[k])
 	var cost := 0 if Debug.on(p, "ap") or Debug.on(p, "free") else points(w, id)
 	if full and cost > int(w.points.get(p.name, 0)):
 		w._tell(p, "Not enough points: that costs %d, you have %d." % [cost, int(w.points.get(p.name, 0))])
@@ -367,13 +393,22 @@ static func table_finish(w, p: Dictionary, b: Dictionary, act: String, arg: Dict
 	w._emptied(p, i)
 	if not full:
 		b["on"] = all
+		b["plan"] = id
 		return
 	if cost > 0:
 		w.points[p.name] -= cost
 	b["on"] = []
+	b.erase("plan")
+	if id in Workshop.BENCH:
+		Workshop.build(w, p, b, id, all)
+		return
+	if id == Workshop.MEND:
+		ready.append(Workshop.mend(all))
+		b["ready"] = ready
+		return
 	var r := recipe(id)
 	var out: Array = []
-	for n in int(r.get("count", 1)):
+	for n in Workshop.count(b, id):
 		out.append(w._new_item(r.makes))
 	var spare: Dictionary = Sk.crafted(w, p.name, r, out, all)
 	ready.append_array(out)

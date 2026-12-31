@@ -198,6 +198,17 @@ static func draw(ci: CanvasItem, w, b: Dictionary) -> void:
 			Art.item(ci, Vector2(11, -10), "resin", 0.45)
 		if b.get("lit", false):
 			Art.item(ci, Vector2(11, -24), "torch_lit", 0.55)
+	if has(b, "hearth"):
+		for at in [Vector2(-16, 2), Vector2(-9, 10), Vector2(9, 10), Vector2(16, 2)]:
+			Art.item(ci, at, "stone", 0.6)
+	if has(b, "spit"):
+		for x in [-9, 0, 9]:
+			Art.item(ci, Vector2(x, -20), "branch", 0.6)
+		Art.item(ci, Vector2(-14, -18), "vine" if b.fit_cost.hook.has("vine") else "fibre", 0.5)
+	if has(b, "whetstone"):
+		Art.item(ci, Vector2(-17, -6), "stone", 0.8)
+	if has(b, "saw_edge"):
+		Art.item(ci, Vector2(17, -6), "flint", 0.8)
 	if has(b, "bell"):
 		var made: Dictionary = b.fit_cost.hook
 		var kind: String = "empty_can" if made.has("empty_can") else "shell"
