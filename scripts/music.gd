@@ -30,6 +30,7 @@ var player: AudioStreamPlayer
 var _busy := 0.0
 var _off_sand := 0.0
 var _sunrise_done := false
+var _sunset_done := false
 var _dying := false        # the death song is due, or playing
 var _seen := {}            # soundscape.gd's counters when last looked at
 var _was_back := false
@@ -109,6 +110,7 @@ func _come_to(to: String) -> void:
 	_busy = 0.0
 	_off_sand = 0.0
 	_sunrise_done = false
+	_sunset_done = false
 	if to == "island":
 		_dying = false
 		_stop(3.0)
@@ -138,6 +140,8 @@ func _island(dt: float, here: Dictionary) -> void:
 	fighting = FIGHT_HOLD if here.fight else maxf(0.0, fighting - dt)
 	if here.look != "sunrise":
 		_sunrise_done = false
+	if here.look != "sunset":
+		_sunset_done = false
 	if fighting > 0.0:
 		if _pool() != "fight":
 			_stop(1.0)
@@ -156,6 +160,9 @@ func _island(dt: float, here: Dictionary) -> void:
 	if here.look == "sunrise" and not _sunrise_done:     # its own song, once each sunrise, quiet time or not
 		_sunrise_done = true
 		_start(pick(["sunrise"]), 2.0)
+	elif here.look == "sunset" and not _sunset_done:     # likewise
+		_sunset_done = true
+		_start(pick(["sunset"]), 2.0)
 	elif quiet <= 0.0:
 		_off_sand = 0.0
 		_start(pick(pools_for(here.look, here.ground, worked >= WORK_AFTER, randf())), 2.0)

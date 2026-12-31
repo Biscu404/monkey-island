@@ -3,7 +3,7 @@ extends RefCounted
 ## docs/music-credits.md); music.gd needs no new code. A credits page can list the game's artists from SONGS.
 ##
 ##   pool    when it plays: title_day, title_sunset, title_night, day, beach (by day, on the sand only),
-##           sunrise, night, night_rare, work, work_forest, fight, hunt, death, cave
+##           sunrise, sunset, night, night_rare, work, work_forest, fight, hunt, death, cave
 ##   gain    dB; only ever turns a loud song down, so that all sound about as loud (about -22 LUFS)
 ##   weight  optional: how often against the others of its pool (1)
 
@@ -33,6 +33,8 @@ const SONGS := {
 		"title": "I think I'd stay", "artist": "Emmntt (emmntt.tilda.ws)", "licence": "CC BY 3.0", "link": OGA + "i-think-id-stay-jungle-chill"},
 	"day_night_cave": {"pool": "day", "gain": -0.1,
 		"title": "Night Cave", "artist": MACLEOD, "licence": BY4, "link": BY4_LINK},
+	"sunset_enchanted_tiki_86": {"pool": "sunset", "gain": -4.0,
+		"title": "Enchanted Tiki 86", "artist": "Tozan", "licence": CC0, "link": OGA + "enchanted-tiki-86"},
 	"beach_slow_heat": {"pool": "beach", "gain": 0.0,
 		"title": "Slow Heat", "artist": MACLEOD, "licence": BY4, "link": BY4_LINK},
 	"sunrise_ukulele": {"pool": "sunrise", "gain": -1.6,
@@ -45,6 +47,8 @@ const SONGS := {
 		"title": "Meadow Thoughts", "artist": "Écrivain", "licence": CC0, "link": OGA + "meadow-thoughts"},
 	"night_infados": {"pool": "night", "gain": 0.0,
 		"title": "Infados", "artist": MACLEOD, "licence": BY4, "link": BY4_LINK},
+	"night_crowd_hammer": {"pool": "night", "gain": -4.0,
+		"title": "Crowd Hammer", "artist": MACLEOD, "licence": BY4, "link": BY4_LINK},
 	"night_tribal": {"pool": "night_rare", "gain": -4.0,
 		"title": "Tribal", "artist": "Of Far Different Nature", "licence": CC0, "link": OGA + "tribal"},
 	"work_allada": {"pool": "work", "gain": -3.5,
@@ -61,4 +65,6 @@ const SONGS := {
 		"title": "Die in the forest", "artist": KOMIKU, "licence": CC0, "link": TALE},
 	"later_news_of_sorrow": {"pool": "cave", "gain": -4.1,
 		"title": "News of Sorrow", "artist": MACLEOD, "licence": BY4, "link": BY4_LINK},
+	"later_myst_on_the_moor": {"pool": "cave", "gain": -0.8,
+		"title": "Myst on the Moor", "artist": MACLEOD, "licence": BY4, "link": BY4_LINK},
 }

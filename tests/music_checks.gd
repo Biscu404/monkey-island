@@ -62,6 +62,15 @@ func run(t) -> void:
 	t.check(m.song != "sunrise_ukulele", "only once each sunrise")
 
 	m._stop(0.1)
+	m.quiet = 100.0
+	m.step(0.1, here.call({"look": "sunset"}))
+	t.check(m.song == "sunset_enchanted_tiki_86", "the island's sunset has its song")
+	over.call()
+	m.quiet = 0.0
+	m.step(0.1, here.call({"look": "sunset"}))
+	t.check(m.song != "sunset_enchanted_tiki_86" and pool.call() != "cave", "once each sunset")
+
+	m._stop(0.1)
 	m._start("beach_slow_heat", 0.0)
 	m.step(1.0, here.call({"ground": "sand"}))
 	m.step(Music.OFF_BEACH + 0.1, here.call({"ground": "forest"}))
