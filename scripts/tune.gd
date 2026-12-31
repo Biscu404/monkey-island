@@ -726,6 +726,13 @@ const ROOF_KEEP := 1.0 / 3.0      # what rots under it gets back this share of t
 const ROOF_FALL_SECS := 3.0       # it creaks this long after its last support goes
 # What can be put on a finished build (building.gd). into = it becomes that. place = it sits there as an
 # improvement. start = the things that begin it, selected. points = paid by whoever starts it.
+# Damage and repair (damage.gd). What one piece mends half of, what tool breaks it faster (cut = axe, mine = pickaxe).
+const REPAIRS := {"frame": "branch", "leaf_wall": "cover", "log_wall": "log", "stone_wall": "stone", "gate": "plank", "hut_roof": "palm_leaf"}
+const BREAK_TOOLS := {"frame": "cut", "leaf_wall": "cut", "log_wall": "cut", "gate": "cut", "hut_roof": "cut", "stone_wall": "mine"}
+const TOOL_BREAK := 1.4             # that much faster with the right tool
+const BREAK_WEAR_EVERY := 4         # eighths per use off the tool: 2 uses for a whole wall
+
+
 const FITS := [
 	{"id": "skin_leaf", "on": ["frame"], "into": "leaf_wall", "start": ["palm_leaf", "moss", "vine", "fibre"], "parts": {"cover": 1, "tie": 1}, "points": 0},
 	{"id": "skin_log", "on": ["frame", "leaf_wall"], "into": "log_wall", "start": ["log"], "parts": {"log": 2, "rope": 1}, "points": 1},

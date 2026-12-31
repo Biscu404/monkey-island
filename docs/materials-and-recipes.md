@@ -137,6 +137,13 @@ The wheel's groups are Tools, Fire, Camp, Building, Animals and Fight.
 - A torch or burning grass sets it alight (60 s). 8 s to break; X picks what stands under it first.
 - The picture is a stand-in (the leaf shade's leaves and two branches) until the Aseprite drawings.
 
+### Damage, repair, tools and taking down (step 5)
+All of this is only with the switch on. With it off, breaking is all or nothing and gives half back, as before; damage already there is kept but not used.
+- Breaking keeps its progress in eighths. From a third the thing looks damaged, from two thirds worse (stand-in: pieces of its material at its foot). Two people breaking add up.
+- Repair: select one piece and press E to make half of it good again. Frame: branch. Leaf wall: palm leaf or moss. Log wall: log. Stone wall: stone. Gate: plank (only someone the gate knows). Leaf roof: palm leaf. No points, no XP. A wall upgraded to logs or stones is whole again.
+- An axe breaks the frame, leaf wall, log wall, gate and roof 1.4 times as fast, a pickaxe the stone wall. A whole break takes 2 uses off the tool.
+- Your own finished build gives back everything in it, and no points. Somebody else's gives half. A campfire gives back only the branches that have not burned.
+
 ## Planting
 
 "Plant" is on the wheel (Camp) and uses what is in your selected slot (2 s, 1 point). Seven living plants each.

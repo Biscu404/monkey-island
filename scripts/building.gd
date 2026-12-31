@@ -13,6 +13,7 @@ const Animals = preload("res://scripts/animals.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
 const Gate = preload("res://scripts/gate.gd")
 const Roof = preload("res://scripts/roof.gd")
+const Damage = preload("res://scripts/damage.gd")
 
 static var fits: Array = T.FITS   # tests add a row to try the improvement places
 
@@ -112,6 +113,9 @@ static func use(w, p: Dictionary, b: Dictionary) -> Dictionary:
 			var drawn := _from_pile(w, p, b, wanted)
 			if not drawn.is_empty():
 				return drawn
+	var mend := Damage.repair_use(w, p, b)
+	if not mend.is_empty():
+		return mend
 	if b.kind == "crafting_table":
 		return {}
 	if b.kind == "snare":
@@ -196,6 +200,7 @@ static func _complete(w, b: Dictionary, row: Dictionary) -> void:
 					_drop(w, b.pos, k, b.cost[k])
 					b.cost.erase(k)
 		b.kind = row.into
+		b.erase("hurt")
 	else:
 		if not b.has("fits"):
 			b["fits"] = {}

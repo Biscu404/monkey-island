@@ -26,6 +26,7 @@ const Debug = preload("res://scripts/debug.gd")
 const Craft = preload("res://scripts/craft.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const Building = preload("res://scripts/building.gd")
+const Damage = preload("res://scripts/damage.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
 const Roof = preload("res://scripts/roof.gd")
 const Gate = preload("res://scripts/gate.gd")
@@ -1934,7 +1935,9 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		elif p.act == "gate_untie":
 			Gate.noise_tick(self, p, dt)
 		p.act_t += dt
-		if p.act_t >= p.act_len:
+		if p.act == "break" and p.act_target.has("step"):
+			Damage.tick(self, p, dt)
+		if p.act != "" and p.act_t >= p.act_len:
 			_finish(p)
 	if p.cs != "" and absf(p.aim.x) > 0.2:
 		p.face = signf(p.aim.x)   # fighters look where they aim
@@ -2648,6 +2651,8 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 						secs = T.TIME_SNIP
 					var whole: bool = b.done and not Building.removable(p, b)
 					_start(p, "break", secs if whole else T.TIME_ADD, "Breaking" if whole else "Removing", {"id": b.id} if not b.has("cell") else {"id": -1, "cell": b.cell})
+					if whole and p.act == "break" and not _snipped(p, b) and not _find_by_id(S.builds, b.id).is_empty():
+						Damage.begin(self, p, b)
 				else:
 					_tell(p, "Nobody downed within reach.")
 			elif cmd == "revive" and starving(q):
@@ -3267,6 +3272,8 @@ func _use_build(p: Dictionary, b: Dictionary) -> void:
 		_tell(p, "It's tied. Hold E to untie it.")
 	elif use.act == "add":
 		_start(p, "add", T.TIME_ADD, "Adding", {"id": b.id})
+	elif use.act == "repair":
+		_start(p, "repair", T.TIME_ADD, "Repairing", {"id": b.id})
 	elif Stockpile.LABELS.has(use.act):
 		_start(p, use.act, T.TIME_ADD, Stockpile.LABELS[use.act], {"id": b.id})
 	else:
@@ -3360,6 +3367,11 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 		return
 	if kind == "break":
 		_break(p, b)
+		return
+	if kind == "repair":
+		var mend := build_use(p, b)
+		if mend.get("act", "") == "repair":
+			Damage.repair(self, p, b, mend)
 		return
 	if kind != "add":
 		Craft.table_finish(self, p, b, kind, p.act_target)
@@ -3515,12 +3527,8 @@ func _break(p: Dictionary, b: Dictionary) -> void:
 	S.builds.erase(b)
 	if b.kind == Chickens.PEN:
 		Chickens.broken(self, b)
-	var used: Array = []
-	for k in b.cost:
-		for n in b.cost[k]:
-			used.append(k)
-	for n in used.size() / 2:   # every other one of what went in
-		_drop_at(b.pos, _new_item(used[n * 2]))
+	for k in Damage.back(b, Building.on(self) and b.owner == p.name):
+		_drop_at(b.pos, _new_item(k))
 	for it in b.get("on", []) + b.get("ready", []) + b.get("items", []):   # what was lying on a table or a stockpile
 		_drop_at(b.pos, it)
 	_index_walls()
@@ -3625,7 +3633,7 @@ func _finish(p: Dictionary) -> void:
 			var h := Holes.by_id(self, t.id)
 			if not h.is_empty() and h.open and p.pos.distance_to(h.pos) < T.INTERACT_RANGE:
 				Holes.close(self, h)
-		"add", "put", "takeback", "pickup":
+		"add", "repair", "put", "takeback", "pickup":
 			_finish_build(p, kind, _find_by_id(S.builds, t.id))
 		"pile_put", "pile_take":
 			var pile := _find_by_id(S.builds, t.id)
@@ -5923,6 +5931,7 @@ func _draw_roof_panel(b: Dictionary, mine: Vector2) -> void:
 	var shake := Vector2(roundf(sin(clock * 40.0) * 1.5), 0) if b.has("fall") else Vector2.ZERO
 	_local(b.pos + shake)
 	Roof.draw(self, Vector2.ZERO, Color(1, 1, 1, 0.35) if under else Color.WHITE)
+	Damage.draw(self, self, b)
 	_local(Vector2.ZERO)
 
 
@@ -5944,6 +5953,7 @@ func _draw_build(b: Dictionary) -> void:
 		if b.kind == "campfire" and b.out and b.get("tinder", false):
 			Art.spot(self, Vector2(0, -2), "tinder")
 		_draw_coating(b, b.kind)
+		Damage.draw(self, self, b)
 		if b.has("fit"):
 			Building.draw_started(self, b)
 		if b.kind == "campfire":
@@ -6877,6 +6887,7 @@ func _fire_hint(me: Dictionary, e: Dictionary, u: Dictionary) -> String:
 	var item: String = T.ITEMS[me.slots[u.slot].type].label.to_lower()
 	match u.act:
 		"add": return "E: add %s" % item
+		"repair": return "E: repair with %s" % item
 		"dip": return "E: dip the pen"
 		"cook": return "E: cook %s" % ("fish" if item.ends_with("fish") else item)
 		"feed": return "E: add %s" % item
