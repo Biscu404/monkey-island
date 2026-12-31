@@ -3,6 +3,7 @@ extends Node2D
 ## warns, chips and leaves. Sits above the leaf roof. The host's say is S.chips and S.falls (felling.gd);
 ## what the standing trees should look like this frame goes to island_decor.gd through `decor.now`.
 
+const Vines := preload("res://scripts/vines.gd")
 const ROCK_PICS := preload("res://art/rocks.png")
 const PalmArt := preload("res://scripts/palm_art.gd")
 const T = preload("res://scripts/tune.gd")
@@ -20,14 +21,17 @@ var shaken_at := {}   # foot -> when it was last hit: coconuts swing longer than
 var shaken := {}      # foot -> [when it was hit, from which side]
 var bits: Array = []  # loose chips and leaves: {pos, vel, rect, until, floor}
 var seen := false     # the first snapshot has been looked at
+var vine_cuts := {}   # tree -> {from, to, start}: the vine frames of a part-cut tree
 var drift := 0.0
 
 
 func update(dt: float) -> void:
 	var decor = w.map.decor
 	decor.now.clear()
+	decor.vine_frame = vine_frame
 	if w.S.is_empty():
 		return
+	var joined := not seen
 	for f in w.S.get("falls", []):
 		if not anims.has(f.key):
 			var t: float = f.t
@@ -35,6 +39,7 @@ func update(dt: float) -> void:
 				continue   # joined while it was falling: just the result
 			if f.size != "fallen":
 					anims[f.key] = {"pos": Vector2(f.key), "size": f.size, "side": f.side, "kind": f.kind, "start": w.clock - t}
+					_drop_vines(f.key, anims[f.key])
 					_drop_nuts(f)
 	seen = true
 	for key in w.S.get("chips", {}):
@@ -56,6 +61,7 @@ func update(dt: float) -> void:
 		else:
 			state["cuts"] = [[chip.side, clampi(ceili(Felling.total(chip) * 3.0 / need), 1, 3)]]
 		decor.now[key] = state
+	_cut_vines(joined)
 	for key in shaken.keys():
 		var age: float = w.clock - shaken[key]
 		if age > 0.12:
@@ -88,6 +94,59 @@ func update(dt: float) -> void:
 			b.vel = Vector2.ZERO
 	bits = bits.filter(func(b): return b.until > w.clock)
 	queue_redraw()
+
+
+## The vines come off a third at a time with the cutting. `joined`: it was cut before we came, so no drop is played.
+func _cut_vines(joined: bool) -> void:
+	var chips: Dictionary = w.S.get("chips", {})
+	for key in chips:
+		var chip: Dictionary = chips[key]
+		if not chip.size in ["big", "medium"]:
+			continue
+		var to := Vines.parts(Felling.total(chip), T.TREE_SIZES[chip.size].need) * Vines.PART
+		var was: int = vine_cuts.get(key, {}).get("to", 0)
+		if to != was:
+			vine_cuts[key] = {"from": to if joined else was, "to": to, "start": w.clock}
+	for key in vine_cuts.keys():
+		if not chips.has(key):   # healed, or it is coming down
+			vine_cuts.erase(key)
+
+
+## The frame a part-cut tree's vines are at.
+func _cut_frame(key: Vector2i) -> int:
+	var c: Dictionary = vine_cuts.get(key, {})
+	if c.is_empty():
+		return 0
+	return mini(c.to, c.from + 1 + int((w.clock - c.start) * Vines.FPS)) if c.to > c.from else c.to
+
+
+## What island_decor.gd draws on a standing trunk: -1 once every vine spot of the tree is picked.
+func vine_frame(key: Vector2i, grown: Array) -> int:
+	return _cut_frame(key) if _vines_left(grown) else -1
+
+
+func _vines_left(grown: Array) -> bool:
+	var share: float = w._mat_share()
+	return grown.any(func(m): return w._spot_ready(Vector2i(m[0]), m[2], share, m[1]))
+
+
+## The last hit: what still hangs drops to the foot while the tree goes over, over the falling picture.
+func _drop_vines(key: Vector2i, a: Dictionary) -> void:
+	var decor = w.map.decor
+	if not a.size in ["big", "medium"] or decor.is_burnt(a.pos) or not _vines_left(Vines.spots(decor, key)):
+		return
+	var tree: Dictionary = Trees.TREES[a.size][a.kind]
+	var from := _cut_frame(key)
+	var secs: float = Felling.fall_secs(a.size)   # then they lie there as items
+	a["vines"] = {"pics": Vines.picture(decor, key, a.size, a.kind), "from": from, "secs": secs,
+		"fps": maxf(Vines.FPS, (Vines.LAST - from) / secs),
+		"dst": Rect2((a.pos - tree.foot * Vines.U).round(), (tree.trunk as Rect2).size * Vines.U)}
+
+
+func _falling_vines(a: Dictionary, t: float) -> void:
+	var v: Dictionary = a.get("vines", {})
+	if not v.is_empty() and t < v.secs:
+		Vines.draw(self, v.pics, v.dst, mini(Vines.LAST, v.from + 1 + int(t * v.fps)), Color.WHITE)
 
 
 ## The coconuts of a falling palm: down they come, to burst where the crown lands.
@@ -184,6 +243,7 @@ func _draw() -> void:
 				_pose(tree, tree.poses[[0, 0, 1, 2, 0, 3, 4][step]], a.pos, a.side, Color.WHITE, PalmArt.ATLAS)
 			else:
 				_pose(tree, tree.poses[step], a.pos, a.side)
+			_falling_vines(a, t)
 			continue
 		var down: float = T.LEAN_SECS + T.FALL_SECS
 		if t < down + LAND_SECS:
@@ -208,6 +268,7 @@ func _draw() -> void:
 			if n == 0:
 				_pose(tree, tree.poses[6], a.pos, a.side, Color(1, 1, 1, 0.55))
 			_pose(tree, tree.burst[n], a.pos, a.side)
+		_falling_vines(a, t)
 	for b in bits:
 		if b.has("color"):
 			draw_rect(Rect2((b.pos / U).floor() * U, Vector2(U, U)), b.color)
