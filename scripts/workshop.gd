@@ -10,6 +10,7 @@ const Craft = preload("res://scripts/craft.gd")
 const Building = preload("res://scripts/building.gd")
 const Improve = preload("res://scripts/improvements.gd")
 const Sk = preload("res://scripts/skills.gd")
+const BuildArt = preload("res://scripts/build_art.gd")
 
 const BENCH := ["whetstone", "saw_edge"]   # cards that change the table itself
 const MEND := "mend"
@@ -136,7 +137,9 @@ static func count(b: Dictionary, id: String) -> int:
 	return int(Craft.recipe(id).get("count", 1))
 
 
-## Stand-in for the wrapped handle of a mended tool: a little fibre in the corner of its slot.
-static func wrap(ci: CanvasItem, it: Dictionary, r: Rect2) -> void:
+## The wrapped handle of a mended tool, over its picture: `at` and `s` as given to Art.item.
+static func wrap(ci: CanvasItem, it: Dictionary, at: Vector2, s: float) -> void:
 	if int(it.get("mends", 0)) > 0:
-		Art.item(ci, r.position + Vector2(r.size.x * 0.22, r.size.y * 0.68), "fibre", r.size.x / 48.0)
+		Art.item_layer(ci, at, BuildArt.tex("mended_" + it.type), s)
+
+
