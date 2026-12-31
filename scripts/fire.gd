@@ -121,7 +121,7 @@ static func _use_of(w, p: Dictionary, e: Dictionary, i: int, selected: bool) -> 
 		return ""
 	if k == "torch_lit":
 		return "burn" if burnable(w, e) else ""
-	if kind in ["leaf_wall", "log_wall"]:
+	if kind in ["leaf_wall", "log_wall", "gate"]:
 		if k == "clay" and not clayed(w, e):
 			return "clay"
 		if k == "resin" and kind == "log_wall" and not e.get("resin", false):

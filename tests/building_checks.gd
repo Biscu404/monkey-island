@@ -9,6 +9,7 @@ const Wheel = preload("res://scripts/wheel.gd")
 const Fire = preload("res://scripts/fire.gd")
 const Building = preload("res://scripts/building.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
+const Gate = preload("res://scripts/gate.gd")
 
 const SAVE := "user://selftest_building.save"
 
@@ -48,6 +49,13 @@ func run(selftest) -> void:
 	_stockpile_hands()
 	_stockpile_draw()
 	_stockpile_gone()
+	_gate_build()
+	_gate_open_close()
+	_gate_untying()
+	_gate_knife()
+	_gate_showing()
+	_gate_breaking()
+	_gate_saving()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
@@ -61,6 +69,9 @@ func _reset(mode := "new") -> void:
 	w.S.ground.clear()
 	w.map.walls.clear()
 	w.S.building = mode
+	ann = w.S.players["Ann"]   # a load makes new dictionaries
+	bob = w.S.players["Bob"]
+	bob.peer = 62
 	for p in [ann, bob]:
 		p.slots = [null, null]
 		p.sel = 0
@@ -567,3 +578,167 @@ func _stockpile_gone() -> void:
 	ann.pos = b.pos + Vector2(-20, 0)
 	preload("res://scripts/debug.gd")._remove_build(w, ann)
 	check(w.S.builds.is_empty() and _lying() == {"stone": 4}, "an admin removing it drops the pieces")
+
+
+# --- the gate --------------------------------------------------------------------
+
+## A finished gate of Ann's, with Bob standing well away.
+func _gate() -> Dictionary:
+	w.S.gate_known.clear()
+	return _made("gate", {"branch": 2, "plank": 2, "rope": 1})
+
+
+## `p` stands beside `b` with `held` selected, and holds E. Returns the act that started.
+func _hold_e(b: Dictionary, p: Dictionary, held := "", finish := true) -> String:
+	p.slots[0] = null if held == "" else w._new_item(held)
+	p.sel = 0
+	p.pos = b.pos + Vector2(-30, 0)
+	w._on_cmd(p.peer, "hold", 0)
+	var act: String = p.act
+	if act != "" and finish:
+		w._finish(p)
+	return act
+
+
+func _tap(b: Dictionary, p: Dictionary, held := "") -> void:
+	p.slots[0] = null if held == "" else w._new_item(held)
+	p.sel = 0
+	p.pos = b.pos + Vector2(-30, 0)
+	w._use_build(p, b)
+
+
+func _gate_build() -> void:
+	_reset()
+	var b := _new_frame()
+	_wall(b, ["plank", "rope"])
+	check(b.kind == "frame" and w.points["Ann"] == 39, "a plank starts a gate on a frame, for 1 point")
+	w._join_player(63, "Cid")
+	var cid: Dictionary = w.S.players["Cid"]
+	cid.pos = b.pos
+	_put(b, "plank")
+	check(b.kind == "frame", "the last part doesn't go in while somebody stands there")
+	w.S.players.erase("Cid")
+	_put(b, "plank")
+	check(b.kind == "gate" and b.cost == {"branch": 2, "plank": 2, "rope": 1} and Gate.tied(b), "2 planks and a rope make a closed, tied gate")
+	check(_mark_cell(b), "a closed gate blocks its square")
+	check(not Building.offered(w, "gate"), "a gate is never placed by itself")
+	check(Fire.burnable(w, b), "a gate burns like a leaf wall")
+	_tap(b, ann, "clay")
+	check(ann.act == "clay", "clay can be smeared on a gate")
+	ann.act = ""
+
+
+func _gate_open_close() -> void:
+	_reset()
+	var b := _gate()
+	_tap(b, ann)
+	check(Gate.is_open(b) and not _mark_cell(b), "the owner opens at once and the way is free")
+	_tap(b, ann)
+	check(not Gate.is_open(b) and Gate.tied(b) and _mark_cell(b), "closing ties it again")
+	_tap(b, ann)
+	bob.pos = b.pos
+	_tap(b, ann)
+	check(Gate.is_open(b), "it never closes on somebody")
+	bob.pos = w.map.test_ground + Vector2(0, 200)
+	_tap(b, bob)
+	check(not Gate.is_open(b) and not Gate.tied(b), "a stranger can close it, but it is then untied")
+	_tap(b, bob)
+	check(Gate.is_open(b), "anyone opens an untied gate at once")
+	_reset("old")
+	b = _gate()
+	_tap(b, ann)
+	check(Gate.is_open(b), "a standing gate works with the switch off")
+
+
+func _gate_untying() -> void:
+	_reset()
+	var b := _gate()
+	_tap(b, bob)
+	check(bob.act == "" and Gate.tied(b), "a tap does nothing for a stranger at a tied gate")
+	check(_hold_e(b, bob, "", false) == "gate_untie" and is_equal_approx(bob.act_len, T.GATE_UNTIE_SECS - T.HOLD_TAP), "a stranger holds E for 6 seconds")
+	w._on_cmd(bob.peer, "unhold", 0)
+	check(bob.act == "" and Gate.tied(b), "letting go stops it")
+	w.sounds.recent.clear()
+	_hold_e(b, bob, "", false)
+	w._tick_player(bob, 0.05, 0.05)
+	check(w.sounds.recent.keys().any(func(k): return k[0] == "knot"), "untying can be heard")
+	w._finish(bob)
+	check(Gate.is_open(b) and b.cost.rope == 1, "then the gate is open")
+
+
+func _gate_knife() -> void:
+	_reset()
+	var b := _gate()
+	check(_hold_e(b, bob, "flint_knife", false) == "gate_untie" and is_equal_approx(bob.act_len, T.GATE_CUT_SECS - T.HOLD_TAP), "with a knife in hand it takes 2 seconds")
+	w._finish(bob)
+	check(Gate.is_open(b) and Gate.cut(b) and not b.cost.has("rope") and bob.slots[0].uses < w._new_item("flint_knife").uses, "the rope is cut, and the knife wears")
+	_tap(b, ann)
+	check(not Gate.is_open(b) and not Gate.tied(b), "a cut gate can't be tied")
+	_tap(b, ann, "rope")
+	check(Gate.tied(b) and not Gate.cut(b) and b.cost.rope == 1 and ann.slots[0] == null, "a new rope ties it again")
+
+
+func _gate_showing() -> void:
+	_reset()
+	var b := _gate()
+	bob.pos = b.pos + Vector2(-30, 200)
+	check(_hold_e(b, ann) == "", "nobody close: nothing to show")
+	bob.pos = b.pos + Vector2(-60, 0)
+	check(_hold_e(b, ann, "", false) == "gate_show" and is_equal_approx(ann.act_len, T.GATE_SHOW_SECS - T.HOLD_TAP), "the owner holds E for a second to show it")
+	w._finish(ann)
+	check(w.S.gate_known[b.id] == ["Bob"] and Gate.known_to(w, "Bob") == [b.id] and Gate.known_to(w, "Ann").is_empty(), "Bob is known; each is told only about themselves")
+	var state: Dictionary = bytes_to_var(w.snapshot().decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE))
+	check(not state.has("gate_known") and not b.has("known"), "no client is sent the list")
+	bob.pos = b.pos + Vector2(0, 200)
+	_tap(b, bob)
+	check(Gate.is_open(b), "someone shown opens at once")
+	_tap(b, bob)
+	check(Gate.tied(b), "and closing ties it")
+	ann.pos = b.pos + Vector2(0, 200)
+	w._join_player(63, "Cid")
+	w.S.players["Cid"].pos = b.pos + Vector2(-50, 0)
+	check(_hold_e(b, bob) == "", "someone shown can't pass it on")
+	w.S.players.erase("Cid")
+	w.S.players["Bob"].peer = 0
+	w._die(bob, "a test")
+	check(w.S.gate_known[b.id].is_empty(), "death takes the name off the list")
+	w.S.players.erase("Bob")
+	w.respawn_at.clear()
+	w._join_player(62, "Bob")
+	bob = w.S.players["Bob"]
+
+
+func _gate_breaking() -> void:
+	_reset()
+	var b := _gate()
+	w.S.gate_known[b.id] = ["Bob"]
+	ann.pos = b.pos + Vector2(-30, 0)
+	bob.pos = b.pos + Vector2(0, 200)
+	w._break(ann, b)
+	var total := 0
+	for k in _lying():
+		total += _lying()[k]
+	check(w.S.builds.is_empty() and total == 2 and not _mark_cell(b), "breaking gives half the parts back and frees the square")
+	check(Gate.known_to(w, "Bob").is_empty() and w.S.gate_known.is_empty(), "its list goes with it")
+	b = _gate()
+	b["burn"] = 1.0
+	Fire.tick(w, 2.0)
+	check(w.S.builds.is_empty() and not _mark_cell(b), "a gate burns down")
+
+
+func _gate_saving() -> void:
+	_reset()
+	var b := _gate()
+	_tap(b, ann)
+	w.S.gate_known[b.id] = ["Bob"]
+	w._save()
+	w.S = {}
+	w._load_save()
+	b = w.S.builds[0]
+	check(Gate.is_open(b) and not _mark_cell(b) and w.S.gate_known[b.id] == ["Bob"], "open and who is known come back from a save")
+	w.S.erase("gate_known")
+	w._save()
+	w._load_save()
+	check(w.S.gate_known == {}, "a save from before the gate gets an empty list")
+	ann = w.S.players["Ann"]
+	bob = w.S.players["Bob"]

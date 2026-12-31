@@ -27,6 +27,7 @@ const Craft = preload("res://scripts/craft.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const Building = preload("res://scripts/building.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
+const Gate = preload("res://scripts/gate.gd")
 const TableMenu = preload("res://scripts/table_menu.gd")
 const Ui = preload("res://scripts/ui_art.gd")
 const Hud = preload("res://scripts/hud.gd")
@@ -117,6 +118,8 @@ var paid := {}          # host only: player name -> highest Survival level alrea
 var variety := {}       # host only: player name -> today's XP per skill, levels gained and the bonus (skills.gd)
 var xp_log: XpLog       # a server or a hosted game only: the hidden record of XP
 var given := {}         # host only: today's XP from each other survivor (skills.gd allow)
+var known_gates: Array = []   # client: the gates that let you through (gate.gd)
+var _gates_sent := {}        # host: peer id -> hash of that list as last sent
 var points_sent := {}   # host only: peer id -> the balance that peer was last told
 var my_points := -1     # client: my own balance, -1 until the server says
 var ap_choice := {}     # host only: {on, hours} picked in the menu, empty = keep what the save says
@@ -520,6 +523,7 @@ func srv_hello(want: String, key: String, protocol: int) -> void:
 	cl_plants.rpc_id(id, Plants.all_public(self))
 	cl_treeless.rpc_id(id, S.treeless)
 	points_sent.erase(id)   # tell them their balance with the next snapshot
+	_gates_sent.erase(id)
 	print("[mi] ", nm, " joined (peer ", id, ")")
 
 
@@ -700,7 +704,7 @@ func light_grass(k: Vector2i, fire := {"n": 0}) -> void:
 	S.burnt[k] = {"left": T.GRASS_BURN, "at": S.time, "fire": fire, "spread": false}
 	for e in S.builds + S.stashes:   # leaf walls and leaf stashes inside catch by the usual rules
 		var kind: String = e.get("kind", "leaf_stash")
-		if kind in ["leaf_wall", "leaf_stash", "leaf_shade"] and e.get("done", true) and TallGrass.inside(g, e.pos) and Fire.burnable(self, e):
+		if kind in ["leaf_wall", "leaf_stash", "leaf_shade", "gate"] and e.get("done", true) and TallGrass.inside(g, e.pos) and Fire.burnable(self, e):
 			e["burn"] = T.BURN_SECS[kind]
 	_grass_changed()
 
@@ -927,6 +931,7 @@ func snapshot() -> PackedByteArray:
 	out.erase("coco")
 	out.erase("burnt")
 	out.erase("wash_last")   # the host's own memory
+	out.erase("gate_known")   # each player only hears which gates know them
 	for part in Parts.LISTS + Parts.TABLES:
 		out.erase(part)
 	out.players = Parts.light(S.players)
@@ -983,6 +988,24 @@ func _send_dug() -> void:
 			_dug_sent.erase(peer)
 	if not dedicated and S.players.has(my_name):
 		dug_view = Holes.view(self, my_name, S.players[my_name].pos)
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_gates(ids: Array) -> void:
+	known_gates = ids
+
+
+func _send_gates() -> void:
+	for peer in multiplayer.get_peers():
+		if peer_names.has(peer):
+			var ids := Gate.known_to(self, peer_names[peer])
+			var mark := hash(ids)
+			if _gates_sent.get(peer, 0) != mark:
+				_gates_sent[peer] = mark
+				cl_gates.rpc_id(peer, ids)
+	for peer in _gates_sent.keys():
+		if not peer_names.has(peer):
+			_gates_sent.erase(peer)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1153,6 +1176,7 @@ func _new_world() -> Dictionary:
 		"mines": {},          # rocks part mined (mining.gd)
 		"prices": "A",        # which set of building costs (T.PRICES_B)
 		"building": "old",    # "new" = the experimental building system (building.gd)
+		"gate_known": {},     # gate build id -> who its owner has shown (gate.gd)
 		"together": false,    # sector 1: every first survivor on Crash Beach (the host's choice)
 		"died_at": {},        # name -> where they died, until their next survivor starts
 		"ap_on": T.AP_DEFAULT_ON,
@@ -1338,7 +1362,7 @@ func _load_save() -> void:
 		given = S.get("given", {})
 		S.erase("given")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "broken", "big", "falls", "stock", "prices", "building", "bags", "deck", "alarms", "homes", "loose", "together", "died_at", "granted", "shots", "plants", "holes", "earth", "graves", "treeless", "coco"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "broken", "big", "falls", "stock", "prices", "building", "gate_known", "bags", "deck", "alarms", "homes", "loose", "together", "died_at", "granted", "shots", "plants", "holes", "earth", "graves", "treeless", "coco"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		for p in S.players.values():   # nobody holds a chicken through a restart: it is on the ground
@@ -1807,6 +1831,7 @@ func _simulate(dt: float) -> void:
 			cl_state.rpc(snapshot())
 		_send_animals()
 		_send_dug()
+		_send_gates()
 		_send_points()
 	save_timer += dt
 	if save_timer > T.SAVE_EVERY:
@@ -1900,6 +1925,8 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 		if p.act == "break":
 			if not _break_noise(p, dt):
 				return
+		elif p.act == "gate_untie":
+			Gate.noise_tick(self, p, dt)
 		p.act_t += dt
 		if p.act_t >= p.act_len:
 			_finish(p)
@@ -2190,6 +2217,7 @@ func _drop_at(pos: Vector2, it: Dictionary) -> void:
 func _die(p: Dictionary, cause: String) -> void:
 	Chickens.jump(self, p)
 	Plants.orphan(self, p.name)
+	Gate.forget(self, p.name)
 	for i in p.slots.size():
 		if p.slots[i] != null:
 			_drop_at(p.pos, p.slots[i])
@@ -2308,7 +2336,7 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 				bd = d
 				best = {"kind": "build", "id": b.id}
 			continue
-		if d >= T.INTERACT_RANGE or (b.done and b.kind not in ["campfire", "sign", "flag", "grave_marker", "stockpile"] and (me.is_empty() or build_use(me, b).is_empty())):
+		if d >= T.INTERACT_RANGE or (b.done and b.kind not in ["campfire", "sign", "flag", "grave_marker", "stockpile", "gate"] and (me.is_empty() or build_use(me, b).is_empty())):
 			continue
 		if not b.done and not me.is_empty() and build_use(me, b).is_empty():
 			d += T.IDLE_BLUEPRINT   # one you can't add to never gets in front of one you can
@@ -2767,6 +2795,10 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 						_start(p, "take", Sk.steal_time(T.TIME_TAKE, level(p, "sneaking")), "Rummaging", t)
 		"hold":   # E held down, for what a tap does not do
 			var t := find_target(p.pos, p.name)
+			var gate := _find_by_id(S.builds, t.id) if t.get("kind", "") == "build" else {}
+			if gate.get("kind", "") == Gate.KIND:
+				Gate.hold(self, p, gate)
+				return
 			var pen := Chickens.pen_of(self, t)
 			if not pen.is_empty():
 				Chickens.press(self, p, pen, true)
@@ -2777,7 +2809,7 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 			else:
 				Graves.start_burying(self, p)
 		"unhold":
-			if p.act == "bury":
+			if p.act == "bury" or p.act in Gate.HELD:
 				p.act = ""
 		"store":
 			var t := find_target(p.pos, p.name)
@@ -3216,7 +3248,11 @@ func _use_build(p: Dictionary, b: Dictionary) -> void:
 		elif b.kind != "crafting_table":
 			_tell(p, "That doesn't go there.")
 		return
-	if use.act == "add":
+	if use.act in Gate.PRESSED:
+		Gate.press(self, p, b, use)
+	elif use.act == "gate_untie":
+		_tell(p, "It's tied. Hold E to untie it.")
+	elif use.act == "add":
 		_start(p, "add", T.TIME_ADD, "Adding", {"id": b.id})
 	elif Stockpile.LABELS.has(use.act):
 		_start(p, use.act, T.TIME_ADD, Stockpile.LABELS[use.act], {"id": b.id})
@@ -3399,7 +3435,7 @@ func _complete(b: Dictionary) -> void:
 func _index_walls() -> void:
 	map.walls.clear()
 	for b in S.builds:
-		if _is_wall(b.kind) and b.done:
+		if _is_wall(b.kind) and b.done and not Gate.is_open(b):
 			map.walls[Vector2i((b.pos / T.WALL_SIZE).floor())] = true
 		elif b.kind == Chickens.PEN and b.done:
 			for c in Chickens.pen_cells(b.pos):
@@ -3572,6 +3608,8 @@ func _finish(p: Dictionary) -> void:
 				Stockpile.finish(self, p, pile, kind)
 		"break":
 			_finish_build(p, kind, _break_subject(t))
+		"gate_untie", "gate_show":
+			Gate.finish(self, p, kind)
 		"reset", "muffle":
 			if not Traps.finish(self, p, kind, t.id):
 				return
@@ -5167,10 +5205,17 @@ func _press_e() -> void:
 	elif not me.is_empty() and me.act == "" and not Chickens.carrying(me) and not Chickens.pen_of(self, find_target(me.pos, my_name, pointed)).is_empty() \
 			and Chickens.choose(self, me, Chickens.pen_of(self, find_target(me.pos, my_name, pointed))).hold != "":
 		e_down = clock   # a tap does one thing, holding lifts a chicken out
+	elif not me.is_empty() and me.act == "" and not Chickens.carrying(me) and _gate_hold(me) != "":
+		e_down = clock   # a tap opens or closes, holding unties or shows
 	elif not me.is_empty() and me.cs == "" and not me.down and not Traps.tied(me) and find_target(me.pos, my_name, pointed).get("kind", "") == "plant":
 		e_hold = {"id": find_target(me.pos, my_name, pointed).id, "t": clock, "sent": false}
 	else:
 		_interact()
+
+
+func _gate_hold(me: Dictionary) -> String:
+	var t := find_target(me.pos, my_name, pointed)
+	return "" if t.get("kind", "") != "build" else Gate.hold_act(self, me, _find_by_id(S.builds, t.id))
 
 
 func _tick_e_hold() -> void:
@@ -5842,7 +5887,10 @@ func _draw_build(b: Dictionary) -> void:
 		ChickenView.pen(self, b)
 	elif b.done:
 		var under: bool = b.kind == "leaf_shade" and disp.get(my_name, Vector2.INF).distance_to(b.pos) < T.SHADE_REACH
-		Art.build(self, Vector2.ZERO, _build_art(b), Color(1, 1, 1, 0.45) if under else Color.WHITE)
+		if b.kind == Gate.KIND:
+			Art.gate(self, Vector2.ZERO, Color.WHITE, Gate.is_open(b), Gate.tied(b), Gate.cut(b))
+		else:
+			Art.build(self, Vector2.ZERO, _build_art(b), Color(1, 1, 1, 0.45) if under else Color.WHITE)
 		if b.kind == "campfire" and b.out and b.get("tinder", false):
 			Art.spot(self, Vector2(0, -2), "tinder")
 		_draw_coating(b, b.kind)
@@ -6722,6 +6770,8 @@ func _build_hint(me: Dictionary, b: Dictionary) -> String:
 		return "E: add %s (from the stockpile)" % T.ITEMS[Building.part(self, me, use).type].label.to_lower()
 	if b.done and b.kind == "snare" and not use.is_empty():
 		return {"snare_take": "E: take the chicken", "snare_set": "E: set the snare", "snare_bait": "E: bait with berries"}[use.act]
+	if str(use.get("act", "")).begins_with("gate_"):
+		return Gate.hint(self, me, b, use)
 	if use.has("fit"):
 		var row := Building.fit(use.fit)
 		var cost := int(row.points) if S.ap_on else 0

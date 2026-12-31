@@ -11,6 +11,7 @@ const Debug = preload("res://scripts/debug.gd")
 const Art = preload("res://scripts/art.gd")
 const Animals = preload("res://scripts/animals.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
+const Gate = preload("res://scripts/gate.gd")
 
 static var fits: Array = T.FITS   # tests add a row to try the improvement places
 
@@ -21,8 +22,8 @@ static func on(w) -> bool:
 
 ## May a new outline of `kind` be put down with the switch where it is? What is already there is never touched.
 static func offered(w, kind: String) -> bool:
-	if kind == "stone_wall":
-		return false   # only ever grows out of a frame or a leaf wall
+	if kind in ["stone_wall", Gate.KIND]:
+		return false   # only ever grows out of a frame (or a leaf wall)
 	if kind in ["frame", Stockpile.KIND]:
 		return on(w)
 	if kind in ["leaf_wall", "log_wall"]:
@@ -126,7 +127,7 @@ static func use(w, p: Dictionary, b: Dictionary) -> Dictionary:
 		var f := starts(w, p, b, p.slots[sel].type)
 		if not f.is_empty():
 			return {"act": "add", "slot": sel, "fit": f.id}
-	return {}
+	return Gate.use(w, p, b) if b.kind == Gate.KIND else {}
 
 
 static func _from_pile(w, p: Dictionary, b: Dictionary, wanted: Callable) -> Dictionary:
@@ -254,6 +255,9 @@ static func draw_started(ci: CanvasItem, b: Dictionary) -> void:
 	var need: Dictionary = b.fit.need
 	if row.into == "stone_wall":
 		Art.stone_wall(ci, Vector2.ZERO, Color(1, 1, 1, 0.3), int(cost.stone - need.stone), int(cost.clay - need.clay))
+		return
+	if row.into == Gate.KIND:
+		Art.gate_parts(ci, Vector2.ZERO, Color.WHITE, int(cost.plank - need.plank), int(cost.rope - need.rope))
 		return
 	Art.build_layer(ci, Vector2.ZERO, row.into, row.into + "_outline", Color(1, 1, 1, 0.6))
 	var shown := cost.duplicate()

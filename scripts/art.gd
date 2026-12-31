@@ -167,6 +167,7 @@ const BUILD_ART := {
 	# stand-ins (build() draws these out of other pictures): the texture here only gives their size
 	"frame": preload("res://art/builds/leaf_wall.png"), "stone_wall": preload("res://art/builds/leaf_wall.png"),
 	"stockpile": preload("res://art/builds/leaf_stash.png"),
+	"gate": preload("res://art/builds/leaf_wall.png"),
 	# item recipes: the blueprint ghost is the item itself
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
@@ -230,7 +231,7 @@ const BUILD_PARTS := {
 }
 # how far below its spot the image ends
 const BUILD_FOOT := {"chicken_pen": 34.0, "leaf_shade": 8.0, "campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
-	"crafting_table": 10.0, "log_wall": 17.0, "frame": 17.0, "stone_wall": 17.0, "stockpile": 12.0, "chest": 8.0, "sign": 8.0, "flag": 6.0, "grave_marker": 9.0,
+	"crafting_table": 10.0, "log_wall": 17.0, "frame": 17.0, "stone_wall": 17.0, "gate": 17.0, "stockpile": 12.0, "chest": 8.0, "sign": 8.0, "flag": 6.0, "grave_marker": 9.0,
 	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0, "digging_stick": 16.0,
 	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,
 	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0,
@@ -494,10 +495,39 @@ static func build(ci: CanvasItem, p: Vector2, art: String, tint := Color.WHITE) 
 	if art == "stone_wall":
 		stone_wall(ci, p, tint)
 		return
+	if art == "gate":
+		gate(ci, p, tint)
+		return
 	if art == "stockpile":
 		rails(ci, p, tint)
 		return
 	ci.draw_texture_rect(BUILD_ART[art], build_rect(p, art), false, tint)
+
+
+## Stand-in for a gate: the frame's two posts and boards from the sign. Closed, the boards lie across and the rope
+## holds them (untied it hangs low, cut it is gone); open, they stand swung back against the left post.
+static func gate(ci: CanvasItem, p: Vector2, tint := Color.WHITE, open := false, tied := true, cut := false) -> void:
+	build(ci, p, "frame", tint)
+	if open:
+		for i in 2:
+			ci.draw_texture_rect_region(GATE_BOARD, Rect2((p + Vector2(-20 + i * 8, -18 - i * 4)).round(), Vector2(36, 14)), GATE_BOARD_AT, tint, true)
+		return
+	gate_parts(ci, p, tint, 2, 0)
+	if not cut:
+		var at := p + (Vector2(10, -6) if tied else Vector2(12, 8))
+		ci.draw_texture_rect(ITEM_ART["rope"], Rect2((at - Vector2(8, 8)).round(), Vector2(16, 16)), false, tint)
+
+
+## The boards and rope that are in so far.
+static func gate_parts(ci: CanvasItem, p: Vector2, tint: Color, planks: int, ropes: int) -> void:
+	for i in planks:
+		ci.draw_texture_rect_region(GATE_BOARD, Rect2((p + Vector2(-18, -18 + i * 16)).round(), Vector2(36, 14)), GATE_BOARD_AT, tint)
+	if ropes > 0:
+		ci.draw_texture_rect(ITEM_ART["rope"], Rect2((p + Vector2(2, -14)).round(), Vector2(16, 16)), false, tint)
+
+
+const GATE_BOARD := preload("res://art/builds/sign_part_plank_2.png")
+const GATE_BOARD_AT := Rect2(1, 7, 18, 7)
 
 
 ## Stand-in for the stockpile: a branch picture at each end (`n` of the two), the pieces go between them.

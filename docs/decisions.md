@@ -309,3 +309,9 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - Built as in the design: 12 of one kind, anybody can take, outlines within 200 units (measured from the outline) draw from the builder's or the owner's pile.
 - Claude's choices: three stockpiles each counts outlines too; a built stockpile still works and is drawn from with the switch off, like other things already built.
 - To playtest: with E you can take only one piece out at a time, because a second press puts it back.
+
+## Building system, step 3: the gate (31 December 2026)
+- Built as in the design: tied, untied and open; known people pass at once; a stranger unties it in 6 s; the owner shows it by holding E.
+- Taken from `docs/plans/items-prompt-1-own-place.md` although the design summary leaves it out: a flint knife cuts the rope in 2 s.
+- Claude's choices: a cut rope is gone (it is not paid back on breaking); only someone the gate knows puts a new one in; letting go of E stops the untying.
+- To playtest: is 6 seconds too long or too short, and can the knot be heard from inside the house?
