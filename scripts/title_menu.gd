@@ -13,6 +13,7 @@ const Widgets = preload("res://scripts/menu_widgets.gd")
 const Pix = preload("res://scripts/pix.gd")
 const UiTheme = preload("res://scripts/ui_theme.gd")
 const UiScale = preload("res://scripts/ui_scale.gd")
+const Touch = preload("res://scripts/touch.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Lang = preload("res://scripts/lang.gd")
 const Night = preload("res://scripts/night.gd")
@@ -223,16 +224,19 @@ func _build_stack() -> void:
 	col.add_child(Widgets.Text.new(Lang.t("title.name"), Widgets.SOFT))
 	name_edit = _field(LineEdit.new())
 	name_edit.max_length = 16
-	name_edit.text_submitted.connect(func(_t): planks[0].pressed.emit())
+	name_edit.text_submitted.connect(func(_t): planks[1 if Touch.wanted() else 0].pressed.emit())
 	col.add_child(name_edit)
 	stack.add_child(name_paper)
 	for entry in [["title.wake", wake.emit], ["title.solo", solo.emit], ["title.settings", settings.emit], ["title.leave", leave.emit]]:
 		planks.append(_plank_at(stack, Lang.t(entry[0]), Rect2(0, 0, 344, 48), entry[1]))
+	# the online server runs an older version: a phone can only practise until both are updated
+	planks[0].visible = not Touch.wanted()
 	link = FriendLink.new()
 	link.label = Lang.t("title.friend")
 	link.size = Vector2(344, 44)
 	link.pressed.connect(open_friend)
 	link.mouse_entered.connect(link.grab_focus)
+	link.visible = not Touch.wanted()   # its words are about a PC, and phones practise alone for now
 	stack.add_child(link)
 
 
@@ -394,8 +398,9 @@ func _place() -> void:
 		status_paper.size = Vector2(472, 0)
 		status_text.size.x = 444
 		said = status_paper.get_combined_minimum_size().y + 8.0
+	var shown := float(planks.filter(func(b): return b.visible).size())
 	var from := top + (232.0 if message == "" else 184.0)
-	var tall := said + name_paper.get_combined_minimum_size().y + 14.0 + 4.0 * 48.0 + 3.0 * gap + 12.0 + 44.0
+	var tall := said + name_paper.get_combined_minimum_size().y + 14.0 + shown * 48.0 + (shown - 1.0) * gap + 12.0 + 44.0
 	var k := clampf((view.y - 36.0 - from) / tall, 0.6, f)
 	stack.scale = Vector2(k, k)
 	stack.position = Vector2(roundf(mid - 172.0 * k), from)
@@ -405,7 +410,7 @@ func _place() -> void:
 	var paper_tall := name_paper.get_combined_minimum_size().y
 	name_paper.size = Vector2(344, paper_tall)
 	var y := said + paper_tall + 14.0
-	for b in planks:
+	for b in planks.filter(func(x): return x.visible):
 		b.position = Vector2(0, y)
 		b.size = b.custom_minimum_size
 		y += 48.0 + gap

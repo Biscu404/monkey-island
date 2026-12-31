@@ -18,6 +18,7 @@ const SettingsWindow = preload("res://scripts/settings_window.gd")
 const UiScale = preload("res://scripts/ui_scale.gd")
 const Lang = preload("res://scripts/lang.gd")
 const Music = preload("res://scripts/music.gd")
+const Touch = preload("res://scripts/touch.gd")
 
 var menu: TitleMenu
 var music: Music
@@ -40,6 +41,7 @@ func _ready() -> void:
 		return
 
 	_load_settings()
+	Settings.phone = Touch.wanted()
 	Settings.load_file()
 	if not args.has("--bot"):
 		Settings.apply_all()
@@ -155,8 +157,24 @@ func _remember_sky() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and menu != null:
+	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED) and menu != null:
 		_remember_sky()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and menu != null:
+		_go_back()
+
+
+## Android's back button: Esc, and from the bare title screen it leaves the game.
+func _go_back() -> void:
+	if menu.visible and options == null and not menu.friend.visible and not menu.credits.visible:
+		_remember_sky()
+		get_tree().quit()
+		return
+	for down in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = KEY_ESCAPE
+		key.physical_keycode = KEY_ESCAPE
+		key.pressed = down
+		Input.parse_input_event(key)
 
 
 func _configured_server() -> String:
