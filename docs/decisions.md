@@ -320,3 +320,8 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - Built as in the design. A bed that heals under it comes with step 8, food on shelves with step 6, and the hearth and daub that let a fire burn under it with steps 7 and 6.
 - Claude's choices: in the code it is `hut_roof`, because `leaf_roof` is already the crowns of the trees; it is drawn a little raised, so the walls under it show; bots still see people under a roof.
 - To playtest: does the roof hide too much of the walls, and is 48 units right?
+
+## Building system, step 5: damage, repair, tools, taking down (31 December 2026)
+- Built as in the design (scripts/damage.gd).
+- Claude's choices: "40% faster" is 1.4 times as fast; the tool loses a use at half and at the end; two people breaking the same thing add up; putting the tool away stops the work; burnt wood does not come back from your own campfire, or a fire would give free branches.
+- To playtest: are 6 s with an axe (leaf wall) and 23 s (log wall) right, and is one piece per half too cheap a repair?
