@@ -6,6 +6,7 @@ extends RefCounted
 ## S.cut:   key -> world time it came down.  S.big: key -> true for the big ones among them.
 ## side is +1 or -1: for chips, the side of the trunk the first cut is on; for a fall, the way the tree goes.
 
+const Vines := preload("res://scripts/vines.gd")
 const T = preload("res://scripts/tune.gd")
 const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
@@ -203,6 +204,11 @@ static func land(w, f: Dictionary, live: bool) -> void:
 	var size: String = f.size
 	var rule: Dictionary = T.TREE_SIZES[size]
 	var t: Array = w.map.decor.tree_at(f.key)
+	# the vines still on it come down too: ask before it counts as cut, which takes its spots away
+	var vines: int = 0
+	if size in ["big", "medium"]:
+		var share: float = w._mat_share()
+		vines = Vines.spots(w.map.decor, f.key).filter(func(m): return w._spot_ready(Vector2i(m[0]), m[2], share, m[1])).size()
 	w.set_cut(f.key, w.S.time, size == "big")
 	var foot := Vector2(f.key)
 	var drops: Array = []
@@ -222,6 +228,10 @@ static func land(w, f: Dictionary, live: bool) -> void:
 		if not log.is_empty():   # it lies where the trunk lay
 			want = log[0][0].lerp(log[-1][0], (i + randf()) / drops.size())
 		w.S.ground.append({"id": w.S.next_id, "pos": _free_spot(w, foot, want), "item": w._new_item(drops[i])})
+		w.S.next_id += 1
+	for i in vines:   # in the heap at the foot
+		var want := foot + Vector2(randf_range(-28.0, 28.0), randf_range(8.0, 22.0))
+		w.S.ground.append({"id": w.S.next_id, "pos": _free_spot(w, foot, want), "item": w._new_item("vine")})
 		w.S.next_id += 1
 	if size.ends_with("_palm"):
 		_coconuts_fall(w, f, foot, length, live)

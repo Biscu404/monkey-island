@@ -58,6 +58,7 @@ const FALL_SECS := 0.4   # the knocked-down animation, drawing only
 const Felling = preload("res://scripts/felling.gd")
 const Mining = preload("res://scripts/mining.gd")
 const FallView = preload("res://scripts/fall_view.gd")
+const Vines = preload("res://scripts/vines.gd")
 const Bots = preload("res://scripts/bots/bots.gd")
 const BotPanel = preload("res://scripts/bots/panel.gd")
 
@@ -2457,6 +2458,13 @@ func point_at_ground(pos: Vector2, mouse: Vector2) -> Dictionary:
 		if s.ready and d < bd and pos.distance_to(s.pos) < T.INTERACT_RANGE:
 			bd = d
 			best = {"kind": "spot", "key": s.key}
+	if best.is_empty():   # the mouse on the vines of a trunk
+		for tree in map.decor.trees_near(mouse, Vines.REACH_UP + 20.0):
+			if not tree.size in ["big", "medium"] or not Vines.on_trunk(mouse, tree.key, tree.block):
+				continue
+			for m in Vines.spots(map.decor, tree.key):
+				if pos.distance_to(m[0]) < T.INTERACT_RANGE and _spot_ready(Vector2i(m[0]), m[2], _mat_share(), m[1]):
+					return {"kind": "spot", "key": Vector2i(m[0])}
 	return best
 
 
@@ -5425,6 +5433,8 @@ func _draw() -> void:
 		_local(Vector2.ZERO)
 	var share := _mat_share()
 	for m in map.decor.mats_in(screen.grow(SPOT_REACH)):   # materials to pick up
+		if Vines.on_tree(m):
+			continue   # drawn on its trunk (island_decor.gd)
 		var look := _breakable_look(m[0], m[1])
 		var ready := _spot_ready(Vector2i(m[0]), m[2], share, m[1])
 		if ready or (look != "" and S.picked.has(Vector2i(m[0])) and S.time - S.picked[Vector2i(m[0])] < T.MAT_REGROW_DAYS * T.DAY):
