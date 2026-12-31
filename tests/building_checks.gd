@@ -12,6 +12,8 @@ const Damage = preload("res://scripts/damage.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
 const Gate = preload("res://scripts/gate.gd")
 const Roof = preload("res://scripts/roof.gd")
+const Workshop = preload("res://scripts/workshop.gd")
+const TableMenu = preload("res://scripts/table_menu.gd")
 const Plants = preload("res://scripts/plants.gd")
 const Lizards = preload("res://scripts/lizards.gd")
 
@@ -77,6 +79,10 @@ func run(selftest) -> void:
 	_lamp()
 	_bell()
 	_daub()
+	_hearth()
+	_spit()
+	_table()
+	_mending()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
@@ -1314,3 +1320,179 @@ func _daub() -> void:
 	w.S.building = "old"
 	b = _made("log_wall", {"log": 3, "rope": 1})
 	check(_put(b, "clay") == "clay" and not b.has("fit"), "with the switch off clay is as today")
+
+
+# --- fire and table (step 7) -----------------------------------------------------
+
+func _fire(lit := false) -> Dictionary:
+	_reset()
+	var b := _made("campfire", {"branch": 2, "stone": 2})
+	b.out = not lit
+	b.fuel = T.FUEL.branch * 2.0
+	return b
+
+
+func _hearth() -> void:
+	var b := _fire(true)
+	ann.slots = [w._new_item("stone"), w._new_item("branch")]
+	ann.sel = 0
+	check(_press(b) == "add" and b.fit.id == "hearth" and b.fuel == T.FUEL.branch * 2.0, "a selected stone starts a hearth, with a branch in the other hand")
+	check(_put(b, "branch") == "feed", "a branch still feeds the fire")
+	_wall(b, ["stone", "stone", "clay"])
+	check(b.fits == {"foot": "hearth"} and b.cost == {"branch": 2, "stone": 5, "clay": 1}, "three stones and a clay make a hearth")
+	ann.xp = {"survival": 100000}
+	var lv: int = w.level(ann, "survival")
+	b.fuel = 0.0
+	b.out = false
+	check(lv > 0 and _put(b, "branch") == "feed" and absf(b.fuel - T.FUEL.branch * Building.Sk.fuel_mult(lv)) < 0.01, "the Survival bonus goes on once")
+	var lasts: float = b.fuel * T.HEARTH_FUEL
+	Fire.burn(w, lasts - 1.0)
+	check(not b.out, "on a hearth it lasts a third longer")
+	Fire.burn(w, 1.5)
+	check(b.out and b.fuel == 0.0, "and no longer than that")
+	ann.xp = {}
+	check(Fire.light_radius(b) > 0.0 and not Roof.would_catch(w, b), "a fire on a hearth may burn under a leaf roof")
+	b = _fire()
+	_put(b, "stone")
+	ann.slots = [null, null]
+	ann.pos = b.pos + Vector2(-30, 0)
+	w._break(ann, b)
+	check(not b.has("fit") and b in w.S.builds and _lying() == {"stone": 1}, "X takes a started hearth off first")
+	b = _fire()
+	_wall(b, ["stone", "stone", "stone", "clay"])
+	w.S.building = "old"
+	b.out = false
+	b.fuel = 30.0
+	Fire.burn(w, 39.0)
+	check(not b.out, "a hearth keeps working with the switch off")
+	b = _fire()
+	w.S.building = "old"
+	check(_put(b, "stone") == "" and not b.has("fit"), "with the switch off a stone does nothing at a fire")
+
+
+func _spit() -> void:
+	var b := _fire(true)
+	check(_put(b, "branch") == "feed", "a branch alone is fuel")
+	check(_put(b, "vine") == "add" and b.fit.id == "spit", "a tie starts a spit")
+	var fuel: float = b.fuel
+	check(_put(b, "branch") == "add" and b.fits == {"hook": "spit"} and b.fuel == fuel, "the branch goes into the started spit")
+	ann.slots = [w._new_item("fish"), w._new_item("meat")]
+	ann.sel = 0
+	check(_press(b) == "cook" and ann.slots.map(func(it): return it.type) == ["cooked_fish", "cooked_meat"], "a spit cooks both raw foods in one go")
+	check(_take_down(ann, b) == {"branch": 3, "stone": 2, "vine": 1}, "taking your own fire down gives the spit back too")
+	b = _fire(true)
+	ann.slots = [w._new_item("fish"), w._new_item("meat")]
+	ann.sel = 0
+	_press(b)
+	check(ann.slots[1].type == "meat", "without a spit, one at a time")
+
+
+func _bench(fits := {}) -> Dictionary:
+	_reset()
+	var b := _made("crafting_table", {"log": 2, "branch": 2})
+	if not fits.is_empty():
+		b["fits"] = fits
+		b["fit_cost"] = {}
+		for place in fits:
+			b.fit_cost[place] = {}
+	return b
+
+
+## `p` puts one `item` on the table for card `id`. True if it left their hands.
+func _lay(b: Dictionary, id: String, item: Variant, p: Dictionary = {}) -> bool:
+	if p.is_empty():
+		p = ann
+	p.slots = [w._new_item(item) if item is String else item, null]
+	p.sel = 0
+	p.pos = b.pos + Vector2(-30, 0)
+	w._on_cmd(1 if p == ann else p.peer, "table", {"id": b.id, "do": "put", "slot": 0, "recipe": id, "n": -1})
+	if p.act != "":
+		w._finish(p)
+	return p.slots[0] == null
+
+
+func _table() -> void:
+	var b := _bench()
+	check(Workshop.cards(w, b) == Craft.table_ids() + ["whetstone", "saw_edge"], "switch on: whetstone and saw edge are cards of the table")
+	check(_lay(b, "whetstone", "stone") and Craft.table_plan(w, b) == "whetstone", "a stone laid for a whetstone is not a stone axe")
+	var points: int = w.points.Ann
+	check(_lay(b, "whetstone", "clay") and b.fits == {"left": "whetstone"} and b.on.is_empty() and w.points.Ann == points - 1, "stone and clay make it, for a point")
+	check(Workshop.cards(w, b) == Craft.table_ids() + ["saw_edge", "mend"], "then the card is gone and mending shows")
+	check(_lay(b, "saw_edge", "flint") and _lay(b, "saw_edge", "rope") and b.fits.right == "saw_edge", "flint and rope make a saw edge")
+	check(Workshop.cards(w, b) == Craft.table_ids() + ["mend"], "")
+	check(_lay(b, "plank", "log") and b.ready.size() == T.SAW_PLANKS, "a log gives three planks with a saw edge")
+	b.ready = []
+	w.S.building = "old"
+	check(Workshop.cards(w, b) == Craft.table_ids(), "switch off: no mending card")
+	check(_lay(b, "plank", "log") and b.ready.size() == T.SAW_PLANKS, "the saw edge keeps working")
+	b.ready = []
+	ann.slots = [null, null]
+	w.S.building = "new"
+	check(_take_down(ann, b) == {"log": 2, "branch": 2, "stone": 1, "clay": 1, "flint": 1, "rope": 1}, "your own table gives everything back")
+	b = _bench()
+	_lay(b, "stone_pickaxe", "branch")
+	_lay(b, "stone_pickaxe", "stone")
+	check(Craft.table_plan(w, b) == "stone_pickaxe", "the card you picked is the one that gets made")
+	_lay(b, "stone_pickaxe", "stone")
+	_lay(b, "stone_pickaxe", "rope")
+	check(b.get("ready", []).size() >= 1 and b.ready[0].type == "stone_pickaxe", "a stone pickaxe can be made at the table")
+	b = _bench()
+	_lay(b, "whetstone", "clay")
+	w.S.building = "old"
+	check("whetstone" in Workshop.cards(w, b) and _lay(b, "whetstone", "stone") and b.fits == {"left": "whetstone"}, "a started whetstone can be finished with the switch off")
+	b = _bench()
+	w.S.building = "old"
+	check(Workshop.cards(w, b) == Craft.table_ids() and not _lay(b, "whetstone", "clay"), "switch off: the table is today's")
+	_reset()
+	b = _bench()
+	ann.slots = [null, null]
+	for n in [Vector2(1280, 720)]:
+		var l: Dictionary = TableMenu.layout(w, _bench({"left": "whetstone"}), n, "rope", 2)
+		check(l.cards.size() == 6, "six cards with a whetstone")
+		l = TableMenu.layout(w, _bench(), n, "rope", 2)
+		var apart := true
+		for i in range(1, l.cards.size()):
+			apart = apart and l.cards[i].rect.position.y >= l.cards[i - 1].rect.end.y
+		check(apart and l.cards.back().rect.end.y < l.slots[0].position.y, "the lower cards don't overlap and end above your slots")
+
+
+func _mending() -> void:
+	for kind in T.MENDS:
+		var b := _bench({"left": "whetstone"})
+		var it: Dictionary = w._new_item(kind)
+		var most: int = T.TOOLS[kind].uses
+		var piece: String = T.MENDS[kind]
+		var tops: Array = []
+		for n in T.MEND_TIMES:
+			it.uses = 1
+			check(_lay(b, "mend", it) and _lay(b, "mend", piece) and b.ready == [it], "%s: tool and piece make a mending" % kind)
+			b.ready = []
+			tops.append(it.max)
+			check(it.uses == it.max, "%s: full again" % kind)
+		check(tops == [roundi(most * 0.8), roundi(most * 0.6), roundi(most * 0.4)] and it.max0 == most, "%s: a fifth of the first top off each time" % kind)
+		it.uses = 1
+		check(not _lay(b, "mend", it), "%s: no fourth mending" % kind)
+	var b := _bench({"left": "whetstone"})
+	var axe: Dictionary = w._new_item("flint_axe")
+	check(not _lay(b, "mend", axe), "a new tool needs no mending")
+	axe.uses = 28
+	check(not _lay(b, "mend", axe), "nor one that would come back with less")
+	axe["max"] = 40   # made by a good crafter
+	axe.uses = 1
+	var points: int = w.points.Ann
+	check(_lay(b, "mend", "flint") and Craft.table_plan(w, b) == "mend" and not _lay(b, "mend", "stone"), "the piece can go first")
+	check(_lay(b, "mend", axe) and axe.max == 32 and axe.max0 == 40 and w.points.Ann == points, "the crafter's top is the first one, and mending costs no points")
+	b.ready = []
+	check(_lay(b, "mend", axe) == false, "")
+	axe.uses = 1
+	_lay(b, "mend", axe)
+	check(not _lay(b, "mend", "stone"), "a flint axe takes flint")
+	w.S.building = "old"
+	check("mend" in Workshop.cards(w, b) and not _lay(b, "mend", "flint"), "switch off: no mending, the tool can be taken back")
+	ann.slots = [null, null]
+	w._on_cmd(1, "table", {"id": b.id, "do": "takeback", "n": 0})
+	w._finish(ann)
+	check(ann.slots[0] == axe and not b.has("plan") and Workshop.cards(w, b) == Craft.table_ids(), "taken back")
+	b = _bench()
+	axe.uses = 1
+	check(not _lay(b, "mend", axe), "no mending without a whetstone")

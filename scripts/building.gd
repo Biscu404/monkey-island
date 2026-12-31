@@ -126,7 +126,9 @@ static func use(w, p: Dictionary, b: Dictionary) -> Dictionary:
 		return first
 	var sel: int = w._sel(p)   # only the selected thing starts something, so nothing is used up by accident
 	var row := {} if sel < 0 or p.slots[sel] == null else starts(w, p, b, p.slots[sel].type)
-	if row.get("id", "") == "daub":   # clay keeps its old work on a wall, and starts the daub with it
+	# clay keeps its old work on a wall and starts the daub with it; stone and tie at a campfire go before a
+	# branch or a fish in the other hand
+	if row.get("id", "") in ["daub", "hearth", "spit"]:
 		return {"act": "add", "slot": sel, "fit": row.id}
 	var u := Fire.use(w, p, b)
 	if not u.is_empty():

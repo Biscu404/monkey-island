@@ -9,9 +9,12 @@ const T = preload("res://scripts/tune.gd")
 const Art = preload("res://scripts/art.gd")
 const Craft = preload("res://scripts/craft.gd")
 const Ui = preload("res://scripts/ui_art.gd")
+const Workshop = preload("res://scripts/workshop.gd")
 
 const PANEL := Vector2(760, 504)
 const CARD := Vector2(196, 72)
+const CARD_STEP := 82.0
+const CARDS_HIGH := 358.0   # the cards' column: more of them than fit at full height are made lower
 const SPOT := 64.0
 const SLOT := 68.0
 const ACTS := ["put", "takeback", "pickup"]
@@ -19,10 +22,11 @@ const ACTS := ["put", "takeback", "pickup"]
 
 ## The recipe shown: what the parts on the table are becoming, else the one you clicked.
 static func shown(w, b: Dictionary, pick: String) -> String:
-	var plan := Craft.table_plan(w, b.get("on", []))
+	var plan := Craft.table_plan(w, b)
 	if plan != "":
 		return plan
-	return pick if Craft.table_ids().has(pick) else Craft.table_ids()[0]
+	var ids := Workshop.cards(w, b)
+	return pick if ids.has(pick) else ids[0]
 
 
 ## {panel, cards: [{id, rect}], board, spots: [{kind, rect, on}], ready: [Rect2], slots: [Rect2]}.
@@ -30,9 +34,10 @@ static func shown(w, b: Dictionary, pick: String) -> String:
 static func layout(w, b: Dictionary, size: Vector2, pick: String, slot_count: int) -> Dictionary:
 	var panel := Rect2(((size - PANEL) / 2.0).round(), PANEL)
 	var cards: Array = []
-	var ids := Craft.table_ids()
+	var ids := Workshop.cards(w, b)
+	var high := minf(CARD_STEP, floorf(CARDS_HIGH / ids.size()))
 	for i in ids.size():
-		cards.append({"id": ids[i], "rect": Rect2(panel.position + Vector2(28, 24 + i * (CARD.y + 10)), CARD)})
+		cards.append({"id": ids[i], "rect": Rect2(panel.position + Vector2(28, 24 + i * high), Vector2(CARD.x, minf(CARD.y, high - 5.0)))})
 	var board := Rect2(panel.position + Vector2(244, 24), Vector2(488, 320))
 
 	var id := shown(w, b, pick)
@@ -42,6 +47,8 @@ static func layout(w, b: Dictionary, size: Vector2, pick: String, slot_count: in
 		for n in parts[k]:
 			kinds.append(k)
 	var on: Array = b.get("on", [])
+	if id == Workshop.MEND:
+		kinds = Workshop.mend_spots(on)
 	var used := {}
 	var spots: Array = []
 	var left := board.get_center().x - (kinds.size() * (SPOT + 14.0) - 14.0) / 2.0
@@ -98,10 +105,18 @@ static func draw(w, hud: CanvasItem, me: Dictionary, b: Dictionary, size: Vector
 		var found := Craft.discovered(w, me, c.id)
 		Ui.paper(hud, r.grow(3.0) if here else r, Color.WHITE if here or r.has_point(mouse) else Color(0.78, 0.75, 0.7))
 		if found:
-			Ui.picture(hud, Vector2(r.position.x + 34, r.get_center().y), c.id, 40.0)
-			var count := int(Craft.recipe(c.id).get("count", 1))
-			Art.text(hud, Vector2(r.position.x + 128, r.get_center().y - 2), Craft.label(c.id) + (" x%d" % count if count > 1 else ""), 15, Ui.INK, Color(0, 0, 0, 0))
-			Art.text(hud, Vector2(r.position.x + 128, r.get_center().y + 18), Craft.need_text(Craft.parts(w, c.id)), 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
+			var low := r.size.y < CARD.y
+			var at := Vector2(r.position.x + 34, r.get_center().y)
+			if c.id == Workshop.MEND:
+				Ui.item(hud, at, "fibre", 2)
+			elif c.id in Workshop.BENCH:
+				Ui.item(hud, at, Craft.parts(w, c.id).keys()[0], 2)
+			else:
+				Ui.picture(hud, at, c.id, minf(40.0, r.size.y - 8.0))
+			var count := Workshop.count(b, c.id)
+			Art.text(hud, Vector2(r.position.x + 128, r.get_center().y - (4 if low else 2)), Craft.label(c.id) + (" x%d" % count if count > 1 else ""), 14 if low else 15, Ui.INK, Color(0, 0, 0, 0))
+			var takes := "worn tool + 1 piece" if c.id == Workshop.MEND else Craft.need_text(Craft.parts(w, c.id))
+			Art.text(hud, Vector2(r.position.x + 128, r.get_center().y + (13 if low else 18)), takes, 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
 		else:
 			Art.text(hud, r.get_center() + Vector2(0, 10), "?", 28, Ui.INK_SOFT, Color(0, 0, 0, 0))
 
@@ -115,12 +130,18 @@ static func draw(w, hud: CanvasItem, me: Dictionary, b: Dictionary, size: Vector
 			var r: Rect2 = l.ready[i]
 			hud.draw_texture_rect(Ui.PLAQUE_HOT if r.has_point(mouse) else Ui.PLAQUE, r, false)
 			Ui.item(hud, r.get_center(), made[i].type, 4)
+			Workshop.wrap(hud, made[i], r)
 	else:
 		# the blueprint: a yellow ghost of the thing, coloured in by as much of it as is on the table
 		var need := Craft.parts(w, id).duplicate()
 		for it in b.get("on", []):
-			need[it.type] -= 1
-		if found:
+			if need.has(it.type):
+				need[it.type] -= 1
+		if Workshop.is_card(id):   # no drawing of their own yet: the thing itself, large
+			var tool_: String = Workshop.mend_spots(b.get("on", []))[0] if id == Workshop.MEND else ""
+			var shown_item: String = tool_ if tool_ != "" else ("fibre" if id == Workshop.MEND else need.keys()[0])
+			Ui.item(hud, Vector2(board.get_center().x, board.position.y + 108), shown_item, 6, Color.WHITE if tool_ != "" else Art.BLUEPRINT)
+		elif found:
 			Art.half_made(hud, Vector2(board.get_center().x, board.position.y + 108), id, Craft.parts(w, id), need, 6.4)
 		else:
 			Art.text(hud, Vector2(board.get_center().x, board.position.y + 130), "?", 80, Ui.LIGHT_SOFT)
@@ -128,7 +149,10 @@ static func draw(w, hud: CanvasItem, me: Dictionary, b: Dictionary, size: Vector
 			var r: Rect2 = s.rect
 			var full: bool = s.on >= 0
 			hud.draw_texture_rect(Ui.HOLE_FULL if full else Ui.HOLE, r, false)
-			if full:
+			if s.kind == "":
+				Art.text(hud, r.get_center() + Vector2(0, 8), "?", 24, Ui.LIGHT_SOFT)
+				Art.text(hud, Vector2(r.get_center().x, r.end.y + 16), "worn tool" if s == l.spots[0] else "piece", 11, Ui.LIGHT_SOFT)
+			elif full:
 				Ui.item(hud, r.get_center(), s.kind, 3)
 				if r.has_point(mouse):
 					Art.text(hud, Vector2(r.get_center().x, r.end.y + 16), "take back", 11, Ui.LIGHT)
@@ -152,4 +176,5 @@ static func draw(w, hud: CanvasItem, me: Dictionary, b: Dictionary, size: Vector
 		Ui.slot(hud, r, i + 1, i == w._sel(me) or r.has_point(mouse))
 		if me.slots[i] != null and w.drag_slot != i:
 			Ui.item(hud, r.get_center(), me.slots[i].type, 3 if r.size.x >= 60 else 2)
+			Workshop.wrap(hud, me.slots[i], r)
 	Art.text(hud, Vector2(panel.get_center().x, panel.end.y - 13), Keys.fill("{use}: add or take     Esc or {wheel}: close"), 11, Ui.LIGHT_SOFT)

@@ -96,7 +96,7 @@ The wheel's groups are Tools, Fire, Camp, Building, Animals and Fight.
 
 **Breaking by hand (X):** half of what went in drops. Campfire, leaf wall, sign, flag, table, alarms and snare 8 s; plank tile 20 s; log wall 32 s; bridge support 40 s. Stashes and chests cannot be broken this way. It is loud.
 
-## The new building system (experimental, steps 1 to 3)
+## The new building system (experimental, steps 1 to 7)
 
 - Switched for the whole island in F1, World tab, row "Building": "Today's" (default) or "Experimental". Admins only. Off means building is exactly as before.
 - On: the wheel's Building group has Frame, Plank tile, Bridge support; Leaf wall and Log wall leave the wheel. Outlines and things already there can still be finished, used and broken either way.
@@ -155,6 +155,20 @@ A finished thing has three places (foot, hook, coat), one improvement in each. A
 | Lamp | frame, wall, gate | empty bottle, vine or fibre | 1 | one resin burns 20 minutes; light it with a burning torch or fire bow; light 120 |
 | Bell | gate | 2 shells or cans, vine or fibre | 1 | rings when a stranger unties or opens the gate (shells 600, with a can 1100); moss silences the next ring |
 | Daub | leaf wall, log wall, gate, roof | clay, dry grass | 0 | never burns; the clay alone works for 3 days |
+
+### Fire and table (step 7)
+
+| Improvement | Goes on | Parts | Points | What it does |
+|---|---|---|---|---|
+| Hearth | campfire | 3 stones, 1 clay | 1 | fuel lasts a third longer; the fire may burn under a leaf roof |
+| Spit | campfire | vine or fibre, 1 branch | 1 | E cooks everything raw you carry at once (a lizard only if it is the one selected) |
+| Whetstone | crafting table | 1 stone, 1 clay | 1 | the table mends tools |
+| Saw edge | crafting table | 1 flint, 1 rope | 1 | a log gives 3 planks |
+
+- At a campfire, start the hearth with a stone selected and the spit with a vine or fibre selected. A branch still feeds the fire until a spit is started.
+- Whetstone and saw edge are cards in the table's menu, filled on the tabletop.
+- **Mending** (a card once there is a whetstone): a worn tool and one piece. Flint for flint tools, stone for stone tools and the digging stick, fibre for rods, a branch for the fire bow. No points. The tool is full again, but each mending takes a fifth of its first maximum off the top (80, 60, 40%), and after three it can't be mended. A tool that would come back with less than it has is refused.
+- Stand-ins until Aseprite drawings: the parts' item pictures on the fire and table, and a small fibre on a mended tool's slot.
 
 ## Planting
 
