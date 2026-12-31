@@ -1,4 +1,5 @@
-# Vines on the trunks (drawn 31 Dec 2026, waiting for Biscu's pick; nothing is in the game yet)
+# Vines on the trunks (drawn 31 Dec 2026; nothing is in the game)
+**IDEAS ONLY.** These pictures were made with a script. Biscu, 31 Dec: all art is drawn in Aseprite. Do not put them in the game. The building steps below still hold for the Aseprite pictures if they keep the same frames.
 Three looks: `ivy` (climbs from the foot), `liana` (winds round), `curtain` (hangs from under the crown).
 Make them again from the repo root: `python3 art-lab/vines/vines.py OUTDIR` (needs Pillow). `atlas.py` and `page.py` made the try-out page (paths point to /tmp/v).
 
