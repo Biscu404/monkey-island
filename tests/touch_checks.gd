@@ -5,6 +5,11 @@ const World = preload("res://scripts/world.gd")
 const Touch = preload("res://scripts/touch.gd")
 const Keys = preload("res://scripts/keys.gd")
 const Settings = preload("res://scripts/settings.gd")
+const T = preload("res://scripts/tune.gd")
+const Craft = preload("res://scripts/craft.gd")
+const Wheel = preload("res://scripts/wheel.gd")
+const TableMenu = preload("res://scripts/table_menu.gd")
+const Debug = preload("res://scripts/debug.gd")
 
 const SAVE := "user://selftest_touch.save"
 
@@ -43,6 +48,10 @@ func run(selftest) -> void:
 		_drop_give_store()
 		_tap_and_pinch()
 		_talk_map_skills()
+		_wheel_by_finger()
+		_walls_and_lines()
+		_frame_into_wall()
+		_table_by_finger()
 		_losing_the_screen()
 		w.free()
 	Touch.forced = false
@@ -332,7 +341,7 @@ func _rest() -> void:
 
 
 func _layout(screen: Rect2) -> void:
-	var ids := ["move", "attack", "use", "guard", "dash", "throw", "extra1", "extra2", "crouch", "drop", "give", "store", "chat", "map", "skills", "menu"]
+	var ids := ["move", "attack", "use", "guard", "dash", "throw", "extra1", "extra2", "crouch", "drop", "give", "store", "chat", "map", "skills", "menu", "build"]
 	var inside := true
 	var apart := true
 	for a in ids:
@@ -467,3 +476,208 @@ func _losing_the_screen() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	w.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	check(FileAccess.file_exists(SAVE), "leaving the app saves the island")
+
+
+## Ann with nothing built, everything known and free to make.
+func _workshop() -> void:
+	_clear()
+	w.S.builds.clear()
+	w.toasts.clear()
+	if w.S.has("plants"):
+		w.S.plants.clear()
+	w.plants.clear()
+	w.S.building = "old"
+	Debug._flag(ann, "free", true)
+	ann.aim = Vector2.LEFT   # inland: the sea is just to the right of the test ground
+	ann.face = -1.0
+	w.my_aim = Vector2.LEFT
+	_on_screen(ann.pos)   # the view: two screen units to one of the island
+
+
+func _done() -> void:
+	for i in 200:
+		_frame(0.1)
+		if ann.act == "" and ann.cs == "":
+			return
+
+
+func _hud_to_screen(at: Vector2) -> Vector2:
+	return w.hud.get_global_transform_with_canvas() * at
+
+
+## Make, then the thing on the wheel twice.
+func _take(id: String) -> void:
+	_tap(w.touch.centre("build"))
+	_frame()
+	var groups: Array = Craft.wheel(w)
+	for g in groups.size():
+		if id in groups[g].ids:
+			_tap(_hud_to_screen(Wheel.layout(w.hud.size, w.wheel_group, groups).tabs[g].get_center()))
+			for it in Wheel.layout(w.hud.size, g, groups).items:
+				if it.id == id:
+					_tap(_hud_to_screen(it.at))
+					_tap(_hud_to_screen(it.at))
+	_frame()
+
+
+## A finger slid across the free island, by `by` of the island's units.
+func _slide(by: Vector2) -> void:
+	var from: Vector2 = w.touch.safe_rect().get_center() + Vector2(40, -90)
+	_touch(0, from, true)
+	_drag(0, from + by * 2.0)
+	_touch(0, from + by * 2.0, false)
+	_frame()
+
+
+func _wheel_by_finger() -> void:
+	_workshop()
+	_tap(w.touch.centre("build"))
+	_frame()
+	check(w.wheel_open and Input.emulate_mouse_from_touch, "Make opens the wheel")
+	var groups: Array = Craft.wheel(w)
+	var l := Wheel.layout(w.hud.size, w.wheel_group, groups)
+	var first: Dictionary = l.items[0]
+	_tap(_hud_to_screen(first.at))
+	check(w.wheel_open and w.wheel_pick == first.id and w.build_mode == "", "a first tap shows the thing's label")
+	var make := Wheel.make_rect(w.hud.size, w.wheel_group, groups)
+	check(w.touch.safe_rect().encloses(Rect2(_hud_to_screen(make.position), make.size * w.ui_layer().scale.x)), "its Make button is on the screen")
+	_tap(_hud_to_screen(make.get_center()))
+	check(not w.wheel_open and (w.build_mode == first.id or first.id == "plant"), "Make picks it")
+	_frame()
+	_tap(w.touch.centre("stop"))
+	_frame()
+	check(w.build_mode == "" and w.pointer() == Touch.NOWHERE, "Cancel puts the outline away")
+	_tap(w.touch.centre("build"))
+	_frame()
+	var group: int = w.wheel_group
+	var mid := _hud_to_screen(l.centre)
+	_touch(0, mid + Vector2(80, 0), true)
+	_drag(0, mid + Vector2(-80, 0))
+	_touch(0, mid + Vector2(-80, 0), false)
+	Input.flush_buffered_events()
+	check(w.wheel_open and w.wheel_group == posmod(group + 1, groups.size()) and w.wheel_pick == "", "a swipe turns to the next group")
+	_tap(w.touch.centre("close"))
+	_frame()
+	check(not w.wheel_open and w.pause == null, "Close shuts the wheel, and only the wheel")
+	_tap(w.touch.centre("build"))
+	_frame()
+	_touch(0, w.touch.centre("attack"), true)
+	_touch(0, w.touch.centre("attack"), false)
+	Input.flush_buffered_events()
+	_frame()
+	check(not w.wheel_open and ann.cs == "", "a tap outside shuts it and swings nothing")
+
+
+func _walls_and_lines() -> void:
+	_workshop()
+	_take("leaf_wall")
+	check(w.build_mode == "leaf_wall", "a wall is picked off the wheel")
+	var start: Vector2 = w.pointer()
+	check(start.is_equal_approx(w.disp["Ann"] + ann.aim.normalized() * 52.0), "its outline appears in front of you")
+	check(not w.touch.shown("attack", w.touch.offers()) and w.touch.role_at(w.touch.centre("place")) == "place", "Place stands where Attack was")
+	_slide(Vector2(-10, -T.WALL_SIZE * 2.0))
+	check(w.pointer().is_equal_approx(start + Vector2(-10, -T.WALL_SIZE * 2.0)) and w.S.builds.is_empty(), "a drag slides it by as much, and places nothing")
+	for i in 5:
+		_tap(w.touch.centre("place"))
+		_frame()
+		_slide(Vector2(0, T.WALL_SIZE))
+	var at: Array = w.S.builds.map(func(b): return b.pos)
+	var row: bool = at.size() == 5
+	for i in range(1, at.size()):
+		row = row and is_equal_approx(at[i].x, at[0].x) and is_equal_approx(at[i].y - at[i - 1].y, T.WALL_SIZE)
+	check(row and w.build_mode == "leaf_wall", "a row of five walls: drag, Place, and the outline stays out (%s)" % [at])
+	_tap(w.touch.centre("stop"))
+	_workshop()
+	w.S.alarms.clear()
+	_take("shell_alarm")
+	_tap(w.touch.centre("place"))
+	_frame()
+	check(w.line_from.is_finite() and w.build_mode == "shell_alarm", "a line: Place sets one end")
+	_slide(Vector2(-20, 70))
+	_tap(w.touch.centre("place"))
+	_frame()
+	check(w.build_mode == "" and w.S.get("alarms", []).size() == 1, "and Place again sets the other")
+	_workshop()
+	var plants: int = w.S.get("plants", []).size()
+	ann.slots[0] = w._new_item("berries")
+	_take("plant")
+	check(w.build_mode == "plant", "Plant is picked with something that grows in the hand")
+	_tap(w.touch.centre("place"))
+	_done()
+	check(w.build_mode == "" and w.S.get("plants", []).size() == plants + 1, "and Place plants it")
+
+
+func _frame_into_wall() -> void:
+	_workshop()
+	w.S.building = "new"
+	_take("frame")
+	_tap(w.touch.centre("place"))
+	_tap(w.touch.centre("stop"))
+	_frame()
+	check(w.S.builds.size() == 1 and w.S.builds[0].kind == "frame", "a frame is placed")
+	if w.S.builds.is_empty():
+		return
+	var b: Dictionary = w.S.builds[0]
+	for i in 2:
+		ann.slots[0] = w._new_item("branch")
+		_tap(w.touch.centre("use"))
+		_done()
+	check(b.done, "Use puts the two branches in")
+	for i in 12:
+		if b.kind != "frame" and b.done:
+			break
+		ann.slots[0] = w._new_item("palm_leaf" if i == 0 else "fibre")
+		ann.sel = 0
+		if i == 1:   # dragged out of its slot onto the outline
+			var slot := _hud_to_screen(w.slot_rect(0, ann.slots.size(), w.hud.size).get_center())
+			var to := _on_screen(b.pos)
+			_touch(0, slot, true)
+			_drag(0, to)
+			check(w.drag_slot == 0, "a thing can be dragged out of its slot")
+			_touch(0, to, false)
+			_done()
+			check(ann.slots[0] == null and w.drag_slot == -1, "and dropped on an outline")
+		else:
+			_tap(w.touch.centre("use"))
+			_done()
+	check(b.kind == "leaf_wall" and b.done, "leaves turn the frame into a wall (%s)" % b.kind)
+	w.S.building = "old"
+
+
+func _table_by_finger() -> void:
+	_workshop()
+	Debug._flag(ann, "free", false)
+	ann["known"] = {"fibre": true}
+	ann["made"] = {}
+	var table := {"id": w.S.next_id, "kind": "crafting_table", "pos": ann.pos + Vector2(40, 0), "owner": "Ann", "cost": T.BUILDS.crafting_table.cost.duplicate(), "need": {},
+		"parts": [], "paid": 0, "placed": w.S.time, "done": true, "fuel": 0.0, "out": false}
+	w.S.next_id += 1
+	w.S.builds.append(table)
+	ann.slots = [w._new_item("fibre"), w._new_item("fibre")]
+	_frame()
+	_tap(w.touch.centre("use"))
+	_frame()
+	check(w.table_id == table.id, "Use opens the table")
+	var l := TableMenu.layout(w, table, w.hud.size, "rope", 2)
+	var screen := Rect2(_hud_to_screen(l.panel.position), l.panel.size * w.ui_layer().scale.x)
+	check(w.touch.safe_rect().grow(1.0).encloses(screen), "the whole menu is on the screen (%s)" % screen)
+	for c in l.cards:
+		if c.id == "rope":
+			_tap(_hud_to_screen(c.rect.get_center()))
+	_tap(_hud_to_screen(l.slots[0].get_center()))
+	_done()
+	check(table.on.size() == 1, "a tap on a slot puts the part on")
+	_touch(0, _hud_to_screen(l.slots[1].get_center()), true)
+	_drag(0, _hud_to_screen(l.board.get_center()))
+	_touch(0, _hud_to_screen(l.board.get_center()), false)
+	Input.flush_buffered_events()
+	_done()
+	check(table.on.is_empty() and table.ready.size() == 1 and table.ready[0].type == "rope", "a drag onto the table does too, and the rope is made")
+	l = TableMenu.layout(w, table, w.hud.size, "rope", 2)
+	_tap(_hud_to_screen(l.ready[0].get_center()) if not l.ready.is_empty() else Vector2.ZERO)
+	_done()
+	check(ann.slots.any(func(it): return it != null and it.type == "rope"), "a tap takes it")
+	_tap(w.touch.centre("close"))
+	_frame()
+	check(w.table_id == 0 and w.pause == null, "Close shuts the table")
+	w.S.builds.clear()

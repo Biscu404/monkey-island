@@ -34,6 +34,12 @@ static func layout(size: Vector2, group: int, groups: Array = T.WHEEL) -> Dictio
 	return {"centre": centre, "items": items, "tabs": tabs, "paper": paper}
 
 
+## The phone's "Make" button, beside the paper label.
+static func make_rect(size: Vector2, group: int, groups: Array = T.WHEEL) -> Rect2:
+	var paper: Rect2 = layout(size, group, groups).paper
+	return Rect2(Vector2(paper.end.x + 8.0, paper.position.y + 6.0), Vector2(96, 64))
+
+
 ## What is under `at`: {item: id}, {tab: n}, {inside: true} for the rest of the wheel, or {} for outside it.
 static func hit(size: Vector2, group: int, at: Vector2, groups: Array = T.WHEEL) -> Dictionary:
 	var l := layout(size, group, groups)
@@ -57,12 +63,15 @@ static func draw(w, hud: CanvasItem, me: Dictionary, size: Vector2, group: int, 
 	Art.text(hud, centre + Vector2(0, 2), groups[group].name, 20, Ui.INK, Color(0, 0, 0, 0))
 	Art.text(hud, centre + Vector2(0, 22), "pick one", 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
 
-	var over := ""
+	var finger: bool = w.touch != null   # no hovering: what was tapped is what the label shows
+	var over: String = w.wheel_pick if finger else ""
 	for it in l.items:
 		var id: String = it.id
 		var found := Craft.discovered(w, me, id)
 		var on: bool = mouse.distance_to(it.at) <= SPOT / 2.0
-		if on:
+		if finger:
+			on = id == over
+		elif on:
 			over = id
 		var tex: Texture2D = Ui.PLAQUE_HOT if on and found else (Ui.PLAQUE if found else Ui.PLAQUE_DARK)
 		hud.draw_texture_rect(tex, Rect2(it.at - Vector2.ONE * SPOT / 2.0, Vector2.ONE * SPOT), false)
@@ -79,6 +88,10 @@ static func draw(w, hud: CanvasItem, me: Dictionary, size: Vector2, group: int, 
 		Art.text(hud, r.get_center() + Vector2(0, 5), groups[i].name, 14,
 			Ui.INK if here else (Ui.LIGHT if light else Ui.LIGHT_SOFT), Color(0, 0, 0, 0) if here else Color(0, 0, 0, 0.55))
 	_draw_paper(w, hud, me, l.paper, over)
+	if finger and over != "" and Craft.discovered(w, me, over):
+		var r := make_rect(size, group, groups)
+		hud.draw_texture_rect(Ui.TAB_ON, r, false)
+		Art.text(hud, r.get_center() + Vector2(0, 6), "Make", 18, Ui.INK, Color(0, 0, 0, 0))
 
 
 ## The paper label: the name, a picture and a number for each part, and the points.
@@ -90,8 +103,10 @@ static func _draw_paper(w, hud: CanvasItem, me: Dictionary, r: Rect2, id: String
 		Art.text(hud, mid + Vector2(0, 16), "Pick something up: a branch, a stone, a leaf.", 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
 		return
 	if id == "":
-		Art.text(hud, mid + Vector2(0, -6), "Point at something to see what it takes.", 13, Ui.INK, Color(0, 0, 0, 0))
-		Art.text(hud, mid + Vector2(0, 16), Keys.fill("Mouse wheel: next group.   {wheel} or Esc: close."), 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
+		var finger: bool = w.touch != null
+		Art.text(hud, mid + Vector2(0, -6), ("Tap" if finger else "Point at") + " something to see what it takes.", 13, Ui.INK, Color(0, 0, 0, 0))
+		var how := "Swipe: next group.   Tap outside to close." if finger else Keys.fill("Mouse wheel: next group.   {wheel} or Esc: close.")
+		Art.text(hud, mid + Vector2(0, 16), how, 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
 		return
 	if not Craft.discovered(w, me, id):
 		Art.text(hud, mid + Vector2(0, -6), "Not discovered yet", 15, Ui.INK, Color(0, 0, 0, 0))

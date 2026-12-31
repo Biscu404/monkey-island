@@ -255,6 +255,8 @@ var glow_node: Node2D    # warm light round lit fires
 var glow_tex: GradientTexture2D
 var sky := Night.new()     # the dark layer and what goes with it (night.gd)
 var wheel_open := false      # client: B
+var wheel_pick := ""          # client, fingers: the thing on the wheel tapped once
+var menu_press := Vector2.INF # client, fingers: where the finger came down on the wheel or outside the table
 var wheel_group := 0         # client: the group showing on the wheel, kept between openings
 var table_id := 0            # client: the crafting table whose menu is open, 0 = none
 var table_pick := "rope"     # client: the recipe clicked in that menu
@@ -4953,21 +4955,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if build_mode != "" and event.pressed and not skill_ui.visible and not chat.visible:
 			if event.button_index == MOUSE_BUTTON_LEFT:
-				var spot: Vector2 = make_input_local(event).position
-				if build_mode == "plant":
-					_send_plant(spot)
-					build_mode = ""
-				elif Craft.def(build_mode).has("line"):   # two clicks: one end, then the other
-					if not line_from.is_finite():
-						line_from = spot
-						get_viewport().set_input_as_handled()
-						return
-					_send_build(build_mode, line_from, spot)
-					line_from = Vector2.INF
-				else:
-					_send_build(build_mode, spot)
-				if build_mode != "" and not (Building.on_grid(build_mode) or Craft.def(build_mode).has("deck")):   # walls and tiles come in rows: keep placing
-					build_mode = ""
+				place_build(make_input_local(event).position)
 				get_viewport().set_input_as_handled()
 				return
 			if event.button_index == MOUSE_BUTTON_RIGHT:
@@ -5034,6 +5022,24 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Put the outline down at `spot` on the island: a left click, or the phone's Place.
+func place_build(spot: Vector2) -> void:
+	if build_mode == "plant":
+		_send_plant(spot)
+		build_mode = ""
+		return
+	if Craft.def(build_mode).has("line"):   # two clicks: one end, then the other
+		if not line_from.is_finite():
+			line_from = spot
+			return
+		_send_build(build_mode, line_from, spot)
+		line_from = Vector2.INF
+	else:
+		_send_build(build_mode, spot)
+	if not (Building.on_grid(build_mode) or Craft.def(build_mode).has("deck")):   # walls and tiles come in rows: keep placing
+		build_mode = ""
+
+
 ## The mouse on the island. With fingers: what was last tapped or aimed at (NOWHERE if nothing), and the
 ## mouse only while a menu is up (then a finger is the mouse).
 func pointer() -> Vector2:
@@ -5091,6 +5097,8 @@ func _act(id: String, _event: InputEvent) -> void:
 			var opening := build_mode == "" and not wheel_open and table_id == 0
 			_close_crafting()
 			wheel_open = opening and not skill_ui.visible
+			wheel_pick = ""
+			menu_press = Vector2.INF
 			if wheel_open:
 				_release_combat()
 		"give": _send_cmd("give")
@@ -5217,6 +5225,8 @@ func _fit_ui() -> void:
 		UiScale.fit(ui_layer(), ui_root, f)
 		return
 	var safe: Rect2 = touch.safe_rect()   # the HUD stays clear of the camera hole
+	if f > 1.0 and (wheel_open or table_id != 0):
+		f = minf(f, maxf(1.0, safe.size.x / 800.0))   # the wheel's Make and the table's sides stay on screen
 	if ui_layer().scale.x != f:
 		ui_layer().scale = Vector2(f, f)
 	var at := (safe.position / f).ceil()
@@ -5236,6 +5246,47 @@ func _world_to_hud() -> Transform2D:
 	return hud.get_global_transform_with_canvas().affine_inverse() * get_viewport().get_canvas_transform()
 
 
+## Take `id` off the wheel: its outline, to be put down.
+func _wheel_choose(me: Dictionary, id: String) -> void:
+	if id == "plant" and Plants.kind_of(_held_type(me)) == "":
+		wheel_open = false
+		_toast("Hold something that grows.")
+	elif Craft.discovered(self, me, id):
+		wheel_open = false
+		build_mode = id
+
+
+## A finger can't hover: the first tap on a thing shows its label, the second (or Make) takes it. A swipe
+## turns to the next group.
+func _wheel_finger(me: Dictionary, at: Vector2, pressed: bool) -> void:
+	if pressed:
+		menu_press = at
+		return
+	if not menu_press.is_finite():
+		return
+	var by := at - menu_press
+	menu_press = Vector2.INF
+	var groups := Craft.wheel(self)
+	if absf(by.x) >= T.SWIPE and absf(by.x) > absf(by.y):
+		wheel_group = posmod(wheel_group + (1 if by.x < 0.0 else -1), groups.size())
+		wheel_pick = ""
+		return
+	if wheel_pick != "" and Wheel.make_rect(hud.size, wheel_group, groups).has_point(at):
+		_wheel_choose(me, wheel_pick)
+		return
+	var h := Wheel.hit(hud.size, wheel_group, at, groups)
+	if h.has("tab"):
+		wheel_group = h.tab
+		wheel_pick = ""
+	elif h.has("item"):
+		if wheel_pick == h.item:
+			_wheel_choose(me, h.item)
+		else:
+			wheel_pick = h.item
+	elif not h.has("inside"):
+		wheel_open = false
+
+
 ## The mouse on anything to do with making things: the wheel, the table's menu and the item slots. True if
 ## this click was for that, so it is not also a strike or a placed blueprint.
 func _craft_click(event: InputEventMouseButton) -> bool:
@@ -5249,18 +5300,18 @@ func _craft_click(event: InputEventMouseButton) -> bool:
 	if not left and event.button_index != MOUSE_BUTTON_RIGHT:
 		return false
 	var at := _hud_point(event.position)
+	var finger := touch != null and event.device == InputEvent.DEVICE_ID_EMULATION
+	if finger and (wheel_open or table_id != 0) and touch.on_close(event.position):
+		return true   # the Close button's own
 	if wheel_open:
-		if event.pressed:
+		if finger:
+			_wheel_finger(me, at, event.pressed)
+		elif event.pressed:
 			var h := Wheel.hit(hud.size, wheel_group, at, Craft.wheel(self)) if left else {}
 			if h.has("tab"):
 				wheel_group = h.tab
 			elif h.has("item"):
-				if h.item == "plant" and Plants.kind_of(_held_type(me)) == "":
-					wheel_open = false
-					_toast("Hold something that grows.")
-				elif Craft.discovered(self, me, h.item):
-					wheel_open = false
-					build_mode = h.item
+				_wheel_choose(me, h.item)
 			elif not h.has("inside"):
 				wheel_open = false
 		return true
@@ -5281,6 +5332,13 @@ func _craft_click(event: InputEventMouseButton) -> bool:
 					drag_slot = h.slot
 					drag_from = at
 			elif not h.has("inside"):
+				if finger:
+					menu_press = at   # closes when the finger lifts, so it can't land on a button underneath
+				else:
+					_close_crafting()
+		elif finger and menu_press.is_finite():
+			menu_press = Vector2.INF
+			if not event.pressed:
 				_close_crafting()
 		return true
 	var over := slot_at(at, me.slots.size(), hud.size)
@@ -5296,6 +5354,8 @@ func _craft_click(event: InputEventMouseButton) -> bool:
 
 
 func _close_crafting() -> void:
+	menu_press = Vector2.INF
+	wheel_pick = ""
 	drag_slot = -1
 	build_mode = ""
 	wheel_open = false
