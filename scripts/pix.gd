@@ -39,21 +39,22 @@ static func lines(text: String, limit: float) -> Array:
 
 
 ## `edge` draws the dark rim under the letters; leave it off for dark ink on a light thing.
-static func draw(ci: CanvasItem, at: Vector2, s: String, col := Color.WHITE, edge := true) -> void:
+static func draw(ci: CanvasItem, at: Vector2, s: String, col := Color.WHITE, edge := true, scale := 1) -> void:
 	if edge:   # all the rims first, so a rim never covers the letter before it
-		_run(ci, EDGE, at, s, Color(1, 1, 1, col.a), 1)
-	_run(ci, INK, at, s, col, 0)
+		_run(ci, EDGE, at, s, Color(1, 1, 1, col.a), 1, scale)
+	_run(ci, INK, at, s, col, 0, scale)
 
 
 static func centred(ci: CanvasItem, mid: Vector2, s: String, col := Color.WHITE, edge := true) -> void:
 	draw(ci, Vector2(roundf(mid.x - width(s) / 2.0), mid.y - MIDDLE), s, col, edge)
 
 
-static func _run(ci: CanvasItem, tex: Texture2D, at: Vector2, s: String, col: Color, grow: int) -> void:
+static func _run(ci: CanvasItem, tex: Texture2D, at: Vector2, s: String, col: Color, grow: int, scale: int) -> void:
+	var px := PX * scale
 	var x := at.x
 	for ch in s:
 		var g: Vector2i = Data.GLYPHS.get(ch, Data.GLYPHS["?"])
 		var src := Rect2(g.x - grow, 1 - grow, g.y + grow * 2, Data.HIGH + grow * 2)
 		if ch != " ":
-			ci.draw_texture_rect_region(tex, Rect2(Vector2(x, at.y) - Vector2.ONE * grow * PX, src.size * PX), src, col)
-		x += (g.y + 1) * PX
+			ci.draw_texture_rect_region(tex, Rect2(Vector2(x, at.y) - Vector2.ONE * grow * px, src.size * px), src, col)
+		x += (g.y + 1) * px

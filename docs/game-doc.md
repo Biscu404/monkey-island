@@ -87,7 +87,7 @@ Five systems, one at a time: raidable camps that give points; a rest bonus; newc
 ## 9. Skills
 
 - **EXPERIMENTAL:** seven skills with 20 levels (Foraging, Fishing, Building, Crafting, Fighting, Defence, Sneaking) and the Survival level above them, up to 40. See [skills-design.md](skills-design.md).
-- **APPROVED:** the skills' own abilities, callings and teaching. **PROPOSED:** a skill screen that looks like a homemade journal.
+- **APPROVED:** the skills' own abilities, callings and teaching. **EXPERIMENTAL:** the skills book (K), a homemade journal with a camp that grows with the Survival level and a page for each skill.
 
 ## 10. Other work
 
