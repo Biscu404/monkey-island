@@ -275,6 +275,7 @@ func _vines() -> void:
 			mats.append([tr.pos + Vector2(x, 40.0), "vine", 0.0, tr.key])
 	var grown: Array = Vines.spots(decor, tree.key)
 	var view = w.fall_view
+	view.update(0.0)   # forget the cuts of the checks before
 	check(grown.size() == 2 and view.vine_frame(tree.key, grown) == 0, "a tree with vines wears them")
 	w.S.picked[Vector2i(grown[0][0])] = w.S.time
 	check(view.vine_frame(tree.key, grown) == 0, "one of two vines picked: still on the trunk")
