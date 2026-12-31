@@ -166,6 +166,7 @@ const BUILD_ART := {
 	"grave_marker": preload("res://art/builds/grave_marker.png"),
 	# stand-ins (build() draws these out of other pictures): the texture here only gives their size
 	"frame": preload("res://art/builds/leaf_wall.png"), "stone_wall": preload("res://art/builds/leaf_wall.png"),
+	"stockpile": preload("res://art/builds/leaf_stash.png"),
 	# item recipes: the blueprint ghost is the item itself
 	"fibre": preload("res://art/materials/fibre.png"), "rope": preload("res://art/materials/rope.png"),
 	"plank": preload("res://art/materials/plank.png"), "stone_axe": preload("res://art/items/stone_axe.png"),
@@ -229,7 +230,7 @@ const BUILD_PARTS := {
 }
 # how far below its spot the image ends
 const BUILD_FOOT := {"chicken_pen": 34.0, "leaf_shade": 8.0, "campfire": 10.0, "campfire_out": 10.0, "leaf_stash": 6.0, "leaf_wall": 17.0,
-	"crafting_table": 10.0, "log_wall": 17.0, "frame": 17.0, "stone_wall": 17.0, "chest": 8.0, "sign": 8.0, "flag": 6.0, "grave_marker": 9.0,
+	"crafting_table": 10.0, "log_wall": 17.0, "frame": 17.0, "stone_wall": 17.0, "stockpile": 12.0, "chest": 8.0, "sign": 8.0, "flag": 6.0, "grave_marker": 9.0,
 	"fibre": 16.0, "rope": 16.0, "plank": 16.0, "stone_axe": 16.0, "flint_axe": 16.0, "fishing_rod": 16.0, "torch": 16.0, "digging_stick": 16.0,
 	"fire_bow": 16.0, "half_coconut": 16.0, "tinder_husk": 16.0, "tinder_grass": 16.0, "tinder_branch": 16.0, "pen": 16.0, "pen_charcoal": 16.0,
 	"plank_tile": 16.0, "bridge_support": 16.0, "shell_alarm": 8.0, "can_alarm": 8.0,
@@ -493,7 +494,25 @@ static func build(ci: CanvasItem, p: Vector2, art: String, tint := Color.WHITE) 
 	if art == "stone_wall":
 		stone_wall(ci, p, tint)
 		return
+	if art == "stockpile":
+		rails(ci, p, tint)
+		return
 	ci.draw_texture_rect(BUILD_ART[art], build_rect(p, art), false, tint)
+
+
+## Stand-in for the stockpile: a branch picture at each end (`n` of the two), the pieces go between them.
+static func rails(ci: CanvasItem, p: Vector2, tint := Color.WHITE, n := 2) -> void:
+	var tex: Texture2D = ITEM_ART["branch"]
+	var size := tex.get_size() * 1.5
+	for i in n:
+		ci.draw_texture_rect(tex, Rect2((p + Vector2(-30 + 60 * i, 0) - size / 2.0).round(), size), false, tint)
+
+
+## Every piece lying in a stockpile, in three rows of four.
+static func stocked(ci: CanvasItem, items: Array) -> void:
+	for i in items.size():
+		@warning_ignore("integer_division")
+		item(ci, Vector2((i % 4 - 1.5) * 12.0, -10.0 + (i / 4) * 10.0), pic(items[i]), 0.65)
 
 
 ## Stand-in for a stone wall: the stone and clay item pictures piled up. `stones` and `clay` are how many are in.

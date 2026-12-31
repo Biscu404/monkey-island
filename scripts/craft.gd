@@ -135,14 +135,14 @@ static func notice(w, p: Dictionary, quiet := false) -> void:
 			fresh.append(it.type)
 	if fresh.is_empty():
 		return
-	var before := (all_ids() + ["frame"]).filter(func(id): return discovered(w, p, id))
+	var before := (all_ids() + T.NEW_BUILDS.keys()).filter(func(id): return discovered(w, p, id))
 	for k in fresh:
 		p.known[k] = true
 	if quiet:
 		return
 	Sk.earn(w, p, "foraging", T.XP_NEW_ITEM * fresh.reduce(func(a, k): return a if k in a else a + [k], []).size(), "", true)
 	var new_names: Array = []
-	for id in (all_ids() + ["frame"]).filter(func(x): return Building.offered(w, x)):
+	for id in (all_ids() + T.NEW_BUILDS.keys()).filter(func(x): return Building.offered(w, x)):
 		var word: String = label(id).to_lower()
 		if discovered(w, p, id) and not before.has(id) and not before.any(func(b): return label(b).to_lower() == word) and not new_names.has(word):
 			new_names.append(word)

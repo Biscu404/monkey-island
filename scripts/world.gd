@@ -26,6 +26,7 @@ const Debug = preload("res://scripts/debug.gd")
 const Craft = preload("res://scripts/craft.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const Building = preload("res://scripts/building.gd")
+const Stockpile = preload("res://scripts/stockpile.gd")
 const TableMenu = preload("res://scripts/table_menu.gd")
 const Ui = preload("res://scripts/ui_art.gd")
 const Hud = preload("res://scripts/hud.gd")
@@ -2307,7 +2308,7 @@ func find_target(pos: Vector2, me_name := "", point := {}) -> Dictionary:
 				bd = d
 				best = {"kind": "build", "id": b.id}
 			continue
-		if d >= T.INTERACT_RANGE or (b.done and b.kind not in ["campfire", "sign", "flag", "grave_marker"] and (me.is_empty() or build_use(me, b).is_empty())):
+		if d >= T.INTERACT_RANGE or (b.done and b.kind not in ["campfire", "sign", "flag", "grave_marker", "stockpile"] and (me.is_empty() or build_use(me, b).is_empty())):
 			continue
 		if not b.done and not me.is_empty() and build_use(me, b).is_empty():
 			d += T.IDLE_BLUEPRINT   # one you can't add to never gets in front of one you can
@@ -2939,6 +2940,8 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 		return "" if not Graves.free_mound(self, at).is_empty() else "A marker goes on a grave mound that has none."
 	if kind == "snare" and Animals.snares_of(self, p.name) >= T.SNARE_MAX:
 		return "You already have %d snares. Take one down first." % T.SNARE_MAX
+	if kind == Stockpile.KIND and S.builds.filter(func(b): return b.kind == kind and b.owner == p.name).size() >= int(T.NEW_BUILDS[kind].each):
+		return "You already have %d stockpiles." % int(T.NEW_BUILDS[kind].each)
 	if kind == "flag" and S.builds.filter(func(b): return b.kind == "flag" and b.owner == p.name).size() >= T.FLAG_MAX:
 		return "You already have %d flags. Break one first." % T.FLAG_MAX
 	if kind == Chickens.PEN:
@@ -3204,7 +3207,9 @@ func _use_build(p: Dictionary, b: Dictionary) -> void:
 			_start(p, use.act, T.TIME_ADD, {"snare_take": "Taking it out", "snare_set": "Setting the snare", "snare_bait": "Baiting"}[use.act], {"id": b.id})
 		return
 	if use.is_empty():
-		if not b.done:
+		if b.done and b.kind == Stockpile.KIND:
+			_tell(p, Stockpile.nothing_text(b))
+		elif not b.done:
 			_tell(p, "%s needs %s." % [Craft.def(b.kind).label, need_text(b)])
 		elif b.kind == "campfire":
 			_tell(p, _unlit_text(b) if b.out else "Hold raw food to cook it, or a branch to feed the fire.")
@@ -3213,6 +3218,8 @@ func _use_build(p: Dictionary, b: Dictionary) -> void:
 		return
 	if use.act == "add":
 		_start(p, "add", T.TIME_ADD, "Adding", {"id": b.id})
+	elif Stockpile.LABELS.has(use.act):
+		_start(p, use.act, T.TIME_ADD, Stockpile.LABELS[use.act], {"id": b.id})
 	else:
 		Fire.start(self, p, b, use)
 
@@ -3307,14 +3314,14 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 		Craft.table_finish(self, p, b, kind, p.act_target)
 		return
 	var use := build_use(p, b)
-	if use.get("act", "") != "add":
-		_tell(p, "Not needed any more.")
+	if use.get("act", "") != "add":   # also: the stockpile it would have come from is empty now
+		_tell(p, "Not needed any more." if b.done else "%s needs %s." % [Craft.def(b.kind).label, need_text(b)])
 		return
 	if b.done:
 		Building.add(self, p, b, use)
 		return
-	var i: int = use.slot
-	var item: String = p.slots[i].type
+	var thing := Building.part(self, p, use)
+	var item: String = thing.type
 	var left := 0
 	for k in b.need:
 		left += b.need[k]
@@ -3329,9 +3336,8 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 	Craft.adapt(self, b, item)
 	if not b.has("parts"):
 		b["parts"] = []
-	b.parts.append(p.slots[i])
-	p.slots[i] = null
-	_emptied(p, i)
+	b.parts.append(thing)
+	Building.spend(self, p, use)
 	Building.take(b.cost, b.need, item)
 	if b.owner != p.name:
 		Sk.earn(self, p, "building", T.XP_PART)
@@ -3380,6 +3386,8 @@ func _complete(b: Dictionary) -> void:
 	elif def.has("stash"):   # from here on it is a stash like any other
 		S.builds.erase(b)
 		S.stashes.append({"id": b.id, "kind": b.kind, "pos": b.pos, "owner": b.owner, "items": []})
+	elif b.kind == Stockpile.KIND:
+		b["items"] = []
 	elif def.get("wall", false):
 		_index_walls()
 	elif b.kind == Chickens.PEN:
@@ -3452,7 +3460,7 @@ func _break(p: Dictionary, b: Dictionary) -> void:
 			used.append(k)
 	for n in used.size() / 2:   # every other one of what went in
 		_drop_at(b.pos, _new_item(used[n * 2]))
-	for it in b.get("on", []) + b.get("ready", []):   # what was lying on a table
+	for it in b.get("on", []) + b.get("ready", []) + b.get("items", []):   # what was lying on a table or a stockpile
 		_drop_at(b.pos, it)
 	_index_walls()
 	if b.owner != p.name:
@@ -3558,6 +3566,10 @@ func _finish(p: Dictionary) -> void:
 				Holes.close(self, h)
 		"add", "put", "takeback", "pickup":
 			_finish_build(p, kind, _find_by_id(S.builds, t.id))
+		"pile_put", "pile_take":
+			var pile := _find_by_id(S.builds, t.id)
+			if not pile.is_empty():
+				Stockpile.finish(self, p, pile, kind)
 		"break":
 			_finish_build(p, kind, _break_subject(t))
 		"reset", "muffle":
@@ -5840,6 +5852,8 @@ func _draw_build(b: Dictionary) -> void:
 			fire_view.ground(self, b, clock)
 		if b.kind == "crafting_table":
 			_draw_table_top(b)
+		if b.kind == Stockpile.KIND:
+			Art.stocked(self, b.get("items", []))
 		if b.kind == "snare" and b.get("prey", false):
 			Animals.draw_frame(self, "chicken", "dead", 0.0, b.pos, 1.0)
 			_local(b.pos)
@@ -5858,6 +5872,9 @@ func _draw_build(b: Dictionary) -> void:
 			Art.build(self, Vector2.ZERO, "frame", Color(1, 1, 1, 0.35))
 			for n in int(b.cost.branch - b.need.get("branch", 0)):
 				Art.build_layer(self, Vector2.ZERO, "leaf_wall", "leaf_wall_part_branch_%d" % (n + 1))
+		elif b.kind == Stockpile.KIND:   # stand-in: faint rails, filled in one by one
+			Art.build(self, Vector2.ZERO, b.kind, Color(1, 1, 1, 0.35))
+			Art.rails(self, Vector2.ZERO, Color.WHITE, int(b.cost.branch - b.need.get("branch", 0)))
 		else:
 			Art.build_layer(self, Vector2.ZERO, b.kind, b.kind + "_outline", Color(1, 1, 1, 0.6))
 			for part in build_parts(b):
@@ -6690,6 +6707,19 @@ func _build_hint(me: Dictionary, b: Dictionary) -> String:
 		if not lines.is_empty():
 			return "  ·  ".join(lines)
 	var use := build_use(me, b)
+	if b.done and b.kind == Stockpile.KIND:
+		var lines: Array = []
+		var items: Array = b.get("items", [])
+		if use.get("act", "") == "pile_put":
+			lines.append("E: add %s" % T.ITEMS[me.slots[use.slot].type].label.to_lower())
+		elif not use.is_empty():
+			lines.append("E: take %s" % T.ITEMS[items.back().type].label.to_lower())
+		if break_target(me).get("id", -1) == b.id:
+			lines.append("X: break")
+		var what := "empty" if items.is_empty() else "%s %d/%d" % [T.ITEMS[items[0].type].label.to_lower(), items.size(), Stockpile.holds()]
+		return "%s (%s, %s)" % ["  ·  ".join(lines) if not lines.is_empty() else "Stockpile", b.owner, what]
+	if use.has("pile"):
+		return "E: add %s (from the stockpile)" % T.ITEMS[Building.part(self, me, use).type].label.to_lower()
 	if b.done and b.kind == "snare" and not use.is_empty():
 		return {"snare_take": "E: take the chicken", "snare_set": "E: set the snare", "snare_bait": "E: bait with berries"}[use.act]
 	if use.has("fit"):

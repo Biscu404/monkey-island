@@ -10,6 +10,7 @@ const Craft = preload("res://scripts/craft.gd")
 const Debug = preload("res://scripts/debug.gd")
 const Art = preload("res://scripts/art.gd")
 const Animals = preload("res://scripts/animals.gd")
+const Stockpile = preload("res://scripts/stockpile.gd")
 
 static var fits: Array = T.FITS   # tests add a row to try the improvement places
 
@@ -22,7 +23,7 @@ static func on(w) -> bool:
 static func offered(w, kind: String) -> bool:
 	if kind == "stone_wall":
 		return false   # only ever grows out of a frame or a leaf wall
-	if kind == "frame":
+	if kind in ["frame", Stockpile.KIND]:
 		return on(w)
 	if kind in ["leaf_wall", "log_wall"]:
 		return not on(w)
@@ -89,16 +90,26 @@ static func starts(w, p: Dictionary, b: Dictionary, item: String) -> Dictionary:
 	return {}
 
 
-## What E would do at this build with what `p` carries: {act, slot}, with "fit" when it would start something,
-## or {} for nothing.
+## What E would do at this build with what `p` carries: {act, slot}, with "fit" when it would start something and
+## "pile" when the part comes out of that stockpile, or {} for nothing.
 static func use(w, p: Dictionary, b: Dictionary) -> Dictionary:
 	if not b.done:
 		var i: int = w._slot_with(p, func(k): return Craft.fits(w, b, k) != "")
-		return {} if i < 0 else {"act": "add", "slot": i}
-	if b.has("fit") and not Fire.burning(b):   # once started, any slot counts
-		var i: int = w._slot_with(p, func(k): return need_key(b.fit.need, k) != "")
 		if i >= 0:
 			return {"act": "add", "slot": i}
+		return _from_pile(w, p, b, func(k): return Craft.fits(w, b, k) != "")
+	if b.kind == Stockpile.KIND:
+		return Stockpile.use(w, p, b)
+	var waiting: bool = b.has("fit") and not Fire.burning(b)
+	var wanted := func(k): return need_key(b.fit.need, k) != ""
+	if waiting:   # once started, any slot counts
+		var i: int = w._slot_with(p, wanted)
+		if i >= 0:
+			return {"act": "add", "slot": i}
+		if b.kind != "campfire":   # there, cooking what you hold comes first
+			var drawn := _from_pile(w, p, b, wanted)
+			if not drawn.is_empty():
+				return drawn
 	if b.kind == "crafting_table":
 		return {}
 	if b.kind == "snare":
@@ -106,6 +117,10 @@ static func use(w, p: Dictionary, b: Dictionary) -> Dictionary:
 	var u := Fire.use(w, p, b)
 	if not u.is_empty():
 		return u
+	if waiting and b.kind == "campfire":
+		var drawn := _from_pile(w, p, b, wanted)
+		if not drawn.is_empty():
+			return drawn
 	var sel: int = w._sel(p)   # only the selected thing starts something, so nothing is used up by accident
 	if sel >= 0 and p.slots[sel] != null:
 		var f := starts(w, p, b, p.slots[sel].type)
@@ -114,12 +129,31 @@ static func use(w, p: Dictionary, b: Dictionary) -> Dictionary:
 	return {}
 
 
+static func _from_pile(w, p: Dictionary, b: Dictionary, wanted: Callable) -> Dictionary:
+	var pile := Stockpile.source(w, p, b, wanted)
+	return {} if pile.is_empty() else {"act": "add", "slot": -1, "pile": pile.id}
+
+
+## The item `u` would put in: from a slot, or the top of a stockpile.
+static func part(w, p: Dictionary, u: Dictionary) -> Dictionary:
+	return w._find_by_id(w.S.builds, u.pile).items.back() if u.has("pile") else p.slots[u.slot]
+
+
+## ...and that item is gone from where it was.
+static func spend(w, p: Dictionary, u: Dictionary) -> void:
+	if u.has("pile"):
+		w._find_by_id(w.S.builds, u.pile).items.pop_back()
+		return
+	p.slots[u.slot] = null
+	w._emptied(p, u.slot)
+
+
 # --- putting a part in --------------------------------------------------------------
 
-## The part in slot `u.slot` goes onto finished build `b`: into what is started there, or starting it.
+## The part `u` points at goes onto finished build `b`: into what is started there, or starting it.
 static func add(w, p: Dictionary, b: Dictionary, u: Dictionary) -> void:
-	var i: int = u.slot
-	var item: String = p.slots[i].type
+	var thing := part(w, p, u)
+	var item: String = thing.type
 	var started: bool = b.has("fit")
 	var row := fit(b.fit.id) if started else starts(w, p, b, item)
 	if row.is_empty():
@@ -142,9 +176,8 @@ static func add(w, p: Dictionary, b: Dictionary, u: Dictionary) -> void:
 		f.paid = cost
 		b["fit"] = f
 	take(f.cost, f.need, item)
-	f.parts.append(p.slots[i])
-	p.slots[i] = null
-	w._emptied(p, i)
+	f.parts.append(thing)
+	spend(w, p, u)
 	if b.owner != p.name and int(row.points) > 0:   # a free one gives no XP, or two friends could farm it
 		Sk.earn(w, p, "building", T.XP_PART)
 	if left == 1:

@@ -202,6 +202,8 @@ static func migrate(w) -> void:
 				w._drop_at(at, w._new_item(k))
 		if not b.done and w.points.has(b.owner):
 			w.points[b.owner] += int(b.get("paid", 0))
+		for it in b.get("items", []):   # a stockpile's pieces
+			w._drop_at(at, it)
 		if b.kind == w.Chickens.PEN:
 			w.Chickens.broken(w, b)
 		w.S.builds.erase(b)

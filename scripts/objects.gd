@@ -50,6 +50,7 @@ const KINDS := {
 	"leaf_wall": {"look": "build", "built": true},
 	"frame": {"look": "build", "built": true},
 	"stone_wall": {"look": "build", "built": true},
+	"stockpile": {"look": "build", "built": true},
 	"leaf_shade": {"look": "build", "built": true},
 	"crafting_table": {"look": "build", "built": true},
 	"log_wall": {"look": "build", "built": true},

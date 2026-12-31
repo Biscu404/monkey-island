@@ -304,3 +304,8 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - Design: the frame is the base; the material put on it decides the wall (leaf, log or stone).
 - Switch S.building is "old" or "new", off by default. Save version unchanged; PROTOCOL 56.
 - A save holding frames or stone walls must not be opened in an older version.
+
+## Building system, step 2: the stockpile (31 December 2026)
+- Built as in the design: 12 of one kind, anybody can take, outlines within 200 units (measured from the outline) draw from the builder's or the owner's pile.
+- Claude's choices: three stockpiles each counts outlines too; a built stockpile still works and is drawn from with the switch off, like other things already built.
+- To playtest: with E you can take only one piece out at a time, because a second press puts it back.
