@@ -37,6 +37,8 @@ static func begin(w, p: Dictionary, b: Dictionary) -> void:
 		return
 	var slot := _tool_slot(w, p, b)
 	var whole: float = p.act_len / (T.TOOL_BREAK if slot >= 0 else 1.0)
+	if w.Improve.has(b, "stone_foot"):
+		whole *= T.FOOT_TOUGHER
 	p.act_target["step"] = whole / EIGHTHS
 	p.act_target["tool"] = slot
 	p.act_len = whole / EIGHTHS * (EIGHTHS - mini(int(b.get("hurt", 0)), EIGHTHS - 1))

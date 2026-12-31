@@ -27,6 +27,7 @@ const Craft = preload("res://scripts/craft.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const Building = preload("res://scripts/building.gd")
 const Damage = preload("res://scripts/damage.gd")
+const Improve = preload("res://scripts/improvements.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
 const Roof = preload("res://scripts/roof.gd")
 const Gate = preload("res://scripts/gate.gd")
@@ -170,6 +171,7 @@ var snap_timer := 0.0
 var parts := Parts.new()   # what is only sent when it changes
 var land_timer := 0.0      # until the next look at which land will be needed soon
 var save_timer := 0.0
+var lamp_secs := 0.0   # real seconds not yet taken off the lit lamps (they burn in whole ones)
 var spoil_at := -1.0   # world time of the last _spoil, for a lizard in a stash
 var spoil_timer := 0.0
 var bot_timer := 0.0
@@ -1822,6 +1824,10 @@ func _simulate(dt: float) -> void:
 	Mining.tick(self, 0.0 if S.get("paused", false) else dt)
 	Fire.tick(self, 0.0 if S.get("paused", false) else dt)
 	Roof.tick(self, 0.0 if S.get("paused", false) else dt)
+	lamp_secs += 0.0 if S.get("paused", false) else dt
+	if lamp_secs >= 1.0:
+		Improve.burn(self, int(lamp_secs))
+		lamp_secs -= int(lamp_secs)
 	_grass_tick(0.0 if S.get("paused", false) else dt)
 	drawing.tick()
 	spoil_timer -= dt
@@ -1936,6 +1942,7 @@ func _tick_player(p: Dictionary, dt: float, gdt: float) -> void:
 			Gate.noise_tick(self, p, dt)
 		p.act_t += dt
 		if p.act == "break" and p.act_target.has("step"):
+			Improve.prick(self, p, _find_by_id(S.builds, p.act_target.id), dt)
 			Damage.tick(self, p, dt)
 		if p.act != "" and p.act_t >= p.act_len:
 			_finish(p)
@@ -2052,6 +2059,8 @@ func _spoil() -> void:
 		st.items = st.items.filter(func(it): return it.has("guard") or not _rotten(it))   # a guard is kept alive by feeding
 	S.ground = S.ground.filter(func(g): return not _rotten(g.item))
 	for b in S.builds:
+		if b.has("shelf"):
+			b.shelf = b.shelf.filter(func(it): return not _rotten(it))
 		if b.kind == Chickens.PEN and b.done:
 			var fresh: Array = b.get("eggs", []).filter(func(born): return S.time - born < T.ITEMS.egg.spoil_days * T.DAY)
 			if fresh.size() != b.get("eggs", []).size():
@@ -3274,6 +3283,8 @@ func _use_build(p: Dictionary, b: Dictionary) -> void:
 		_start(p, "add", T.TIME_ADD, "Adding", {"id": b.id})
 	elif use.act == "repair":
 		_start(p, "repair", T.TIME_ADD, "Repairing", {"id": b.id})
+	elif Improve.LABELS.has(use.act):
+		Improve.start(self, p, b, use)
 	elif Stockpile.LABELS.has(use.act):
 		_start(p, use.act, T.TIME_ADD, Stockpile.LABELS[use.act], {"id": b.id})
 	else:
@@ -3529,7 +3540,7 @@ func _break(p: Dictionary, b: Dictionary) -> void:
 		Chickens.broken(self, b)
 	for k in Damage.back(b, Building.on(self) and b.owner == p.name):
 		_drop_at(b.pos, _new_item(k))
-	for it in b.get("on", []) + b.get("ready", []) + b.get("items", []):   # what was lying on a table or a stockpile
+	for it in b.get("on", []) + b.get("ready", []) + b.get("items", []) + Improve.contents(self, b):   # what was lying on a table or a stockpile
 		_drop_at(b.pos, it)
 	_index_walls()
 	if b.owner != p.name:
@@ -3635,6 +3646,8 @@ func _finish(p: Dictionary) -> void:
 				Holes.close(self, h)
 		"add", "repair", "put", "takeback", "pickup":
 			_finish_build(p, kind, _find_by_id(S.builds, t.id))
+		"lamp_fill", "lamp_light", "bell_muffle", "shelf_put", "shelf_take":
+			Improve.finish(self, p, _find_by_id(S.builds, t.id), kind)
 		"pile_put", "pile_take":
 			var pile := _find_by_id(S.builds, t.id)
 			if not pile.is_empty():
@@ -5931,7 +5944,10 @@ func _draw_roof_panel(b: Dictionary, mine: Vector2) -> void:
 	var shake := Vector2(roundf(sin(clock * 40.0) * 1.5), 0) if b.has("fall") else Vector2.ZERO
 	_local(b.pos + shake)
 	Roof.draw(self, Vector2.ZERO, Color(1, 1, 1, 0.35) if under else Color.WHITE)
+	Improve.draw(self, self, b)
 	Damage.draw(self, self, b)
+	if b.has("fit"):
+		Building.draw_started(self, b)
 	_local(Vector2.ZERO)
 
 
@@ -5953,6 +5969,7 @@ func _draw_build(b: Dictionary) -> void:
 		if b.kind == "campfire" and b.out and b.get("tinder", false):
 			Art.spot(self, Vector2(0, -2), "tinder")
 		_draw_coating(b, b.kind)
+		Improve.draw(self, self, b)
 		Damage.draw(self, self, b)
 		if b.has("fit"):
 			Building.draw_started(self, b)
@@ -6173,7 +6190,7 @@ func _draw_glow() -> void:
 	for b in S.builds:
 		var r := Fire.light_radius(b)
 		if r > 0.0 and near.has_point(b.pos):
-			if not b.get("out", true) and not Fire.burning(b):   # it flares and sinks with the flames
+			if b.kind == "campfire" and not b.get("out", true) and not Fire.burning(b):   # it flares and sinks with the flames
 				r = lerpf(T.FIRE_LOW_LIGHT, T.FIRE_BIG_LIGHT, fire_view.size.get(b.id, 0.0))
 			_glow(b.pos + Vector2(0, -8), r, night, b.id)
 	for st in S.stashes:
@@ -6832,6 +6849,9 @@ func _build_hint(me: Dictionary, b: Dictionary) -> String:
 		return "%s (%s, %s)" % ["  ·  ".join(lines) if not lines.is_empty() else "Stockpile", b.owner, what]
 	if use.has("pile"):
 		return "E: add %s (from the stockpile)" % T.ITEMS[Building.part(self, me, use).type].label.to_lower()
+	if Improve.LABELS.has(use.get("act", "")):
+		var out := Improve.hint(self, me, b, use)
+		return out + "  ·  X: break" if break_target(me).get("id", -1) == b.id else out
 	if b.done and b.kind == "snare" and not use.is_empty():
 		return {"snare_take": "E: take the chicken", "snare_set": "E: set the snare", "snare_bait": "E: bait with berries"}[use.act]
 	if str(use.get("act", "")).begins_with("gate_"):
@@ -6839,8 +6859,8 @@ func _build_hint(me: Dictionary, b: Dictionary) -> String:
 	if use.has("fit"):
 		var row := Building.fit(use.fit)
 		var cost := int(row.points) if S.ap_on else 0
-		var what: String = Craft.label(row.into) if row.has("into") else str(row.id).replace("_", " ")
-		return "E: start a %s%s" % [what.to_lower(), "" if cost == 0 else " (%d point%s)" % [cost, "" if cost == 1 else "s"]]
+		var what: String = "a " + Craft.label(row.into).to_lower() if row.has("into") else str(row.get("label", row.id))
+		return "E: start %s%s" % [what, "" if cost == 0 else " (%d point%s)" % [cost, "" if cost == 1 else "s"]]
 	if not use.is_empty():
 		return _fire_hint(me, b, use)
 	if b.done and b.kind == "crafting_table":

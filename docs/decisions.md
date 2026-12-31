@@ -325,3 +325,9 @@ Newest sections last; the state of all work is at the end. "Decided" means Biscu
 - Built as in the design (scripts/damage.gd).
 - Claude's choices: "40% faster" is 1.4 times as fast; the tool loses a use at half and at the end; two people breaking the same thing add up; putting the tool away stops the work; burnt wood does not come back from your own campfire, or a fire would give free branches.
 - To playtest: are 6 s with an axe (leaf wall) and 23 s (log wall) right, and is one piece per half too cheap a repair?
+
+## Building system, step 6: improvements on walls and gates (31 December 2026)
+- Built as in the design (scripts/improvements.gd): stone foot, spikes, shelf, lamp, bell, daub.
+- With the switch off, what is already on stays and works (shelf, lamp, bell, daub); the stone foot and spikes only change the new breaking, so they do nothing then.
+- Claude's choices: moss silences the bell's next ring only and is used up; an upgrade to stone drops the daub and keeps the rest; anybody may put an improvement on an empty place, only the owner replaces one; taking a started daub off takes its clay with it; unburnt lamp resin comes back when the lamp or wall goes; a lit torch and live lizards don't go on a shelf.
+- To playtest: is a night per resin right, and do the spikes hurt enough to matter?

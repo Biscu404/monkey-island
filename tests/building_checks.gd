@@ -71,6 +71,12 @@ func run(selftest) -> void:
 	_repair()
 	_tools()
 	_taking_down()
+	_stone_foot()
+	_spikes()
+	_shelf()
+	_lamp()
+	_bell()
+	_daub()
 	w.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
@@ -341,7 +347,7 @@ func _burning() -> void:
 ## The engine for improvements (their rows come with later steps): tried with a made-up shelf.
 func _places() -> void:
 	var real: Array = Building.fits
-	Building.fits = real + [
+	Building.fits = real.filter(func(f): return f.has("into")) + [
 		{"id": "test_shelf", "on": ["log_wall"], "place": "hook", "start": ["plank"], "parts": {"plank": 1, "tie": 1}, "points": 1},
 		{"id": "test_lamp", "on": ["log_wall"], "place": "hook", "start": ["empty_bottle"], "parts": {"empty_bottle": 1, "tie": 1}, "points": 1},
 	]
@@ -638,9 +644,7 @@ func _gate_build() -> void:
 	check(_mark_cell(b), "a closed gate blocks its square")
 	check(not Building.offered(w, "gate"), "a gate is never placed by itself")
 	check(Fire.burnable(w, b), "a gate burns like a leaf wall")
-	_tap(b, ann, "clay")
-	check(ann.act == "clay", "clay can be smeared on a gate")
-	ann.act = ""
+	check(_put(b, "clay") == "add" and Fire.clayed(w, b), "clay can be smeared on a gate, and starts its daub")
 
 
 func _gate_open_close() -> void:
@@ -1118,7 +1122,7 @@ func _take_down(p: Dictionary, b: Dictionary) -> Dictionary:
 func _taking_down() -> void:
 	# your own: everything that is in it, after an upgrade and an improvement
 	var real: Array = Building.fits
-	Building.fits = real + [{"id": "test_shelf", "on": ["stone_wall"], "place": "hook", "start": ["plank"], "parts": {"plank": 1, "tie": 1}, "points": 1}]
+	Building.fits = real.filter(func(f): return f.has("into")) + [{"id": "test_shelf", "on": ["stone_wall"], "place": "hook", "start": ["plank"], "parts": {"plank": 1, "tie": 1}, "points": 1}]
 	for by in ["Ann", "Bob"]:
 		_reset()
 		var b := _new_frame()
@@ -1146,3 +1150,167 @@ func _taking_down() -> void:
 	b = _made("campfire", {"branch": 2, "stone": 2})
 	b.fuel = T.FUEL.branch * 1.4
 	check(_take_down(ann, b) == {"branch": 1, "stone": 2}, "burnt wood does not come back")
+
+
+# --- improvements on walls and gates (step 6) ----------------------------------------
+
+## A finished wall of Ann's with `parts` put in as an improvement.
+func _fitted(kind: String, parts: Array) -> Dictionary:
+	_reset()
+	var cost: Dictionary = {"leaf_wall": {"branch": 2, "palm_leaf": 1, "vine": 1}, "log_wall": {"branch": 2, "log": 2, "rope": 1},
+		"stone_wall": {"branch": 2, "stone": 3, "clay": 1}, "gate": {"branch": 2, "plank": 2, "rope": 1}, "frame": {"branch": 2}}[kind]
+	var b := _made(kind, cost)
+	_wall(b, parts)
+	return b
+
+
+func _stone_foot() -> void:
+	var b := _fitted("log_wall", [])
+	var plain: float = _break_secs_of(b)
+	_wall(b, ["stone", "stone"])
+	check(b.fits == {"foot": "stone_foot"} and b.cost.stone == 2, "two stones make a stone foot on a log wall")
+	check(absf(_break_secs_of(b) - plain * T.FOOT_TOUGHER) < 0.01, "a stone foot takes half as long again to break")
+	w.S.building = "old"
+	check(absf(_break_secs_of(b) - plain) < 0.01, "with the switch off a stone foot changes nothing")
+	check(Building.starts(w, ann, _made("leaf_wall", {"branch": 2}), "stone").is_empty(), "nothing is started with the switch off")
+	_reset()
+	check(Building.starts(w, ann, _made("stone_wall", {"branch": 2}), "stone").is_empty(), "no foot on a stone wall")
+
+
+## How long Bob would take to break `b`, from the start.
+func _break_secs_of(b: Dictionary) -> float:
+	bob.slots = [null, null]
+	bob.pos = b.pos + Vector2(-30, 0)
+	b.erase("hurt")
+	w._on_cmd(bob.peer, "finish", 0)
+	var secs: float = bob.act_len
+	bob.act = ""
+	return secs
+
+
+func _spikes() -> void:
+	var b := _fitted("log_wall", ["flint", "resin"])
+	check(b.fits == {"foot": "spikes"} and not b.get("resin", false), "resin goes into started spikes, not onto the wall")
+	bob.hp = 100.0
+	bob.pos = b.pos + Vector2(-30, 0)
+	_break_for(bob, T.SPIKE_EVERY + 0.5)
+	check(bob.hp == 100.0 - T.SPIKE_HURT, "breaking by hand against spikes costs health")
+	bob.hp = T.SPIKE_FLOOR + 1.0
+	bob.act = ""
+	_break_for(bob, T.SPIKE_EVERY + 0.5)
+	check(bob.hp == T.SPIKE_FLOOR, "spikes stop at the floor")
+	for tool_ in ["flint_axe", "stone_pickaxe"]:
+		bob.hp = 100.0
+		bob.act = ""
+		bob.spiked = 0.0
+		bob.slots[0] = w._new_item(tool_)
+		_break_for(bob, T.SPIKE_EVERY + 0.5)
+		check(bob.hp == 100.0, "spikes spare somebody with a %s" % tool_)
+	b.erase("hurt")
+	ann.hp = 100.0
+	ann.spiked = 0.0
+	ann.pos = b.pos + Vector2(-30, 0)
+	bob.pos = b.pos + Vector2(0, 200)
+	_break_for(ann, T.SPIKE_EVERY + 0.5)
+	check(ann.hp == 100.0, "spikes spare the owner")
+
+
+func _shelf() -> void:
+	var b := _fitted("log_wall", ["plank", "vine"])
+	check(b.fits == {"hook": "shelf"}, "a plank and a tie make a shelf")
+	for kind in ["moss", "shell", "branch"]:
+		check(_put(b, kind) == "shelf_put", "%s goes on the shelf" % kind)
+	check(_put(b, "coconut") == "shelf_take" and b.shelf.size() == 2, "a full shelf holds three; with a free hand E takes")
+	check(ann.slots.any(func(it): return it != null and it.type == "branch"), "the last one comes off first")
+	bob.slots = [null, null]
+	check(_press(b, bob) == "shelf_take" and bob.slots[0].type == "shell", "anybody can take from a shelf")
+	w.S.building = "old"
+	check(_put(b, "branch") == "shelf_put", "a shelf keeps working with the switch off")
+	w.S.building = "new"
+	_wall(b, ["empty_bottle", "vine"])
+	check(not b.has("shelf") and _lying().get("moss", 0) == 1 and _lying().get("branch", 0) == 1, "replacing a shelf drops what was on it")
+	b = _fitted("log_wall", ["plank", "vine"])
+	_put(b, "shell")
+	ann.slots = [null, null]
+	ann.pos = b.pos + Vector2(-30, 0)
+	w._break(ann, b)
+	check(_lying().get("shell", 0) == 1 and _lying().get("plank", 0) == 1 and _lying().get("log", 0) == 2, "breaking drops the shelf, what was on it and the wall")
+	_reset()
+	var walls: Array = []
+	for i in T.SHELF_EACH + 1:
+		var x := _made("log_wall", {"branch": 2})
+		x.pos += Vector2(0, 32 * i)
+		walls.append(x)
+		if i < T.SHELF_EACH:
+			x["fits"] = {"hook": "shelf"}
+			x["fit_cost"] = {"hook": {}}
+	_put(walls.back(), "plank")
+	check(not walls.back().has("fit") and ann.slots[0] != null, "no more than four shelves each")
+
+
+func _lamp() -> void:
+	var b := _fitted("frame", ["empty_bottle", "vine"])
+	check(b.fits == {"hook": "lamp"} and Fire.light_radius(b) == 0.0, "a bottle and a tie make a lamp, dark at first")
+	check(_put(b, "torch_lit") == "", "an empty lamp can't be lit")
+	check(_put(b, "resin") == "lamp_fill" and b.oil == T.LAMP_SECS and ann.slots[0] == null, "one resin fills it")
+	check(_put(b, "resin") == "", "only one at a time")
+	check(_put(b, "torch_lit") == "lamp_light" and b.lit and Fire.light_radius(b) == T.LAMP_LIGHT and ann.slots[0] != null, "a burning torch lights it")
+	Building.Improve.burn(w, int(T.LAMP_SECS) - 1)
+	check(b.lit, "it burns a night")
+	Building.Improve.burn(w, 1)
+	check(not b.has("lit") and not b.has("oil") and Fire.light_radius(b) == 0.0, "then it goes out and is empty")
+	_put(b, "resin")
+	check(_put(b, "fire_bow") == "lamp_light" and ann.slots[0].uses == T.TOOLS.fire_bow.uses - 1, "a fire bow lights it too")
+	b = _fitted("log_wall", ["empty_bottle", "vine"])
+	check(_put(b, "resin") == "lamp_fill", "resin goes into an empty lamp before the wall")
+	check(_put(b, "resin") == "resin" and b.resin, "and onto the wall when the lamp is full")
+	ann.slots = [null, null]
+	w._break(ann, b)
+	check(_lying().get("resin", 0) == 1 and _lying().get("empty_bottle", 0) == 1, "unburnt resin comes back")
+
+
+func _bell() -> void:
+	for made in [["shell", "shell", "shell"], ["shell", "empty_can", "can"]]:
+		var b := _fitted("gate", [made[0], made[1], "vine"])
+		check(b.fits == {"hook": "bell"}, "two shells or cans and a tie make a bell")
+		w.S.fx.clear()
+		_tap(b, ann)
+		check(w.S.fx.is_empty(), "the bell is silent for somebody the gate knows")
+		_tap(b, ann)
+		_hold_e(b, bob)
+		check(w.S.fx.any(func(f): return f.kind == T.ALARMS[made[2]].fx), "it rings for a stranger who unties: %s" % made[2])
+	var b := _fitted("gate", ["shell", "shell", "vine"])
+	check(_put(b, "moss", bob) == "bell_muffle" and b.quiet, "moss muffles it")
+	w.S.fx.clear()
+	_hold_e(b, bob)
+	check(w.S.fx.is_empty() and not b.has("quiet") and Gate.is_open(b), "muffled once")
+	b = _fitted("gate", ["shell", "shell", "vine"])
+	b.tied = false
+	w.S.fx.clear()
+	_tap(b, bob)
+	check(not w.S.fx.is_empty(), "it rings when a stranger opens an untied gate")
+
+
+func _daub() -> void:
+	var b := _fitted("leaf_wall", [])
+	check(_put(b, "clay") == "add" and b.fit.id == "daub" and Fire.clayed(w, b), "clay starts the daub and works at once")
+	var until: float = b.clay
+	w.S.time = until + 1.0
+	check(Fire.burnable(w, b), "clay alone washes off after three days")
+	_wall(b, ["dry_grass"])
+	check(b.fits == {"coat": "daub"} and not Fire.burnable(w, b), "with dry grass it never burns")
+	_wall(b, ["stone", "stone", "stone", "clay"])
+	check(b.kind == "stone_wall" and not b.has("fits") or b.fits.is_empty(), "a stone wall takes no daub")
+	check(not b.cost.has("dry_grass") and _lying().get("dry_grass", 0) == 1, "the daub drops in the upgrade")
+	b = _fitted("leaf_wall", ["flint", "resin"])
+	_wall(b, ["log", "log", "rope"])
+	check(b.kind == "log_wall" and b.fits == {"foot": "spikes"} and b.cost == {"branch": 2, "log": 2, "rope": 1, "flint": 1, "resin": 1} and _lying() == {"palm_leaf": 1, "vine": 1}, "an upgrade keeps the spikes and drops only the old skin")
+	b = _fitted("gate", [])
+	_put(b, "clay")
+	ann.slots = [null, null]
+	ann.pos = b.pos + Vector2(-30, 0)
+	w._break(ann, b)
+	check(not b.has("fit") and not b.has("clay") and _lying() == {"clay": 1}, "taking a started daub off takes the clay with it")
+	w.S.building = "old"
+	b = _made("log_wall", {"log": 3, "rope": 1})
+	check(_put(b, "clay") == "clay" and not b.has("fit"), "with the switch off clay is as today")

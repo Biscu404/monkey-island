@@ -179,6 +179,10 @@ static func keep_food(w, passed: float) -> void:
 	for g in w.S.ground:
 		if covers(w, g.pos):
 			_keep(w, g.item, passed)
+	for b in w.S.builds:
+		if b.has("shelf") and covers(w, b.pos):
+			for it in b.shelf:
+				_keep(w, it, passed)
 
 
 static func _keep(w, it: Dictionary, passed: float) -> void:

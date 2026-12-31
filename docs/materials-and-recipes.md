@@ -144,6 +144,18 @@ All of this is only with the switch on. With it off, breaking is all or nothing 
 - An axe breaks the frame, leaf wall, log wall, gate and roof 1.4 times as fast, a pickaxe the stone wall. A whole break takes 2 uses off the tool.
 - Your own finished build gives back everything in it, and no points. Somebody else's gives half. A campfire gives back only the branches that have not burned.
 
+### Improvements on walls and gates (step 6)
+A finished thing has three places (foot, hook, coat), one improvement in each. A new one replaces the old one in that place (owner only) and the old parts drop. Start one with its first part selected; after that any slot counts.
+
+| Improvement | Goes on | Parts | Points | What it does |
+|---|---|---|---|---|
+| Stone foot | log wall | 2 stones | 1 | takes half as long again to break |
+| Spikes | any wall | flint, resin | 1 | breaking by hand costs 4 health every 6 s, never below 10; not the owner, not with an axe or pickaxe |
+| Shelf | any wall | plank, vine or fibre | 1 | holds 3 things anybody can take; 4 shelves per survivor |
+| Lamp | frame, wall, gate | empty bottle, vine or fibre | 1 | one resin burns 20 minutes; light it with a burning torch or fire bow; light 120 |
+| Bell | gate | 2 shells or cans, vine or fibre | 1 | rings when a stranger unties or opens the gate (shells 600, with a can 1100); moss silences the next ring |
+| Daub | leaf wall, log wall, gate, roof | clay, dry grass | 0 | never burns; the clay alone works for 3 days |
+
 ## Planting
 
 "Plant" is on the wheel (Camp) and uses what is in your selected slot (2 s, 1 point). Seven living plants each.
