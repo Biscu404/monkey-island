@@ -3,6 +3,8 @@ extends RefCounted
 
 const World = preload("res://scripts/world.gd")
 const TitleMenu = preload("res://scripts/title_menu.gd")
+const Credits = preload("res://scripts/credits.gd")
+const Pix = preload("res://scripts/pix.gd")
 const Main = preload("res://scripts/main.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Keys = preload("res://scripts/keys.gd")
@@ -89,6 +91,22 @@ func _ends() -> void:
 	w.close_menu()
 
 
+func _credits(menu) -> void:
+	var songs := 0
+	var fine := true
+	for a in Credits.MUSIC:
+		songs += a.songs.size()
+		for text in [a.artist, a.licence] + a.songs + a.sources:
+			fine = fine and Pix.has(text)
+		for url in [a.licence_url] + a.sources:
+			fine = fine and url.begins_with("https://")
+	check(songs == 21 and fine, "credits: 21 songs, each with letters the font has and https links")
+	menu.open_credits()
+	check(menu.credits.visible and not menu.stack.visible and not menu.credits_link.visible, "credits: the page opens over the menu")
+	menu.credits.close()
+	check(not menu.credits.visible and menu.stack.visible and menu.credits_link.visible, "credits: and closes again")
+
+
 func _title() -> void:
 	var now := 100000.0
 	var last := {"sky": 1000.0, "at": now - 4200.0, "runs": true}
@@ -112,6 +130,7 @@ func _title() -> void:
 	cf.load(CFG)
 	check(cf.get_value("island", "ap_on") == false and cf.get_value("island", "together") == true
 		and cf.get_value("island", "ap_hours") == T.AP_REFILL_HOURS, "friend page: saves mode, refill and start")
+	_credits(m.menu)
 	m.menu.name_edit.text = "  "
 	m._start("solo", "")
 	check(m.menu.message == "Type a name first." and m.world == null, "title: an empty name says so")
