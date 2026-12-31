@@ -18,6 +18,10 @@ const GOLD := Color("ffd884")
 const BED := Color("2b1c12")
 const WARN := Color("7a2f24")
 const FILL := {"food": Color("c58a3a"), "water": Color("5a98b4"), "heart": Color("b8504a"), "stam": Color("8fb060")}
+## A phone player may move the bars and the clock (scripts/touch_layout.gd): part -> Transform2D.
+static var place := {}
+
+
 ## "Colorblind colours": blue and orange, brighter, nothing that leans on red against green.
 const STRONG := {"food": Color("f2c230"), "water": Color("2f8ff0"), "heart": Color("f2761c"), "stam": Color("6fd6ff")}
 
@@ -35,8 +39,8 @@ const CLOCK_SIZE := Vector2(166, 70)
 
 
 
-static func begin(ci: CanvasItem, anchor: Vector2) -> void:
-	ci.draw_set_transform(anchor, 0.0, Vector2.ONE * T.UI_SCALE)
+static func begin(ci: CanvasItem, anchor: Vector2, part := "") -> void:
+	ci.draw_set_transform_matrix(place.get(part, Transform2D.IDENTITY) * Transform2D(0.0, Vector2.ONE * T.UI_SCALE, 0.0, anchor))
 
 
 static func end(ci: CanvasItem) -> void:
@@ -56,7 +60,7 @@ static func wood(ci: CanvasItem, r: Rect2, tint := Color.WHITE) -> void:
 ## Food, water and health, with stamina as a thin bar while it isn't full. `values` 0..100; `low` names the rows
 ## to turn red-brown; `numbers` names the bars that show their number.
 static func needs(ci: CanvasItem, values: Dictionary, stam: float, cap: float, stam_max: float, low: Array, numbers: Array) -> void:
-	begin(ci, Vector2.ZERO)
+	begin(ci, Vector2.ZERO, "bars")
 	wood(ci, NEEDS)
 	for k in ["food", "water", "heart"]:
 		var y: float = ROW_Y[k]
@@ -76,7 +80,7 @@ static func needs(ci: CanvasItem, values: Dictionary, stam: float, cap: float, s
 
 ## Which bar the mouse is on, "" for none. `mouse` in screen units.
 static func bar_at(mouse: Vector2) -> String:
-	var at := mouse / T.UI_SCALE
+	var at: Vector2 = place.get("bars", Transform2D.IDENTITY).affine_inverse() * mouse / T.UI_SCALE
 	for k in ROW_Y:
 		if Rect2(BAR.position + Vector2(0, ROW_Y[k]), BAR.size).grow(6.0).has_point(at):
 			return k
@@ -93,7 +97,7 @@ static func _bar(ci: CanvasItem, r: Rect2, value: float, col: Color) -> void:
 
 
 static func points(ci: CanvasItem, number: String, refill: String, none_left: bool) -> void:
-	begin(ci, Vector2.ZERO)
+	begin(ci, Vector2.ZERO, "bars")
 	wood(ci, POINTS)
 	var c := Vector2(POINTS.position.x + 28, POINTS.get_center().y)
 	ci.draw_circle(c, 19.0, Color("1a100a"))
@@ -107,7 +111,7 @@ static func points(ci: CanvasItem, number: String, refill: String, none_left: bo
 ## The day, the time and the sun, top right, with any extra lines on a second board under it.
 static func clock(ci: CanvasItem, screen: Vector2, day: String, time: String, extra: Array, picture: Texture2D = SUN) -> void:
 	var w := maxf(CLOCK_SIZE.x, maxf(Pix.width(day), Pix.width(time)) + 90.0)
-	begin(ci, Vector2(screen.x, 0))
+	begin(ci, Vector2(screen.x, 0), "clock")
 	var r := Rect2(-12 - w, 12, w, CLOCK_SIZE.y)
 	wood(ci, r)
 	sky(ci, r.position + Vector2(36, 35), picture)

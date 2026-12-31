@@ -9,35 +9,14 @@ const T = preload("res://scripts/tune.gd")
 const Ui = preload("res://scripts/ui_art.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Craft = preload("res://scripts/craft.gd")
+const Layout = preload("res://scripts/touch_layout.gd")
+const Hud = preload("res://scripts/hud.gd")
+const UiScale = preload("res://scripts/ui_scale.gd")
 
 ## Where nothing is pointed at: a mouse place left over from a menu must not keep choosing a target.
 const NOWHERE := Vector2(-1000000, -1000000)
 
-## [corner, x, y, across] in units of a 720 high screen, from the corner of the safe area.
-const PLACES := {
-	"move": ["bl", 190.0, -190.0, 240.0],
-	"attack": ["br", -155.0, -155.0, 200.0],
-	"use": ["br", -325.0, -85.0, 112.0],
-	"guard": ["br", -130.0, -325.0, 112.0],
-	"dash": ["br", -322.0, -205.0, 100.0],
-	"throw": ["br", -250.0, -318.0, 84.0],
-	"extra1": ["br", -432.0, -180.0, 84.0],
-	"extra2": ["br", -432.0, -285.0, 84.0],
-	"cancel": ["br", -520.0, -420.0, 100.0],   # only while the throw is held
-	"place": ["br", -155.0, -155.0, 150.0],    # while an outline is out: in the attack stick's place ...
-	"stop": ["br", -130.0, -325.0, 112.0],     # ... and its Cancel in Guard's
-	"build": ["bl", 362.0, -205.0, 92.0],      # Make
-	"crouch": ["bl", 330.0, -75.0, 88.0],
-	"drop": ["bc", 165.0, -60.0, 74.0],        # either side of the item slots
-	"give": ["bc", -165.0, -60.0, 74.0],
-	"store": ["bc", -165.0, -145.0, 74.0],     # takes give's place when there is nobody to give to
-	"chat": ["tr", -55.0, 152.0, 68.0],        # under the clock
-	"map": ["tr", -135.0, 152.0, 68.0],
-	"skills": ["tr", -215.0, 152.0, 68.0],
-	"menu": ["tr", -295.0, 152.0, 68.0],
-	"close": ["bl", 80.0, -52.0, 84.0],
-}
-const FULL_WIDE := 1200.0   # a narrower clear screen shrinks the controls, down to 3/4
+const PLACES := Layout.PLACES
 const DEAD := 30.0          # the attack stick's middle
 const WALK_DEAD := 0.2      # of the walking stick's radius
 const SPRINT_ON := 1.15     # past the ring: sprint ...
@@ -78,6 +57,7 @@ var point := NOWHERE            # what is pointed at on the island: a tap, or wh
 var pinch := 0.0                # how far apart the two fingers were at the last step
 var ghost_for := ""             # the kind whose outline is out
 var ghost_off := Vector2.ZERO   # where that outline is, from you: it walks along, as under a mouse
+var fade := 1.0                 # how solid the button being drawn is
 
 
 static func wanted() -> bool:
@@ -86,6 +66,7 @@ static func wanted() -> bool:
 
 func _ready() -> void:
 	layer = 3   # over the HUD, under the Esc menu
+	Layout.load_file()
 	pad = Control.new()
 	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -100,47 +81,50 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	drop_all()
 	Input.emulate_mouse_from_touch = true
+	Hud.place.clear()
 	Keys.touch = false
 	Keys.version += 1
 
 
 ## The part of the screen clear of the camera hole and rounded corners.
 func safe_rect() -> Rect2:
-	var full := Rect2(Vector2.ZERO, pad.get_viewport_rect().size)
-	if safe_override.has_area():
-		return safe_override
-	if not OS.has_feature("mobile"):
-		return full
-	var area := DisplayServer.get_display_safe_area()
-	var window := Vector2(DisplayServer.window_get_size())
-	if not area.has_area() or window.x <= 0.0 or window.y <= 0.0:
-		return full
-	var k := full.size / window
-	var clear := Rect2(Vector2(area.position) * k, Vector2(area.size) * k).intersection(full)
-	return clear if clear.has_area() else full
+	return safe_override if safe_override.has_area() else Layout.safe_area(pad)
 
 
 ## Smaller controls on a narrow screen.
 func scale_now() -> float:
-	return clampf(safe_rect().size.x / FULL_WIDE, 0.75, 1.0)
+	return Layout.shrink(safe_rect())
 
 
 func centre(id: String) -> Vector2:
-	var room := safe_rect()
 	if id == "close" and world.chat.visible:   # the keyboard covers the bottom: beside the line being typed
 		var line: Rect2 = world.chat.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, world.chat.size)
 		return Vector2(line.end.x + radius(id) + 12.0, line.get_center().y)
-	var p: Array = PLACES[id]
-	var from := Vector2(room.position.x, room.end.y if p[0][0] == "b" else room.position.y)
-	if p[0][1] == "r":
-		from.x = room.end.x
-	elif p[0][1] == "c":
-		from.x = room.get_center().x
-	return from + Vector2(p[1], p[2]) * scale_now()
+	return Layout.centre(Layout.active(), id, safe_rect())
 
 
 func radius(id: String) -> float:
-	return PLACES[id][3] / 2.0 * scale_now()
+	return Layout.radius(Layout.active(), id, safe_rect())
+
+
+## Not hidden on the Buttons screen.
+func wanted_on(id: String) -> bool:
+	return Layout.entry(Layout.active(), id).on
+
+
+## Moves what the HUD draws of its part `id` to where the layout has it, in the HUD's own units.
+func hud_xform(id: String) -> Transform2D:
+	var layout := Layout.active()
+	if not layout.set.has(id):
+		return Transform2D.IDENTITY
+	var room := safe_rect()
+	var f: float = world.ui_layer().scale.x
+	var normal := Layout.hud_normal(id, room, f)
+	var now := Layout.hud_rect(layout, id, room, f)
+	var from: Vector2 = normal.get_center() / f - world.ui_root.position
+	var to: Vector2 = now.get_center() / f - world.ui_root.position
+	var k: float = layout.set[id].s
+	return Transform2D(0.0, Vector2(k, k), 0.0, to - from * k)
 
 
 ## Are the fingers on the island (no menu, wheel, table or drawing in the way)?
@@ -204,6 +188,8 @@ func offers() -> Dictionary:
 
 ## Is button `id` there at the moment?
 func shown(id: String, can: Dictionary) -> bool:
+	if not Layout.FOLLOWS.has(id) and id != "close" and not wanted_on(id):
+		return false
 	match id:
 		"attack", "guard": return not can.building
 		"place", "stop": return can.building
@@ -220,7 +206,9 @@ func shown(id: String, can: Dictionary) -> bool:
 
 
 func _at_button(id: String, can: Dictionary) -> Vector2:
-	return centre("give") if id == "store" and not can.give else centre(id)
+	# Store stands in Give's place while there is nobody to give to, unless the player put it somewhere
+	var borrows: bool = id == "store" and not can.give and not Layout.active().set.has("store") and wanted_on("give")
+	return centre("give") if borrows else centre(id)
 
 
 func _over(id: String, at: Vector2) -> bool:
@@ -239,8 +227,11 @@ func role_at(at: Vector2) -> String:
 		for i in me.slots.size():
 			if (to_screen * world.slot_rect(i, me.slots.size(), world.hud.size)).grow(4.0).has_point(at):
 				return "slot%d" % (i + 1)
+	# the walking stick comes to the thumb, anywhere low on its own side of the screen
 	var room := safe_rect()
-	if not _taken("move") and at.x < room.position.x + room.size.x * 0.45 and at.y > room.position.y + room.size.y * 0.3:
+	var home := centre("move")
+	var near: bool = at.x < room.position.x + room.size.x * 0.45 if home.x < room.get_center().x else at.x > room.end.x - room.size.x * 0.45
+	if not _taken("move") and (at.distance_to(home) <= radius("move") or near and at.y > room.position.y + room.size.y * 0.3):
 		return "move"
 	return "island"
 
@@ -438,7 +429,7 @@ func _up(index: int, at: Vector2, canceled: bool) -> void:
 			world._act_up("crouch")
 		"throw":
 			# back on the middle, or onto Cancel, calls it off
-			if canceled or throw_dir == Vector2.ZERO or at.distance_to(centre("cancel")) <= radius("cancel") + TOUCH_SPARE:
+			if canceled or throw_dir == Vector2.ZERO or wanted_on("cancel") and at.distance_to(centre("cancel")) <= radius("cancel") + TOUCH_SPARE:
 				world.aiming = false
 			else:
 				_aim_throw()
@@ -626,32 +617,42 @@ func _process(_dt: float) -> void:
 
 func _wood(at: Vector2, r: float, held: bool) -> void:
 	var box := Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0).abs()
-	pad.draw_texture_rect(Ui.TRAY, box, false, Color(1.3, 1.2, 0.9, 0.9) if held else Color(1, 1, 1, 0.75))
+	var tint := Color(1.3, 1.2, 0.9, 0.9) if held else Color(1, 1, 1, 0.75)
+	pad.draw_texture_rect(Ui.TRAY, box, false, Color(tint, tint.a * fade))
 
 
-## `side`: 0 centred on `at`, 1 ending there.
+## `side`: -1 starting at `at`, 0 centred on it, 1 ending there.
 func _word(at: Vector2, text: String, big := 18, col: Color = Ui.LIGHT, side := 0) -> void:
 	var font := ThemeDB.fallback_font
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
-	var from := (at + Vector2(-wide if side == 1 else -wide / 2.0, big * 0.35)).round()
-	pad.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 5, Ui.INK)
-	pad.draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, col)
+	var from := (at + Vector2(-wide * (side + 1) / 2.0, big * 0.35)).round()
+	pad.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 5, Color(Ui.INK, fade))
+	pad.draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(col, col.a * fade))
+
+
+func _see(id: String) -> void:
+	fade = 1.0 - Layout.entry(Layout.active(), id).t
 
 
 func _button(id: String, text: String, held: bool, at := Vector2.INF) -> void:
+	if not Layout.FOLLOWS.has(id) and not wanted_on(id):
+		return
+	_see(id)
 	var c := at if at.is_finite() else centre(id)
 	_wood(c, radius(id), held)
 	_word(c, text, 22 if radius(id) > 50.0 else 16)
+	fade = 1.0
 
 
 ## A ring of pixel blocks.
 func _ring(at: Vector2, r: float, alpha: float) -> void:
 	for i in 40:
 		var p := (at + Vector2.from_angle(TAU * i / 40.0) * r).snapped(Vector2(4, 4))
-		pad.draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), Color(Ui.INK, alpha))
+		pad.draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), Color(Ui.INK, alpha * fade))
 
 
 func _draw_pad() -> void:
+	fade = 1.0
 	if _close_shown():
 		_button("close", "Close", _taken("close"))
 	if not playing():
@@ -659,9 +660,12 @@ func _draw_pad() -> void:
 	var can := offers()
 	var k := scale_now()
 	var at := move_centre if _taken("move") else centre("move")
+	var grow: float = k * Layout.entry(Layout.active(), "move").s
+	_see("move")
 	_ring(at, radius("move"), 0.55 if _taken("move") else 0.3)
-	_wood(at + walk * radius("move"), 44.0 * k, sprinting)
+	_wood(at + walk * radius("move"), 44.0 * grow, sprinting)
 	_word(at + walk * radius("move"), "Run" if sprinting else "Walk")
+	fade = 1.0
 
 	if can.building:
 		var line: bool = Craft.def(world.build_mode).has("line")
@@ -669,10 +673,13 @@ func _draw_pad() -> void:
 		_button("stop", "Cancel", _taken("stop"))
 	else:
 		var hit := centre("attack")
+		grow = k * Layout.entry(Layout.active(), "attack").s
+		_see("attack")
 		_ring(hit, radius("attack"), 0.55 if _taken("attack") else 0.3)
-		var knob := hit + push_dir * (radius("attack") - 44.0 * k)
-		_wood(knob, 52.0 * k, pushed)
+		var knob := hit + push_dir * (radius("attack") - 44.0 * grow)
+		_wood(knob, 52.0 * grow, pushed)
 		_word(knob, "Attack", 20)
+		fade = 1.0
 		if pushed and push_dir != Vector2.ZERO:
 			_wedge(push_dir)
 		_button("guard", "Guard", _taken("guard") or world.guard_on)
@@ -684,7 +691,7 @@ func _draw_pad() -> void:
 	_button("dash", "Dash", _taken("dash"))
 	_button("crouch", "Crouch", world.crouched_now())
 	for id in ["chat", "map", "skills", "menu"]:
-		_button(id, {"chat": "Talk", "map": "Map", "skills": "Skills", "menu": "Menu"}[id], _taken(id))
+		_button(id, Layout.NAMES[id], _taken(id))
 	if shown("throw", can):
 		_button("throw", "Throw", _taken("throw"))
 	if can.held:
@@ -700,16 +707,17 @@ func _draw_pad() -> void:
 		var over: bool = fingers.values().any(func(f): return f.role == "throw" and f.at.distance_to(centre("cancel")) <= radius("cancel") + TOUCH_SPARE)
 		_button("cancel", "Cancel", over)
 
-	# what Use (and the rest) would do, in words, over the buttons on the right
+	# what Use (and the rest) would do, in words, over the buttons on the attack stick's side
 	var lines: Array = []
 	if not can.use.is_empty():
 		lines.append(["Use: " + " · ".join(can.use), Ui.GOLD])
 	for text in can.plain:
 		lines.append([text, Ui.LIGHT])
 	var room := safe_rect()
+	var right := centre("attack").x >= room.get_center().x
 	for i in lines.size():
 		var y := room.end.y - 405.0 * k - (lines.size() - 1 - i) * 22.0
-		_word(Vector2(room.end.x - 20.0, y), lines[i][0], 17, lines[i][1], 1)
+		_word(Vector2(room.end.x - 20.0 if right else room.position.x + 20.0, y), lines[i][0], 17, lines[i][1], 1 if right else -1)
 
 
 ## Where the hit will go, in blocks on the ground in front of you.

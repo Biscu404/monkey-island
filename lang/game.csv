@@ -164,3 +164,6 @@ friend.host,Host this island
 friend.address,Friend's address
 friend.join,Join
 friend.back,Back
+settings.tab.buttons,Buttons
+settings.buttons.about,"Move the phone buttons and change their size."
+settings.buttons.open,Arrange the buttons

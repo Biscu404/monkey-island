@@ -5409,7 +5409,8 @@ func srv_table(arg: Dictionary) -> void:
 ## Where item slot `i` of `count` is on screen.
 func slot_rect(i: int, count: int, size: Vector2) -> Rect2:
 	var k := T.UI_SCALE
-	return Rect2(Vector2(size.x / 2.0 + (i * 80 - (80 * count - 12) / 2.0) * k, size.y - 106.0 * k), Vector2(68, 68) * k)
+	var r := Rect2(Vector2(size.x / 2.0 + (i * 80 - (80 * count - 12) / 2.0) * k, size.y - 106.0 * k), Vector2(68, 68) * k)
+	return r if touch == null else touch.hud_xform("slots") * r
 
 
 func slot_at(at: Vector2, count: int, size: Vector2) -> int:
@@ -7255,18 +7256,19 @@ func _draw_hud_now() -> void:
 	var count: int = me.slots.size()
 	var base := slot_rect(0, count, size).position
 	var mid := base.x + (80 * count - 12) / 2.0
+	var slot_k: float = 1.0 if touch == null else touch.hud_xform("slots").get_scale().x
 	if table_id == 0:   # the table menu shows them itself
 		Ui.tray(hud, range(count).map(func(i): return slot_rect(i, count, size)))
 	for i in (0 if table_id != 0 else count):
 		var k := _slot_glow(i)
 		var r := slot_rect(i, count, size).grow(SLOT_GROW * k)
-		Ui.slot(hud, slot_rect(i, count, size), i + 1, i == _sel(me), k, T.UI_SCALE)
+		Ui.slot(hud, slot_rect(i, count, size), i + 1, i == _sel(me), k, T.UI_SCALE * slot_k)
 		var c := r.get_center()
 		var it = me.slots[i]
 		if it != null and drag_slot != i:
 			if r.has_point(mouse) and drag_slot < 0:
 				card = item_card(it.type, it)
-			Art.item(hud, c + Vector2(0, -1), Art.pic(it), lerpf(2.6, 2.9, k) * T.UI_SCALE)
+			Art.item(hud, c + Vector2(0, -1), Art.pic(it), lerpf(2.6, 2.9, k) * T.UI_SCALE * slot_k)
 			_wear_bar(it, r)
 			if _going_off(it):   # a small mark, so the warning stays without words
 				hud.draw_circle(r.position + Vector2(r.size.x - 11, 11), 5.0, Color("8a7a2a"))
@@ -7284,7 +7286,7 @@ func _draw_hud_now() -> void:
 
 	# the prompt: a sign at the thing, your hand's actions by the slots (the wheel and table have the screen)
 	var last := slot_rect(count - 1, count, size)
-	var top := base.y - 30.0 * T.UI_SCALE   # messages stand on this, clear of the number tabs
+	var top := size.y - 136.0 * T.UI_SCALE   # messages stand on this, clear of the number tabs
 	var looked := _find_by_id(S.stashes, looked_id)
 	if not looked.is_empty():
 		_draw_stash_view(looked, size)
@@ -7338,7 +7340,8 @@ func _hud_boxes(size: Vector2) -> Array:
 	var k := T.UI_SCALE
 	if not hide_boxes:
 		var bars := (Hud.POINTS.end.y if S.ap_on else Hud.NEEDS.end.y) * k + 8.0 + (56.0 if admin_on() else 0.0)
-		out = [Rect2(0, 0, Hud.NEEDS.end.x * k + 8.0, bars), Rect2(size.x - 196.0 * k, 0, 196.0 * k, 116)]
+		out = [Hud.place.get("bars", Transform2D.IDENTITY) * Rect2(0, 0, Hud.NEEDS.end.x * k + 8.0, bars),
+			Hud.place.get("clock", Transform2D.IDENTITY) * Rect2(size.x - 196.0 * k, 0, 196.0 * k, 116)]
 		if T.TEST_BUILD:
 			out.append(Rect2(size.x / 2.0 - 195, 0, 390, 60))
 	elif admin_on():
@@ -7416,7 +7419,7 @@ func _warn_tick() -> void:
 
 
 func _draw_blink() -> void:
-	Hud.begin(blink, Vector2.ZERO)
+	Hud.begin(blink, Vector2.ZERO, "bars")
 	for k in low_bars:
 		blink.draw_rect(Rect2(Hud.NEEDS.position.x + 6, Hud.ROW_Y[k] - 16, Hud.NEEDS.size.x - 12, 32), Color(1.0, 0.55, 0.4, 0.3))
 	Hud.end(blink)
@@ -7426,13 +7429,16 @@ func _draw_blink() -> void:
 func _panels_key() -> Array:
 	if S.is_empty() or not S.players.has(my_name):
 		return []
+	if touch != null:
+		for part in ["bars", "clock"]:
+			Hud.place[part] = touch.hud_xform(part)
 	var me: Dictionary = S.players[my_name]
 	var points: Array = []
 	if S.ap_on:
 		points = [shown_points(), Debug.on(me, "ap"), _refill_in()]
 	return [hud.size, admin_map, admin_on(), points, snappedf(me.hunger, PANEL_STEP), snappedf(me.thirst, PANEL_STEP),
 		snappedf(me.hp, PANEL_STEP), snappedf(me.stam, PANEL_STEP), snappedf(_stam_cap(me), PANEL_STEP), int(S.time / 60.0), Night.sky_step(S),
-		S.get("paused", false), S.speed, show_ip, ips, clock < 20.0, hide_boxes, admin_on(), _numbered()]
+		S.get("paused", false), S.speed, show_ip, ips, clock < 20.0, hide_boxes, admin_on(), _numbered(), Hud.place.hash()]
 
 
 ## Where the "ADMIN" label sits, with the "Debug on" sign and the info box under it.
