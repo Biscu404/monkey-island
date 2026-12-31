@@ -7,9 +7,25 @@ extends RefCounted
 const T = preload("res://scripts/tune.gd")
 const Sk = preload("res://scripts/skills.gd")
 const Debug = preload("res://scripts/debug.gd")
+const Building = preload("res://scripts/building.gd")
 
 
 # --- recipes --------------------------------------------------------------------
+
+## A building (today's or one of the new system's), not a recipe.
+static func is_build(id: String) -> bool:
+	return T.BUILDS.has(id) or T.NEW_BUILDS.has(id)
+
+
+## A building's own line in tune.gd.
+static func build_def(id: String) -> Dictionary:
+	return T.BUILDS[id] if T.BUILDS.has(id) else T.NEW_BUILDS[id]
+
+## The wheel's groups as this island has it: with the new building system the frame stands in for the walls.
+static func wheel(w) -> Array:
+	if w.S.get("building", "old") != "new":
+		return T.WHEEL
+	return T.WHEEL.map(func(g): return {"name": g.name, "ids": T.WHEEL_NEW_BUILDING} if g.name == "Building" else g)
 
 ## The recipe called `id`, or {}.
 static func recipe(id: String) -> Dictionary:
@@ -25,35 +41,35 @@ static func parts(w, id: String) -> Dictionary:
 		return {}
 	if w.S.get("prices", "A") == "B" and T.PRICES_B.has(id):
 		return T.PRICES_B[id]
-	if T.BUILDS.has(id):
-		return T.BUILDS[id].cost
+	if is_build(id):
+		return build_def(id).cost
 	return recipe(id).parts
 
 
 ## The thing a recipe or building gives, for its name and picture.
 static func makes(id: String) -> String:
-	return id if T.BUILDS.has(id) else recipe(id).makes
+	return id if is_build(id) else recipe(id).makes
 
 
 static func label(id: String) -> String:
 	if id == "plant":
 		return "Plant"
-	if T.BUILDS.has(id):
-		return T.BUILDS[id].label
+	if is_build(id):
+		return build_def(id).label
 	var r := recipe(id)
 	return r.get("label", T.ITEMS[r.makes].label)
 
 
 ## "table" or "ground": where `id` is put together.
 static func place_of(id: String) -> String:
-	return "ground" if T.BUILDS.has(id) else recipe(id).at
+	return "ground" if is_build(id) else recipe(id).at
 
 
 ## What world.gd needs to know about a blueprint of `id`: a building's own line in tune.gd, or for a small thing
 ## the same fields with nothing special in them.
 static func def(id: String) -> Dictionary:
-	if T.BUILDS.has(id):
-		return T.BUILDS[id]
+	if is_build(id):
+		return build_def(id)
 	return {"label": label(id), "gap": T.ITEM_BLUEPRINT_GAP, "breakable": false, "item": true}
 
 
@@ -63,12 +79,12 @@ static func points(w, id: String) -> int:
 		return 0
 	if id == "plant":
 		return int(T.AP_COSTS.plant)
-	return int(T.BUILDS[id].points) if T.BUILDS.has(id) else int(recipe(id).get("points", 0))
+	return int(build_def(id).points) if is_build(id) else int(recipe(id).get("points", 0))
 
 
 ## Every id that makes the same thing as `id` (the three kinds of tinder), `id` included.
 static func variants(id: String) -> Array:
-	if T.BUILDS.has(id) or id == "plant":
+	if is_build(id) or id == "plant":
 		return [id]
 	var out: Array = []
 	for r in T.RECIPES:
@@ -93,7 +109,7 @@ static func need_text(need: Dictionary) -> String:
 	var out: Array = []
 	for k in need:
 		if need[k] > 0:
-			out.append("%d %s" % [need[k], T.ITEMS[k].label.to_lower()])
+			out.append("%d %s" % [need[k], Building.word(k)])
 	return ", ".join(out)
 
 
@@ -119,14 +135,14 @@ static func notice(w, p: Dictionary, quiet := false) -> void:
 			fresh.append(it.type)
 	if fresh.is_empty():
 		return
-	var before := all_ids().filter(func(id): return discovered(w, p, id))
+	var before := (all_ids() + ["frame"]).filter(func(id): return discovered(w, p, id))
 	for k in fresh:
 		p.known[k] = true
 	if quiet:
 		return
 	Sk.earn(w, p, "foraging", T.XP_NEW_ITEM * fresh.reduce(func(a, k): return a if k in a else a + [k], []).size(), "", true)
 	var new_names: Array = []
-	for id in all_ids():
+	for id in (all_ids() + ["frame"]).filter(func(x): return Building.offered(w, x)):
 		var word: String = label(id).to_lower()
 		if discovered(w, p, id) and not before.has(id) and not before.any(func(b): return label(b).to_lower() == word) and not new_names.has(word):
 			new_names.append(word)
@@ -152,9 +168,9 @@ static func made(w, p: Dictionary, id: String) -> void:
 ## The recipe a blueprint would turn into if `item` went in: its own id if it takes it, a sibling recipe (tinder
 ## from grass instead of husk) if that one takes it and everything already in, else "".
 static func fits(w, b: Dictionary, item: String) -> String:
-	if b.need.get(item, 0) > 0:
+	if Building.need_key(b.need, item) != "":
 		return b.kind
-	if b.done or T.BUILDS.has(b.kind):
+	if b.done or is_build(b.kind):
 		return ""
 	var as_item := item
 	var have: Dictionary = b.cost
@@ -178,7 +194,7 @@ const KNIFE := "flint_knife"
 
 ## Tinder: a knife does for the stone, and comes back the same.
 static func takes_knife(id: String) -> bool:
-	return not T.BUILDS.has(id) and recipe(id).get("knife", false)
+	return not is_build(id) and recipe(id).get("knife", false)
 
 
 static func _renamed(d: Dictionary, from: String, to: String) -> Dictionary:

@@ -130,7 +130,9 @@ func _coconuts() -> void:
 ## One strike at a thing lying just ahead.
 func _hit(kind: String) -> void:
 	ann.aim = Vector2.RIGHT
-	w._drop_at(ann.pos + Vector2(24, 0), w._new_item(kind))
+	# placed exactly: _drop_at scatters, sometimes past the stone's reach
+	w.S.ground.append({"id": w.S.next_id, "pos": ann.pos + Vector2(24, 0), "item": w._new_item(kind)})
+	w.S.next_id += 1
 	ann.swing_item = w._held_type(ann)
 	ann.heavy = false
 	w._resolve_strike(ann)

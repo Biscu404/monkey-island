@@ -29,6 +29,7 @@ var pause_button: Button
 var sky_fast_button: Button
 var hurt_button: Button
 var price_buttons := {}   # price set -> Button
+var building_buttons := {}
 var dummy_buttons := {}   # test survivor mode -> Button
 var item_rows := {}       # item -> its row in the Items tab
 var search: LineEdit
@@ -306,6 +307,10 @@ func _world_tab(box: VBoxContainer) -> void:
 	for key in T.PRICE_SETS:
 		price_buttons[key] = _button(prices, T.PRICE_SETS[key], world._send_debug.bind("prices", key))
 		price_buttons[key].toggle_mode = true
+	var building := _row(box, "Building")
+	for entry in [["old", "Today's"], ["new", "Experimental"]]:
+		building_buttons[entry[0]] = _button(building, entry[1], world._send_debug.bind("building", entry[0]))
+		building_buttons[entry[0]].toggle_mode = true
 	var wash_row := _row(box, "Wash ashore")
 	var wash := HFlowContainer.new()   # four buttons don't fit on one line: they wrap
 	wash.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -436,6 +441,8 @@ func _process(_dt: float) -> void:
 	_show(sky_fast_button, world.S.get("sky_fast", false))
 	for key in price_buttons:
 		price_buttons[key].set_pressed_no_signal(world.S.get("prices", "A") == key)
+	for key in building_buttons:
+		building_buttons[key].set_pressed_no_signal(world.S.get("building", "old") == key)
 	for bar in skill_sliders:
 		var lv: int = world.level(me, bar)
 		skill_sliders[bar][0].set_value_no_signal(lv)

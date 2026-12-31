@@ -6,6 +6,7 @@ extends RefCounted
 ## the Fighting level is the higher of the two. To go back to one bar, change BARS and fight_level().
 
 const T = preload("res://scripts/tune.gd")
+const Craft = preload("res://scripts/craft.gd")
 const Traps = preload("res://scripts/traps.gd")
 
 const ORDER := ["foraging", "fishing", "building", "crafting", "fighting", "defence", "sneaking"]
@@ -531,7 +532,7 @@ static func break_secs(w, p: Dictionary, b: Dictionary, base: float) -> float:
 
 ## A build somebody placed is finished.
 static func built(w, b: Dictionary) -> void:
-	earn(w, w.S.players.get(b.owner, {}), "building", T.XP_BUILD_POINT * int(T.BUILDS[b.kind].points))
+	earn(w, w.S.players.get(b.owner, {}), "building", T.XP_BUILD_POINT * int(Craft.build_def(b.kind).points))
 
 
 ## Something was made. `maker` gets the XP, and their Crafting level shapes what was made. Returns one

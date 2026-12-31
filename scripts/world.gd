@@ -25,6 +25,7 @@ const XpLog = preload("res://scripts/xp_log.gd")
 const Debug = preload("res://scripts/debug.gd")
 const Craft = preload("res://scripts/craft.gd")
 const Wheel = preload("res://scripts/wheel.gd")
+const Building = preload("res://scripts/building.gd")
 const TableMenu = preload("res://scripts/table_menu.gd")
 const Ui = preload("res://scripts/ui_art.gd")
 const Hud = preload("res://scripts/hud.gd")
@@ -1150,6 +1151,7 @@ func _new_world() -> Dictionary:
 		"broken": {},         # rocks mined away: Vector2i of the foot -> world time
 		"mines": {},          # rocks part mined (mining.gd)
 		"prices": "A",        # which set of building costs (T.PRICES_B)
+		"building": "old",    # "new" = the experimental building system (building.gd)
 		"together": false,    # sector 1: every first survivor on Crash Beach (the host's choice)
 		"died_at": {},        # name -> where they died, until their next survivor starts
 		"ap_on": T.AP_DEFAULT_ON,
@@ -1335,7 +1337,7 @@ func _load_save() -> void:
 		given = S.get("given", {})
 		S.erase("given")
 		var blank := _new_world()   # saves from before action points
-		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "broken", "big", "falls", "stock", "prices", "bags", "deck", "alarms", "homes", "loose", "together", "died_at", "granted", "shots", "plants", "holes", "earth", "graves", "treeless", "coco"]:
+		for k in ["ap_on", "ap_hours", "ap_clock", "ap_real", "builds", "picked", "cut", "broken", "big", "falls", "stock", "prices", "building", "bags", "deck", "alarms", "homes", "loose", "together", "died_at", "granted", "shots", "plants", "holes", "earth", "graves", "treeless", "coco"]:
 			if not S.has(k):
 				S[k] = blank[k]
 		for p in S.players.values():   # nobody holds a chicken through a restart: it is on the ground
@@ -1348,7 +1350,7 @@ func _load_save() -> void:
 		Craft.unmake_old(self)   # half-made things in hands, from the dragging system
 		# blueprints of things that are only made on the table now: what went in comes back, and the points
 		for b in S.builds.duplicate():
-			if T.BUILDS.has(b.kind) or Craft.recipe(b.kind).get("at", "") == "ground":
+			if Craft.is_build(b.kind) or Craft.recipe(b.kind).get("at", "") == "ground":
 				continue
 			var cost: Dictionary = b.get("cost", T.OLD_COSTS.get(b.kind, Craft.recipe(b.kind).get("parts", {})))
 			for k in b.need:
@@ -1711,12 +1713,12 @@ func _advance_points(secs: float) -> void:
 func ap_cost(kind: String) -> int:
 	if not S.ap_on:
 		return 0
-	return int(T.BUILDS[kind].points) if T.BUILDS.has(kind) else int(T.AP_COSTS.get(kind, 0))
+	return int(Craft.build_def(kind).points) if Craft.is_build(kind) else int(T.AP_COSTS.get(kind, 0))
 
 
 func _can_pay(p: Dictionary, kind: String) -> bool:
 	var cost := ap_cost(kind)
-	if Debug.on(p, "ap") or Debug.on(p, "free") and T.BUILDS.has(kind):
+	if Debug.on(p, "ap") or Debug.on(p, "free") and Craft.is_build(kind):
 		return true
 	if cost <= int(points.get(p.name, 0)):
 		return true
@@ -2606,7 +2608,8 @@ func _on_cmd(peer: int, cmd: String, arg: Variant) -> void:
 					var secs := Sk.break_secs(self, p, b, float(Craft.def(b.kind).get("break", T.TIME_BREAK)))
 					if _snipped(p, b):
 						secs = T.TIME_SNIP
-					_start(p, "break", secs if b.done else T.TIME_ADD, "Breaking" if b.done else "Removing", {"id": b.id} if not b.has("cell") else {"id": -1, "cell": b.cell})
+					var whole: bool = b.done and not Building.removable(p, b)
+					_start(p, "break", secs if whole else T.TIME_ADD, "Breaking" if whole else "Removing", {"id": b.id} if not b.has("cell") else {"id": -1, "cell": b.cell})
 				else:
 					_tell(p, "Nobody downed within reach.")
 			elif cmd == "revive" and starving(q):
@@ -2921,7 +2924,7 @@ func snap_build(kind: String, at: Vector2) -> Vector2:
 		return Graves.free_mound(self, at).pos
 	if kind == Chickens.PEN:
 		return Chickens.snap(at)
-	if not _is_wall(kind) and not Craft.def(kind).has("deck"):
+	if not Building.on_grid(kind) and not Craft.def(kind).has("deck"):
 		return at.round()
 	return (at / T.WALL_SIZE).floor() * T.WALL_SIZE + Vector2.ONE * T.WALL_SIZE * 0.5
 
@@ -2972,7 +2975,7 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 			if at.distance_to(th.pos) < th.def.get("build_gap", 0.0):
 				return "Too close to something. Find an open spot."
 	for st in S.stashes:
-		if def.has("wall"):
+		if Building.on_grid(kind):
 			if _wall_crowds(at, st.pos):
 				return "Too close to a stash."
 		elif at.distance_to(st.pos) < (gap if small else maxf(gap, T.BUILDS.leaf_stash.gap)):
@@ -2983,8 +2986,9 @@ func place_error(p: Dictionary, kind: String, at: Vector2) -> String:
 		if b.kind == Chickens.PEN and Chickens.pen_rect(b.pos).grow(8.0).has_point(at):
 			return "Too close to something already there."
 		var other := Craft.def(b.kind)
-		if def.has("wall") and other.has("stash") or def.has("stash") and other.has("wall"):
-			if _wall_crowds(at if def.has("wall") else b.pos, b.pos if def.has("wall") else at):
+		var mine_grid := Building.on_grid(kind)
+		if mine_grid and other.has("stash") or def.has("stash") and Building.on_grid(b.kind):
+			if _wall_crowds(at if mine_grid else b.pos, b.pos if mine_grid else at):
 				return "Too close to something already there."
 			continue
 		var apart: float = T.ITEM_BLUEPRINT_GAP if small or other.has("item") else maxf(gap, other.gap)
@@ -3040,13 +3044,13 @@ func srv_build(kind: String, at: Vector2, to: Vector2) -> void:
 
 ## Can a blueprint of `kind` be put on the ground? Buildings, and every small thing that is not table work.
 func _placeable(kind: String) -> bool:
-	return T.BUILDS.has(kind) or Craft.recipe(kind).get("at", "") == "ground"
+	return Craft.is_build(kind) or Craft.recipe(kind).get("at", "") == "ground"
 
 
 ## Puts a blueprint on the ground. Whoever places it pays the points; anyone can then fill it.
 func _on_build(peer: int, kind: String, at: Vector2, to := Vector2.INF) -> void:
 	var p := _player_of(peer)
-	if p.is_empty() or p.asleep or p.down or Traps.tied(p) or p.cs != "" or not _placeable(kind) or not at.is_finite():
+	if p.is_empty() or p.asleep or p.down or Traps.tied(p) or p.cs != "" or not _placeable(kind) or not Building.offered(self, kind) or not at.is_finite():
 		return
 	if Chickens.carrying(p):
 		_tell(p, "Your hands are full.")
@@ -3102,13 +3106,14 @@ func _on_build(peer: int, kind: String, at: Vector2, to := Vector2.INF) -> void:
 ## "2 branches, 1 dry grass"
 func need_text(b: Dictionary) -> String:
 	var out: Array = []
-	for k in b.need:
-		var n: int = b.need[k]
+	var need: Dictionary = b.fit.need if b.has("fit") else b.need
+	for k in need:
+		var n: int = need[k]
 		if n > 0 and k == "stone" and Craft.takes_knife(b.kind):
 			out.append("a stone or flint knife")
 		elif n > 0:
-			var word: String = T.ITEMS[k].label.to_lower()
-			if n > 1:
+			var word: String = Building.word(k)
+			if n > 1 and not T.GROUPS.has(k):
 				word = {"branch": "branches", "palm_leaf": "palm leaves", "shell": "coconut shells", "empty_can": "empty cans"}.get(k, word if k in ["moss", "dry_grass", "fibre", "flint", "resin"] else word + "s")
 			out.append("%d %s" % [n, word])
 	return ", ".join(out)
@@ -3122,12 +3127,15 @@ func build_parts(b: Dictionary) -> Array:
 ## "stone 1/2 · dry grass 0/1": what is still missing, as put in / wanted.
 func missing_text(b: Dictionary) -> String:
 	var out: Array = []
-	var order: Array = Craft.parts(self, b.kind).keys()   # the recipe's order, also after a save has re-sorted `need`
-	order.append_array(b.cost.keys().filter(func(k): return not order.has(k)))
+	var cost: Dictionary = b.fit.cost if b.has("fit") else b.cost
+	var need: Dictionary = b.fit.need if b.has("fit") else b.need
+	# the recipe's order, also after a save has re-sorted `need`
+	var order: Array = (Building.fit(b.fit.id).parts if b.has("fit") else Craft.parts(self, b.kind)).keys()
+	order.append_array(cost.keys().filter(func(k): return not order.has(k)))
 	for k in order:
-		if b.need.get(k, 0) > 0:
-			var total: int = b.cost[k]
-			out.append("%s %d/%d" % [T.ITEMS[k].label.to_lower(), total - b.need[k], total])
+		if need.get(k, 0) > 0:
+			var total: int = cost[k]
+			out.append("%s %d/%d" % [Building.word(k), total - need[k], total])
 	return " · ".join(out)
 
 
@@ -3137,7 +3145,7 @@ func count_target(pos: Vector2) -> Dictionary:
 	var bd: float = T.BUILD_COUNT_RANGE
 	for b in S.builds:
 		var d: float = pos.distance_to(b.pos)
-		if not b.done and d < bd:
+		if (not b.done or b.has("fit")) and d < bd:
 			bd = d
 			best = b
 	return best
@@ -3163,14 +3171,7 @@ func _fire_has_room(b: Dictionary, secs: float = T.FUEL.branch) -> bool:
 ## What E would do at this blueprint, campfire or wall with what you carry: {act, slot}, or {} for nothing.
 ## A crafting table has a menu of its own (table_menu.gd).
 func build_use(p: Dictionary, b: Dictionary) -> Dictionary:
-	if not b.done:
-		var i := _slot_with(p, func(k): return Craft.fits(self, b, k) != "")
-		return {} if i < 0 else {"act": "add", "slot": i}
-	if b.kind == "crafting_table":
-		return {}
-	if b.kind == "snare":
-		return Animals.snare_use(self, p, b)
-	return Fire.use(self, p, b)
+	return Building.use(self, p, b)
 
 
 func _use_build(p: Dictionary, b: Dictionary) -> void:
@@ -3221,13 +3222,14 @@ func _add_to(p: Dictionary, id: int, i: int) -> void:
 	if i >= p.slots.size() or p.slots[i] == null or p.cs != "" or p.down or p.asleep or Traps.tied(p):
 		return
 	var b := _find_by_id(S.builds, id)
-	if b.is_empty() or b.done:
+	if b.is_empty() or b.done and not b.has("fit"):
 		return
 	if p.pos.distance_to(b.pos) >= T.INTERACT_RANGE:
 		_tell(p, "Get closer to the blueprint first.")
 		return
-	if Craft.fits(self, b, p.slots[i].type) == "":
-		_tell(p, "%s doesn't need %s." % [Craft.def(b.kind).label, T.ITEMS[p.slots[i].type].label.to_lower()])
+	var fitting: bool = Building.need_key(b.fit.need, p.slots[i].type) != "" if b.done else Craft.fits(self, b, p.slots[i].type) != ""
+	if not fitting:
+		_tell(p, "%s doesn't need %s." % [Building.started_label(b) if b.done else Craft.def(b.kind).label, T.ITEMS[p.slots[i].type].label.to_lower()])
 		return
 	p.sel = i
 	_start(p, "add", T.TIME_ADD, "Adding", {"id": b.id})
@@ -3238,7 +3240,7 @@ func blueprint_at(at: Vector2) -> Dictionary:
 	var best := {}
 	var reach := T.WALL_SIZE * 0.8
 	for b in S.builds:
-		if not b.done and at.distance_to(b.pos) < reach:
+		if (not b.done or b.has("fit")) and at.distance_to(b.pos) < reach:
 			reach = at.distance_to(b.pos)
 			best = b
 	return best
@@ -3308,6 +3310,9 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 	if use.get("act", "") != "add":
 		_tell(p, "Not needed any more.")
 		return
+	if b.done:
+		Building.add(self, p, b, use)
+		return
 	var i: int = use.slot
 	var item: String = p.slots[i].type
 	var left := 0
@@ -3327,7 +3332,7 @@ func _finish_build(p: Dictionary, kind: String, b: Dictionary) -> void:
 	b.parts.append(p.slots[i])
 	p.slots[i] = null
 	_emptied(p, i)
-	b.need[item] -= 1
+	Building.take(b.cost, b.need, item)
 	if b.owner != p.name:
 		Sk.earn(self, p, "building", T.XP_PART)
 	if left == 1:
@@ -3349,7 +3354,7 @@ func _someone_in(at: Vector2) -> bool:
 func _complete(b: Dictionary) -> void:
 	b.done = true
 	b.erase("parts")   # they are the thing now
-	var def: Dictionary = T.BUILDS[b.kind]
+	var def: Dictionary = Craft.def(b.kind)
 	for o in S.builds.duplicate():   # somebody else's blueprint right under it makes way: nothing of theirs is lost
 		if not o.done and o.owner != b.owner and b.pos.distance_to(o.pos) < def.gap * 0.5:
 			_call_off(o)
@@ -3400,7 +3405,7 @@ func break_target(p: Dictionary) -> Dictionary:
 	var best := {}
 	var bd: float = T.INTERACT_RANGE
 	for b in S.builds:
-		var may: bool = T.BUILDS[b.kind].breakable and not Graves.falling(self, b) if b.done else b.owner == p.name
+		var may: bool = Craft.def(b.kind).breakable and not Graves.falling(self, b) if b.done else b.owner == p.name
 		var d: float = p.pos.distance_to(b.pos)
 		if b.kind == Chickens.PEN and b.done:
 			d = Chickens.pen_dist(b.pos, p.pos) + T.INTERACT_RANGE - T.PEN_REACH
@@ -3431,6 +3436,11 @@ func _break(p: Dictionary, b: Dictionary) -> void:
 	if not b.done:
 		_call_off(b)
 		return
+	if Building.removable(p, b):   # what was started on it comes off first
+		Building.call_off(self, b)
+		return
+	if b.has("fit"):
+		Building.call_off(self, b)
 	if b.kind == "snare":
 		Animals.empty_snare(self, b)
 	S.builds.erase(b)
@@ -3448,7 +3458,7 @@ func _break(p: Dictionary, b: Dictionary) -> void:
 	if b.owner != p.name:
 		Sk.earn(self, p, "building", T.XP_BREAK)
 	if not _snipped(p, b):
-		_tell_near(p, "%s broke a %s." % [p.name, T.BUILDS[b.kind].label.to_lower()])
+		_tell_near(p, "%s broke a %s." % [p.name, Craft.label(b.kind).to_lower()])
 
 
 ## A blueprint goes away: what was put in drops there, and whoever placed it gets their points back.
@@ -3478,7 +3488,7 @@ func _snipped(p: Dictionary, b: Dictionary) -> bool:
 ## Breaking is loud: a crack everyone around sees, and a warning when it starts.
 func _break_noise(p: Dictionary, dt: float) -> bool:
 	var b := _break_subject(p.act_target)
-	if b.is_empty() or not b.done or _snipped(p, b):
+	if b.is_empty() or not b.done or _snipped(p, b) or Building.removable(p, b):
 		return true
 	if b.has("cell") and Bridge.stood_on(self, b.cell):   # never under somebody's feet
 		p.act = ""
@@ -4760,7 +4770,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		if wheel_open and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			wheel_group = posmod(wheel_group + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), T.WHEEL.size())
+			wheel_group = posmod(wheel_group + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), Craft.wheel(self).size())
 			get_viewport().set_input_as_handled()
 			return
 		if event.pressed and not skill_ui.visible and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
@@ -4792,7 +4802,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					line_from = Vector2.INF
 				else:
 					_send_build(build_mode, spot)
-				if build_mode != "" and not (_is_wall(build_mode) or Craft.def(build_mode).has("deck")):   # walls and tiles come in rows: keep placing
+				if build_mode != "" and not (Building.on_grid(build_mode) or Craft.def(build_mode).has("deck")):   # walls and tiles come in rows: keep placing
 					build_mode = ""
 				get_viewport().set_input_as_handled()
 				return
@@ -5026,7 +5036,7 @@ func _craft_click(event: InputEventMouseButton) -> bool:
 	var at := _hud_point(event.position)
 	if wheel_open:
 		if event.pressed:
-			var h := Wheel.hit(hud.size, wheel_group, at) if left else {}
+			var h := Wheel.hit(hud.size, wheel_group, at, Craft.wheel(self)) if left else {}
 			if h.has("tab"):
 				wheel_group = h.tab
 			elif h.has("item"):
@@ -5824,6 +5834,8 @@ func _draw_build(b: Dictionary) -> void:
 		if b.kind == "campfire" and b.out and b.get("tinder", false):
 			Art.spot(self, Vector2(0, -2), "tinder")
 		_draw_coating(b, b.kind)
+		if b.has("fit"):
+			Building.draw_started(self, b)
 		if b.kind == "campfire":
 			fire_view.ground(self, b, clock)
 		if b.kind == "crafting_table":
@@ -5836,15 +5848,20 @@ func _draw_build(b: Dictionary) -> void:
 	elif Craft.def(b.kind).has("item"):   # a small thing: its own picture as a yellow ghost, filling in
 		Art.half_made(self, Vector2.ZERO, b.kind, b.cost, b.need, 2.0 / 1.15)
 	else:
-		if _is_wall(b.kind):   # the square it will stand on, to line the next one up
+		if Building.on_grid(b.kind):   # the square it will stand on, to line the next one up
 			draw_rect(Rect2(Vector2.ONE * -T.WALL_SIZE / 2.0, Vector2.ONE * T.WALL_SIZE), Color(1, 0.95, 0.7, 0.35), false, 1.0)
-		if T.BUILDS[b.kind].has("deck"):
+		if Craft.def(b.kind).has("deck"):
 			draw_rect(Rect2(Vector2.ONE * -T.WALL_SIZE / 2.0, Vector2.ONE * T.WALL_SIZE), Color(1, 0.95, 0.7, 0.35), false, 1.0)
 		if b.has("a"):
 			draw_dashed_line(b.a - b.pos, b.b - b.pos, Color(1, 0.95, 0.7, 0.8), 2.0, 6.0)
-		Art.build_layer(self, Vector2.ZERO, b.kind, b.kind + "_outline", Color(1, 1, 1, 0.6))
-		for part in build_parts(b):
-			Art.build_layer(self, Vector2.ZERO, b.kind, part)
+		if b.kind == "frame":   # stand-in: faint branches, filled in one by one
+			Art.build(self, Vector2.ZERO, "frame", Color(1, 1, 1, 0.35))
+			for n in int(b.cost.branch - b.need.get("branch", 0)):
+				Art.build_layer(self, Vector2.ZERO, "leaf_wall", "leaf_wall_part_branch_%d" % (n + 1))
+		else:
+			Art.build_layer(self, Vector2.ZERO, b.kind, b.kind + "_outline", Color(1, 1, 1, 0.6))
+			for part in build_parts(b):
+				Art.build_layer(self, Vector2.ZERO, b.kind, part)
 	_local(Vector2.ZERO)
 
 
@@ -5952,6 +5969,9 @@ func ghost_ok(me: Dictionary, kind: String, at: Vector2) -> bool:
 func _draw_ghost() -> void:
 	var me: Dictionary = S.players.get(my_name, {})
 	if me.is_empty():
+		return
+	if build_mode != "plant" and not Building.offered(self, build_mode):   # the switch was thrown meanwhile
+		build_mode = ""
 		return
 	if build_mode == "plant":
 		_draw_plant_ghost(me)
@@ -6405,6 +6425,8 @@ func _draw_overlay() -> void:
 		# on the far side of the outline from you, so it never covers your survivor or their name
 		ci.draw_set_transform(outline.pos + Vector2(0, -62 if disp.get(my_name, me.pos).y >= outline.pos.y else 34))
 		_pill(ci, Vector2.ZERO, missing_text(outline), 10, Color("fff3c4"))
+		if outline.has("fit"):
+			Building.draw_wanted(ci, Vector2(0, -20), me, outline)
 		ci.draw_set_transform(Vector2.ZERO)
 	var mark := marker(me) if not me.is_empty() else {}
 	if not mark.is_empty():
@@ -6670,6 +6692,11 @@ func _build_hint(me: Dictionary, b: Dictionary) -> String:
 	var use := build_use(me, b)
 	if b.done and b.kind == "snare" and not use.is_empty():
 		return {"snare_take": "E: take the chicken", "snare_set": "E: set the snare", "snare_bait": "E: bait with berries"}[use.act]
+	if use.has("fit"):
+		var row := Building.fit(use.fit)
+		var cost := int(row.points) if S.ap_on else 0
+		var what: String = Craft.label(row.into) if row.has("into") else str(row.id).replace("_", " ")
+		return "E: start a %s%s" % [what.to_lower(), "" if cost == 0 else " (%d point%s)" % [cost, "" if cost == 1 else "s"]]
 	if not use.is_empty():
 		return _fire_hint(me, b, use)
 	if b.done and b.kind == "crafting_table":
@@ -6688,6 +6715,8 @@ func _build_hint(me: Dictionary, b: Dictionary) -> String:
 		var by := " · last changed by %s" % b.by if is_admin and b.get("by", "") != "" else ""
 		return ("E: draw on the board" if drawing.pen_slot(me) >= 0 else "E: look at the grave") + by
 	if break_target(me).get("id", -1) == b.id:
+		if Building.removable(me, b):
+			return "X: take off the unfinished %s" % Building.started_label(b).to_lower()
 		return "X: break %s" % Craft.def(b.kind).label.to_lower() if b.done else "X: remove blueprint"
 	return ""
 
@@ -7074,8 +7103,8 @@ func _draw_debug_hud(me: Dictionary) -> void:
 ## What the card says about an item or a recipe: its name, what it is for, damage and uses left.
 ## `it` is the item itself when there is one, null for a recipe in a menu.
 func item_card(kind: String, it = null) -> Array:
-	if T.BUILDS.has(kind):   # a building
-		return [T.BUILDS[kind].label, Keys.fill(T.BUILDS[kind].use)]
+	if Craft.is_build(kind):   # a building
+		return [Craft.label(kind), Keys.fill(Craft.def(kind).use)]
 	if not T.ITEMS.has(kind):   # a recipe that is not the item's own name (the kinds of tinder)
 		kind = Craft.makes(kind)
 	var def: Dictionary = T.ITEMS[kind]

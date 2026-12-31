@@ -18,25 +18,25 @@ const PAPER := Vector2(520, 76)
 
 
 ## {centre, items: [{id, at}], tabs: [Rect2], paper: Rect2} for group `group` on a `size` screen.
-static func layout(size: Vector2, group: int) -> Dictionary:
+static func layout(size: Vector2, group: int, groups: Array = T.WHEEL) -> Dictionary:
 	var centre := Vector2(size.x / 2.0, maxf(DISC / 2.0 + 4.0, size.y / 2.0 - 110.0)).round()
-	var ids: Array = T.WHEEL[group].ids
+	var ids: Array = groups[group].ids
 	var items: Array = []
 	for i in ids.size():
 		var a := -PI / 2.0 + TAU * i / ids.size()
 		items.append({"id": ids[i], "at": (centre + Vector2(cos(a), sin(a)) * (RING if ids.size() <= 8 else WIDE_RING)).round()})
 	var tabs: Array = []
 	var y := centre.y + DISC / 2.0 + 4.0
-	var left := centre.x - (T.WHEEL.size() * (TAB.x + 6.0) - 6.0) / 2.0
-	for i in T.WHEEL.size():
+	var left := centre.x - (groups.size() * (TAB.x + 6.0) - 6.0) / 2.0
+	for i in groups.size():
 		tabs.append(Rect2(Vector2(left + i * (TAB.x + 6.0), y).round(), TAB))
 	var paper := Rect2(Vector2(centre.x - PAPER.x / 2.0, y + TAB.y + 4.0).round(), PAPER)
 	return {"centre": centre, "items": items, "tabs": tabs, "paper": paper}
 
 
 ## What is under `at`: {item: id}, {tab: n}, {inside: true} for the rest of the wheel, or {} for outside it.
-static func hit(size: Vector2, group: int, at: Vector2) -> Dictionary:
-	var l := layout(size, group)
+static func hit(size: Vector2, group: int, at: Vector2, groups: Array = T.WHEEL) -> Dictionary:
+	var l := layout(size, group, groups)
 	for i in l.tabs.size():
 		if l.tabs[i].has_point(at):
 			return {"tab": i}
@@ -49,11 +49,12 @@ static func hit(size: Vector2, group: int, at: Vector2) -> Dictionary:
 
 
 static func draw(w, hud: CanvasItem, me: Dictionary, size: Vector2, group: int, mouse: Vector2) -> void:
-	var l := layout(size, group)
+	var groups := Craft.wheel(w)
+	var l := layout(size, group, groups)
 	var centre: Vector2 = l.centre
 	hud.draw_texture_rect(Ui.DISC, Rect2(centre - Vector2.ONE * DISC / 2.0, Vector2.ONE * DISC), false)
 	hud.draw_texture_rect(Ui.HUB, Rect2(centre - Vector2(64, 64), Vector2(128, 128)), false)
-	Art.text(hud, centre + Vector2(0, 2), T.WHEEL[group].name, 20, Ui.INK, Color(0, 0, 0, 0))
+	Art.text(hud, centre + Vector2(0, 2), groups[group].name, 20, Ui.INK, Color(0, 0, 0, 0))
 	Art.text(hud, centre + Vector2(0, 22), "pick one", 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
 
 	var over := ""
@@ -75,7 +76,7 @@ static func draw(w, hud: CanvasItem, me: Dictionary, size: Vector2, group: int, 
 		var here: bool = i == group
 		hud.draw_texture_rect(Ui.TAB_ON if here else Ui.TAB, r, false)
 		var light: bool = here or r.has_point(mouse)
-		Art.text(hud, r.get_center() + Vector2(0, 5), T.WHEEL[i].name, 14,
+		Art.text(hud, r.get_center() + Vector2(0, 5), groups[i].name, 14,
 			Ui.INK if here else (Ui.LIGHT if light else Ui.LIGHT_SOFT), Color(0, 0, 0, 0) if here else Color(0, 0, 0, 0.55))
 	_draw_paper(w, hud, me, l.paper, over)
 
@@ -101,7 +102,7 @@ static func _draw_paper(w, hud: CanvasItem, me: Dictionary, r: Rect2, id: String
 		Art.text(hud, mid + Vector2(0, -6), "Plant" + ("  ·  %d point" % points if points > 0 else ""), 15, Ui.INK, Color(0, 0, 0, 0))
 		Art.text(hud, mid + Vector2(0, 16), "Hold something that grows.", 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
 		return
-	var recipe: Dictionary = {} if T.BUILDS.has(id) else Craft.recipe(id)
+	var recipe: Dictionary = {} if Craft.is_build(id) else Craft.recipe(id)
 	var name_s := Craft.label(id)
 	if int(recipe.get("count", 1)) > 1:
 		name_s += " x%d" % int(recipe.count)
