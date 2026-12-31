@@ -768,6 +768,7 @@ const SKY_FADE := 300.0             # getting light at the start of sunrise, get
 const SKY_START := 300.0            # a new island (and an old save) starts here: just light
 const SKY_FAST := 20.0              # the F1 "fast sky" switch
 const SKY_PICTURE_SECS := 30.0      # how often the sun in the clock moves
+const SUNSET_RARE_CHANCE := 0.001     # the title menu at sunset: how often the campfire picture shows instead (1 = always)
 # what the world is multiplied with
 const SKY_SUNRISE := Color("dcd4ea")
 const SKY_SUNSET := Color("e2b49a")

@@ -1,5 +1,5 @@
 extends Control
-## The title menu: the beach by day or the campfire by night, the logo, your name and four hanging planks.
+## The title menu: the beach by day, the sea at sunset or the campfire by night, the logo, your name and four hanging planks.
 ## It only draws and asks; main.gd does the starting. Art in art/title/, 1 art pixel = 2 screen units.
 
 signal wake       # play on the island
@@ -33,6 +33,16 @@ const FIRE := preload("res://art/builds/campfire_lit.png")
 const FLAMES := preload("res://art/builds/fire_big.png")
 const SPARK := preload("res://art/ui/spark.png")
 
+## The sunset pictures, "b" the usual one and "c" the rare one: four frames of 640x360 under each other, and
+## a palm sheet laid out like the game's own. Without the "b" picture the menu has no sunset.
+const SUNSET_PICTURE := "res://art/title/sunset_%s_4_frames.png"
+const SUNSET_PALM_SHEET := "res://art/title/palms_%s.png"
+## [palm picture of the game, its foot] and where the gulls start, for each sunset picture
+const SUNSET_PALMS := {"b": [[4, Vector2(626, 290)], [2, Vector2(30, 300)], [5, Vector2(622, 346)]],
+	"c": [[4, Vector2(622, 284)], [2, Vector2(34, 306)], [5, Vector2(620, 344)]]}
+const SUNSET_GULLS := {"b": [Vector2(300, 84), Vector2(322, 92), Vector2(356, 70)], "c": []}
+const SUNSET_FIRE := Vector2(392, 271)   # the flames of the fire painted into "c"
+const GULL_DUSK := Color(0.28, 0.16, 0.32)
 const ART := Vector2(640, 360)
 ## [palm picture of the game, its foot], back to front; tools/title_art/beach.py paints their shade
 const PALM_AT := [[0, Vector2(96, 204)], [4, Vector2(612, 214)], [4, Vector2(58, 232)], [2, Vector2(108, 286)], [5, Vector2(28, 298)], [0, Vector2(540, 326)]]
@@ -44,9 +54,11 @@ const FIRE_AT := Vector2(362, 250)
 const NIGHT_SHIFT := -182     # art pixels: the night menu stands on the left
 const FADE := 1.0
 
-var forced := ""              # "day" or "night" from the command line
+var forced := ""              # "day", "sunset" or "night" from the command line
 var remembered := {}          # {sky, at, runs} from the last island; empty if never
 var kind := "day"
+var sunset_look := "b"        # which sunset picture, rolled each time the sunset comes up
+var _sunset_art := {}         # path -> texture: held, or it is freed before it reaches the screen
 var name_edit: LineEdit
 var message := ""
 var t := 0.0
@@ -76,13 +88,17 @@ var friend_back: Widgets.Plank
 var _covered := false        # the settings window lies over the picture
 
 
-## "day" or "night" for an island whose sky clock showed `sky` `secs` real seconds ago.
-static func day_or_night(sky: float, secs: float) -> String:
-	return "night" if Night.darkness({"sky": sky + maxf(secs, 0.0)}) >= 0.5 else "day"
+## "day", "sunset" or "night" for an island whose sky clock showed `sky` `secs` real seconds ago. Without
+## `sunsets` the evening is split between day and night by how dark it is.
+static func picture_at(sky: float, secs: float, sunsets := true) -> String:
+	var then := {"sky": sky + maxf(secs, 0.0)}
+	if sunsets and Night.look(then) == "sunset":
+		return "sunset"
+	return "night" if Night.darkness(then) >= 0.5 else "day"
 
 
 ## The picture for what was remembered of the last island (never played or broken: the beach).
-static func picture_of(last: Dictionary, now: float) -> String:
+static func picture_of(last: Dictionary, now: float, sunsets := true) -> String:
 	var sky: Variant = last.get("sky")
 	var at: Variant = last.get("at")
 	var runs: Variant = last.get("runs")
@@ -90,7 +106,16 @@ static func picture_of(last: Dictionary, now: float) -> String:
 		return "day"
 	if is_nan(sky) or is_inf(sky):
 		return "day"
-	return day_or_night(sky, now - at if runs else 0.0)
+	return picture_at(sky, now - at if runs else 0.0, sunsets)
+
+
+static func has_sunset(look: String) -> bool:
+	return ResourceLoader.exists(SUNSET_PICTURE % look)
+
+
+## The sunset picture for a throw of the dice from 0 to 1.
+static func sunset_of(roll: float) -> String:
+	return "c" if roll < T.SUNSET_RARE_CHANCE else "b"
 
 
 func _ready() -> void:
@@ -98,6 +123,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	theme = UiTheme.get_theme()
 	kind = _picture()
+	_roll_sunset()
 	old_scene = _layer(_draw_scene.bind(true))
 	scene = _layer(_draw_scene.bind(false))
 	move_child(scene, 0)        # the old picture lies over the new one and fades away
@@ -122,7 +148,16 @@ func _ready() -> void:
 
 
 func _picture() -> String:
-	return forced if forced != "" else picture_of(remembered, Time.get_unix_time_from_system())
+	var sunsets := has_sunset("b")
+	if forced != "":
+		return "day" if forced == "sunset" and not sunsets else forced
+	return picture_of(remembered, Time.get_unix_time_from_system(), sunsets)
+
+
+func _roll_sunset() -> void:
+	sunset_look = sunset_of(randf())
+	if not has_sunset(sunset_look):
+		sunset_look = "b"
 
 
 func _layer(cb: Callable) -> Control:
@@ -322,9 +357,9 @@ func _place() -> void:
 	var view := size
 	if view.x <= 0.0:
 		return
-	var night := kind == "night"
+	var left := kind != "day"   # the sunset and the night keep their right side for the picture
 	var top := maxf(floorf((view.y - 720.0) / 2.0), 0.0)
-	var mid: float = (320 + NIGHT_SHIFT) * 2.0 if night else floorf(view.x / 2.0)
+	var mid: float = (320 + NIGHT_SHIFT) * 2.0 if left else floorf(view.x / 2.0)
 	var f := UiScale.factor()
 	var gap := 14.0 if f <= 1.0 else 8.0
 	var said := 0.0
@@ -384,6 +419,8 @@ func _process(dt: float) -> void:
 func _turn(to: String, slowly: bool) -> void:
 	old_kind = kind
 	kind = to
+	if to == "sunset":
+		_roll_sunset()
 	fade = 0.0 if slowly and old_kind != to else 1.0
 	old_scene.visible = fade < 1.0
 	old_scene.modulate.a = 1.0
@@ -401,9 +438,9 @@ func _art_view() -> Array:
 func _draw_logo() -> void:
 	var top := maxf(floorf((size.y - 720.0) / 2.0), 0.0)
 	var x: float = 199.0 * 2.0 + floorf((size.x - 1280.0) / 2.0)
-	if kind == "night":
+	if kind != "day":
 		x = 18.0 * 2.0
-	var tex: Texture2D = LOGO_NIGHT if kind == "night" else LOGO
+	var tex: Texture2D = LOGO if kind == "day" else LOGO_NIGHT
 	logo.draw_texture_rect(tex, Rect2(Vector2(x, top + 32.0), tex.get_size() * 2.0), false)
 
 
@@ -422,10 +459,13 @@ func _draw_scene(old: bool) -> void:
 	var c := old_scene if old else scene
 	var av := _art_view()
 	c.draw_set_transform(av[0], 0.0, Vector2(av[1], av[1]))
-	if (old_kind if old else kind) == "night":
-		_draw_night(c)
-	else:
-		_draw_day(c)
+	match old_kind if old else kind:
+		"night":
+			_draw_night(c)
+		"sunset":
+			_draw_sunset(c)
+		_:
+			_draw_day(c)
 	c.draw_set_transform(Vector2.ZERO)
 
 
@@ -493,16 +533,55 @@ func _draw_night(c: Control) -> void:
 	var calm: bool = Settings.get_value("access.calm")
 	c.draw_texture(CLEARING, Vector2.ZERO)
 	c.draw_texture(FIRE, FIRE_AT)
-	var frame := int(t * (3.0 if calm else 8.0)) % 3
-	c.draw_texture_rect_region(FLAMES, Rect2(FIRE_AT + Vector2(0, -1), Vector2(24, 20)), Rect2(frame * 24, 0, 24, 20), Color(1, 0.8, 0.6, 0.55))
+	_draw_flames(c, FIRE_AT + Vector2(0, -1), 0.55, calm)
 	if calm:
 		return
-	for i in 12:
-		var k := fmod(t * 0.3 + i * 0.173, 1.0)
-		var p := FIRE_AT + Vector2(12.0 + sin(i * 4.7 + k * 5.0) * (3.0 + 14.0 * k), 6.0 - k * 80.0)
-		c.draw_texture_rect(SPARK, Rect2(p.round(), Vector2(1, 2)), false, Color(1, 1, 1, 1.0 - k))
 	for i in 14:
 		var at := Vector2(210 + (i * 137) % 410, 90 + (i * 89) % 250)
 		at += Vector2(sin(t * 0.4 + i) * 4.0, cos(t * 0.3 + i * 2.0) * 3.0)
 		var blink := clampf(sin(t * 1.3 + i * 2.4) * 2.0, 0.0, 1.0)
 		c.draw_rect(Rect2(at.round(), Vector2.ONE), Color(0.84, 0.94, 0.55, blink))
+
+
+## The flames over a painted or drawn campfire, `at` their top left corner, and the sparks that rise from it.
+func _draw_flames(c: Control, at: Vector2, strength: float, calm: bool) -> void:
+	var frame := int(t * (3.0 if calm else 8.0)) % 3
+	c.draw_texture_rect_region(FLAMES, Rect2(at, Vector2(24, 20)), Rect2(frame * 24, 0, 24, 20), Color(1, 0.8, 0.6, strength))
+	if calm:
+		return
+	for i in 12:
+		var k := fmod(t * 0.3 + i * 0.173, 1.0)
+		var p := at + Vector2(12.0 + sin(i * 4.7 + k * 5.0) * (3.0 + 14.0 * k), 7.0 - k * 80.0)
+		c.draw_texture_rect(SPARK, Rect2(p.round(), Vector2(1, 2)), false, Color(1, 1, 1, 1.0 - k))
+
+
+func _sunset_texture(path: String) -> Texture2D:
+	if not _sunset_art.has(path):
+		_sunset_art[path] = load(path)
+	return _sunset_art[path]
+
+
+func _draw_sunset(c: Control) -> void:
+	var calm: bool = Settings.get_value("access.calm")
+	var picture := _sunset_texture(SUNSET_PICTURE % sunset_look)
+	var frames := maxi(int(picture.get_height() / ART.y), 1)
+	var frame := int(t * (1.0 if calm else 3.0)) % frames
+	c.draw_texture_rect_region(picture, Rect2(Vector2.ZERO, ART), Rect2(0, frame * ART.y, ART.x, ART.y))
+	if sunset_look == "c":
+		_draw_flames(c, SUNSET_FIRE, 0.7, calm)
+	if ResourceLoader.exists(SUNSET_PALM_SHEET % sunset_look):
+		var sheet := _sunset_texture(SUNSET_PALM_SHEET % sunset_look)
+		var palms: Array = SUNSET_PALMS[sunset_look]
+		for i in palms.size():
+			var art: Dictionary = PalmArt.PALMS[palms[i][0]]
+			var r: Rect2 = art.frame
+			r.position.x += r.size.x * (2 if calm else Decor.palm_frame(i * 2.1, t * 1.6))
+			c.draw_texture_rect_region(sheet, Rect2(palms[i][1] - art.foot, r.size), r)
+	var move := 0.0 if calm else t
+	var gulls: Array = SUNSET_GULLS[sunset_look]
+	for i in gulls.size():
+		var at: Vector2 = gulls[i]
+		at.x = fposmod(at.x + move * 9.0 + 20.0, ART.x + 40.0) - 20.0
+		at.y += 0.0 if calm else sin(t * 1.4 + i * 2.0) * 3.0
+		var wings := GULL if calm or fmod(t + i * 0.7, 2.4) > 1.2 or int(t * 6.0) % 2 == 0 else GULL_DOWN
+		c.draw_texture(wings, at.round(), GULL_DUSK)
