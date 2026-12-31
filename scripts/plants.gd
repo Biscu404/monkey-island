@@ -9,6 +9,7 @@ const PalmArt := preload("res://scripts/palm_art.gd")
 const T = preload("res://scripts/tune.gd")
 const Fire = preload("res://scripts/fire.gd")
 const Bridge = preload("res://scripts/bridge.gd")
+const Roof = preload("res://scripts/roof.gd")
 const Art = preload("res://scripts/art.gd")
 
 const SAD := 0
@@ -39,9 +40,9 @@ static func kind_of(item: String) -> String:
 
 # --- light and soil -------------------------------------------------------------
 
-## Under the leaf roof or a leaf shade. Everything else is sun, also at night.
+## Under the trees' leaf roof, a built roof or a leaf shade. Everything else is sun, also at night.
 static func shade_at(w, at: Vector2) -> bool:
-	if w.map.decor.under_canopy(at):
+	if w.map.decor.under_canopy(at) or Roof.covers(w, at):
 		return true
 	return w.S.builds.any(func(b): return b.kind == "leaf_shade" and b.done and at.distance_to(b.pos) <= T.SHADE_REACH)
 

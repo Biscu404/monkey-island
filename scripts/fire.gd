@@ -9,6 +9,7 @@ const Traps = preload("res://scripts/traps.gd")
 const Debug = preload("res://scripts/debug.gd")
 const TallGrass = preload("res://scripts/tall_grass.gd")
 const Building = preload("res://scripts/building.gd")
+const Roof = preload("res://scripts/roof.gd")
 
 ## What the bar over your head says.
 const LABELS := {"add": "Adding", "cook": "Cooking", "feed": "Feeding the fire", "tinder": "Laying tinder",
@@ -159,6 +160,9 @@ static func start(w, p: Dictionary, e: Dictionary, u: Dictionary) -> void:
 	var secs: float = {"cook": T.TIME_COOK, "ignite": T.TIME_IGNITE}.get(u.act, T.TIME_ADD)
 	if u.act == "douse" and e.get("kind", "") == "campfire":
 		secs = T.TIME_DOUSE
+	if u.act == "ignite" and Roof.would_catch(w, e):
+		w._tell(p, Roof.FIRE)
+		return
 	w._start(p, u.act, secs, LABELS[u.act], {"id": e.id})
 
 
@@ -182,6 +186,9 @@ static func finish(w, p: Dictionary, act: String, id: int) -> bool:
 		p.slots[i] = w._new_item("charcoal" if act == "charcoal" else "pen_charcoal")
 		return true
 	var item: String = p.slots[i].type
+	if act == "ignite" and Roof.would_catch(w, e):   # the roof went up while you were at it
+		w._tell(p, Roof.FIRE)
+		return false
 	match act:
 		"cook":
 			if item == "lizard":   # alive until now, and its colour goes with it

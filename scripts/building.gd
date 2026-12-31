@@ -12,6 +12,7 @@ const Art = preload("res://scripts/art.gd")
 const Animals = preload("res://scripts/animals.gd")
 const Stockpile = preload("res://scripts/stockpile.gd")
 const Gate = preload("res://scripts/gate.gd")
+const Roof = preload("res://scripts/roof.gd")
 
 static var fits: Array = T.FITS   # tests add a row to try the improvement places
 
@@ -24,7 +25,7 @@ static func on(w) -> bool:
 static func offered(w, kind: String) -> bool:
 	if kind in ["stone_wall", Gate.KIND]:
 		return false   # only ever grows out of a frame (or a leaf wall)
-	if kind in ["frame", Stockpile.KIND]:
+	if kind in ["frame", Stockpile.KIND, Roof.KIND]:
 		return on(w)
 	if kind in ["leaf_wall", "log_wall"]:
 		return not on(w)

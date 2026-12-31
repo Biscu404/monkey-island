@@ -710,15 +710,20 @@ const WHEEL := [
 const NEW_BUILDS := {
 	"frame": {"label": "Frame", "use": "What you put on it decides what it is.", "points": 1, "cost": {"branch": 2}, "gap": 16.0, "breakable": true, "grid": true, "break": 5.0},
 	"stockpile": {"label": "Stockpile", "use": "Holds 12 of one material. Building nearby draws from it.", "points": 1, "cost": {"branch": 2}, "gap": 40.0, "breakable": true, "break": 8.0, "holds": 12, "each": 3},
+	"hut_roof": {"label": "Leaf roof", "use": "Shade, dry food and out of sight. Needs a frame or a wall beside it.", "points": 1, "cost": {"branch": 2, "palm_leaf": 2}, "gap": 16.0, "breakable": true, "break": 8.0},
 	# never placed: it grows out of a frame or a leaf wall (FITS)
 	"stone_wall": {"label": "Stone wall", "use": "Never burns.", "points": 0, "cost": {"branch": 2, "stone": 3, "clay": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": 60.0},
 	"gate": {"label": "Gate", "use": "Opens for you and whoever you show.", "points": 0, "cost": {"branch": 2, "plank": 2, "rope": 1}, "gap": 16.0, "breakable": true, "wall": true, "break": 16.0},
 }
 # The wheel with the new building system on: the frame makes the walls.
-const WHEEL_NEW_BUILDING := ["frame", "stockpile", "plank_tile", "bridge_support"]
+const WHEEL_NEW_BUILDING := ["frame", "hut_roof", "stockpile", "plank_tile", "bridge_support"]
 # A stockpile takes one of these kinds at a time, and outlines this close to it draw from it (stockpile.gd).
 const STOCKPILE_KINDS := ["branch", "log", "plank", "stone", "palm_leaf", "clay", "dry_grass"]
 const STOCKPILE_REACH := 200.0
+# The leaf roof (roof.gd).
+const ROOF_SEE := 48.0            # this close you see who is under a roof you are not under
+const ROOF_KEEP := 1.0 / 3.0      # what rots under it gets back this share of the time gone by
+const ROOF_FALL_SECS := 3.0       # it creaks this long after its last support goes
 # What can be put on a finished build (building.gd). into = it becomes that. place = it sits there as an
 # improvement. start = the things that begin it, selected. points = paid by whoever starts it.
 const FITS := [
@@ -831,7 +836,7 @@ const SIGHT_NIGHT := 200.0
 const TIME_IGNITE := 3.0            # lighting a campfire (1 action point, see AP_COSTS)
 const TORCH_SECS := 240.0           # real seconds a lit torch burns
 const TORCH_LIGHT := 110.0          # radius of its glow
-const BURN_SECS := {"leaf_wall": 60.0, "leaf_stash": 60.0, "leaf_shade": 60.0, "log_wall": 150.0, "gate": 60.0}   # real seconds until it is gone; log walls need resin first
+const BURN_SECS := {"leaf_wall": 60.0, "leaf_stash": 60.0, "leaf_shade": 60.0, "log_wall": 150.0, "gate": 60.0, "hut_roof": 60.0}   # real seconds until it is gone; log walls need resin first
 const SMELL_RANGE := 900.0          # survivors this close are told they smell smoke
 const CLAY_DAYS := 3.0              # game days until clay washes off a wall
 const TORCH_PLANE_DAY := 1          # a torch can be lit at the smouldering plane up to this day
