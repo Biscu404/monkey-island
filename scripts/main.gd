@@ -32,6 +32,8 @@ var player_key := ""
 
 
 func _ready() -> void:
+	if Touch.wanted():   # a phone's scale is never whole: blended pixel letters come out soft
+		get_tree().root.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	get_tree().set_auto_accept_quit(true)
 	var args := OS.get_cmdline_user_args()
 	island_arg = _arg(args, "--island", "")

@@ -266,6 +266,17 @@ func _words() -> void:
 	check(can.extras == [["revive", "Help"]], "down yourself: the Help button")
 	ann.down = false
 	check(Keys.name_of("use") == "Use" and Keys.fill("press {wheel}") == "press Make", "prompts name the buttons")
+	check(Keys.fill("Someone planted this palm. Hold E to pull it up.") == "Someone planted this palm. Hold Use to pull it up.",
+			"the host's messages name buttons, not keys")
+	check(Keys.fill("Press {use}: planks and rope.") == "Tap Use: planks and rope.", "and nothing says press a key")
+	_clear()
+	check(not w.touch.shown("use", w.touch.offers()), "nothing to use: no Use button")
+	check(w.touch.role_at(w.touch.centre("use")) != "use", "and its place takes no finger")
+	w.S.ground.append({"id": 9100, "pos": ann.pos + Vector2(20, 0), "item": {"type": "branch", "born": 0.0}})
+	can = w.touch.offers()
+	check(w.touch.shown("use", can) and Touch.verb(can.use[0]) == "Pick up", "by a branch the button says Pick up")
+	check(Touch.verb("hold: untie the gate") == "Untie" and Touch.verb("drink (3)") == "Drink"
+			and Touch.verb("the flat rock") == "Use", "the button's word is what it does")
 
 
 func _drop_give_store() -> void:
@@ -450,10 +461,12 @@ func _tap_and_call_off() -> void:
 func _buttons() -> void:
 	_rest()
 	var use: Vector2 = w.touch.centre("use")
+	w.S.ground.append({"id": 9101, "pos": ann.pos + Vector2(20, 0), "item": {"type": "branch", "born": 0.0}})
 	_touch(0, use, true)
 	check(Keys.down("use") and ann.cs == "", "Use holds the key down and swings nothing")
 	_touch(0, use, false)
 	check(not Keys.down("use"), "and lets it go")
+	_clear()
 	var to_screen: Transform2D = w.hud.get_global_transform_with_canvas()
 	var slot: Vector2 = to_screen * w.slot_rect(1, ann.slots.size(), w.hud.size).get_center()
 	var stick: Vector2 = w.touch.centre("move") + Vector2(10, -10)

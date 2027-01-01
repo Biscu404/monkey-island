@@ -58,6 +58,7 @@ var point := NOWHERE            # what is pointed at on the island: a tap, or wh
 var pinch := 0.0                # how far apart the two fingers were at the last step
 var ghost_for := ""             # the kind whose outline is out
 var ghost_off := Vector2.ZERO   # where that outline is, from you: it walks along, as under a mouse
+var use_word := "Use"           # stays while a hold goes on and the hint is gone
 var fade := 1.0                 # how solid the button being drawn is
 
 
@@ -147,6 +148,18 @@ func _close_shown() -> bool:
 	return world.pause == null and not world.S.is_empty() and not playing()
 
 
+## The word on the Use button: what it would do to the first thing offered.
+static func verb(words: String) -> String:
+	var w := words.trim_prefix("hold: ").get_slice(" (", 0)
+	for two in ["pick up", "let go"]:
+		if w.begins_with(two):
+			return two.capitalize().left(1) + two.substr(1)
+	var first := w.get_slice(" ", 0)
+	if first in ["", "the"]:
+		return "Use"
+	return first.left(1).to_upper() + first.substr(1)
+
+
 ## What can be done right now: decides which buttons are there and what they say.
 func offers() -> Dictionary:
 	var out := {"held": false, "give": false, "store": false, "use": [], "plain": [], "extras": [], "building": world.build_mode != ""}
@@ -168,7 +181,7 @@ func offers() -> Dictionary:
 		var text: String = part.strip_edges()
 		var mark := ""
 		for k in keys:
-			if text.begins_with(k):
+			if text.to_lower().begins_with(k.to_lower()):
 				mark = k
 		if mark == "":
 			out.plain.append(text)
@@ -204,6 +217,7 @@ func shown(id: String, can: Dictionary) -> bool:
 		"extra1": return can.extras.size() > 0
 		"extra2": return can.extras.size() > 1
 		"cancel": return _taken("throw")
+		"use": return not can.use.is_empty() or Keys.touch_down.has("use")   # only with something to use
 		"close": return false
 	return true
 
@@ -693,7 +707,10 @@ func _draw_pad() -> void:
 			_word(centre("guard") + guard_dir * (radius("guard") + 8.0), "•", 34, Ui.GOLD)
 		_button("build", "Make", _taken("build"))
 
-	_button("use", "Use", Keys.touch_down.has("use"))
+	if shown("use", can):
+		if not can.use.is_empty():
+			use_word = verb(can.use[0])
+		_button("use", use_word, Keys.touch_down.has("use"))
 	_button("dash", "Dash", _taken("dash"))
 	_button("crouch", "Crouch", world.crouched_now())
 	for id in ["chat", "map", "skills", "menu"]:
@@ -713,10 +730,10 @@ func _draw_pad() -> void:
 		var over: bool = fingers.values().any(func(f): return f.role == "throw" and f.at.distance_to(centre("cancel")) <= radius("cancel") + TOUCH_SPARE)
 		_button("cancel", "Cancel", over)
 
-	# what Use (and the rest) would do, in words, over the buttons on the attack stick's side
+	# what that button (and the rest) would do, in words, over the buttons on the attack stick's side
 	var lines: Array = []
 	if not can.use.is_empty():
-		lines.append(["Use: " + " · ".join(can.use), Ui.GOLD])
+		lines.append([" · ".join(can.use), Ui.GOLD])
 	for text in can.plain:
 		lines.append([text, Ui.LIGHT])
 	var room := safe_rect()
