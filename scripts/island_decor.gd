@@ -216,13 +216,13 @@ func _in_any(set_of: Array, p: Vector2) -> bool:
 	return false
 
 
-## "forest", "grass", "sand" or "" (water, mountain).
-func ground_at(p: Vector2) -> String:
+## "forest", "grass", "sand" or "" (water, mountain). `thickened` false: as the forest outlines alone have it.
+func ground_at(p: Vector2, thickened := true) -> String:
 	if not _in_any(_land, p):
 		return ""
 	if _in_any(_ridge, p):
 		return "ridge"
-	if _in_any(_forest, p):
+	if (thickened and zones != null and zones.thick(p)) or _in_any(_forest, p):
 		return "forest"
 	return "grass" if _in_any(_grass, p) else "sand"
 
