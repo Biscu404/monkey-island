@@ -35,6 +35,10 @@ static var touch := false   # playing with fingers: prompts name the button, not
 const TOUCH_NAMES := {"use": "Use", "store": "Store", "drop": "Drop", "give": "Give", "wheel": "Make", "throw": "Throw",
 	"revive": "Help", "finish": "Finish", "skills": "Skills", "map": "Map", "help": "Menu", "guard": "Guard",
 	"step": "Dash", "crouch": "Crouch", "sprint": "the stick", "strike": "Attack"}
+## What a phone says instead of the host's messages that name keys.
+const TOUCH_SAYS := [["Press its number again", "Tap its slot again"], ["R: put something in.", "Tap Store to put something in."],
+	["Hold E", "Hold Use"], ["Press Use", "Tap Use"], ["F1 switches admin mode on", "the Debug menu is under Menu"],
+	["Switch to admin mode first (F1).", "Switch to admin mode first (Menu, Debug menu)."]]
 static var version := 0    # goes up on every change, for anything that caches a prompt
 
 
@@ -193,12 +197,12 @@ static func name_of(id: String) -> String:
 
 ## Writes the real keys into a sentence: "Press {use} to cast." -> "Press E to cast."
 static func fill(text: String) -> String:
-	if touch:
-		text = text.replace("Press its number again", "Tap its slot again")
-	if not "{" in text:
-		return text
-	for r in TABLE:
-		var token := "{%s}" % r[0]
-		if token in text:
-			text = text.replace(token, name_of(r[0]))
+	if "{" in text:
+		for r in TABLE:
+			var token := "{%s}" % r[0]
+			if token in text:
+				text = text.replace(token, name_of(r[0]))
+	if touch:   # after the names, so "Press {use}" is caught too
+		for s in TOUCH_SAYS:
+			text = text.replace(s[0], s[1])
 	return text
