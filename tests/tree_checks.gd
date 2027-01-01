@@ -8,6 +8,7 @@ const Felling = preload("res://scripts/felling.gd")
 const Decor = preload("res://scripts/island_decor.gd")
 const Debug = preload("res://scripts/debug.gd")
 const T = preload("res://scripts/tune.gd")
+const Vines = preload("res://scripts/vines.gd")
 
 const SAVE := "user://selftest_tree.save"
 
@@ -39,6 +40,7 @@ func run(selftest) -> void:
 	_two_axes()
 	_points_and_fights()
 	_fall_and_drops()
+	_vines()
 	_hurt()
 	_roof()
 	_regrow()
@@ -259,6 +261,55 @@ func _fall_and_drops() -> void:
 	w.S.builds.append({"id": 9002, "kind": "campfire", "pos": lake.pos + Vector2(120, 0), "owner": "Ann", "need": {}, "done": true, "fuel": 0.0, "out": true})
 	Felling.land(w, {"key": lake.key, "size": "big", "side": 1.0}, false)
 	check(_on_ground("log").all(func(g): return g.pos.distance_to(lake.pos + Vector2(120, 0)) >= 30.0), "no log inside a build")
+
+
+## Vines on a trunk: bare once picked, off a third at a time with the cutting, items when the tree lands.
+func _vines() -> void:
+	_reset()
+	var decor = w.map.decor
+	var tree := _giant(0)
+	var other := _giant(1)
+	for tr in [tree, other]:   # exactly two vine spots on each, whatever grew there
+		var mats: Array = decor.cell(decor._cell_of(tr.pos)).mats
+		for m in Vines.spots(decor, tr.key):
+			mats.erase(m)
+		for x in [-20.0, 20.0]:
+			mats.append([tr.pos + Vector2(x, 40.0), "vine", 0.0, tr.key])
+	var grown: Array = Vines.spots(decor, tree.key)
+	var view = w.fall_view
+	view.update(0.0)   # forget the cuts of the checks before
+	check(grown.size() == 2 and view.vine_frame(tree.key, grown) == 0, "a tree with vines wears them")
+	w.S.picked[Vector2i(grown[0][0])] = w.S.time
+	check(view.vine_frame(tree.key, grown) == 0, "one of two vines picked: still on the trunk")
+	w.S.picked[Vector2i(grown[1][0])] = w.S.time
+	check(view.vine_frame(tree.key, grown) == -1, "all picked: the trunk is bare")
+	w.S.picked.erase(Vector2i(grown[1][0]))
+	view.seen = true
+	var shown: Array = []
+	var due: Array = []
+	for i in 30:   # both axes, one swing at a time, until just short of falling
+		if w.S.falls.is_empty() and Felling.total(w.S.chips.get(tree.key, {"by": {}, "size": "big"})) < 72:
+			_swing(ann if i % 2 == 0 else bob, tree, -1.0 if i % 2 == 0 else 1.0)
+		view.update(0.0)
+		w.clock += 2.0
+		var at: int = view.vine_frame(tree.key, grown)
+		var want: int = Felling.total(w.S.chips[tree.key]) * 3 / T.TREE_SIZES.big.need * Vines.PART
+		if not at in shown:
+			shown.append(at)
+			due.append(want)
+	check(shown == [0, 10, 20] and due == shown, "the vines drop a third at a time (%s)" % [shown])
+	w.S.chips[tree.key].left = 0.0
+	Felling.tick(w, 0.01)
+	view.update(0.0)
+	check(view.vine_frame(tree.key, grown) == 0, "a cut left alone closes up, vines and all")
+	_fell(tree)
+	view.update(0.0)
+	check(view.anims.get(tree.key, {}).has("vines"), "what hangs drops as the tree goes over")
+	_land()
+	check(_on_ground("vine").size() == 1, "the unpicked vine lies at the foot, the picked one doesn't")
+	check(view.vine_frame(other.key, Vines.spots(decor, other.key)) == 0, "the next tree keeps its vines")
+	for tr in [tree, other]:
+		w.S.picked.clear()
 
 
 func _hurt() -> void:
