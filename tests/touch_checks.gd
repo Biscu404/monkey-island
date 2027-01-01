@@ -7,6 +7,7 @@ const Keys = preload("res://scripts/keys.gd")
 const Settings = preload("res://scripts/settings.gd")
 const T = preload("res://scripts/tune.gd")
 const Craft = preload("res://scripts/craft.gd")
+const Zones = preload("res://scripts/islands/zones.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const TableMenu = preload("res://scripts/table_menu.gd")
 const Debug = preload("res://scripts/debug.gd")
@@ -61,6 +62,7 @@ func run(selftest) -> void:
 		_wheel_by_finger()
 		_walls_and_lines()
 		_frame_into_wall()
+		_home_by_finger()
 		_table_by_finger()
 		_losing_the_screen()
 		_normal_layout(shape[1])
@@ -79,6 +81,7 @@ func run(selftest) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(CFG))
 		Layout.load_file()
 	_layout_file()
+	_phone_switches()
 	Settings.path = was_path
 	Settings.load_file()
 	Layout.load_file()
@@ -90,12 +93,110 @@ func run(selftest) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
 
-func _world():
+## Makes and places `kind` with the switch on: Make, the wheel, Place, Cancel.
+func _put_down(kind: String) -> Dictionary:
+	var had: int = w.S.builds.size()
+	_take(kind)
+	_tap(w.touch.centre("place"))
+	_frame()
+	_tap(w.touch.centre("stop"))
+	_frame()
+	return w.S.builds.back() if w.S.builds.size() > had else {}
+
+
+## Each of `items` in the hand in turn, and a tap on Use.
+func _give_by_finger(items: Array) -> void:
+	for k in items:
+		ann.slots = [w._new_item(k), null]
+		ann.sel = 0
+		_tap(w.touch.centre("use"))
+		_done()
+
+
+## The experimental building system, all of it by touch: gate, stone wall, roof, stockpile, improvement.
+func _home_by_finger() -> void:
+	for want in [["gate", ["plank", "plank", "rope"]], ["stone_wall", ["stone", "stone", "stone", "clay"]], ["log_wall", ["log", "log", "rope"]]]:
+		_home_start()
+		var b := _put_down("frame")
+		check(not b.is_empty(), "a frame for a %s" % want[0])
+		if b.is_empty():
+			continue
+		_give_by_finger(["branch", "branch"])
+		_give_by_finger(want[1])
+		check(b.kind == want[0] and b.done, "and Use turns it into a %s (%s %s)" % [want[0], b.kind, b.done])
+		if want[0] == "log_wall":
+			_give_by_finger(["plank", "vine"])
+			check(b.get("fits", {}).values() == ["shelf"], "a shelf goes on the wall (%s)" % [b.get("fits", {})])
+			_give_by_finger(["shell"])
+			check(b.get("shelf", []).size() == 1, "and Use puts a thing on the shelf")
+	_home_start()
+	var held := _put_down("frame")
+	if not held.is_empty():
+		_give_by_finger(["branch", "branch"])
+		var roof := _put_down("hut_roof")
+		check(roof.get("kind", "") == "hut_roof", "a roof outline goes up by the frame (%s)" % [w.toasts])
+		if not roof.is_empty():
+			ann.pos = roof.pos + Vector2(0, 40)   # walked up under it
+			w.disp["Ann"] = ann.pos
+			_on_screen(ann.pos)
+			_give_by_finger(["branch", "branch", "palm_leaf", "palm_leaf", "palm_leaf"])   # one leaf starts the frame's own cover
+			check(roof.done, "and Use finishes the roof (%s)" % [roof.need])
+	_home_start()
+	var pile := _put_down("stockpile")
+	check(pile.get("kind", "") == "stockpile", "a stockpile outline")
+	if not pile.is_empty():
+		_give_by_finger(["branch", "branch"])
+		_give_by_finger(["log"])
+		check(pile.done and pile.get("items", []).size() == 1, "Use finishes it and stores a log (%s %s)" % [pile.done, pile.get("items", [])])
+	w.S.builds.clear()
+	w.S.building = "old"
+
+
+func _home_start() -> void:
+	_workshop()
+	Debug._flag(ann, "free", false)
+	w.points["Ann"] = 40
+	ann["known"] = {"branch": true, "palm_leaf": true, "log": true, "stone": true, "plank": true}
+	w.S.building = "new"
+	w._index_walls()
+
+
+## The phone test version: a saved island takes the switches' word, a PC's does not.
+func _phone_switches() -> void:
+	Touch.forced = true
+	Settings.phone = true
+	w = _world()
+	check(w.S.building == "new" and Zones.thick_wanted(), "on a phone a new island has the new building and the thick forests")
+	w.S.building = "old"
+	w._save()
+	w.free()
+	w = _world(true)
+	check(w.S.building == "new", "and so has an island saved before")
+	Settings.set_value("test.building", false)
+	check(w.S.building == "old", "the switch turns it off at once")
+	Settings.set_value("test.building", true)
+	check(w.S.building == "new", "and on")
+	Settings.set_value("test.thick", false)
+	check(not Zones.thick_wanted(), "thick forests can be switched off")
+	Settings.set_value("test.thick", true)
+	w.free()
+	Settings.phone = false
+	Settings.set_value("test.building", false)
+	Settings.set_value("test.thick", false)
+	w = _world()
+	check(w.S.building == "old" and Zones.thick_wanted(), "a PC keeps today's building and always has the thick forests")
+	w.free()
+	Settings.values.erase("test.building")
+	Settings.values.erase("test.thick")
+
+
+func _world(keep := false):
 	var out = World.new()
 	out.setup(true, "Ann", false)
 	out.island_id = "small"
 	out.save_path = SAVE
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	if not keep:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	t.root.add_child(out)
 	out.set_physics_process(false)
 	out.set_process(false)
@@ -733,7 +834,7 @@ func _drag_item(e, id: String, to: Vector2) -> void:
 func _buttons_screen(room: Rect2) -> void:
 	var window = SettingsWindow.new()
 	t.root.add_child(window)
-	check(window.tabs.size() == 6 and window.tabs[5] == "buttons", "the settings have a Buttons tab")
+	check(window.tabs.size() == 7 and window.tabs[5] == "buttons" and window.tabs[6] == "testing", "the settings have a Buttons tab and a Testing tab")
 	window.show_tab(5)
 	window.open_editor()
 	var e = window.editor

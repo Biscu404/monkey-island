@@ -18,6 +18,7 @@ const DUST := preload("res://art/fx/dust.png")   # three 6x6 frames, tools/gen_d
 const Art = preload("res://scripts/art.gd")
 const PlaneLayout = preload("res://scripts/plane_layout.gd")
 const IslandMap = preload("res://scripts/island_map.gd")
+const Zones = preload("res://scripts/islands/zones.gd")
 const CanopyShader = preload("res://scripts/canopy.gdshader")
 const Washup = preload("res://scripts/washup.gd")
 const SkillTree = preload("res://scripts/skill_tree.gd")
@@ -287,6 +288,8 @@ func setup_server(path: String, speed: float) -> void:
 
 
 func _ready() -> void:
+	if Settings.phone:
+		Settings.bus.changed.connect(_on_setting)
 	drawing.w = self
 	flags.w = self
 	graves.w = self
@@ -1244,6 +1247,20 @@ func _load_or_new() -> void:
 	Felling.finish_all(self)
 
 
+## The phone test version: its switch decides which building system the island has, saved islands too.
+func _phone_building() -> void:
+	S["building"] = "new" if Settings.get_value("test.building") else "old"
+
+
+func _on_setting(key: String) -> void:
+	if key != "test.building" or not is_host or S.is_empty():
+		return
+	var before: String = S.get("building", "old")
+	_phone_building()
+	if S.building != before:
+		_tell_all("The new building system is on." if S.building == "new" else "Building is back to normal.")
+
+
 ## What every island needs after it is made or loaded.
 func _fresh_island() -> void:
 	S["island"] = island_id
@@ -1290,8 +1307,12 @@ func _fresh_island() -> void:
 	map.decor.gone = S.treeless
 	map.decor.broken = S.broken
 	_index_walls()
-	if int(S.get("tree_layout", 0)) < T.TREE_LAYOUT:
+	var thick := Zones.thick_wanted()   # the phone's switch moves the trees like a new layout does
+	if int(S.get("tree_layout", 0)) < T.TREE_LAYOUT or bool(S.get("thick", true)) != thick:
 		_relay_trees()
+	S["thick"] = thick
+	if Settings.phone:
+		_phone_building()
 	if is_inside_tree() and multiplayer.get_peers().size() > 0:
 		cl_felled.rpc(S.cut, S.big)
 		cl_coco.rpc(S.coco)

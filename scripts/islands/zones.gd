@@ -5,6 +5,7 @@ extends RefCounted
 const Areas := preload("res://scripts/islands/areas.gd")
 const F := preload("res://scripts/islands/forest_data.gd")
 const Thick := preload("res://scripts/islands/thick_forest.gd")
+const Settings := preload("res://scripts/settings.gd")
 
 ## One line per area. ground: the colour under the daylight. trees: how many of each size grow on open ground,
 ## as a share of the island's usual. palms: the same for palms. tall: tall grass. low / groups: its plants
@@ -109,7 +110,13 @@ func _init(map) -> void:
 	_fill_near()
 	_keep_seeds(map.bounds)
 	_plan_ages()
-	_thick = Thick.new(self, map)
+	if thick_wanted():
+		_thick = Thick.new(self, map)
+
+
+## A PC always has the thick forests; the phone test version can switch them off to compare.
+static func thick_wanted() -> bool:
+	return not Settings.phone or Settings.get_value("test.thick")
 
 
 ## Old Forest and The Pines ground that counts as forest although no patch outline covers it (or one does).
@@ -349,7 +356,7 @@ func age(p: Vector2) -> String:
 		return ""
 	var c := _age_cell(p)
 	var out: String = _ages[c] if _ages.has(c) else _age_roll(_hash(c.x, c.y, 407))
-	if out == "clearing" and area(_age_seed(c)) in Thick.AREAS and _hash(c.x, c.y, 409) < Thick.CLEARINGS_TURNED:
+	if out == "clearing" and _thick != null and area(_age_seed(c)) in Thick.AREAS and _hash(c.x, c.y, 409) < Thick.CLEARINGS_TURNED:
 		return "grown"
 	return out
 
@@ -367,7 +374,7 @@ func tree_share(p: Vector2, size: String, in_forest: bool) -> float:
 	var a := age(p)
 	if a != "":
 		out = AGE_TREES[a][size]
-		if a == "young" and size == "medium" and area(p) in Thick.AREAS:
+		if a == "young" and size == "medium" and _thick != null and area(p) in Thick.AREAS:
 			out = Thick.YOUNG_MEDIUM
 	if in_forest:
 		return out * (3.0 if size == "fallen" and area(p) in ["Broken Wood", "The Pines"] else 1.0)

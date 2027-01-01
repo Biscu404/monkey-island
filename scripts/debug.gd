@@ -4,6 +4,7 @@ extends RefCounted
 ## island's are S.paused and the test survivor.
 ## Nothing here outlives a restart or a disconnect.
 
+const Settings = preload("res://scripts/settings.gd")
 const Chickens = preload("res://scripts/chickens.gd")
 const Washup = preload("res://scripts/washup.gd")
 const T = preload("res://scripts/tune.gd")
@@ -153,6 +154,8 @@ static func run(w, p: Dictionary, what: String, arg: Variant) -> void:
 			if arg is String and arg in ["old", "new"] and arg != w.S.get("building", "old"):
 				w.S["building"] = arg
 				w._tell_all("The new building system is on." if arg == "new" else "Building is back to normal.")
+				if Settings.phone:
+					Settings.set_value("test.building", arg == "new")
 		"home_build":
 			if arg is int:
 				w.Home.build_here(w, p, arg)
