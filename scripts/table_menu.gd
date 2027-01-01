@@ -114,9 +114,16 @@ static func draw(w, hud: CanvasItem, me: Dictionary, b: Dictionary, size: Vector
 			else:
 				Ui.picture(hud, at, c.id, minf(40.0, r.size.y - 8.0))
 			var count := Workshop.count(b, c.id)
-			Art.text(hud, Vector2(r.position.x + 128, r.get_center().y - (4 if low else 2)), Craft.label(c.id) + (" x%d" % count if count > 1 else ""), 14 if low else 15, Ui.INK, Color(0, 0, 0, 0))
 			var takes := "worn tool + 1 piece" if c.id == Workshop.MEND else Craft.need_text(Craft.parts(w, c.id))
-			Art.text(hud, Vector2(r.position.x + 128, r.get_center().y + (13 if low else 18)), takes, 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
+			var said := [takes]
+			if w.touch != null and not low and Art.text_width(takes, Art.least) > 132.0:   # a phone's letters: two lines
+				var parts := takes.split(", ")
+				var half := ceili(parts.size() / 2.0)
+				said = [", ".join(parts.slice(0, half)) + ",", ", ".join(parts.slice(half))] if parts.size() > 1 else [takes]
+			var up := 10.0 if said.size() > 1 else 0.0
+			Art.text(hud, Vector2(r.position.x + 128, r.get_center().y - (4 if low else 2) - up), Craft.label(c.id) + (" x%d" % count if count > 1 else ""), 14 if low else 15, Ui.INK, Color(0, 0, 0, 0))
+			for n in said.size():
+				Art.text(hud, Vector2(r.position.x + 128, r.get_center().y + (13 if low else 18) - up + n * 18.0), said[n], 11, Ui.INK_SOFT, Color(0, 0, 0, 0))
 		else:
 			Art.text(hud, r.get_center() + Vector2(0, 10), "?", 28, Ui.INK_SOFT, Color(0, 0, 0, 0))
 

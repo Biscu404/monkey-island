@@ -42,6 +42,16 @@ var _wipe_held := -1.0
 var cut_line := PackedVector2Array()   # the line being dragged with the snips, in picture pixels
 var _falls: Array = []  # what letting go would cut away
 var _corner := 0        # how many points stay put while Shift pulls a straight piece
+var straight := false   # a phone's Shift: the switch beside a flag's cut
+var _touches := {}      # a phone: finger -> where it is, in this control's units
+var _two := false       # two fingers were down: nothing draws until all have lifted
+var _pending := Vector2.INF   # a finger that may still turn out to be the first of two
+var _apart := 0.0
+
+
+## How much bigger the buttons and letters are: 1 on a PC.
+func _k() -> float:
+	return 1.5 if world != null and world.touch != null else 1.0
 
 
 func _init() -> void:
@@ -110,6 +120,9 @@ func show_picture(of: String, pic, write: bool, pen_left: int, pen_dye: int, msg
 	_last = Vector2i(-1, -1)
 	_wipe_held = -1.0
 	drop_cut()
+	_touches.clear()
+	_two = false
+	_pending = Vector2.INF
 	_ink = Image.create_empty(pic.wide, pic.high, false, Image.FORMAT_RGBA8)
 	for i in pic.pix.size():
 		if pic.pix[i] != 0 or is_cloth():
@@ -196,9 +209,13 @@ func _zoom_at(at: Vector2, step: int) -> void:
 func _canvas() -> Rect2:
 	if is_map():
 		# The game's minimum logical viewport is 1280 by 720 (canvas_items, expand).
-		var scale := minf((size.x - 212) / T.MAP_PIXELS.x, (size.y - 80) / T.MAP_PIXELS.y)
+		var wider := 134.0 * (_k() - 1.0)
+		var left_of := 130.0 if _k() > 1.0 else 0.0   # the phone's Close button stands there
+		var scale := minf((size.x - 212 - wider - left_of) / T.MAP_PIXELS.x, (size.y - 80) / T.MAP_PIXELS.y)
 		var paper := Vector2(T.MAP_PIXELS) * scale
-		return Rect2(((size - paper - Vector2(164, 0)) * 0.5).round(), paper)
+		var at := ((size - paper - Vector2(164 + wider, 0)) * 0.5).round()
+		at.x = maxf(at.x, left_of)
+		return Rect2(at, paper)
 	var whole := Vector2(picture.wide, picture.high) * _zoom()
 	return Rect2(((size - whole) / 2.0 - Vector2(0, 60)).round(), whole)
 
@@ -206,24 +223,29 @@ func _canvas() -> Rect2:
 ## [[id, text, rect], ...] of the buttons under the board, none while you may only look.
 func _rail() -> Rect2:
 	var c := _canvas()
-	return Rect2(Vector2(c.end.x + 30, c.position.y), Vector2(134, c.size.y))
+	return Rect2(Vector2(c.end.x + 30, c.position.y), Vector2(134 * _k(), c.size.y))
 
 
 func _map_buttons() -> Array:
 	var r := _rail()
 	var at := r.position
-	var out := [["fit", "Fit", Rect2(at + Vector2(68, 46), Vector2(66, 30))]]
+	var k := _k()
+	var small := Vector2(62, 32) * k
+	var out := [["fit", "Fit", Rect2(at + Vector2(68, 46) * k, Vector2(66, 30) * k)]]
 	if can_write:
 		for i in 2:
-			out.append([["pen", "eraser"][i], ["Pen", "Eraser"][i], Rect2(at + Vector2(i * 72, 152), Vector2(62, 32))])
+			out.append([["pen", "eraser"][i], ["Pen", "Eraser"][i], Rect2(at + Vector2(i * 72, 152) * k, small)])
 		for i in T.MAP_SIZES.size():
-			var pos := at + Vector2(i % 2 * 72, 226 + i / 2 * 42)
-			out.append(["size%d" % T.MAP_SIZES[i], ["Fine", "Small", "Medium", "Big"][i], Rect2(pos, Vector2(62, 32))])
+			var pos := at + Vector2(i % 2 * 72, 226 + i / 2 * 42) * k
+			out.append(["size%d" % T.MAP_SIZES[i], ["Fine", "Small", "Medium", "Big"][i], Rect2(pos, small)])
 		if palette:
 			for i in T.MAP_COLOURS.size():
-				var pos := at + Vector2(1 + i % 4 * 35, 348 + i / 4 * 36)
-				out.append(["colour%d" % (i + 1), T.MAP_COLOURS[i][0], Rect2(pos, Vector2(26, 26))])
-		out.append(["wipe", "Hold to wipe all", Rect2(at + Vector2(0, r.size.y - 78), Vector2(134, 32))])
+				var pos := at + (Vector2(1 + i % 4 * 35, 348 + i / 4 * 36) if k == 1.0 else Vector2(1 + i % 4 * 35, 306 + i / 4 * 28) * k)
+				out.append(["colour%d" % (i + 1), T.MAP_COLOURS[i][0], Rect2(pos, Vector2(26, 26) * (1.0 if k == 1.0 else k * 0.85))])
+		var low := r.size.y - (78.0 if k == 1.0 else 34.0 * k)
+		if palette and k > 1.0:
+			low = maxf(low, 364.0 * k)   # under the colours on a short board
+		out.append(["wipe", "Hold to wipe all", Rect2(at + Vector2(0, low), Vector2(134, 32) * k)])
 	return out
 
 
@@ -238,6 +260,9 @@ func _get_tooltip(at: Vector2) -> String:
 func _buttons() -> Array:
 	if is_map():
 		return _map_buttons()
+	var k := _k()
+	if cutting() and k > 1.0:
+		return [["straight", "Straight", Rect2(Vector2((size.x - 160.0) / 2.0, _buttons_y()).round(), Vector2(160, 32 * k))]]
 	if not can_write or cutting():
 		return []
 	var list := [["pen", "Pen", 76], ["eraser", "Eraser", 76], ["", "", 14]]
@@ -247,12 +272,13 @@ func _buttons() -> Array:
 	list.append_array([["", "", 14], ["wipe", "Hold to wipe all", 160]])
 	var total := -6.0
 	for b in list:
+		b[2] = b[2] * k
 		total += b[2] + 6.0
 	var at := Vector2((size.x - total) / 2.0, _buttons_y()).round()
 	var out: Array = []
 	for b in list:
 		if b[0] != "":
-			out.append([b[0], b[1], Rect2(at, Vector2(b[2], 32))])
+			out.append([b[0], b[1], Rect2(at, Vector2(b[2], 32 * k))])
 		at.x += b[2] + 6.0
 	return out
 
@@ -272,8 +298,68 @@ func _pixel(at: Vector2) -> Vector2i:
 
 # --- input -----------------------------------------------------------------------------
 
+## A phone: one finger draws, two move and zoom the map (or drop a cut). The first finger also arrives as
+## the mouse, in _gui_input.
+func _input(event: InputEvent) -> void:
+	if _k() == 1.0 or not visible or picture == null \
+			or not (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		return
+	var at: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
+	if event is InputEventScreenTouch:
+		if not event.pressed:
+			_touches.erase(event.index)
+			if _touches.is_empty():   # the mouse's own release has already gone by
+				_two = false
+			return
+		_touches[event.index] = at
+		if _touches.size() == 2:
+			_two = true
+			_pending = Vector2.INF
+			_last = Vector2i(-1, -1)
+			_wipe_held = -1.0
+			drop_cut()
+			_apart = _spread()
+		return
+	if not _touches.has(event.index):
+		return
+	var before := _middle()
+	_touches[event.index] = at
+	if _touches.size() != 2 or not is_map():
+		return
+	var mid := _middle()
+	_move_to(origin - (mid - before) / _canvas().size * _span())
+	var now := _spread()
+	if _apart > 0.0 and now / _apart >= 1.25:
+		_zoom_at(mid, 1)
+		_apart = now
+	elif now > 0.0 and _apart / now >= 1.25:
+		_zoom_at(mid, -1)
+		_apart = now
+	queue_redraw()
+
+
+func _middle() -> Vector2:
+	var sum := Vector2.ZERO
+	for p in _touches.values():
+		sum += p
+	return sum / maxi(_touches.size(), 1)
+
+
+func _spread() -> float:
+	var p := _touches.values()
+	return p[0].distance_to(p[1]) if p.size() == 2 else 0.0
+
+
+func _stroke(at: Vector2) -> void:
+	_pending = Vector2.INF
+	_last = _pixel(at)
+	_line(_last, _last)
+
+
 func _gui_input(event: InputEvent) -> void:
 	if picture == null:
+		return
+	if _two and event is InputEventMouse:
 		return
 	if is_map():
 		if event is InputEventMouseButton:
@@ -299,6 +385,10 @@ func _gui_input(event: InputEvent) -> void:
 		_wipe_held = -1.0
 		_last = Vector2i(-1, -1)
 		if not event.pressed:
+			if _pending.is_finite() and can_write:   # a tap: one dot
+				_stroke(_pending)
+				_last = Vector2i(-1, -1)
+			_pending = Vector2.INF
 			queue_redraw()
 			return
 		for b in _buttons():
@@ -307,8 +397,15 @@ func _gui_input(event: InputEvent) -> void:
 				return
 		if can_write and _canvas().has_point(event.position):
 			_rubbing = erasing or event.button_index == MOUSE_BUTTON_RIGHT
-			_last = _pixel(event.position)
-			_line(_last, _last)
+			if _k() > 1.0:
+				_pending = event.position
+			else:
+				_stroke(event.position)
+	elif event is InputEventMouseMotion and _pending.is_finite():
+		if event.position.distance_to(_pending) > 8.0:
+			var to: Vector2 = event.position
+			_stroke(_pending)
+			_gui_input(_motion(to))
 	elif event is InputEventMouseMotion and _last.x >= 0 and can_write:
 		var pos: Vector2 = event.position
 		if is_map():
@@ -321,17 +418,27 @@ func _gui_input(event: InputEvent) -> void:
 			_line(from, now)
 
 
+static func _motion(at: Vector2) -> InputEventMouseMotion:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	return e
+
+
 ## Hold the left button and drag a dotted line; Shift makes straight pieces; the right button drops it.
 func _cut_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		drop_cut()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
+			for b in _buttons():
+				if b[2].has_point(event.position):
+					_press(b[0])
+					return
 			start_cut(_cut_point(event.position))
 		elif not cut_line.is_empty():
 			end_cut()
 	elif event is InputEventMouseMotion and not cut_line.is_empty():
-		drag_cut(_cut_point(event.position), event.shift_pressed)
+		drag_cut(_cut_point(event.position), event.shift_pressed or straight)
 
 
 ## Not held inside the cloth, so a line can run over its edge.
@@ -383,6 +490,8 @@ func _press(id: String) -> void:
 		dye = int(id.trim_prefix("colour"))
 	elif id == "pen" or id == "eraser":
 		erasing = id == "eraser"
+	elif id == "straight":
+		straight = not straight
 	elif id.begins_with("size"):
 		brush = int(id.trim_prefix("size"))
 		if is_map():
@@ -417,7 +526,7 @@ func _process(dt: float) -> void:
 # --- drawing ---------------------------------------------------------------------------
 
 func _text(at: Vector2, s: String, font_size: int, col := CREAM) -> void:
-	Art.text(self, at, s, font_size, col, Color(0, 0, 0, 0.8))
+	Art.text(self, at, s, int(font_size * _k()), col, Color(0, 0, 0, 0.8))
 
 
 func _draw_map(c: Rect2) -> void:
@@ -429,20 +538,26 @@ func _draw_map(c: Rect2) -> void:
 	draw_rect(rail.grow(12), DARK)
 	draw_texture_rect(FRAME, rail.grow(9), true)
 	draw_rect(rail.grow(6), Color("36271eef"))
+	var k := _k()
 	var mid := Vector2(rail.get_center().x, rail.position.y)
-	_text(mid + Vector2(0, 26), "YOUR MAP", 18)
-	_text(mid + Vector2(-36, 67), "%d×" % _level(), 18)
+	_text(mid + Vector2(0, 26) * k, "YOUR MAP", 18)
+	_text(mid + Vector2(-36, 67) * k, "%d×" % _level(), 18)
 	if can_write:
-		_text(mid + Vector2(0, 114), "Ink %d / %d" % [ceili(float(left) / T.MAP_INK), _full()], 14, Color("ffe7a3"))
-		draw_rect(Rect2(rail.position + Vector2(0, 124), Vector2(134, 5)), DARK)
-		draw_rect(Rect2(rail.position + Vector2(0, 124), Vector2(134.0 * left / (T.MAP_INK * _full()), 5)), WOOD_LIGHT)
-		_text(mid + Vector2(0, 212), "BRUSH", 13)
-		if palette:
+		_text(mid + Vector2(0, 114) * k, "Ink %d / %d" % [ceili(float(left) / T.MAP_INK), _full()], 14, Color("ffe7a3"))
+		draw_rect(Rect2(rail.position + Vector2(0, 124) * k, Vector2(134, 5) * k), DARK)
+		draw_rect(Rect2(rail.position + Vector2(0, 124) * k, Vector2(134.0 * left / (T.MAP_INK * _full()), 5) * k), WOOD_LIGHT)
+		_text(mid + Vector2(0, 212) * k, "BRUSH", 13)
+		if palette and k == 1.0:
 			_text(mid + Vector2(0, 332), T.MAP_COLOURS[dye - 1][0], 14)
 	else:
 		for i in 3:
-			_text(mid + Vector2(0, 165 + i * 21), ["Hold a dipped", "pen in your hand", "to draw."][i], 14)
+			_text(mid + Vector2(0, 165 + i * 21) * k, ["Hold a dipped", "pen in your hand", "to draw."][i], 14)
 	var base := mid + Vector2(0, rail.size.y)
+	if k > 1.0:
+		if not palette:
+			_text(base - Vector2(0, 98), "Two fingers", 13)
+			_text(base - Vector2(0, 74), "move and zoom", 13)
+		return
 	_text(base - Vector2(0, 172), "Wheel to zoom", 13)
 	_text(base - Vector2(0, 151), "Middle drag to pan", 13)
 	if can_write:
@@ -495,26 +610,34 @@ func _draw() -> void:
 			draw_rect(r.grow(1), DARK)
 			draw_rect(r, T.MAP_COLOURS[id - 1][1])
 			continue
-		var on: bool = (b[0] == "pen" and not erasing) or (b[0] == "eraser" and erasing) or b[0] == "size%d" % brush
+		var on: bool = (b[0] == "straight" and straight) or (b[0] == "pen" and not erasing) or (b[0] == "eraser" and erasing) or b[0] == "size%d" % brush
 		draw_rect(r.grow(3.0), CREAM if on else DARK)
 		draw_rect(r, WOOD_LIGHT if on else WOOD)
 		draw_rect(Rect2(r.position, Vector2(r.size.x, 3)), WOOD_DARK if on else WOOD_LIGHT)
 		draw_rect(Rect2(Vector2(r.position.x, r.end.y - 3), Vector2(r.size.x, 3)), WOOD_DARK)
 		if b[0] == "wipe" and _wipe_held > 0.0:
 			draw_rect(Rect2(r.position, Vector2(r.size.x * _wipe_held / T.WIPE_HOLD, r.size.y)), Color(0.85, 0.3, 0.2, 0.6))
-		Art.text(self, r.get_center() + Vector2(0, 5), b[1], 14, DARK, Color(0, 0, 0, 0))
+		Art.text(self, r.get_center() + Vector2(0, 5 * _k()), b[1], int(14 * _k()), DARK, Color(0, 0, 0, 0))
 	if is_map():
 		return
-	var under := _buttons_y() + (56.0 if can_write and not cutting() else 20.0)
+	var k := _k()
+	var under := _buttons_y() + (56.0 if can_write and not cutting() else 20.0) * k
+	if k > 1.0 and cutting():
+		under = _buttons_y() + 32.0 * k + 24.0
 	if is_grave():
 		_text(Vector2(size.x / 2.0, under), _epitaph(), 16)
-		under += 22.0
+		under += 22.0 * k
 	if note != "":
 		_text(Vector2(size.x / 2.0, under), note, 16)
-		under += 22.0
+		under += 22.0 * k
+	if cutting() and k > 1.0:
+		_text(Vector2(size.x / 2.0 + 330.0, _buttons_y() + 30.0), "Drag a line to cut · a second finger drops it", 14)
+		return
 	if cutting():
 		_text(Vector2(size.x / 2.0, under), "Drag a line to cut · Shift for straight pieces · right mouse drops it", 16)
 		under += 22.0
+	if k > 1.0:
+		return   # the Close button says it
 	_text(Vector2(size.x / 2.0, under), "%s or Esc to close%s" % [Keys.name_of("map" if is_map() else "use"), " · right mouse erases" if can_write and not cutting() else ""], 13)
 
 

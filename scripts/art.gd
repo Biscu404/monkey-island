@@ -280,8 +280,12 @@ static func _colour_mesh(pts: PackedVector2Array, cols: PackedColorArray, idx: P
 	return mesh
 
 
+## On a phone nothing is smaller than 15 (scripts/touch.gd sets it).
+static var least := 12
+
+
 static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, col := Color.WHITE, outline := Color(0, 0, 0, 0.55)) -> void:
-	size = maxi(size, 12)   # nothing smaller than 12 at 1280x720
+	size = maxi(size, least)   # nothing smaller than this at 1280x720
 	var f := ThemeDB.fallback_font
 	var w := 1200.0
 	var at := pos - Vector2(w / 2.0, 0)

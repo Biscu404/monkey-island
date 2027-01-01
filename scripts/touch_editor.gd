@@ -410,7 +410,7 @@ func _draw_all() -> void:
 				var a := box.position + Vector2(minf(x, w), maxf(x - w, 0.0))
 				var b := box.position + Vector2(maxf(x - box.size.y, 0.0), minf(x, box.size.y))
 				root.draw_line(a, b, Color(Ui.INK, 0.6), 4.0)
-		_word(mid, Layout.NAMES[id], 20 if box.size.x > 100.0 else 15, Color(Ui.LIGHT, maxf(alpha, 0.4)))
+		_word(mid, Layout.NAMES[id], 24 if box.size.x > 100.0 else 20, Color(Ui.LIGHT, maxf(alpha, 0.4)))
 		if not trying:
 			if id == chosen:
 				_ring(mid, box.size.x / 2.0 + 6.0, Ui.GOLD)
