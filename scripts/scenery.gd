@@ -9,6 +9,12 @@ const T = preload("res://scripts/tune.gd")
 
 const DIRS := ["plants", "wood", "rocks", "debris", "shore", "ground", "movers"]
 const U := 2.0
+const SHEET := Vector2i(1024, 512)
+# The big forest plants, one drawn pick per "old_plant" / "pine_plant" in an area's low list (islands/zones.gd).
+const FOREST_PLANTS := {
+	"old_plant": ["stump_large", "stump_small", "fern_large", "fern_small", "ear_large", "ear_small"],
+	"pine_plant": ["snapped_large", "snapped_small", "seedling_large", "seedling_small", "palm_large", "palm_small"],
+}
 const FLYER_GRID := 170.0
 
 static var atlas: ImageTexture
@@ -64,12 +70,12 @@ static func build_atlas() -> void:
 			img.convert(Image.FORMAT_RGBA8)
 			images.append([f.get_basename(), img])
 	images.sort_custom(func(a, b): return a[1].get_height() > b[1].get_height() or (a[1].get_height() == b[1].get_height() and a[0] < b[0]))
-	var sheet := Image.create(512, 512, false, Image.FORMAT_RGBA8)
+	var sheet := Image.create(SHEET.x, SHEET.y, false, Image.FORMAT_RGBA8)
 	var at := Vector2i(1, 1)
 	var row := 0
 	for e in images:
 		var img: Image = e[1]
-		if at.x + img.get_width() + 1 > 512:
+		if at.x + img.get_width() + 1 > SHEET.x:
 			at = Vector2i(1, at.y + row + 1)
 			row = 0
 		sheet.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), at)
@@ -206,7 +212,7 @@ func fill(d: Dictionary, rect: Rect2) -> void:
 			list.append([1, g.pos.y + 1.0, "dark_grass_2", g.pos + Vector2(24, 56), false])
 	for e in _edges.get(decor._cell_of(rect.position + Vector2.ONE), []):
 		list.append([1, e[1].y, e[0], e[1], false])
-	_carpet(list, rect, tall)
+	_carpet(list, rect, tall, keep, d.mats)
 	_groups(list, rect, keep)
 	list = list.filter(func(e):
 		if e[0] != 3 or regions[e[2]].size.x < 16.0:
@@ -271,7 +277,7 @@ func _patches(list: Array, rect: Rect2) -> void:
 				list.append([0, p.y, piece, p + Vector2(0, half.y), false])
 
 
-func _carpet(list: Array, rect: Rect2, tall: Array) -> void:
+func _carpet(list: Array, rect: Rect2, tall: Array, keep: Array, mats: Array) -> void:
 	var grid := T.SCENERY_CARPET_GRID
 	for y in range(floori(rect.position.y / grid), ceili(rect.end.y / grid)):
 		for x in range(floori(rect.position.x / grid), ceili(rect.end.x / grid)):
@@ -306,6 +312,14 @@ func _carpet(list: Array, rect: Rect2, tall: Array) -> void:
 				if tall.any(func(tg): return decor.grass.inside(tg, q, 8.0)) or not _dry(q) or decor.near_crossing(q, 30.0) or decor.trail_distance(q) < 30.0:
 					continue
 				var piece: String = low[int(_rand(x + i * 7, y, 327) * low.size())]
+				if FOREST_PLANTS.has(piece):   # a tall one: over the small plants, clear of what you use
+					var of: Array = FOREST_PLANTS[piece]
+					piece = of[int(_rand(x + i * 7, y, 328) * of.size())]
+					# a fan palm would hide a loose branch lying by it: it keeps further off
+					var hides := piece.begins_with("palm") and mats.any(func(m): return m[1] == "branch" and q.distance_to(m[0]) < 130.0)
+					if not hides and _free(q, T.SCENERY_CLEAR, keep):
+						list.append([3, q.y, piece, q, not (piece.begins_with("stump") or piece.begins_with("snapped"))])
+					continue
 				var flat := piece in ["pebbles", "shells", "sand_ripples"] or piece.begins_with("leaf_litter")
 				list.append([2, q.y, piece, q, not flat])
 
@@ -352,17 +366,23 @@ func _group(list: Array, name: String, p: Vector2, n: int, keep: Array) -> void:
 			list.append([2, q.y, smalls[i], q, not smalls[i] in ["pebbles", "shells"]])
 
 
+static func _is_forest_plant(piece: String) -> bool:
+	return FOREST_PLANTS.values().any(func(of): return piece in of)
+
+
 ## The quads of a square, as the arrays of one mesh.
 func _arrays(list: Array) -> Dictionary:
 	var pos := PackedVector2Array()
 	var uv := PackedVector2Array()
 	var idx := PackedInt32Array()
 	var sway := []   # [first vertex, foot]
-	var size := Vector2(512, 512)
+	var size := Vector2(SHEET)
 	for e in list:
 		var r: Rect2 = regions[e[2]]
 		var foot: Vector2 = e[3].round()
 		var tl := foot - Vector2(floorf(r.size.x * 0.5), r.size.y) * U
+		if _is_forest_plant(e[2]):   # drawn with its ground line 3 pixels above the bottom
+			tl.y += 3.0 * U
 		var wh := r.size * U
 		var base := pos.size()
 		var u0 := r.position / size

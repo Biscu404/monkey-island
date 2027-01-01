@@ -116,8 +116,8 @@ static func _scenery(d: Dictionary) -> void:
 			[T.SECTOR_LANDMARKS.whale_bones * s, [["shells", 170, 40], ["scraps", -20, 120], ["pebbles", 260, -30],
 				["shells", 330, 20], ["pebbles", 430, -60], ["shells", -190, 60], ["driftwood_2", -240, -20], ["pebbles", 120, 90]]],
 			[T.SECTOR_LANDMARKS.lone_tree * s, [["flowers_white", -150, 20], ["flowers_violet", -110, 60],
-				["flowers_yellow", 120, 50], ["flowers_white", 160, 0], ["flowers_violet", 60, 90], ["root_tangle", -80, 40],
-				["root_tangle", 90, 24], ["flowers_yellow", -40, 100]]]]:
+				["flowers_yellow", 120, 50], ["flowers_white", 160, 0], ["flowers_violet", 60, 90], ["fern_small", -80, 40],
+				["ear_small", 90, 24], ["flowers_yellow", -40, 100]]]]:
 		for e in scene[1]:
 			out.append([e[0], scene[0] + Vector2(e[1], e[2])])
 	d["scenery_scenes"] = out

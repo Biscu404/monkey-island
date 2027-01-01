@@ -671,8 +671,51 @@ func _sector() -> void:
 		check(m.walkable(s), "every start point is free")
 	_sector_palms(m, again)
 	_sector_families(m, again)
+	_old_forest_size(m, again)
 	m.decor.finish()
 	again.decor.finish()
+
+
+## The Old Forest's standing trees are bigger, the same on every screen; The Pines keep theirs. The forest plants grow.
+func _old_forest_size(m, again) -> void:
+	var found := {}
+	var plants := {}
+	var step := 300.0
+	for y in int(m.bounds.size.y / step):
+		for x in int(m.bounds.size.x / step):
+			var p: Vector2 = m.bounds.position + Vector2(x, y) * step
+			var area: String = m.decor.zones.area(p)
+			if not area in ["Old Forest", "The Pines"] or found.has(area):
+				continue
+			var big: Array = m.decor.trees_near(p, 400.0).filter(func(tr): return tr.size == "big" \
+					and m.decor.zones.area(tr.pos) == area and not m.decor.zones.burnt(tr.pos))
+			if not big.is_empty():
+				found[area] = big[0]
+	check(found.size() == 2, "a big tree in the Old Forest and one in The Pines")
+	var old: Dictionary = found["Old Forest"]
+	var pine: Dictionary = found["The Pines"]
+	var s := T.OLD_FOREST_TREE_SIZE
+	var plain := float(Decor.O.KINDS.giant_tree.block)
+	check(is_equal_approx(old.block, plain * s) and is_equal_approx(pine.block, plain), "only the Old Forest trunk is wider")
+	check(is_equal_approx(again.decor.trees_near(old.pos, 5.0)[0].block, old.block), "and as wide on the other screen")
+	check(m.decor.blocked(old.pos + Vector2(plain + 3.0, 0), old.pos + Vector2(200, 0)), "you walk round the wider bark")
+	check(m.decor.hole_of(old.key) == Vector2(old.key) + Decor.BIG_UP * s and m.decor.hole_of(pine.key) == Vector2(pine.key) + Decor.BIG_UP,
+			"the hole it leaves is where its higher leaves were")
+	for d in m.decor.cells.values():
+		for e in d.get("big_pieces", []):
+			plants[e[0]] = true
+	var Scenery = m.decor.Scenery
+	for r in Scenery.regions.values():
+		check(Rect2(Vector2.ZERO, Scenery.SHEET).encloses(r), "every plant fits on the sheet")
+	for d in [old, pine]:
+		var k: Vector2i = m.decor._cell_of(d.pos)
+		for j in range(-2, 3):
+			for i in range(-2, 3):
+				for e in m.decor.cell(k + Vector2i(i, j)).get("big_pieces", []):
+					plants[e[0]] = true
+	print("  big plants seen: ", plants.keys())
+	for list in Scenery.FOREST_PLANTS.values():
+		check(list.any(func(n): return plants.has(n)), "forest plants grow there: " + str(list[0]))
 
 
 ## Each family keeps to its areas, with a few of the other two, the same on the server and in the game.

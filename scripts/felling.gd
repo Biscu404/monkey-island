@@ -220,7 +220,9 @@ static func land(w, f: Dictionary, live: bool) -> void:
 		drops.append("resin")
 	var length: float = {"big": T.FALL_LENGTH, "medium": T.MEDIUM_FALL_LENGTH, "thin_palm": T.THIN_PALM_FALL_LENGTH,
 		"thick_palm": T.THICK_PALM_FALL_LENGTH}.get(size, T.SMALL_FALL_LENGTH)
-	var wide: float = T.FALL_WIDTH * 0.42 if size == "big" else 12.0
+	var s: float = 1.0 if size.ends_with("_palm") or size == "fallen" else w.map.decor.tree_scale(foot)
+	length *= s   # a bigger tree reaches further
+	var wide: float = T.FALL_WIDTH * 0.42 * s if size == "big" else 12.0
 	var log: Array = w.map.decor.circles(t) if size == "fallen" and not t.is_empty() else []
 	for i in drops.size():
 		var along := lerpf(T.TREE_ROOM * 0.9, length - 10.0, (i + randf()) / drops.size())
@@ -245,7 +247,7 @@ static func land(w, f: Dictionary, live: bool) -> void:
 			continue
 		var v: Vector2 = q.pos - foot
 		if hurt and not q.down and not Traps.tied(q) and not Debug.on(q, "god") \
-				and v.x * f.side >= 0.0 and v.x * f.side <= T.FALL_LENGTH and absf(v.y) <= T.FALL_WIDTH * 0.5:
+				and v.x * f.side >= 0.0 and v.x * f.side <= length and absf(v.y) <= T.FALL_WIDTH * 0.5 * s:
 			q.hp -= T.TREE_HURT
 			q.hurt = T.HURT_FLASH
 			q.act = ""

@@ -347,6 +347,7 @@ const TREE_APART := {
 	"small": {"big": 70.0, "medium": 70.0},
 	"fallen": {"big": 130.0, "medium": 110.0, "small": 100.0},   # a log is long: it never closes a way through
 }
+const OLD_FOREST_TREE_SIZE := 1.25  # standing trees in the Old Forest: drawn, blocking, cut and falling this much bigger
 const TREE_LAYOUT := 3              # raise when trees move: an older island then has all its trees stand again
 const SPAWN_LOGS := 3               # fallen dry trees by every start point...
 const SPAWN_LOG_RING := [320.0, 1100.0]   # ...this far from it
