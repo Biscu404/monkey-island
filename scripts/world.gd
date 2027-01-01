@@ -4745,6 +4745,8 @@ func _on_chat(peer: int, msg: String) -> void:
 # =====================================================================
 
 func _toast(msg: String) -> void:
+	if touch != null:
+		msg = Keys.fill(msg)   # the host does not know who plays on a phone
 	toasts = toasts.filter(func(x): return x.text != msg)   # said again: once, with its time renewed
 	toasts.append({"text": msg, "until": clock + clampf(2.5 + msg.length() * 0.09, T.MESSAGE_SECS.x, T.MESSAGE_SECS.y)})
 	if toasts.size() > T.MESSAGES_MAX:
@@ -7262,7 +7264,8 @@ func _draw_hud_now() -> void:
 		return
 	var me: Dictionary = S.players[my_name]
 	if admin_map:   # the map view: nothing in the way but how to get back
-		Art.text(hud, Vector2(size.x / 2.0, size.y - 16), Keys.fill("Click to teleport     {map}  back to your survivor     mouse wheel or - =  zoom"), 13, Color.WHITE)
+		var how: String = "Tap to teleport" if touch != null else Keys.fill("Click to teleport     {map}  back to your survivor     mouse wheel or - =  zoom")
+		Art.text(hud, Vector2(size.x / 2.0, size.y - 16), how, 13, Color.WHITE)
 		return
 
 	if me.down:
