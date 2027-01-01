@@ -11,6 +11,7 @@ const Settings = preload("res://scripts/settings.gd")
 const Craft = preload("res://scripts/craft.gd")
 const Layout = preload("res://scripts/touch_layout.gd")
 const Hud = preload("res://scripts/hud.gd")
+const Art = preload("res://scripts/art.gd")
 const UiScale = preload("res://scripts/ui_scale.gd")
 
 ## Where nothing is pointed at: a mouse place left over from a menu must not keep choosing a target.
@@ -75,6 +76,7 @@ func _ready() -> void:
 	add_child(pad)
 	Input.emulate_mouse_from_touch = false
 	Keys.touch = true
+	Art.least = 15
 	Keys.version += 1
 
 
@@ -83,6 +85,7 @@ func _exit_tree() -> void:
 	Input.emulate_mouse_from_touch = true
 	Hud.place.clear()
 	Keys.touch = false
+	Art.least = 12
 	Keys.version += 1
 
 
@@ -621,10 +624,13 @@ func _wood(at: Vector2, r: float, held: bool) -> void:
 	pad.draw_texture_rect(Ui.TRAY, box, false, Color(tint, tint.a * fade))
 
 
-## `side`: -1 starting at `at`, 0 centred on it, 1 ending there.
-func _word(at: Vector2, text: String, big := 18, col: Color = Ui.LIGHT, side := 0) -> void:
+## `side`: -1 starting at `at`, 0 centred on it, 1 ending there. A word wider than `limit` gets smaller.
+func _word(at: Vector2, text: String, big := 24, col: Color = Ui.LIGHT, side := 0, limit := INF) -> void:
 	var font := ThemeDB.fallback_font
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	if wide > limit:
+		big = int(big * limit / wide)
+		wide = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	var from := (at + Vector2(-wide * (side + 1) / 2.0, big * 0.35)).round()
 	pad.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 5, Color(Ui.INK, fade))
 	pad.draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(col, col.a * fade))
@@ -640,7 +646,7 @@ func _button(id: String, text: String, held: bool, at := Vector2.INF) -> void:
 	_see(id)
 	var c := at if at.is_finite() else centre(id)
 	_wood(c, radius(id), held)
-	_word(c, text, 22 if radius(id) > 50.0 else 16)
+	_word(c, text, 28 if radius(id) > 50.0 else 22, Ui.LIGHT, 0, radius(id) * 2.0 + 14.0)
 	fade = 1.0
 
 
@@ -678,7 +684,7 @@ func _draw_pad() -> void:
 		_ring(hit, radius("attack"), 0.55 if _taken("attack") else 0.3)
 		var knob := hit + push_dir * (radius("attack") - 44.0 * grow)
 		_wood(knob, 52.0 * grow, pushed)
-		_word(knob, "Attack", 20)
+		_word(knob, "Attack", 28)
 		fade = 1.0
 		if pushed and push_dir != Vector2.ZERO:
 			_wedge(push_dir)
@@ -716,8 +722,8 @@ func _draw_pad() -> void:
 	var room := safe_rect()
 	var right := centre("attack").x >= room.get_center().x
 	for i in lines.size():
-		var y := room.end.y - 405.0 * k - (lines.size() - 1 - i) * 22.0
-		_word(Vector2(room.end.x - 20.0 if right else room.position.x + 20.0, y), lines[i][0], 17, lines[i][1], 1 if right else -1)
+		var y := room.end.y - 405.0 * k - (lines.size() - 1 - i) * 30.0
+		_word(Vector2(room.end.x - 20.0 if right else room.position.x + 20.0, y), lines[i][0], 24, lines[i][1], 1 if right else -1)
 
 
 ## Where the hit will go, in blocks on the ground in front of you.

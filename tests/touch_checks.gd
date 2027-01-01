@@ -71,6 +71,11 @@ func run(selftest) -> void:
 		_buttons_screen(shape[1])
 		_own_layout_in_play(shape[1])
 		w.free()
+		w = _world()
+		w.touch.safe_override = shape[1]
+		_frame()
+		_readable()
+		w.free()
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(CFG))
 		Layout.load_file()
 	_layout_file()
@@ -837,6 +842,40 @@ func _own_layout_in_play(room: Rect2) -> void:
 
 
 ## A broken or old settings file never breaks the buttons.
+## The skills book fits, the drawing screen works with fingers, and a phone has no key settings.
+func _readable() -> void:
+	_clear()
+	w._act("skills", null)
+	_frame()
+	check(w.ui_root.size.x >= 1280.0 and w.ui_root.size.y >= 720.0, "the whole skills book is on the screen")
+	w._act("skills", null)
+	ann.slots = [{"type": "pen_quill", "born": 0.0, "uses": 900}, null]
+	w.S.builds.append({"kind": "sign", "id": 9001, "pos": ann.pos + Vector2(20, 0), "done": true, "owner": "Ann"})
+	w.drawing._on_open(1, "sign", 9001)
+	_frame()
+	var screen = w.drawing.screen
+	check(screen.visible and screen.can_write, "a sign opens to be drawn on")
+	var at: Vector2 = screen.get_global_transform_with_canvas() * screen._canvas().get_center()
+	var full: int = screen.left
+	_touch(0, at, true)
+	_touch(1, at + Vector2(80, 0), true)
+	_drag(0, at + Vector2(40, 0))
+	_touch(1, at + Vector2(80, 0), false)
+	_touch(0, at + Vector2(40, 0), false)
+	check(screen.left == full, "two fingers draw nothing")
+	_tap(at)
+	check(screen.left < full, "one tap draws a dot")
+	var big: bool = screen._buttons().all(func(b): return b[2].size.y >= 48.0)
+	check(big and not screen._buttons().is_empty(), "the drawing buttons are big enough for a finger")
+	screen.close()
+	var window = SettingsWindow.new()
+	t.root.add_child(window)
+	var controls: int = window.tabs.find("controls")
+	window.show_tab(controls)
+	check(not window.tab_buttons[controls].visible and window.tab != controls, "a phone has no key settings")
+	window.free()
+
+
 func _layout_file() -> void:
 	var f := FileAccess.open(CFG, FileAccess.WRITE)
 	f.store_string("[[[ not a settings file")

@@ -433,6 +433,7 @@ func _ready() -> void:
 		chat.offset_right = 210
 		chat.offset_top = 16
 		chat.offset_bottom = 50
+		chat.placeholder_text = "Say something..."
 	_fit_ui()
 
 	if show_ip:
@@ -1129,7 +1130,7 @@ func _on_teleport(peer: int, at: Vector2) -> void:
 		return
 	var to: Vector2 = map.near_walkable(at, 60.0)   # water or rock: the closest ground, up to about 2,400 units away
 	if not map.walkable(to):
-		_tell(p, "Nowhere to stand there: click closer to land.")
+		_tell(p, "Nowhere to stand there: pick a place closer to land.")
 		return
 	p.pos = to
 	p.act = ""
@@ -5227,6 +5228,10 @@ func _fit_ui() -> void:
 	var safe: Rect2 = touch.safe_rect()   # the HUD stays clear of the camera hole
 	if f > 1.0 and (wheel_open or table_id != 0):
 		f = minf(f, maxf(1.0, safe.size.x / 800.0))   # the wheel's Make and the table's sides stay on screen
+	if skill_ui.visible:   # the book is 1280x720 and has no smaller page
+		f = minf(f, minf(safe.size.x / 1280.0, safe.size.y / 720.0))
+	if drawing.is_open():   # the drawing screen makes its own buttons finger sized
+		f = minf(f, 1.0)
 	if ui_layer().scale.x != f:
 		ui_layer().scale = Vector2(f, f)
 	var at := (safe.position / f).ceil()

@@ -52,10 +52,18 @@ func _ready() -> void:
 	offset_right = -12.0
 	offset_top = 104.0   # under the clock
 	offset_bottom = offset_top
+	var font := FONT
+	if world.touch != null:   # fingers: bigger letters and taller buttons, from the top of the screen
+		font = 16
+		offset_top = 8.0
+		offset_bottom = offset_top
+	if world.touch != null:
+		offset_left = -400.0 - 12.0
+		grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	var look := Theme.new()
-	look.default_font_size = FONT
+	look.default_font_size = font
 	for kind in ["Button", "Label", "TabContainer", "TabBar", "LineEdit"]:
-		look.set_font_size("font_size", kind, FONT)
+		look.set_font_size("font_size", kind, font)
 	for state in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
 		var bs := StyleBoxFlat.new()
 		bs.bg_color = Color("2b3a49") if state != "hover" else Color("3a4d60")
@@ -64,8 +72,8 @@ func _ready() -> void:
 		bs.set_corner_radius_all(5)
 		bs.content_margin_left = 6.0
 		bs.content_margin_right = 6.0
-		bs.content_margin_top = 2.0
-		bs.content_margin_bottom = 2.0
+		bs.content_margin_top = 2.0 if world.touch == null else 11.0
+		bs.content_margin_bottom = bs.content_margin_top
 		look.set_stylebox(state, "Button", bs)
 	theme = look
 	var sb := StyleBoxFlat.new()
@@ -108,7 +116,10 @@ func _show_mode() -> void:
 		mode_buttons[admin].set_pressed_no_signal(admin == on_now)
 	tabs.visible = on_now
 	foot.visible = on_now
-	offset_bottom = offset_top + (HEIGHT if on_now else 0.0)
+	var tall := HEIGHT
+	if world.touch != null:
+		tall = world.ui_root.size.y - offset_top - 8.0
+	offset_bottom = offset_top + (tall if on_now else 0.0)
 
 
 func _tab(title: String) -> VBoxContainer:

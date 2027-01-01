@@ -46,6 +46,7 @@ settings.access.shake_off,Off
 settings.access.calm,Calm effects
 settings.access.colours,Colorblind colours
 settings.access.waves,Waves
+settings.access.waves.sub,How the sea moves
 settings.access.waves_moving,Moving
 settings.access.waves_still,Still
 settings.access.guard_toggle,Guard
@@ -130,7 +131,7 @@ settings.change,1 change
 settings.screen.fullscreen.sub,Alt+Enter does the same
 settings.screen.monitor.sub,Which screen the game is on
 settings.screen.vsync.sub,Stops the picture from tearing
-settings.screen.max_fps.sub,Lower keeps a laptop cooler
+settings.screen.max_fps.sub,Lower keeps it cooler and saves battery
 settings.screen.show_fps.sub,A small number in the corner
 settings.access.ui_scale.sub,For the menus and the panels
 settings.access.shake.sub,When you are hit

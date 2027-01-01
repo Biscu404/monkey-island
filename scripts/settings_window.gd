@@ -62,6 +62,7 @@ func _ready() -> void:
 		b.toggle_mode = true
 		b.pressed.connect(show_tab.bind(i))
 		add_child(b)
+		b.visible = _there(i)
 		tab_buttons.append(b)
 	frame = PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", UiTheme.frame())
@@ -123,12 +124,16 @@ func _place() -> void:
 	frame.position = origin + (Vector2(416, 60) if wide else Vector2(left + width + 16.0, floorf((size.y - frame.size.y) / 2.0)))
 	title.position = origin + Vector2(left + 20.0, 68.0 if wide else 8.0)
 	var y := 164.0 if wide else 76.0
-	var step := minf(72.0, 360.0 / tabs.size()) if wide else minf(64.0, (size.y - 148.0) / tabs.size())
+	var count_ := range(tabs.size()).filter(_there).size()
+	var step := minf(72.0, 360.0 / count_) if wide else minf(64.0, (size.y - 148.0) / count_)
+	var place := 0
 	for i in tab_buttons.size():
 		var b := tab_buttons[i]
 		b.custom_minimum_size.x = width
 		b.size = Vector2(width, 48)
-		b.position = origin + Vector2(left + (20.0 if i == tab else 0.0), y + i * step)
+		b.position = origin + Vector2(left + (20.0 if i == tab else 0.0), y + place * step)
+		if _there(i):
+			place += 1
 	back.custom_minimum_size.x = width
 	back.size = Vector2(width, 48)
 	back.position = origin + Vector2(left, 524.0 if wide else size.y - 56.0)
@@ -147,7 +152,14 @@ func _draw_ropes() -> void:
 		Widgets.rope(ropes, x, y[0], y[1])
 
 
+## A phone has no keys to set: its Controls are the Buttons tab.
+func _there(i: int) -> bool:
+	return not (Touch.wanted() and tabs[i] == "controls")
+
+
 func show_tab(i: int) -> void:
+	if not _there(i):
+		i = 0
 	tab = i
 	waiting = ""
 	Settings.set_value("ui.tab", i)
@@ -265,12 +277,13 @@ func _on_off(key: String) -> void:
 
 
 func _screen_tab() -> void:
-	_on_off("screen.fullscreen")
-	var monitors := DisplayServer.get_screen_count()
-	if monitors > 1:
-		var at := range(monitors)
-		_choice("screen.monitor", at, at.map(func(m): return str(m + 1)))
-	_on_off("screen.vsync")
+	if not Touch.wanted():   # a phone has one screen and is always all of it
+		_on_off("screen.fullscreen")
+		var monitors := DisplayServer.get_screen_count()
+		if monitors > 1:
+			var at := range(monitors)
+			_choice("screen.monitor", at, at.map(func(m): return str(m + 1)))
+		_on_off("screen.vsync")
 	_choice("screen.max_fps", Settings.FPS_CHOICES,
 		Settings.FPS_CHOICES.map(func(f): return str(f) if f > 0 else Lang.t("settings.screen.no_limit")))
 	_on_off("screen.show_fps")

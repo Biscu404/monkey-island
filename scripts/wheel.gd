@@ -149,9 +149,9 @@ static func _draw_paper(w, hud: CanvasItem, me: Dictionary, r: Rect2, id: String
 	else:
 		for n in any.size():
 			cells.insert(n, [any[n], "or" if n < any.size() - 1 else "x1"])
-	var widths: Array = cells.map(func(c): return 36.0 + Art.text_width(c[1], 12) + 6.0)
+	var widths: Array = cells.map(func(c): return 36.0 + Art.text_width(c[1], Art.least) + 6.0)
 	var x: float = mid.x - widths.reduce(func(a, b): return a + b, 0.0) / 2.0
 	for n in cells.size():
 		Ui.item(hud, Vector2(x + 18.0, r.position.y + 50), cells[n][0], 2)
-		hud.draw_string(ThemeDB.fallback_font, Vector2(x + 36.0, r.position.y + 55), cells[n][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Ui.INK)
+		hud.draw_string(ThemeDB.fallback_font, Vector2(x + 36.0, r.position.y + 55), cells[n][1], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.least, Ui.INK)
 		x += widths[n]

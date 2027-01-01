@@ -193,6 +193,8 @@ static func name_of(id: String) -> String:
 
 ## Writes the real keys into a sentence: "Press {use} to cast." -> "Press E to cast."
 static func fill(text: String) -> String:
+	if touch:
+		text = text.replace("Press its number again", "Tap its slot again")
 	if not "{" in text:
 		return text
 	for r in TABLE:
