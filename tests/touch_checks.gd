@@ -10,6 +10,12 @@ const Craft = preload("res://scripts/craft.gd")
 const Wheel = preload("res://scripts/wheel.gd")
 const TableMenu = preload("res://scripts/table_menu.gd")
 const Debug = preload("res://scripts/debug.gd")
+const Layout = preload("res://scripts/touch_layout.gd")
+const Editor = preload("res://scripts/touch_editor.gd")
+const Hud = preload("res://scripts/hud.gd")
+const SettingsWindow = preload("res://scripts/settings_window.gd")
+
+const CFG := "user://selftest_touch.cfg"
 
 const SAVE := "user://selftest_touch.save"
 
@@ -25,6 +31,10 @@ func check(ok: bool, what: String) -> void:
 func run(selftest) -> void:
 	t = selftest
 	var was: Vector2i = t.root.size
+	var was_path := Settings.path
+	Settings.path = CFG   # never the player's own file
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CFG))
+	Layout.load_file()
 	Touch.forced = false
 	w = _world()
 	check(w.touch == null, "without --touch no touch layer is made")
@@ -53,7 +63,21 @@ func run(selftest) -> void:
 		_frame_into_wall()
 		_table_by_finger()
 		_losing_the_screen()
+		_normal_layout(shape[1])
 		w.free()
+		w = _world()
+		w.touch.safe_override = shape[1]
+		_frame()
+		_buttons_screen(shape[1])
+		_own_layout_in_play(shape[1])
+		w.free()
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(CFG))
+		Layout.load_file()
+	_layout_file()
+	Settings.path = was_path
+	Settings.load_file()
+	Layout.load_file()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CFG))
 	Touch.forced = false
 	Keys.touch_down.clear()
 	check(not Keys.touch and Keys.name_of("use") == "E", "without the touch layer prompts name the keys again")
@@ -681,3 +705,155 @@ func _table_by_finger() -> void:
 	_frame()
 	check(w.table_id == 0 and w.pause == null, "Close shuts the table")
 	w.S.builds.clear()
+
+
+## The three starts have nothing on top of anything, on every screen shape.
+func _normal_layout(room: Rect2) -> void:
+	for base in Layout.BASES:
+		var over: Array = Layout.overlaps({"base": base, "set": {}}, room, 1.5)
+		check(over.is_empty(), "%s: nothing overlaps (%s)" % [base, over])
+		for id in Layout.EDITABLE:
+			var box := Layout.rect_of({"base": base, "set": {}}, id, room, 1.5)
+			check(room.grow(0.5).encloses(box), "%s: %s is on the screen (%s)" % [base, id, box])
+
+
+func _drag_item(e, id: String, to: Vector2) -> void:
+	var from: Vector2 = e.rect_of(id).get_center()
+	e.press(from)
+	e.drag(from.lerp(to, 0.5))
+	e.drag(to)
+	e.release()
+
+
+func _buttons_screen(room: Rect2) -> void:
+	var window = SettingsWindow.new()
+	t.root.add_child(window)
+	check(window.tabs.size() == 6 and window.tabs[5] == "buttons", "the settings have a Buttons tab")
+	window.show_tab(5)
+	window.open_editor()
+	var e = window.editor
+	e.safe_override = room
+	var mid := room.get_center()
+	var before: Vector2 = e.rect_of("dash").get_center()
+	_drag_item(e, "dash", mid)
+	check(e.chosen == "dash" and e.rect_of("dash").get_center().distance_to(mid) < 1.0, "a button is dragged where the finger goes")
+	e.undo()
+	check(e.rect_of("dash").get_center().distance_to(before) < 1.0, "Undo puts it back")
+	e.press(before)
+	e.drag(before + Vector2(3, 0))
+	e.release()
+	check(e.layout().set.is_empty(), "a tap chooses and moves nothing")
+	var r: float = e.rect_of("dash").size.x
+	for i in 20:
+		e.resize(0.1)
+	check(is_equal_approx(e.rect_of("dash").size.x, r * 2.0), "size stops at 200%")
+	for i in 20:
+		e.resize(-0.1)
+	check(is_equal_approx(e.rect_of("dash").size.x, r * 0.5), "size stops at 50%")
+	for i in 20:
+		e.see_through(0.1)
+	check(is_equal_approx(e.layout().set.dash.t, 0.9), "see-through stops at 90%")
+	e.toggle_hide()
+	check(not e.layout().set.dash.on, "a button can be hidden")
+	for id in ["attack", "use", "move", "menu"]:
+		e.chosen = id
+		e.toggle_hide()
+		check(Layout.entry(e.layout(), id).on, "%s cannot be hidden" % id)
+	e.chosen = "dash"
+	e.reset_one()
+	check(not e.layout().set.has("dash"), "Reset this button")
+	_drag_item(e, "dash", room.end + Vector2(500, 500))
+	check(room.grow(0.5).encloses(e.rect_of("dash")), "nothing leaves the screen")
+	_drag_item(e, "dash", e.rect_of("use").get_center())
+	check(Layout.overlaps(e.layout(), room, 1.5).has(["use", "dash"]), "two on top of each other are found")
+	e.reset_all()
+	check(e.layout().set.is_empty() and e.layout().base == "normal", "Reset all")
+	e.pick_layout(1)
+	e.start_from("left")
+	check(e.rect_of("attack").get_center().x < mid.x and e.rect_of("move").get_center().x > mid.x, "Left-handed swaps the thumbs")
+	e.pick_layout(2)
+	e.start_from("big")
+	check(e.rect_of("use").size.x > e.rect_of("dash").size.x * 1.0, "Big buttons are bigger")
+	e.pick_layout(0)
+	for id in Layout.HUD_PARTS:
+		var was: Rect2 = e.rect_of(id)
+		_drag_item(e, id, mid + Vector2(0, 40))
+		check(e.rect_of(id).get_center().distance_to(mid + Vector2(0, 40)) < 1.0 and e.rect_of(id).size.is_equal_approx(was.size), "%s can be moved" % id)
+		e.resize(0.5)
+		check(e.rect_of(id).size.is_equal_approx(was.size * 1.5), "%s can be resized" % id)
+		e.reset_one()
+	# trying: two fingers, nothing reaches the island
+	e.set_trying(true)
+	var aim_before: Vector2 = e.dummy_aim
+	var stick: Vector2 = e.rect_of("move").get_center()
+	_touch_in(e, 0, stick + Vector2(0, -80), true)
+	_touch_in(e, 1, e.rect_of("dash").get_center(), true)
+	var at: Vector2 = e.dummy
+	e._walk(0.1)
+	check(e.held.size() == 2 and e.dummy.y < at.y and e.dummy_aim != aim_before, "Try it: the dummy walks while another button is held")
+	_touch_in(e, 0, stick, false)
+	_touch_in(e, 1, stick, false)
+	e.set_trying(false)
+	e.leave()
+	check(window.editor == null and not Layout.active().set.has("dash") and Layout.active().base == "normal", "Leave without saving keeps nothing")
+	window.open_editor()
+	e = window.editor
+	e.safe_override = room
+	_drag_item(e, "dash", mid)
+	e.chosen = "crouch"
+	e.toggle_hide()
+	_drag_item(e, "slots", Vector2(mid.x, room.position.y + 60))
+	_drag_item(e, "bars", Vector2(mid.x, room.end.y - 60))
+	_drag_item(e, "clock", Vector2(room.position.x + 100, mid.y))
+	e.save()
+	check(window.editor == null and Layout.active().set.has("dash"), "Save keeps it")
+	window.free()
+
+
+func _touch_in(e, index: int, at: Vector2, pressed: bool) -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.index = index
+	ev.position = at
+	ev.pressed = pressed
+	e._input(ev)
+
+
+## The saved layout is what the game uses, also read again from the file.
+func _own_layout_in_play(room: Rect2) -> void:
+	Layout.load_file()
+	_frame()
+	var mid := room.get_center()
+	check(w.touch.centre("dash").distance_to(mid) < 1.0 and w.touch.role_at(mid) == "dash", "the moved button is where it was put")
+	check(not w.touch.shown("crouch", w.touch.offers()) and w.touch.role_at(Layout.centre({"base": "normal", "set": {}}, "crouch", room)) != "crouch", "a hidden button is gone")
+	var me: Dictionary = w.S.players["Ann"]
+	var to_screen: Transform2D = w.hud.get_global_transform_with_canvas()
+	var slot: Rect2 = to_screen * w.slot_rect(0, me.slots.size(), w.hud.size)
+	check(slot.get_center().y < room.position.y + 100.0 and w.touch.role_at(slot.get_center()) == "slot1", "the moved slots take a tap")
+	w._panels_key()
+	var bars: Rect2 = to_screen * (Hud.place["bars"] * Rect2(Hud.NEEDS.position * T.UI_SCALE, Hud.NEEDS.size * T.UI_SCALE))
+	check(bars.get_center().distance_to(Vector2(mid.x, room.end.y - 60)) < 3.0, "the bars board is drawn where it was put (%s)" % bars)
+	var clock: Rect2 = to_screen * (Hud.place["clock"] * Rect2(Vector2(w.hud.size.x - (12.0 + Hud.CLOCK_SIZE.x) * T.UI_SCALE, 12.0 * T.UI_SCALE), Hud.CLOCK_SIZE * T.UI_SCALE))
+	check(clock.get_center().distance_to(Vector2(room.position.x + 100, mid.y)) < 3.0, "and the clock (%s)" % clock)
+
+
+## A broken or old settings file never breaks the buttons.
+func _layout_file() -> void:
+	var f := FileAccess.open(CFG, FileAccess.WRITE)
+	f.store_string("[[[ not a settings file")
+	f.close()
+	Layout.load_file()
+	check(Layout.current == 0 and Layout.active().set.is_empty(), "a broken file gives the normal layout")
+	var cf := ConfigFile.new()
+	cf.set_value("touch", "current", 7)
+	cf.set_value("touch", "layout0", {"base": "sideways", "set": {"dash": {"c": "br", "x": -400.0, "y": -400.0, "s": 9.0, "t": 0.0, "on": true},
+		"use": {"c": "br", "x": "far"}, "menu": {"c": "tr", "x": -50, "y": 50, "s": 1, "t": 0, "on": false}, "gone": 3}})
+	cf.save(CFG)
+	Layout.load_file()
+	var set_now: Dictionary = Layout.active().set
+	check(Layout.current == 0 and Layout.active().base == "normal" and set_now.keys() == ["dash", "menu"], "what is wrong in the file is left out")
+	check(set_now.dash.s == 2.0 and set_now.menu.on, "and what is out of range is pulled in")
+	# an old file: a button it never heard of stands at its normal place, the others stay
+	var room := Rect2(0, 0, 1280, 720)
+	check(Layout.centre(Layout.active(), "guard", room) == Layout.centre({"base": "normal", "set": {}}, "guard", room), "an unsaved button is at its normal place")
+	var narrow := Rect2(0, 0, 960, 720)
+	check(narrow.encloses(Layout.rect_of(Layout.active(), "dash", narrow, 1.5)), "a layout from a wide phone fits a narrow one")

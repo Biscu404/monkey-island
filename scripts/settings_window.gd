@@ -12,14 +12,19 @@ const Lang = preload("res://scripts/lang.gd")
 const UiTheme = preload("res://scripts/ui_theme.gd")
 const UiScale = preload("res://scripts/ui_scale.gd")
 const Widgets = preload("res://scripts/menu_widgets.gd")
+const Touch = preload("res://scripts/touch.gd")
+const TouchEditor = preload("res://scripts/touch_editor.gd")
 
 const TABS := ["screen", "controls", "access", "language", "sound"]
 const CONTROLS := 1
+const BUTTONS := 5        # the sixth tab, only where fingers play
 const PENDING := Color("ead29a")
 
 var admin := false      # show the admin keys
 var may_admin := false
 var tab := 0
+var tabs: Array = []
+var editor: CanvasLayer   # the Buttons screen, while it is open
 var waiting := ""       # the action that is waiting for its new key
 var tab_buttons: Array[Button] = []
 var key_buttons := {}   # action id -> Button
@@ -51,8 +56,9 @@ func _ready() -> void:
 	title.k = 2
 	title.edge = true
 	add_child(title)
-	for i in TABS.size():
-		var b := Widgets.Plank.new(Lang.t("settings.tab." + TABS[i]), 280.0)
+	tabs = TABS + (["buttons"] if Touch.wanted() else [])
+	for i in tabs.size():
+		var b := Widgets.Plank.new(Lang.t("settings.tab." + tabs[i]), 280.0)
 		b.toggle_mode = true
 		b.pressed.connect(show_tab.bind(i))
 		add_child(b)
@@ -102,7 +108,7 @@ func _ready() -> void:
 	Settings.bus.changed.connect(_on_changed)
 	resized.connect(_place)
 	_place()
-	show_tab(tab if tab >= 0 else 0)
+	show_tab(tab if tab >= 0 and tab < tabs.size() else 0)
 
 
 ## Laid out on 1280x720. With bigger text or a small window there is less room: the planks get narrower, the
@@ -117,7 +123,7 @@ func _place() -> void:
 	frame.position = origin + (Vector2(416, 60) if wide else Vector2(left + width + 16.0, floorf((size.y - frame.size.y) / 2.0)))
 	title.position = origin + Vector2(left + 20.0, 68.0 if wide else 8.0)
 	var y := 164.0 if wide else 76.0
-	var step := 72.0 if wide else minf(64.0, (size.y - 148.0) / TABS.size())
+	var step := minf(72.0, 360.0 / tabs.size()) if wide else minf(64.0, (size.y - 148.0) / tabs.size())
 	for i in tab_buttons.size():
 		var b := tab_buttons[i]
 		b.custom_minimum_size.x = width
@@ -156,7 +162,7 @@ func show_tab(i: int) -> void:
 	key_buttons.clear()
 	note.text = ""
 	_mark_apply()
-	normal_btn.visible = i != 3
+	normal_btn.visible = i != 3 and i != BUTTONS
 	normal_btn.label = Lang.t("settings.keys_normal" if i == CONTROLS else "settings.normal")
 	normal_btn.custom_minimum_size.x = Widgets.text_width(normal_btn.label) + 40.0
 	match i:
@@ -165,6 +171,7 @@ func show_tab(i: int) -> void:
 		2: _access_tab()
 		3: _language_tab()
 		4: _sound_tab()
+		BUTTONS: _buttons_tab()
 	_place()
 	scroll.scroll_vertical = 0
 	tab_buttons[i].grab_focus.call_deferred()
@@ -303,6 +310,25 @@ func _language_tab() -> void:
 	body.add_child(Widgets.Text.new(Lang.t("settings.language.more"), Widgets.SOFT, true))
 
 
+func _buttons_tab() -> void:
+	body.add_child(Widgets.Text.new(Lang.t("settings.buttons.about"), Widgets.INK, true))
+	body.add_child(_spacer(16))
+	var b := Widgets.Wood.new(Lang.t("settings.buttons.open"), 300.0)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(open_editor)
+	body.add_child(b)
+
+
+func open_editor() -> void:
+	if editor != null:
+		return
+	editor = TouchEditor.new()
+	editor.closed.connect(func():
+		editor.queue_free()
+		editor = null)
+	add_child(editor)
+
+
 func _spacer(height: float) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size.y = height
@@ -417,7 +443,7 @@ func _on_changed(key: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
+	if not is_visible_in_tree() or editor != null:
 		return
 	var press := (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed() and not event.is_echo()
 	if waiting != "":

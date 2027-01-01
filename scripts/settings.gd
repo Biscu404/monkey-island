@@ -30,7 +30,7 @@ const DEFAULTS := {
 	"sound.effects": [100, LEVELS],
 	"sound.background": [100, LEVELS],
 	"sound.music": [100, LEVELS],
-	"ui.tab": [0, [0, 1, 2, 3, 4]],
+	"ui.tab": [0, [0, 1, 2, 3, 4, 5]],
 }
 
 ## What differs on a phone until the player chooses: bigger text, a limit of 60 and the FPS shown.
