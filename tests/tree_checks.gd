@@ -8,6 +8,7 @@ const Felling = preload("res://scripts/felling.gd")
 const Decor = preload("res://scripts/island_decor.gd")
 const Debug = preload("res://scripts/debug.gd")
 const T = preload("res://scripts/tune.gd")
+const Vines = preload("res://scripts/vines.gd")
 
 const SAVE := "user://selftest_tree.save"
 
@@ -39,6 +40,7 @@ func run(selftest) -> void:
 	_two_axes()
 	_points_and_fights()
 	_fall_and_drops()
+	_vines()
 	_hurt()
 	_roof()
 	_regrow()
@@ -137,6 +139,8 @@ func _two_axes() -> void:
 	check(not tree.is_empty() and not _giant(1).is_empty(), "the small island has one big tree of each kind")
 	_swings(ann, tree, 12)
 	check(_cut_of(ann, tree) == T.TREE_SIZES.big.most and w.S.falls.is_empty(), "one survivor cuts half of a giant in 12 swings")
+	w.fall_view.update(0.0)
+	check(w.map.decor.now[tree.key].cuts == [[-1.0, 3]], "one survivor's cut shows on their side only")
 	var uses: int = ann.slots[0].uses
 	w.S.fx.clear()
 	_swings(ann, tree, 3)
@@ -257,6 +261,55 @@ func _fall_and_drops() -> void:
 	w.S.builds.append({"id": 9002, "kind": "campfire", "pos": lake.pos + Vector2(120, 0), "owner": "Ann", "need": {}, "done": true, "fuel": 0.0, "out": true})
 	Felling.land(w, {"key": lake.key, "size": "big", "side": 1.0}, false)
 	check(_on_ground("log").all(func(g): return g.pos.distance_to(lake.pos + Vector2(120, 0)) >= 30.0), "no log inside a build")
+
+
+## Vines on a trunk: bare once picked, off a third at a time with the cutting, items when the tree lands.
+func _vines() -> void:
+	_reset()
+	var decor = w.map.decor
+	var tree := _giant(0)
+	var other := _giant(1)
+	for tr in [tree, other]:   # exactly two vine spots on each, whatever grew there
+		var mats: Array = decor.cell(decor._cell_of(tr.pos)).mats
+		for m in Vines.spots(decor, tr.key):
+			mats.erase(m)
+		for x in [-20.0, 20.0]:
+			mats.append([tr.pos + Vector2(x, 40.0), "vine", 0.0, tr.key])
+	var grown: Array = Vines.spots(decor, tree.key)
+	var view = w.fall_view
+	view.update(0.0)   # forget the cuts of the checks before
+	check(grown.size() == 2 and view.vine_frame(tree.key, grown) == 0, "a tree with vines wears them")
+	w.S.picked[Vector2i(grown[0][0])] = w.S.time
+	check(view.vine_frame(tree.key, grown) == 0, "one of two vines picked: still on the trunk")
+	w.S.picked[Vector2i(grown[1][0])] = w.S.time
+	check(view.vine_frame(tree.key, grown) == -1, "all picked: the trunk is bare")
+	w.S.picked.erase(Vector2i(grown[1][0]))
+	view.seen = true
+	var shown: Array = []
+	var due: Array = []
+	for i in 30:   # both axes, one swing at a time, until just short of falling
+		if w.S.falls.is_empty() and Felling.total(w.S.chips.get(tree.key, {"by": {}, "size": "big"})) < 72:
+			_swing(ann if i % 2 == 0 else bob, tree, -1.0 if i % 2 == 0 else 1.0)
+		view.update(0.0)
+		w.clock += 2.0
+		var at: int = view.vine_frame(tree.key, grown)
+		var want: int = Felling.total(w.S.chips[tree.key]) * 3 / T.TREE_SIZES.big.need * Vines.PART
+		if not at in shown:
+			shown.append(at)
+			due.append(want)
+	check(shown == [0, 10, 20] and due == shown, "the vines drop a third at a time (%s)" % [shown])
+	w.S.chips[tree.key].left = 0.0
+	Felling.tick(w, 0.01)
+	view.update(0.0)
+	check(view.vine_frame(tree.key, grown) == 0, "a cut left alone closes up, vines and all")
+	_fell(tree)
+	view.update(0.0)
+	check(view.anims.get(tree.key, {}).has("vines"), "what hangs drops as the tree goes over")
+	_land()
+	check(_on_ground("vine").size() == 1, "the unpicked vine lies at the foot, the picked one doesn't")
+	check(view.vine_frame(other.key, Vines.spots(decor, other.key)) == 0, "the next tree keeps its vines")
+	for tr in [tree, other]:
+		w.S.picked.clear()
 
 
 func _hurt() -> void:
@@ -522,6 +575,13 @@ func _old_island() -> void:
 
 
 func _art() -> void:
+	var sheet: Image = Decor.Trees.ATLAS.get_image()
+	var halves := true
+	for k in Decor.Trees.TREES.big:
+		for r in k.cuts:   # drawn on the right side: nothing left of the middle (a twisted stem leans a pixel)
+			var used: Rect2i = sheet.get_region(Rect2i(r)).get_used_rect()
+			halves = halves and used.has_area() and used.position.x >= int(k.foot.x) - 1
+	check(halves, "one side of a giant is never cut past the middle")
 	var used: Array = []
 	for dir in ["res://scripts", "res://scripts/islands"]:
 		for f in DirAccess.get_files_at(dir):
@@ -565,6 +625,8 @@ func _sector() -> void:
 					least = 70.0
 				else:
 					least = 110.0
+				if m.decor.zones != null and (m.decor.zones.heart(a.pos) or m.decor.zones.heart(b.pos)):
+					least *= T.HEART_GAP   # deep in a thick forest trunks stand closer
 				if d < least - 1.5:
 					apart_ok = false
 					print("  too close: ", pair, " ", d, " at ", a.pos)
@@ -609,8 +671,79 @@ func _sector() -> void:
 		check(m.walkable(s), "every start point is free")
 	_sector_palms(m, again)
 	_sector_families(m, again)
+	_old_forest_size(m, again)
+	_snapped(m, again)
 	m.decor.finish()
 	again.decor.finish()
+
+
+## The Old Forest's standing trees are bigger, the same on every screen; The Pines keep theirs. The forest plants grow.
+func _old_forest_size(m, again) -> void:
+	var found := {}
+	var plants := {}
+	var step := 300.0
+	for y in int(m.bounds.size.y / step):
+		for x in int(m.bounds.size.x / step):
+			var p: Vector2 = m.bounds.position + Vector2(x, y) * step
+			var area: String = m.decor.zones.area(p)
+			if not area in ["Old Forest", "The Pines"] or found.has(area):
+				continue
+			var big: Array = m.decor.trees_near(p, 400.0).filter(func(tr): return tr.size == "big" \
+					and m.decor.zones.area(tr.pos) == area and not m.decor.zones.burnt(tr.pos))
+			if not big.is_empty():
+				found[area] = big[0]
+	check(found.size() == 2, "a big tree in the Old Forest and one in The Pines")
+	var old: Dictionary = found["Old Forest"]
+	var pine: Dictionary = found["The Pines"]
+	var s := T.OLD_FOREST_TREE_SIZE
+	var plain := float(Decor.O.KINDS.giant_tree.block)
+	check(is_equal_approx(old.block, plain * s) and is_equal_approx(pine.block, plain), "only the Old Forest trunk is wider")
+	check(is_equal_approx(again.decor.trees_near(old.pos, 5.0)[0].block, old.block), "and as wide on the other screen")
+	check(m.decor.blocked(old.pos + Vector2(plain + 3.0, 0), old.pos + Vector2(200, 0)), "you walk round the wider bark")
+	check(m.decor.hole_of(old.key) == Vector2(old.key) + Decor.BIG_UP * s and m.decor.hole_of(pine.key) == Vector2(pine.key) + Decor.BIG_UP,
+			"the hole it leaves is where its higher leaves were")
+	for d in m.decor.cells.values():
+		for e in d.get("big_pieces", []):
+			plants[e[0]] = true
+	var Scenery = m.decor.Scenery
+	for r in Scenery.regions.values():
+		check(Rect2(Vector2.ZERO, Scenery.SHEET).encloses(r), "every plant fits on the sheet")
+	for d in [old, pine]:
+		var k: Vector2i = m.decor._cell_of(d.pos)
+		for j in range(-2, 3):
+			for i in range(-2, 3):
+				for e in m.decor.cell(k + Vector2i(i, j)).get("big_pieces", []):
+					plants[e[0]] = true
+	print("  big plants seen: ", plants.keys())
+	for list in Scenery.FOREST_PLANTS.values():
+		check(list.any(func(n): return plants.has(n)), "forest plants grow there: " + str(list[0]))
+
+
+## Snapped pines are trees: both sizes, only in The Pines, cut as small ones, the same on every screen.
+func _snapped(m, again) -> void:
+	var seen := {}
+	var found: Array = []
+	var where_ok := true
+	var step: float = m.decor.CELL
+	for y in int(m.bounds.size.y / step):
+		for x in int(m.bounds.size.x / step):
+			var p: Vector2 = m.bounds.position + Vector2(x + 0.5, y + 0.5) * step
+			if seen.size() == 2 or m.decor.zones.area(p) != "The Pines":
+				continue
+			for rec in m.decor.cell(m.decor._cell_of(p)).young:
+				if rec[1] == "snapped_tree":
+					seen[rec[2]] = true
+					found = rec
+					where_ok = where_ok and m.decor.zones.area(rec[0]) == "The Pines" and m.decor.size_of(rec) == "small"
+	check(seen.size() == 2 and where_ok, "snapped pines of both sizes stand in The Pines, cut as small trees")
+	if found.is_empty():
+		return
+	var at: Vector2 = found[0]
+	check(again.decor.tree_at(Vector2i(at)) == found, "the server has the same one")
+	check(m.decor.blocked(at, at + Vector2(200, 0)) and m.decor.trees_near(at, 5.0).size() == 1, "you walk round it and an axe finds it")
+	m.decor.cut = {Vector2i(at): 0.0}
+	check(m.decor.trees_near(at, 5.0).is_empty() and not m.decor.blocked(at, at + Vector2(200, 0)), "cut, it is gone")
+	m.decor.cut = {}
 
 
 ## Each family keeps to its areas, with a few of the other two, the same on the server and in the game.

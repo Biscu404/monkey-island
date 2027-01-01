@@ -27,6 +27,7 @@ const KINDS := {
 	"grass_tuft": {"look": "flat", "sprites": A.TUFTS},
 	"medium_tree": {"look": "young", "block": 14.0, "clear": 60.0},
 	"small_tree": {"look": "young", "block": 8.0, "clear": 40.0},   # an axe fells it, the stump grows back
+	"snapped_tree": {"look": "young", "block": 10.0, "clear": 40.0},   # a snapped pine: cut like a small tree
 	"fallen_tree": {"look": "fallen", "block": 13.0, "clear": 150.0},   # a dry log on the ground: free to cut
 
 	# --- things you can use --------------------------------------------------

@@ -168,3 +168,8 @@ friend.back,Back
 settings.tab.buttons,Buttons
 settings.buttons.about,"Move the phone buttons and change their size."
 settings.buttons.open,Arrange the buttons
+settings.tab.testing,Testing
+settings.test.building,New building
+settings.test.building.sub,"Frames, stone walls, gates, roofs"
+settings.test.thick,Thick forests
+settings.test.thick.sub,"Leave the island and open it again"

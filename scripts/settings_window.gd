@@ -18,6 +18,7 @@ const TouchEditor = preload("res://scripts/touch_editor.gd")
 const TABS := ["screen", "controls", "access", "language", "sound"]
 const CONTROLS := 1
 const BUTTONS := 5        # the sixth tab, only where fingers play
+const TESTING := 6        # the seventh: what the phone test version lets you switch
 const PENDING := Color("ead29a")
 
 var admin := false      # show the admin keys
@@ -56,7 +57,7 @@ func _ready() -> void:
 	title.k = 2
 	title.edge = true
 	add_child(title)
-	tabs = TABS + (["buttons"] if Touch.wanted() else [])
+	tabs = TABS + (["buttons", "testing"] if Touch.wanted() else [])
 	for i in tabs.size():
 		var b := Widgets.Plank.new(Lang.t("settings.tab." + tabs[i]), 280.0)
 		b.toggle_mode = true
@@ -184,6 +185,7 @@ func show_tab(i: int) -> void:
 		3: _language_tab()
 		4: _sound_tab()
 		BUTTONS: _buttons_tab()
+		TESTING: _testing_tab()
 	_place()
 	scroll.scroll_vertical = 0
 	tab_buttons[i].grab_focus.call_deferred()
@@ -323,6 +325,11 @@ func _language_tab() -> void:
 	body.add_child(Widgets.Text.new(Lang.t("settings.language.more"), Widgets.SOFT, true))
 
 
+func _testing_tab() -> void:
+	_on_off("test.building")
+	_on_off("test.thick")
+
+
 func _buttons_tab() -> void:
 	body.add_child(Widgets.Text.new(Lang.t("settings.buttons.about"), Widgets.INK, true))
 	body.add_child(_spacer(16))
@@ -443,7 +450,7 @@ func _back_to_normal() -> void:
 		Settings.reset_keys()
 		_show_keys()
 		return
-	var mine: String = {0: "screen.", 2: "access.", 4: "sound."}[tab]
+	var mine: String = {0: "screen.", 2: "access.", 4: "sound.", TESTING: "test."}[tab]
 	for key in Settings.DEFAULTS:
 		if key.begins_with(mine):
 			pick(key, Settings.DEFAULTS[key][0])

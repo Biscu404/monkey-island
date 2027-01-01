@@ -18,6 +18,7 @@ const DUST := preload("res://art/fx/dust.png")   # three 6x6 frames, tools/gen_d
 const Art = preload("res://scripts/art.gd")
 const PlaneLayout = preload("res://scripts/plane_layout.gd")
 const IslandMap = preload("res://scripts/island_map.gd")
+const Zones = preload("res://scripts/islands/zones.gd")
 const CanopyShader = preload("res://scripts/canopy.gdshader")
 const Washup = preload("res://scripts/washup.gd")
 const SkillTree = preload("res://scripts/skill_tree.gd")
@@ -68,6 +69,7 @@ const FALL_SECS := 0.4   # the knocked-down animation, drawing only
 const Felling = preload("res://scripts/felling.gd")
 const Mining = preload("res://scripts/mining.gd")
 const FallView = preload("res://scripts/fall_view.gd")
+const Vines = preload("res://scripts/vines.gd")
 const Bots = preload("res://scripts/bots/bots.gd")
 const BotPanel = preload("res://scripts/bots/panel.gd")
 
@@ -204,13 +206,13 @@ const VIEW_MARGIN := 300.0    # how far past the screen _view_rect reaches
 # How far past the screen's edge a thing can stand and still show on it (the largest picture of its kind).
 const GROUND_REACH := 100.0   # island_map.draw adds its own margins to this
 const SPOT_REACH := 64.0
-const TREE_REACH_SIDE := 200.0
-const TREE_REACH_UP := 60.0
-const TREE_REACH_DOWN := 400.0   # the biggest crown's top is this far above its foot
+const TREE_REACH_SIDE := 250.0
+const TREE_REACH_UP := 75.0
+const TREE_REACH_DOWN := 530.0   # the biggest crown's top is this far above its foot
 # the leaf roof sits above its trunk: how much of the view's margin it can do without, on each side
-const ROOF_SPARE_SIDE := 100.0
+const ROOF_SPARE_SIDE := 55.0
 const ROOF_SPARE_UP := 140.0
-const ROOF_SPARE_DOWN := 0.0
+const ROOF_SPARE_DOWN := -130.0   # a big crown reaches far up from a foot below the screen
 const REVEAL_RADIUS := 100.0   # world units: the see-through circle in the leaves
 const REVEAL_EDGE := 28.0
 var fps_test := 0.0         # --fps-test=S: measure the frame rate for S seconds, print it, quit
@@ -286,6 +288,8 @@ func setup_server(path: String, speed: float) -> void:
 
 
 func _ready() -> void:
+	if Settings.phone:
+		Settings.bus.changed.connect(_on_setting)
 	drawing.w = self
 	flags.w = self
 	graves.w = self
@@ -1215,6 +1219,7 @@ func _new_world() -> Dictionary:
 		"big": {},            # the big trees among them
 		"treeless": {},       # trees kept away while something is where they would stand (Vector2i of the foot)
 		"tree_layout": T.TREE_LAYOUT,
+		"snapped_pines": true,
 		"chips": {},          # trees part cut, and trees on their way down (felling.gd)
 		"falls": [],
 		"broken": {},         # rocks mined away: Vector2i of the foot -> world time
@@ -1241,6 +1246,20 @@ func _load_or_new() -> void:
 		_load_save()
 	_fresh_island()
 	Felling.finish_all(self)
+
+
+## The phone test version: its switch decides which building system the island has, saved islands too.
+func _phone_building() -> void:
+	S["building"] = "new" if Settings.get_value("test.building") else "old"
+
+
+func _on_setting(key: String) -> void:
+	if key != "test.building" or not is_host or S.is_empty():
+		return
+	var before: String = S.get("building", "old")
+	_phone_building()
+	if S.building != before:
+		_tell_all("The new building system is on." if S.building == "new" else "Building is back to normal.")
 
 
 ## What every island needs after it is made or loaded.
@@ -1289,8 +1308,15 @@ func _fresh_island() -> void:
 	map.decor.gone = S.treeless
 	map.decor.broken = S.broken
 	_index_walls()
-	if int(S.get("tree_layout", 0)) < T.TREE_LAYOUT:
+	var thick := Zones.thick_wanted()   # the phone's switch moves the trees like a new layout does
+	if int(S.get("tree_layout", 0)) < T.TREE_LAYOUT or bool(S.get("thick", true)) != thick:
 		_relay_trees()
+	elif not S.get("snapped_pines", false):   # saved before they stood: none grows where a survivor has something
+		_keep_trees_off(["snapped_tree"])
+	S["snapped_pines"] = true
+	S["thick"] = thick
+	if Settings.phone:
+		_phone_building()
 	if is_inside_tree() and multiplayer.get_peers().size() > 0:
 		cl_felled.rpc(S.cut, S.big)
 		cl_coco.rpc(S.coco)
@@ -1308,6 +1334,12 @@ func _relay_trees() -> void:
 	S.chips.clear()
 	S.falls.clear()
 	S.treeless.clear()
+	_keep_trees_off([])
+	S["tree_layout"] = T.TREE_LAYOUT
+
+
+## No tree (of these kinds; all kinds if none are named) where a survivor has something.
+func _keep_trees_off(kinds: Array) -> void:
 	var places: Array = []
 	for e in S.builds + S.stashes + S.ground:
 		places.append(e.pos)
@@ -1318,9 +1350,8 @@ func _relay_trees() -> void:
 		places.append(Bridge.centre(c))
 	for at in places:
 		for tree in map.decor.trees_near(at, 160.0):
-			if _tree_taken(tree.circles, T.TREE_SIZES[tree.size].room):
+			if (kinds.is_empty() or map.decor.tree_at(tree.key)[1] in kinds) and _tree_taken(tree.circles, T.TREE_SIZES[tree.size].room):
 				S.treeless[tree.key] = true
-	S["tree_layout"] = T.TREE_LAYOUT
 
 
 ## Is something where a tree with these circles stands? A build or stash within `room` of its foot, or anything
@@ -2585,6 +2616,13 @@ func point_at_ground(pos: Vector2, mouse: Vector2) -> Dictionary:
 		if s.ready and d < bd and pos.distance_to(s.pos) < T.INTERACT_RANGE:
 			bd = d
 			best = {"kind": "spot", "key": s.key}
+	if best.is_empty():   # the mouse on the vines of a trunk
+		for tree in map.decor.trees_near(mouse, Vines.REACH_UP * T.OLD_FOREST_TREE_SIZE + 20.0):
+			if not tree.size in ["big", "medium"] or not Vines.on_trunk(mouse, tree.key, tree.block, map.decor.tree_scale(tree.pos)):
+				continue
+			for m in Vines.spots(map.decor, tree.key):
+				if pos.distance_to(m[0]) < T.INTERACT_RANGE and _spot_ready(Vector2i(m[0]), m[2], _mat_share(), m[1]):
+					return {"kind": "spot", "key": Vector2i(m[0])}
 	return best
 
 
@@ -3000,7 +3038,9 @@ func _work_out_look(pos: Vector2, item: String) -> String:
 	if item == "stone":
 		return "rock_pile"
 	var g: String = map.decor.ground_at(pos)
-	return "driftwood" if g == "sand" else ("root_tangle" if g == "forest" else "")
+	if g != "forest":
+		return "driftwood" if g == "sand" else ""
+	return "branch_pine" if map.decor.zones != null and map.decor.zones.area(pos) == "The Pines" else "branch_leaves"
 
 
 func _draw_breakable(look: String, pos: Vector2, ready: bool) -> void:
@@ -5810,6 +5850,8 @@ func _draw() -> void:
 		_local(Vector2.ZERO)
 	var share := _mat_share()
 	for m in map.decor.mats_in(screen.grow(SPOT_REACH)):   # materials to pick up
+		if Vines.on_tree(m):
+			continue   # drawn on its trunk (island_decor.gd)
 		var look := _breakable_look(m[0], m[1])
 		var ready := _spot_ready(Vector2i(m[0]), m[2], share, m[1])
 		if ready or (look != "" and S.picked.has(Vector2i(m[0])) and S.time - S.picked[Vector2i(m[0])] < T.MAT_REGROW_DAYS * T.DAY):
@@ -6135,8 +6177,7 @@ func _draw_roof_panel(b: Dictionary, mine: Vector2) -> void:
 	var shake := Vector2(roundf(sin(clock * 40.0) * 1.5), 0) if b.has("fall") else Vector2.ZERO
 	_local(b.pos + shake)
 	Roof.draw(self, Vector2.ZERO, Color(1, 1, 1, 0.35) if under else Color.WHITE, Roof.look(self, b.pos))
-	Improve.draw(self, self, b)
-	Damage.draw(self, self, b)
+	Improve.draw(self, self, b, Color(1, 1, 1, 0.35) if under else Color.WHITE)
 	if b.has("fit"):
 		Building.draw_started(self, b)
 	_local(Vector2.ZERO)
@@ -6152,26 +6193,32 @@ func _draw_build(b: Dictionary) -> void:
 	elif b.done and b.kind == "chicken_pen":
 		ChickenView.pen(self, b)
 	elif b.done:
+		Improve.draw_under(self, b)
 		var under: bool = b.kind == "leaf_shade" and disp.get(my_name, Vector2.INF).distance_to(b.pos) < T.SHADE_REACH
 		if b.kind == Gate.KIND:
 			BuildArt.gate(self, self, b, Vector2.ZERO, Gate.is_open(b), Gate.tied(b), Gate.cut(b))
 		elif BuildArt.uses(self, b.kind):
 			BuildArt.wall(self, self, b, Vector2.ZERO)
+		elif b.kind == Stockpile.KIND:
+			BuildArt.put_at(self, b.kind, b.kind + "_part_branch_1")   # the back rail; the front one goes over the pieces
+		elif b.kind == "bed":
+			BuildArt.bed(self, b)
 		else:
 			Art.build(self, Vector2.ZERO, _build_art(b), Color(1, 1, 1, 0.45) if under else Color.WHITE)
 		if b.kind == "campfire" and b.out and b.get("tinder", false):
 			Art.spot(self, Vector2(0, -2), "tinder")
 		_draw_coating(b, b.kind)
 		Improve.draw(self, self, b)
-		Damage.draw(self, self, b)
-		if b.has("fit"):
-			Building.draw_started(self, b)
 		if b.kind == "campfire":
 			fire_view.ground(self, b, clock)
+			Improve.draw_above(self, b)
+		if b.has("fit"):
+			Building.draw_started(self, b)
 		if b.kind == "crafting_table":
 			_draw_table_top(b)
 		if b.kind == Stockpile.KIND:
 			Art.stocked(self, b.get("items", []))
+			BuildArt.put_at(self, b.kind, b.kind + "_part_branch_2")
 		if b.kind == "snare" and b.get("prey", false):
 			Animals.draw_frame(self, "chicken", "dead", 0.0, b.pos, 1.0)
 			_local(b.pos)
@@ -6190,16 +6237,8 @@ func _draw_build(b: Dictionary) -> void:
 			BuildArt.started(self, self, b, Vector2.ZERO, b.kind, b.cost, b.need)
 		elif b.kind == Roof.KIND:
 			Roof.draw_outline(self, self, b)
-		elif Art.HOME_STANDINS.has(b.kind):   # stand-in: faint, with what is in laid on it
-			Art.build(self, Vector2.ZERO, b.kind, Color(1, 1, 1, 0.35))
-			var at_i := 0
-			for k in b.cost:
-				for n in int(b.cost[k]) - int(b.need.get(k, 0)):
-					Art.item(self, Vector2(-14 + at_i * 9, 2), k, 0.55)
-					at_i += 1
-		elif b.kind == Stockpile.KIND:   # stand-in: faint rails, filled in one by one
-			Art.build(self, Vector2.ZERO, b.kind, Color(1, 1, 1, 0.35))
-			Art.rails(self, Vector2.ZERO, Color.WHITE, int(b.cost.branch - b.need.get("branch", 0)))
+		elif b.kind in ["seat", "mat", "bed", Stockpile.KIND]:
+			BuildArt.home_started(self, b)
 		else:
 			Art.build_layer(self, Vector2.ZERO, b.kind, b.kind + "_outline", Color(1, 1, 1, 0.6))
 			for part in build_parts(b):
@@ -6620,7 +6659,8 @@ func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 		draw_rect(Rect2(on + Vector2(-8 if p.face > 0 else 6, -6), Vector2(2, 7)), tone)
 	_draw_dust(p, at)
 	var held := "" if Chickens.carrying(p) else _fight_item(p)   # everyone sees what you have in your hand
-	var in_hand = p.slots[_sel(p)] if held in ["lizard", "lizard_tail"] and _sel(p) >= 0 else null
+	var in_hand = p.slots[_sel(p)] if held != "" and _sel(p) >= 0 else null
+	var mended: bool = in_hand != null and in_hand.type == held and int(in_hand.get("mends", 0)) > 0
 	if held == "lizard" and in_hand != null and p.cs != "throw":   # alive in the hand
 		var hand := Vector2(14.0 * p.face, -12)
 		if not pose.is_empty():
@@ -6634,13 +6674,13 @@ func _draw_combat(p: Dictionary, at: Vector2, pose := {}) -> void:
 		held = Art.pic(in_hand)
 	if p.cs == "throw":   # drawn back over the shoulder, further as it gets ready
 		var drawn := clampf(p.cs_t / maxf(p.cs_len, 0.01), 0.0, 1.0)
-		Art.held(self, at + Vector2(0, -34) - p.aim * (6.0 + 12.0 * drawn), held, p.face, 1.1, false)
+		Art.held(self, at + Vector2(0, -34) - p.aim * (6.0 + 12.0 * drawn), held, p.face, 1.1, false, mended)
 	elif held != "":
 		var spot := Vector2(14.0 * p.face, -12)
 		if not pose.is_empty():   # in the hand, wherever the pose has it
 			var h: Vector2i = Pose.hand(pose)
 			spot = Vector2((h.x * 2.0 - 11.0) * p.face, h.y * 2.0 - 33.0)
-		Art.held(self, at + spot, held, p.face, 0.65 if p.act == "eat" else 1.0)
+		Art.held(self, at + spot, held, p.face, 0.65 if p.act == "eat" else 1.0, true, mended)
 	if not sky.on():
 		_draw_signs(self, p, at)
 
@@ -6712,9 +6752,6 @@ func _draw_signs(ci: CanvasItem, p: Dictionary, at: Vector2) -> void:
 			if ready:   # and by shape: the ends of the shield hook outwards
 				for end in [a0 - half, a0 + half]:
 					ci.draw_line(c + Vector2.from_angle(end) * 22.0, c + Vector2.from_angle(end) * 38.0, Color(1, 0.95, 0.5), 3.0)
-		"step":
-			if not p.get("dash", false):
-				ci.draw_line(c, c - p.step_dir * 36.0, Color(1, 1, 1, 0.5), 8.0)
 		"stagger":
 			for i in 3:
 				ci.draw_circle(at + Vector2(0, -44) + Vector2(cos(clock * 9.0 + i * 2.1) * 12.0, sin(clock * 9.0 + i * 2.1) * 4.0), 2.5, Color("ffe45e"))
@@ -6723,10 +6760,10 @@ func _draw_signs(ci: CanvasItem, p: Dictionary, at: Vector2) -> void:
 		ci.draw_arc(c, w.reach * 0.85, a0 - half, a0 + half, 12, Color(1, 1, 1, p.swing / 0.2 * 0.8), 5.0)
 
 
-## Sprint puffs behind the feet on sand and grass, a short trail after a dash, a panting puff when spent.
+## Puffs behind the feet on sand and grass when sprinting or dashing, a panting puff when spent.
 func _draw_dust(p: Dictionary, at: Vector2) -> void:
 	var moving: bool = p.input.length() > 0.1
-	var dash: bool = p.get("dash", false) and p.cs == "step"
+	var dash: bool = p.cs == "step"
 	if (dash or p.get("run", false) and moving) and map.natural_ground(p.pos) and not map.in_crossing(p.pos):
 		var back: Vector2 = -(p.step_dir if dash else p.input.normalized())
 		for i in (4 if dash else 2):
@@ -7164,7 +7201,7 @@ func _going_off(it: Dictionary) -> bool:
 
 
 ## How worn a tool is: a small bar along the bottom of its slot.
-func _wear_bar(it: Dictionary, r: Rect2) -> void:
+func _wear_bar(it: Dictionary, r: Rect2, at: Vector2, s: float) -> void:
 	var left := 0.0
 	if it.type == "torch_lit":
 		left = clampf(float(it.get("left", T.TORCH_SECS)) / (T.TORCH_SECS * float(it.get("long", 1.0))), 0.0, 1.0)
@@ -7172,7 +7209,7 @@ func _wear_bar(it: Dictionary, r: Rect2) -> void:
 		left = clampf(float(it.get("uses", T.TOOLS[it.type].uses)) / float(it.get("max", T.TOOLS[it.type].uses)), 0.0, 1.0)
 	else:
 		return
-	Workshop.wrap(hud, it, r)
+	Workshop.wrap(hud, it, at, s)
 	var bar := Rect2(r.position + Vector2(9, r.size.y - 12), Vector2(r.size.x - 18, 5))
 	hud.draw_rect(bar, Color(0, 0, 0, 0.35))
 	hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * left, bar.size.y)), Color("ff8a00" if Settings.get_value("access.colours") else "ff5d73") if left < 0.25 else Color("3d8fe0" if Settings.get_value("access.colours") else "7ab648"))
@@ -7277,7 +7314,7 @@ func _draw_hud_now() -> void:
 			if r.has_point(mouse) and drag_slot < 0:
 				card = item_card(it.type, it)
 			Art.item(hud, c + Vector2(0, -1), Art.pic(it), lerpf(2.6, 2.9, k) * T.UI_SCALE * slot_k)
-			_wear_bar(it, r)
+			_wear_bar(it, r, c + Vector2(0, -1), lerpf(2.6, 2.9, k) * T.UI_SCALE * slot_k)
 			if _going_off(it):   # a small mark, so the warning stays without words
 				hud.draw_circle(r.position + Vector2(r.size.x - 11, 11), 5.0, Color("8a7a2a"))
 	if T.TEST_BUILD and not hide_boxes:
@@ -7585,7 +7622,7 @@ func _draw_stash_view(st: Dictionary, size: Vector2) -> void:
 				Animals.draw_frame(hud, Lizards.sheet(Lizards.look_of(it), Lizards.tailed(it, S.time)), "yawn" if yawn < 2.2 else "idle", yawn, r.get_center() + Vector2(0, 16), 1.0, Color.WHITE, 1.6)
 			else:
 				Art.item(hud, r.get_center(), Art.pic(it), 2.8)
-			_wear_bar(it, r)
+			_wear_bar(it, r, r.get_center(), 2.8)
 			if _going_off(it):
 				hud.draw_circle(r.position + Vector2(VIEW_BOX - 10, 10), 5.0, Color("8a7a2a"))
 			if pointed.get("kind", "") == "stash" and pointed.i == i:

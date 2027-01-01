@@ -11,6 +11,7 @@ const Building = preload("res://scripts/building.gd")
 const Art = preload("res://scripts/art.gd")
 const Sk = preload("res://scripts/skills.gd")
 const Roof = preload("res://scripts/roof.gd")
+const BuildArt = preload("res://scripts/build_art.gd")
 
 const HOUR := T.DAY / 24.0
 const STEPS := 20   # how finely the icon empties: the client is told only when a step goes
@@ -203,28 +204,23 @@ static func says(v: Array) -> String:
 	return T.HOME_TIPS[v[0] - 1]
 
 
-## The icon, beside the needs board. A stand-in until it is drawn: the leaf shade's picture, emptying from the top,
-## and one small lit window for each level.
+## The icon, beside the needs board: a little house, emptying from the top, with one lit window for each level.
 static func icon_rect() -> Rect2:
 	return Rect2(Vector2(234, 12), Vector2(64, 74))
 
 
 static func draw_icon(ci: CanvasItem, v: Array) -> void:
 	var r := icon_rect()
-	var tex: Texture2D = Art.BUILD_ART["leaf_shade"]
-	var size := tex.get_size()
-	size *= minf((r.size.x - 12.0) / size.x, 44.0 / size.y)
-	var box := Rect2(r.position + Vector2((r.size.x - size.x) / 2.0, 8.0 + 44.0 - size.y), size)
-	ci.draw_texture_rect(tex, box, false, Color(1, 1, 1, 0.22))
+	var house: Texture2D = BuildArt.tex("cosy_house_part_house")
+	var src := house.get_size()
+	var box := Rect2((r.get_center() - src).round(), src * 2.0)
+	ci.draw_texture_rect(house, box, false, Color(1, 1, 1, 0.22))
 	var k: float = float(v[2]) / STEPS
-	var src := tex.get_size()
-	ci.draw_texture_rect_region(tex, Rect2(box.position + Vector2(0, box.size.y * (1.0 - k)), Vector2(box.size.x, box.size.y * k)),
-		Rect2(0, src.y * (1.0 - k), src.x, src.y * k))
-	for i in T.HOME_LEVELS.size():
-		var at := r.position + Vector2(9 + i * 12, 60)
-		ci.draw_rect(Rect2(at, Vector2(9, 8)), Color("1a100a"))
-		if i < v[0]:
-			ci.draw_rect(Rect2(at + Vector2(2, 2), Vector2(5, 4)), Color("ffd884"))
+	var shown := Rect2(0, src.y * (1.0 - k), src.x, src.y * k)
+	var part := func(tex: Texture2D): ci.draw_texture_rect_region(tex, Rect2(box.position + shown.position * 2.0, shown.size * 2.0), shown)
+	part.call(house)
+	for i in mini(v[0], T.HOME_LEVELS.size()):
+		part.call(BuildArt.tex("cosy_house_part_window_%d" % (i + 1)))
 
 
 ## The row over a burning fire: a picture for each kind that counts and an empty round place for each one the next
