@@ -47,12 +47,14 @@ func update(dt: float) -> void:
 		var state := {}
 		var need: int = T.TREE_SIZES[chip.size].need
 		if chip.size == "big":
-			var first := int(chip.by.get(chip.first, 0))
+			# each side stops at the middle: what one axe does past its half shows on the other side
+			var half_work: int = T.TREE_SIZES.big.most
+			var first := mini(int(chip.by.get(chip.first, 0)), half_work)
 			var rest := Felling.total(chip) - first
 			var cuts: Array = []
 			for c in [[chip.side, first], [-chip.side, rest]]:
 				if c[1] > 0:
-					cuts.append([c[0], clampi(ceili(c[1] * 3.0 / T.TREE_SIZES.big.most), 1, 3)])
+					cuts.append([c[0], clampi(ceili(c[1] * 3.0 / half_work), 1, 3)])
 			state["cuts"] = cuts
 			if Felling.total(chip) >= need * T.LEAN_AT:
 				state["lean"] = chip.side
