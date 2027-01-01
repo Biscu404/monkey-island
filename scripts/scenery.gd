@@ -218,7 +218,7 @@ func fill(d: Dictionary, rect: Rect2) -> void:
 		if e[0] != 3 or regions[e[2]].size.x < 16.0:
 			return true
 		var mine: Dictionary = decor.piece_shape("plant", e[3], regions[e[2]].size)
-		return not decor.crosses_trunk(mine))
+		return not decor.crosses_trunk(mine) and not d.get("snapped", []).any(func(t): return decor.conflict(mine, decor.trunk_shape(t))))
 	d["big_pieces"] = list.filter(func(e): return e[0] == 3 and regions[e[2]].size.x >= 16.0).map(func(e): return [e[2], e[3]])
 	for e in _scenes.get(decor._cell_of(rect.position + Vector2.ONE), []):
 		list.append([1 if e[0] == "burn_mark" else 3, e[1].y, e[0], e[1], false])
@@ -315,6 +315,8 @@ func _carpet(list: Array, rect: Rect2, tall: Array, keep: Array, mats: Array) ->
 				if FOREST_PLANTS.has(piece):   # a tall one: over the small plants, clear of what you use
 					var of: Array = FOREST_PLANTS[piece]
 					piece = of[int(_rand(x + i * 7, y, 328) * of.size())]
+					if piece.begins_with("snapped"):   # those can be cut, so they are trees (island_decor.gd)
+						continue
 					# a fan palm would hide a loose branch lying by it: it keeps further off
 					var hides := piece.begins_with("palm") and mats.any(func(m): return m[1] == "branch" and q.distance_to(m[0]) < 130.0)
 					if not hides and _free(q, T.SCENERY_CLEAR, keep):

@@ -348,6 +348,10 @@ const TREE_APART := {
 	"fallen": {"big": 130.0, "medium": 110.0, "small": 100.0},   # a log is long: it never closes a way through
 }
 const OLD_FOREST_TREE_SIZE := 1.25  # standing trees in the Old Forest: drawn, blocking, cut and falling this much bigger
+# Snapped pines in The Pines: a broken tree, cut like a small one (TREE_SIZES.small). 0.0 chance: none stand.
+const SNAPPED_GRID := 500.0
+const SNAPPED_CHANCE := 0.8
+const SNAPPED_ROOM := 70.0         # no trunk, bush, material spot or other thing this close
 const TREE_LAYOUT := 3              # raise when trees move: an older island then has all its trees stand again
 const SPAWN_LOGS := 3               # fallen dry trees by every start point...
 const SPAWN_LOG_RING := [320.0, 1100.0]   # ...this far from it

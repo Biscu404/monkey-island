@@ -35,7 +35,8 @@ const CROWN_REACH := 160.0          # further than this from the middle of any c
 const LEAN_SHIFT := 8.0             # how far the leaves of a leaning tree hang over
 const BLOCK_REACH := 100.0           # no trunk or log reaches further than this from its foot
 const PalmArt := preload("res://scripts/palm_art.gd")
-const TREE_SIZE := {"giant_tree": "big", "medium_tree": "medium", "small_tree": "small", "fallen_tree": "fallen"}
+const TREE_SIZE := {"giant_tree": "big", "medium_tree": "medium", "small_tree": "small", "fallen_tree": "fallen", "snapped_tree": "small"}
+const SNAPPED := [preload("res://art/plants/snapped_large.png"), preload("res://art/plants/snapped_small.png")]
 
 const TRAIL_CLEAR := 110.0          # no trunk or palm closer than this to the middle of a trail
 const SPAWN_CLEAR := 230.0
@@ -562,10 +563,49 @@ func _build(k: Vector2i) -> Dictionary:
 	_materials(d, rect, T.MAT_EXTRA_RULES, true)
 	_spawn_flint_in(d, rect)
 	d.bits.sort_custom(func(a, b): return a[0].y < b[0].y)
+	d["snapped"] = _snapped_pines(d, rect)   # the big plants keep off them
 	scenery.fill(d, rect)
 	d["rocks"] = _solid_rocks(d)
 	d["bushes"] = _bushes(d, rect)   # last: nothing else moves for them
+	for t in d.snapped:              # after even them: they came later, and move no bush or spot
+		if not d.bushes.any(func(b): return t[0].distance_to(b[0]) < T.SNAPPED_ROOM):
+			d.young.append(t)
 	return d
+
+
+## Snapped pines stand where there is room left: [foot, "snapped_tree", 0 large or 1 small].
+func _snapped_pines(d: Dictionary, rect: Rect2) -> Array:
+	var out: Array = []
+	if zones == null or not zones.sector:
+		return out
+	var grid := T.SNAPPED_GRID
+	for y in range(floori(rect.position.y / grid), ceili(rect.end.y / grid)):
+		for x in range(floori(rect.position.x / grid), ceili(rect.end.x / grid)):
+			var p := ((Vector2(x, y) + Vector2(0.2, 0.2) + Vector2(_rand(x, y, 620), _rand(x, y, 621)) * 0.6) * grid).round()
+			if not rect.has_point(p) or _rand(x, y, 622) >= T.SNAPPED_CHANCE or zones.area(p) != "The Pines" or zones.burnt(p):
+				continue
+			if not _trunk_ok(p) or _is_bare(p) or not _snapped_room(d, p):
+				continue
+			out.append([p, "snapped_tree", int(_rand(x, y, 623) * 2.0) % 2])
+	return out
+
+
+func _snapped_room(d: Dictionary, p: Vector2) -> bool:
+	var room := T.SNAPPED_ROOM * T.SNAPPED_ROOM
+	var taken: Array = _use_at.duplicate()
+	for m in d.mats:
+		taken.append(m[0])
+	for b in d.bits:
+		if b[2] == "rock":
+			taken.append(b[0])
+	var k := _cell_of(p)
+	for j in range(-1, 2):   # trunks across the square's edge too
+		for i in range(-1, 2):
+			for t in _standing(k + Vector2i(i, j)).solids + _standing(k + Vector2i(i, j)).young:
+				taken.append(t[0])
+	if taken.any(func(at): return p.distance_squared_to(at) < room):
+		return false
+	return not crosses_trunk(_shape("tree", p, p - Vector2(0, TRUNK_UP), 24.0))
 
 
 # --- berry bushes ------------------------------------------------------------
@@ -1138,6 +1178,12 @@ func _add_placed(d: Dictionary, th: Dictionary) -> void:
 			d.bits.append([p, def.sprites[int(_rand(h.x, h.y, 40) * def.sprites.size())], th.kind, true])   # true: placed by hand, always drawn
 
 
+## Where a snapped pine's picture goes: its ground line is 3 pixels above the bottom.
+static func snapped_rect(foot: Vector2, which: int) -> Rect2:
+	var size: Vector2 = SNAPPED[which].get_size()
+	return Rect2((foot - Vector2(floorf(size.x * 0.5), size.y - 3.0) * U).round(), size * U)
+
+
 ## The standing small and medium trees within `radius` of `p`: their young records.
 func young_near(p: Vector2, radius: float) -> Array:
 	var out: Array = []
@@ -1146,7 +1192,7 @@ func young_near(p: Vector2, radius: float) -> Array:
 	for y in range(c0.y, c1.y + 1):
 		for x in range(c0.x, c1.x + 1):
 			for t in cell(Vector2i(x, y)).young:
-				if t[1] != "fallen_tree" and p.distance_squared_to(t[0]) < radius * radius and not _off(Vector2i(t[0])):
+				if not t[1] in ["fallen_tree", "snapped_tree"] and p.distance_squared_to(t[0]) < radius * radius and not _off(Vector2i(t[0])):
 					out.append(t)
 	return out
 
@@ -1511,7 +1557,7 @@ func is_burnt(p: Vector2) -> bool:
 
 ## The shade at the foot of a small or medium tree: [middle, width, height], [] for what casts none.
 func _small_shade(t: Array) -> Array:
-	if t[1] == "fallen_tree" or is_burnt(t[0]):
+	if t[1] in ["fallen_tree", "snapped_tree"] or is_burnt(t[0]):
 		return []
 	var w: float = Trees.TREES[TREE_SIZE[t[1]]][t[2]].crowns[_crown_of(t[0])][0].size.x * U * tree_scale(t[0])
 	return [t[0] + Vector2(w * 0.09, 0.0), w, roundf(w * 0.56)]
@@ -1665,7 +1711,15 @@ func draw_young(ci: CanvasItem, t: Array, me: Vector2) -> void:
 	if is_burnt(t[0]):
 		burnt_art.draw_tree(ci, t[0], TREE_SIZE[t[1]], down, me)
 		return
+	if t[1] == "snapped_tree" and not down:
+		var jolt := Vector2(state.get("shake", 0) * 2 - 3 if state.has("shake") else 0, 0)
+		var pic := snapped_rect(t[0] + jolt, t[2])
+		var hides: bool = me.y < t[0].y and pic.grow_individual(-pic.size.x * 0.25, 0.0, -pic.size.x * 0.25, 0.0).has_point(me + Vector2(0, -16))
+		ci.draw_texture_rect(SNAPPED[t[2]], pic, false, Color(1, 1, 1, 0.45 if hides else 1.0))
+		return
 	var tree: Dictionary = Trees.TREES[TREE_SIZE[t[1]]][t[2]]
+	if t[1] == "snapped_tree":   # what is left: a young pine's stump
+		tree = Trees.TREES.small[3]
 	var r: Rect2 = tree.stump if down else tree.trunk
 	var s := tree_scale(t[0])
 	var dst := Rect2((t[0] - tree.foot * U * s).round(), r.size * U * s)

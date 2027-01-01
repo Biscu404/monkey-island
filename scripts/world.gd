@@ -1145,6 +1145,7 @@ func _new_world() -> Dictionary:
 		"big": {},            # the big trees among them
 		"treeless": {},       # trees kept away while something is where they would stand (Vector2i of the foot)
 		"tree_layout": T.TREE_LAYOUT,
+		"snapped_pines": true,
 		"chips": {},          # trees part cut, and trees on their way down (felling.gd)
 		"falls": [],
 		"broken": {},         # rocks mined away: Vector2i of the foot -> world time
@@ -1219,6 +1220,9 @@ func _fresh_island() -> void:
 	_index_walls()
 	if int(S.get("tree_layout", 0)) < T.TREE_LAYOUT:
 		_relay_trees()
+	elif not S.get("snapped_pines", false):   # saved before they stood: none grows where a survivor has something
+		_keep_trees_off(["snapped_tree"])
+	S["snapped_pines"] = true
 	if is_inside_tree() and multiplayer.get_peers().size() > 0:
 		cl_felled.rpc(S.cut, S.big)
 		cl_coco.rpc(S.coco)
@@ -1236,6 +1240,12 @@ func _relay_trees() -> void:
 	S.chips.clear()
 	S.falls.clear()
 	S.treeless.clear()
+	_keep_trees_off([])
+	S["tree_layout"] = T.TREE_LAYOUT
+
+
+## No tree (of these kinds; all kinds if none are named) where a survivor has something.
+func _keep_trees_off(kinds: Array) -> void:
 	var places: Array = []
 	for e in S.builds + S.stashes + S.ground:
 		places.append(e.pos)
@@ -1246,9 +1256,8 @@ func _relay_trees() -> void:
 		places.append(Bridge.centre(c))
 	for at in places:
 		for tree in map.decor.trees_near(at, 160.0):
-			if _tree_taken(tree.circles, T.TREE_SIZES[tree.size].room):
+			if (kinds.is_empty() or map.decor.tree_at(tree.key)[1] in kinds) and _tree_taken(tree.circles, T.TREE_SIZES[tree.size].room):
 				S.treeless[tree.key] = true
-	S["tree_layout"] = T.TREE_LAYOUT
 
 
 ## Is something where a tree with these circles stands? A build or stash within `room` of its foot, or anything

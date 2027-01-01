@@ -672,6 +672,7 @@ func _sector() -> void:
 	_sector_palms(m, again)
 	_sector_families(m, again)
 	_old_forest_size(m, again)
+	_snapped(m, again)
 	m.decor.finish()
 	again.decor.finish()
 
@@ -716,6 +717,33 @@ func _old_forest_size(m, again) -> void:
 	print("  big plants seen: ", plants.keys())
 	for list in Scenery.FOREST_PLANTS.values():
 		check(list.any(func(n): return plants.has(n)), "forest plants grow there: " + str(list[0]))
+
+
+## Snapped pines are trees: both sizes, only in The Pines, cut as small ones, the same on every screen.
+func _snapped(m, again) -> void:
+	var seen := {}
+	var found: Array = []
+	var where_ok := true
+	var step: float = m.decor.CELL
+	for y in int(m.bounds.size.y / step):
+		for x in int(m.bounds.size.x / step):
+			var p: Vector2 = m.bounds.position + Vector2(x + 0.5, y + 0.5) * step
+			if seen.size() == 2 or m.decor.zones.area(p) != "The Pines":
+				continue
+			for rec in m.decor.cell(m.decor._cell_of(p)).young:
+				if rec[1] == "snapped_tree":
+					seen[rec[2]] = true
+					found = rec
+					where_ok = where_ok and m.decor.zones.area(rec[0]) == "The Pines" and m.decor.size_of(rec) == "small"
+	check(seen.size() == 2 and where_ok, "snapped pines of both sizes stand in The Pines, cut as small trees")
+	if found.is_empty():
+		return
+	var at: Vector2 = found[0]
+	check(again.decor.tree_at(Vector2i(at)) == found, "the server has the same one")
+	check(m.decor.blocked(at, at + Vector2(200, 0)) and m.decor.trees_near(at, 5.0).size() == 1, "you walk round it and an axe finds it")
+	m.decor.cut = {Vector2i(at): 0.0}
+	check(m.decor.trees_near(at, 5.0).is_empty() and not m.decor.blocked(at, at + Vector2(200, 0)), "cut, it is gone")
+	m.decor.cut = {}
 
 
 ## Each family keeps to its areas, with a few of the other two, the same on the server and in the game.

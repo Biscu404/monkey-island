@@ -238,6 +238,14 @@ func _draw() -> void:
 				art.draw_tree(self, Vector2.ZERO, a.size, false, Vector2.INF)
 				draw_set_transform(Vector2.ZERO)
 			continue
+		var t_rec: Array = w.map.decor.tree_at(key) if a.size == "small" else []
+		if not t_rec.is_empty() and t_rec[1] == "snapped_tree":   # the broken picture tips over, like a charred one
+			if t < 0.45:
+				var pic: Rect2 = w.map.decor.snapped_rect(Vector2.ZERO, t_rec[2])
+				draw_set_transform(a.pos, a.side * PI * 0.5 * pow(clampf(t / 0.45, 0.0, 1.0), 2.0))
+				draw_texture_rect(w.map.decor.SNAPPED[t_rec[2]], pic, false)
+				draw_set_transform(Vector2.ZERO)
+			continue
 		var palm: bool = a.size.ends_with("_palm")
 		var tree: Dictionary = PalmArt.PALMS[PalmArt.picture(a.kind, a.pos)] if palm else Trees.TREES[a.size][a.kind]
 		var s: float = 1.0 if palm else w.map.decor.tree_scale(a.pos)
