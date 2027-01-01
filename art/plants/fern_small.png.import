@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hvue7jai2sp0"
-path="res://.godot/imported/root_tangle.png-e03ccf7a59a46b8f80dff389e2a3cff6.ctex"
+uid="uid://djd3niyesgqg6"
+path="res://.godot/imported/fern_small.png-4bd8d26ae3267338a233542048efd5b1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wood/root_tangle.png"
-dest_files=["res://.godot/imported/root_tangle.png-e03ccf7a59a46b8f80dff389e2a3cff6.ctex"]
+source_file="res://art/plants/fern_small.png"
+dest_files=["res://.godot/imported/fern_small.png-4bd8d26ae3267338a233542048efd5b1.ctex"]
 
 [params]
 

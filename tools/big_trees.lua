@@ -409,7 +409,9 @@ local function trunk_frame(k, g)
 	return im
 end
 
--- a notch in the right side of each stem, `depth` 1..3, drawn over the trunk
+-- a notch in the right side of each stem, `depth` 1..3, drawn over the trunk. It reaches this many half widths
+-- in from the bark. A giant is cut from two sides, so each side stops at the middle.
+local DEEP = { big = { 0.4, 0.7, 1.0 }, medium = { 0.55, 1.1, 1.75 }, small = { 0.55, 1.1, 1.75 } }
 local function cut_frame(k, g, size, depth)
 	local im = new(g.trunk_w, g.trunk_h)
 	local at = CUT[size] + 1
@@ -417,7 +419,7 @@ local function cut_frame(k, g, size, depth)
 	for u = at - high, at + high do
 		for _, s in ipairs(stems(k, u)) do
 			local half, mid = s[1], s[2]
-			local deep = half * ({ 0.55, 1.1, 1.75 })[depth]
+			local deep = half * DEEP[size][depth]
 			local open = deep * (1 - math.abs(u - at) / (high + 0.5))
 			for v = math.floor(mid + half - open), math.ceil(mid + half) do
 				if v <= mid + half and v >= mid + half - open then
