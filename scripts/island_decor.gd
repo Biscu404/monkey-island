@@ -25,6 +25,7 @@ const TreeGrass = preload("res://scripts/tree_grass.gd")
 const SEED := 20261222
 const CELL := 1024.0
 const SHADE := 0.24                  # how dark the ground is under a big crown
+const Vines := preload("res://scripts/vines.gd")
 const PLANT_ITEMS := ["vine", "moss", "palm_leaf", "dry_grass", "carrot", "pumpkin"]   # never on burnt ground
 const U := 2.0                      # world units per art pixel
 
@@ -52,6 +53,7 @@ var _standing_kept := {}             # Vector2i -> _standing(), for the neighbou
 var _standing_lock := Mutex.new()
 var _spawn_shapes_kept: Array = []
 var cells := {}                     # Vector2i -> {solids, roof, bits, mats, young, scenery}
+var vine_frame := Callable()        # (tree, its vine spots) -> the frame to show, -1 bare. Set by fall_view.gd.
 var cut := {}                       # trees felled: Vector2i(foot) -> world time. Set by the world.
 var gone := {}                      # trees kept away because something of a survivor's is there: Vector2i(foot) -> true
 var _spawn_logs: Array = []         # [pos, look]: fallen dry trees by every start point, worked out when first needed
@@ -1606,7 +1608,19 @@ func draw_trunk(ci: CanvasItem, t: Array, me: Vector2) -> void:
 	var behind: bool = not down and me.y < t[0].y and dst.grow_individual(-48.0, 0.0, -48.0, 0.0).has_point(me + Vector2(0, -16))
 	var tint := Color(1, 1, 1, 0.45 if behind else 1.0)
 	_draw_foot(ci, dst, r, grass_tint(t, tree.half), tint)
+	if not down:
+		_draw_vines(ci, key, "big", t[2], dst, tint)
 	_draw_cuts(ci, tree, dst, state, tint)
+
+
+## The vines on a standing trunk: over the bark, under the cuts.
+func _draw_vines(ci: CanvasItem, key: Vector2i, size: String, kind: int, dst: Rect2, tint: Color) -> void:
+	var grown: Array = Vines.spots(self, key)
+	if grown.is_empty():
+		return
+	var frame: int = vine_frame.call(key, grown) if vine_frame.is_valid() else 0
+	if frame >= 0:
+		Vines.draw(ci, Vines.picture(self, key, size, kind), dst, frame, tint)
 
 
 func _draw_cuts(ci: CanvasItem, tree: Dictionary, dst: Rect2, state: Dictionary, tint: Color) -> void:
@@ -1647,6 +1661,7 @@ func draw_young(ci: CanvasItem, t: Array, me: Vector2) -> void:
 	var behind: bool = me.y < t[0].y and (at.grow(-12.0).has_point(me + Vector2(0, -16)) or dst.grow_individual(-dst.size.x * 0.3, 0.0, -dst.size.x * 0.3, 0.0).has_point(me + Vector2(0, -16)))
 	var tint := Color(1, 1, 1, 0.45 if behind else 1.0)
 	_draw_foot(ci, dst, r, ground, tint)
+	_draw_vines(ci, key, TREE_SIZE[t[1]], t[2], dst, tint)
 	_draw_cuts(ci, tree, dst, state, tint)
 	ci.draw_texture_rect_region(Trees.ATLAS, at, crown, tint)
 
