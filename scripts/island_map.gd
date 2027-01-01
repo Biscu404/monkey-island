@@ -105,9 +105,11 @@ var _layers: Array = []             # [{polys, color, edge}] in drawing order (b
 static func get_map(which := "big"):
 	if not ISLANDS.has(which):
 		which = "big"
-	if not _made.has(which):
-		_made[which] = new(which)
-	return _made[which]
+	# the phone's forest switch makes a different island, and opening it again must find that one
+	var key := which if Zones.thick_wanted() else which + " thin"
+	if not _made.has(key):
+		_made[key] = new(which)
+	return _made[key]
 
 
 const Bridge = preload("res://scripts/bridge.gd")

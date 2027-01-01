@@ -142,13 +142,14 @@ func _drop_vines(key: Vector2i, a: Dictionary) -> void:
 	var secs: float = Felling.fall_secs(a.size)   # then they lie there as items
 	a["vines"] = {"pics": Vines.picture(decor, key, a.size, a.kind), "from": from, "secs": secs,
 		"fps": maxf(Vines.FPS, (Vines.LAST - from) / secs),
-		"dst": Rect2((a.pos - tree.foot * Vines.U).round(), (tree.trunk as Rect2).size * Vines.U)}
+		"scale": decor.tree_scale(a.pos),
+		"dst": Rect2((a.pos - tree.foot * Vines.U * decor.tree_scale(a.pos)).round(), (tree.trunk as Rect2).size * Vines.U * decor.tree_scale(a.pos))}
 
 
 func _falling_vines(a: Dictionary, t: float) -> void:
 	var v: Dictionary = a.get("vines", {})
 	if not v.is_empty() and t < v.secs:
-		Vines.draw(self, v.pics, v.dst, mini(Vines.LAST, v.from + 1 + int(t * v.fps)), Color.WHITE)
+		Vines.draw(self, v.pics, v.dst, mini(Vines.LAST, v.from + 1 + int(t * v.fps)), Color.WHITE, v.scale)
 
 
 ## The coconuts of a falling palm: down they come, to burst where the crown lands.
@@ -173,7 +174,7 @@ func _drift_leaves(dt: float) -> void:
 		var a: Dictionary = anims[key]
 		if a.size != "big" or w.clock - a.start > T.LEAN_SECS:
 			continue
-		var from: Vector2 = a.pos + Vector2(a.side * randf_range(0.0, 190.0), randf_range(-330.0, -150.0))
+		var from: Vector2 = a.pos + Vector2(a.side * randf_range(0.0, 190.0), randf_range(-330.0, -150.0)) * w.map.decor.tree_scale(a.pos)
 		bits.append({"pos": from, "vel": Vector2(a.side * randf_range(4, 30), randf_range(30, 60)), "fall": 8.0,
 			"rect": Trees.LEAVES[randi() % Trees.LEAVES.size()], "until": w.clock + 2.4, "floor": a.pos.y + randf_range(-30, 40)})
 
@@ -237,21 +238,30 @@ func _draw() -> void:
 				art.draw_tree(self, Vector2.ZERO, a.size, false, Vector2.INF)
 				draw_set_transform(Vector2.ZERO)
 			continue
+		var t_rec: Array = w.map.decor.tree_at(key) if a.size == "small" else []
+		if not t_rec.is_empty() and t_rec[1] == "snapped_tree":   # the broken picture tips over, like a charred one
+			if t < 0.45:
+				var pic: Rect2 = w.map.decor.snapped_rect(Vector2.ZERO, t_rec[2])
+				draw_set_transform(a.pos, a.side * PI * 0.5 * pow(clampf(t / 0.45, 0.0, 1.0), 2.0))
+				draw_texture_rect(w.map.decor.SNAPPED[t_rec[2]], pic, false)
+				draw_set_transform(Vector2.ZERO)
+			continue
 		var palm: bool = a.size.ends_with("_palm")
 		var tree: Dictionary = PalmArt.PALMS[PalmArt.picture(a.kind, a.pos)] if palm else Trees.TREES[a.size][a.kind]
+		var s: float = 1.0 if palm else w.map.decor.tree_scale(a.pos)
 		if a.size != "big":   # a short fall: a jolt, three steps over, the landing
 			var step := 0 if t < 0.06 else (2 if t < 0.21 else (3 if t < 0.33 else (5 if t < 0.42 else 6)))
 			if palm:   # its own five pictures, on the palms' own sheet
 				_pose(tree, tree.poses[[0, 0, 1, 2, 0, 3, 4][step]], a.pos, a.side, Color.WHITE, PalmArt.ATLAS)
 			else:
-				_pose(tree, tree.poses[step], a.pos, a.side)
+				_pose(tree, tree.poses[step], a.pos, a.side, Color.WHITE, Trees.ATLAS, s)
 			_falling_vines(a, t)
 			continue
 		var down: float = T.LEAN_SECS + T.FALL_SECS
 		if t < down + LAND_SECS:
 			# the warning: a soft shadow slides out over where it will land
 			var slide := Vector2(-a.side * 100.0 * (1.0 - clampf(t / T.LEAN_SECS, 0.0, 1.0)), 0)
-			_pose(tree, tree.shadow, a.pos + slide, a.side, Color(1, 1, 1, 0.34 * clampf(t, 0.0, 1.0)))
+			_pose(tree, tree.shadow, a.pos + slide * s, a.side, Color(1, 1, 1, 0.34 * clampf(t, 0.0, 1.0)), Trees.ATLAS, s)
 		var frame := 0
 		if t >= down:
 			frame = 6
@@ -264,12 +274,12 @@ func _draw() -> void:
 		elif t >= T.LEAN_SECS * 0.3:
 			frame = 1
 		if t < down + LAND_SECS:
-			_pose(tree, tree.poses[frame], a.pos, a.side)
+			_pose(tree, tree.poses[frame], a.pos, a.side, Color.WHITE, Trees.ATLAS, s)
 		else:
 			var n := clampi(int((t - down - LAND_SECS) / BURST_SECS), 0, 2)
 			if n == 0:
-				_pose(tree, tree.poses[6], a.pos, a.side, Color(1, 1, 1, 0.55))
-			_pose(tree, tree.burst[n], a.pos, a.side)
+				_pose(tree, tree.poses[6], a.pos, a.side, Color(1, 1, 1, 0.55), Trees.ATLAS, s)
+			_pose(tree, tree.burst[n], a.pos, a.side, Color.WHITE, Trees.ATLAS, s)
 		_falling_vines(a, t)
 	for b in bits:
 		if b.has("color"):
@@ -280,11 +290,11 @@ func _draw() -> void:
 
 
 ## A lean, fall, burst or shadow picture with its foot on `at`. Drawn falling right; mirrored for left.
-func _pose(tree: Dictionary, r: Rect2, at: Vector2, side: float, tint := Color.WHITE, atlas: Texture2D = Trees.ATLAS) -> void:
+func _pose(tree: Dictionary, r: Rect2, at: Vector2, side: float, tint := Color.WHITE, atlas: Texture2D = Trees.ATLAS, s := 1.0) -> void:
 	var foot: Vector2 = tree.pose_foot
 	if side < 0.0:
 		foot.x = r.size.x - foot.x
-	var dst := Rect2((at - foot * U).round(), r.size * U)
+	var dst := Rect2((at - foot * U * s).round(), r.size * U * s)
 	if side < 0.0:
 		dst.size.x = -dst.size.x
 	draw_texture_rect_region(atlas, dst, r, tint)

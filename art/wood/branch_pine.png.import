@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://wjnii2nn4suu"
-path="res://.godot/imported/root_tangle_broken.png-54689ac0a33ca7c019c11dbe687583b7.ctex"
+uid="uid://b4estqj851bdd"
+path="res://.godot/imported/branch_pine.png-5f182b7673cdc6ad543c0fbb6f05a3ac.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wood/root_tangle_broken.png"
-dest_files=["res://.godot/imported/root_tangle_broken.png-54689ac0a33ca7c019c11dbe687583b7.ctex"]
+source_file="res://art/wood/branch_pine.png"
+dest_files=["res://.godot/imported/branch_pine.png-5f182b7673cdc6ad543c0fbb6f05a3ac.ctex"]
 
 [params]
 

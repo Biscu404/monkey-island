@@ -276,23 +276,6 @@ def wood():
             bough(p, *e, PALE)
         p.edge()
         save("wood", name, p)
-    p = new("root_tangle", 32, 24)
-    p.shadow(16, 19, 12, 3)
-    for a in (-3.0, -2.5, -1.9, -1.2, -0.6, -0.1, 0.5, 2.6):
-        x1, y1 = 16 + math.cos(a) * 13, 14 + math.sin(a) * 8 + 2
-        mx, my = 16 + math.cos(a) * 6, 10 + math.sin(a) * 5
-        bough(p, 16, 14, mx, my, 2.2, 1.2, WOOD)
-        bough(p, mx, my, x1, y1, 1.2, 0.5, WOOD)
-    p.blob(16, 13, 4.5, 3.5, WOOD, 2)
-    p.edge()
-    save("wood", "root_tangle", p)
-    p = new("root_tangle_broken", 32, 24)
-    p.shadow(16, 17, 11, 3, 45)
-    for x0, y0, x1, y1 in [(6, 16, 13, 14), (19, 18, 27, 16), (13, 19, 18, 21), (9, 11, 13, 9)]:
-        bough(p, x0, y0, x1, y1, 1.1, 0.5, WOOD)
-    p.blob(16, 16, 3.5, 2.5, WOOD, 2)
-    p.edge()
-    save("wood", "root_tangle_broken", p)
 
     def log(name, w, hollow=False, moss=True):
         p = new(name, w + 6, 20)

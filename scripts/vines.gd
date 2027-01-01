@@ -51,8 +51,8 @@ static func picture(decor, key: Vector2i, size: String, kind: int) -> Texture2D:
 
 
 ## One frame of a strip, over the trunk picture that is drawn at `dst`.
-static func draw(ci: CanvasItem, pics: Texture2D, dst: Rect2, frame: int, tint: Color) -> void:
-	var px := dst.size / U
+static func draw(ci: CanvasItem, pics: Texture2D, dst: Rect2, frame: int, tint: Color, scale := 1.0) -> void:
+	var px := dst.size / (U * scale)
 	ci.draw_texture_rect_region(pics, dst, Rect2(Vector2(px.x * frame, 0), px), tint)
 
 
@@ -62,5 +62,5 @@ static func parts(done: int, need: int) -> int:
 
 
 ## Is `p` on the lower trunk of the tree at `key`, where its vines are?
-static func on_trunk(p: Vector2, key: Vector2i, block: float) -> bool:
-	return absf(p.x - key.x) <= block + 2.0 and p.y <= key.y + 4.0 and p.y >= key.y - REACH_UP
+static func on_trunk(p: Vector2, key: Vector2i, block: float, scale := 1.0) -> bool:
+	return absf(p.x - key.x) <= block + 2.0 and p.y <= key.y + 4.0 and p.y >= key.y - REACH_UP * scale

@@ -82,6 +82,7 @@ func run(selftest) -> void:
 		Layout.load_file()
 	_layout_file()
 	_phone_switches()
+	_trees_by_finger()
 	Settings.path = was_path
 	Settings.load_file()
 	Layout.load_file()
@@ -190,10 +191,10 @@ func _phone_switches() -> void:
 	Settings.values.erase("test.thick")
 
 
-func _world(keep := false):
+func _world(keep := false, island := "small"):
 	var out = World.new()
 	out.setup(true, "Ann", false)
-	out.island_id = "small"
+	out.island_id = island
 	out.save_path = SAVE
 	if not keep:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
@@ -231,6 +232,77 @@ func _drag(index: int, at: Vector2) -> void:
 	e.position = at
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
+
+
+## Sector 1 on a phone: the new trees come down to the attack stick, and the forest switch changes what stands.
+func _trees_by_finger() -> void:
+	Touch.forced = true
+	Settings.phone = true
+	var trees := {}
+	for thick in [true, false]:
+		Settings.set_value("test.thick", thick)
+		w = _world(false, "sector1")
+		var count := 0
+		var found := {}
+		var step := 400.0
+		for y in int(w.map.bounds.size.y / step):
+			for x in int(w.map.bounds.size.x / step):
+				var p: Vector2 = w.map.bounds.position + Vector2(x, y) * step
+				var area: String = w.map.decor.zones.area(p)
+				if not area in ["Old Forest", "The Pines"]:
+					continue
+				for tr in w.map.decor.trees_near(p, 200.0).filter(func(x): return w.map.inside(x.pos)):
+					count += 1
+					var kind: String = w.map.decor.tree_at(tr.key)[1]
+					var want := "snapped" if kind == "snapped_tree" else ""
+					if area == "Old Forest" and tr.size in ["big", "medium"]:
+						want = tr.size
+					if want != "" and not found.has(want):
+						found[want] = tr
+		trees[thick] = count
+		if thick:
+			check(found.size() == 3, "a snapped pine, and a big and a medium Old Forest tree (%s)" % [found.keys()])
+			for want in found:
+				_cut_by_finger(found[want], want)
+		w.free()
+	check(trees[true] > trees[false] * 1.2, "the switch still thins the forests (%s)" % [trees])
+	Settings.values.erase("test.thick")
+	Settings.phone = false
+
+
+func _cut_by_finger(tree: Dictionary, what: String) -> void:
+	_clear()
+	ann.pos = tree.pos + Vector2(-(tree.block + 28.0), 0)
+	w.disp["Ann"] = ann.pos
+	_on_screen(ann.pos)
+	ann.slots = [w._new_item("stone_axe"), null]
+	var hit: Vector2 = w.touch.centre("attack")
+	for i in 60:
+		ann.stam = 100.0
+		w.points["Ann"] = 99
+		if i == 12:   # one survivor cuts half a giant from a side: round to the other
+			ann.pos = tree.pos + Vector2(tree.block + 28.0, 0)
+			w.disp["Ann"] = ann.pos
+			_on_screen(ann.pos)
+		var side := signf(tree.pos.x - ann.pos.x)
+		ann.fought = 0.0
+		ann.slots[0] = w._new_item("stone_axe")
+		_touch(0, hit, true)
+		_drag(0, hit + Vector2(80 * side, 0))
+		_frame()
+		_touch(0, hit + Vector2(80 * side, 0), false)
+		for f in 30:
+			_frame(0.1)
+			if ann.cs == "":
+				break
+		if w.S.cut.has(tree.key) or w.S.big.has(tree.key) or not w.S.falls.is_empty():
+			break
+	var down: bool = w.S.cut.has(tree.key) or w.S.big.has(tree.key) or not w.S.falls.is_empty()
+	if what == "big":   # it takes two axes: one survivor gets it half way
+		check(float(w.S.chips.get(tree.key, {}).get("by", {}).get("Ann", 0.0)) > 0.0, "the attack stick chops the big tree")
+	else:
+		check(down, "the attack stick cuts the %s tree down (%s)" % [what, w.S.chips.get(tree.key, {})])
+	w.S.falls.clear()
 
 
 ## Ann as a test begins: fresh, empty-handed, on open ground with nothing about.

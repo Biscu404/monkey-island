@@ -206,13 +206,13 @@ const VIEW_MARGIN := 300.0    # how far past the screen _view_rect reaches
 # How far past the screen's edge a thing can stand and still show on it (the largest picture of its kind).
 const GROUND_REACH := 100.0   # island_map.draw adds its own margins to this
 const SPOT_REACH := 64.0
-const TREE_REACH_SIDE := 200.0
-const TREE_REACH_UP := 60.0
-const TREE_REACH_DOWN := 400.0   # the biggest crown's top is this far above its foot
+const TREE_REACH_SIDE := 250.0
+const TREE_REACH_UP := 75.0
+const TREE_REACH_DOWN := 530.0   # the biggest crown's top is this far above its foot
 # the leaf roof sits above its trunk: how much of the view's margin it can do without, on each side
-const ROOF_SPARE_SIDE := 100.0
+const ROOF_SPARE_SIDE := 55.0
 const ROOF_SPARE_UP := 140.0
-const ROOF_SPARE_DOWN := 0.0
+const ROOF_SPARE_DOWN := -130.0   # a big crown reaches far up from a foot below the screen
 const REVEAL_RADIUS := 100.0   # world units: the see-through circle in the leaves
 const REVEAL_EDGE := 28.0
 var fps_test := 0.0         # --fps-test=S: measure the frame rate for S seconds, print it, quit
@@ -1219,6 +1219,7 @@ func _new_world() -> Dictionary:
 		"big": {},            # the big trees among them
 		"treeless": {},       # trees kept away while something is where they would stand (Vector2i of the foot)
 		"tree_layout": T.TREE_LAYOUT,
+		"snapped_pines": true,
 		"chips": {},          # trees part cut, and trees on their way down (felling.gd)
 		"falls": [],
 		"broken": {},         # rocks mined away: Vector2i of the foot -> world time
@@ -1310,6 +1311,9 @@ func _fresh_island() -> void:
 	var thick := Zones.thick_wanted()   # the phone's switch moves the trees like a new layout does
 	if int(S.get("tree_layout", 0)) < T.TREE_LAYOUT or bool(S.get("thick", true)) != thick:
 		_relay_trees()
+	elif not S.get("snapped_pines", false):   # saved before they stood: none grows where a survivor has something
+		_keep_trees_off(["snapped_tree"])
+	S["snapped_pines"] = true
 	S["thick"] = thick
 	if Settings.phone:
 		_phone_building()
@@ -1330,6 +1334,12 @@ func _relay_trees() -> void:
 	S.chips.clear()
 	S.falls.clear()
 	S.treeless.clear()
+	_keep_trees_off([])
+	S["tree_layout"] = T.TREE_LAYOUT
+
+
+## No tree (of these kinds; all kinds if none are named) where a survivor has something.
+func _keep_trees_off(kinds: Array) -> void:
 	var places: Array = []
 	for e in S.builds + S.stashes + S.ground:
 		places.append(e.pos)
@@ -1340,9 +1350,8 @@ func _relay_trees() -> void:
 		places.append(Bridge.centre(c))
 	for at in places:
 		for tree in map.decor.trees_near(at, 160.0):
-			if _tree_taken(tree.circles, T.TREE_SIZES[tree.size].room):
+			if (kinds.is_empty() or map.decor.tree_at(tree.key)[1] in kinds) and _tree_taken(tree.circles, T.TREE_SIZES[tree.size].room):
 				S.treeless[tree.key] = true
-	S["tree_layout"] = T.TREE_LAYOUT
 
 
 ## Is something where a tree with these circles stands? A build or stash within `room` of its foot, or anything
@@ -2608,8 +2617,8 @@ func point_at_ground(pos: Vector2, mouse: Vector2) -> Dictionary:
 			bd = d
 			best = {"kind": "spot", "key": s.key}
 	if best.is_empty():   # the mouse on the vines of a trunk
-		for tree in map.decor.trees_near(mouse, Vines.REACH_UP + 20.0):
-			if not tree.size in ["big", "medium"] or not Vines.on_trunk(mouse, tree.key, tree.block):
+		for tree in map.decor.trees_near(mouse, Vines.REACH_UP * T.OLD_FOREST_TREE_SIZE + 20.0):
+			if not tree.size in ["big", "medium"] or not Vines.on_trunk(mouse, tree.key, tree.block, map.decor.tree_scale(tree.pos)):
 				continue
 			for m in Vines.spots(map.decor, tree.key):
 				if pos.distance_to(m[0]) < T.INTERACT_RANGE and _spot_ready(Vector2i(m[0]), m[2], _mat_share(), m[1]):
@@ -3029,7 +3038,9 @@ func _work_out_look(pos: Vector2, item: String) -> String:
 	if item == "stone":
 		return "rock_pile"
 	var g: String = map.decor.ground_at(pos)
-	return "driftwood" if g == "sand" else ("root_tangle" if g == "forest" else "")
+	if g != "forest":
+		return "driftwood" if g == "sand" else ""
+	return "branch_pine" if map.decor.zones != null and map.decor.zones.area(pos) == "The Pines" else "branch_leaves"
 
 
 func _draw_breakable(look: String, pos: Vector2, ready: bool) -> void:
